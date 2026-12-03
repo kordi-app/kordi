@@ -92,6 +92,18 @@ content players are never told about (how each secret opens, what it gives, whic
 
 ---
 
+## Kordi UI guidelines
+
+- Keep screens already shared by the web and Mac apps, such as accompaniment, in one component. Put platform-specific navigation and persistence in each app's adapter.
+- Keep piano input, beat indicators, and quiz O/X feedback immediate. Motion must not delay feedback or input. Respect `prefers-reduced-motion` for nonessential transitions.
+- Keep controls keyboard-operable with visible focus. Announce meaningful status changes, such as MIDI connection or permission failures, without relying on color or motion alone.
+- When adding or changing a shared interactive state, add or update a Storybook story. Check the changed states, including keyboard interaction and reduced motion where relevant.
+
+External skills are optional references, not app dependencies. Install them locally as needed rather than committing their folders to this repository.
+
+- [Transitions.dev](https://github.com/Jakubantalik/transitions.dev/tree/main/skills/transitions-dev) for UI motion patterns.
+- [Fixing Accessibility](https://github.com/ibelick/skills/tree/main/skills/fixing-accessibility) for accessible controls, focus, and status announcements.
+
 # React & Next.js Best Practices
 
 Rules ordered by impact. Follow these when writing any React/Next.js code.
