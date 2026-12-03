@@ -7,6 +7,8 @@ import { REGIONS, type RegionId } from "../engine/regions";
 import { BOUNDS, CASE_H, WHITE_H, WHITE_L, keysIn } from "../engine/layout";
 import { decorFor, type DecorItem } from "../engine/decor";
 import { CathedralDecor } from "./cathedral-decor";
+import { LoungeDressing, NeonStage } from "./room-dressing";
+import { useBuilt } from "./island/shared";
 
 /**
  * Set dressing: each region's own pieces (from engine/decor.ts, which also
@@ -28,8 +30,8 @@ export function RegionDecor({
       {decorFor(region).map((item) => (
         <DecorPiece key={`${item.kind}-${item.x}-${item.z}`} item={item} />
       ))}
-      {region === "neon" ? <NeonDecor party={party} /> : null}
-      {region === "lounge" ? <Fireflies /> : null}
+      {region === "neon" ? <><NeonDecor party={party} /><NeonStage /></> : null}
+      {region === "lounge" ? <><Fireflies /><LoungeDressing /></> : null}
       {region === "cathedral" ? <CathedralDecor pressed={pressed} /> : null}
     </group>
   );
@@ -38,32 +40,7 @@ export function RegionDecor({
 function DecorPiece({ item }: { item: DecorItem }) {
   switch (item.kind) {
     case "column":
-      return (
-        <group position={[item.x, 0, item.z]}>
-          {/* faceted shaft: the flat facets read as fluting under the sun */}
-          <mesh position={[0, 3.2, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.45, 0.5, 6.4, 16]} />
-            <meshStandardMaterial color="#e9e2d2" roughness={0.8} flatShading />
-          </mesh>
-          <mesh position={[0, 0.15, 0]} receiveShadow>
-            <boxGeometry args={[1.3, 0.3, 1.3]} />
-            <meshStandardMaterial color="#d6cdb9" roughness={0.9} />
-          </mesh>
-          {/* rounded moulding at the foot, and a capital with its slab on top */}
-          <mesh position={[0, 0.36, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
-            <torusGeometry args={[0.5, 0.08, 8, 20]} />
-            <meshStandardMaterial color="#ddd4c1" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 6.32, 0]} castShadow>
-            <cylinderGeometry args={[0.62, 0.45, 0.28, 16]} />
-            <meshStandardMaterial color="#ddd4c1" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 6.52, 0]} castShadow>
-            <boxGeometry args={[1.3, 0.14, 1.3]} />
-            <meshStandardMaterial color="#d6cdb9" roughness={0.9} />
-          </mesh>
-        </group>
-      );
+      return <CathedralColumn x={item.x} z={item.z} />;
     case "floorLamp":
       return (
         <group position={[item.x, 0, item.z]}>
@@ -97,6 +74,48 @@ function DecorPiece({ item }: { item: DecorItem }) {
         </group>
       );
   }
+}
+
+/** The light catches actual recessed flutes, rather than flat polygon faces. */
+function CathedralColumn({ x, z }: { x: number; z: number }) {
+  const shaft = useBuilt(() => {
+    const g = new THREE.CylinderGeometry(0.45, 0.5, 6.4, 72, 3);
+    const pos = g.getAttribute("position");
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i), pz = pos.getZ(i), y = pos.getY(i);
+      const angle = Math.atan2(px, pz);
+      const end = 1 - THREE.MathUtils.smoothstep(Math.abs(y), 2.5, 3.19);
+      const scale = 1 - 0.12 * end * (0.5 + 0.5 * Math.cos(angle * 12)) ** 2;
+      pos.setXYZ(i, px * scale, y, pz * scale);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+  return (
+    <group position={[x, 0, z]}>
+      <mesh geometry={shaft} position={[0, 3.2, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#e9e2d2" roughness={0.82} />
+      </mesh>
+      <mesh position={[0, 0.15, 0]} receiveShadow>
+        <boxGeometry args={[1.3, 0.3, 1.3]} />
+        <meshStandardMaterial color="#d6cdb9" roughness={0.9} />
+      </mesh>
+      {[0.36, 6.13].map((y) => (
+        <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
+          <torusGeometry args={[y < 1 ? 0.5 : 0.46, 0.075, 8, 24]} />
+          <meshStandardMaterial color="#ddd4c1" roughness={0.85} />
+        </mesh>
+      ))}
+      <mesh position={[0, 6.32, 0]} castShadow>
+        <cylinderGeometry args={[0.62, 0.45, 0.28, 24]} />
+        <meshStandardMaterial color="#ddd4c1" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 6.52, 0]} castShadow>
+        <boxGeometry args={[1.3, 0.14, 1.3]} />
+        <meshStandardMaterial color="#d6cdb9" roughness={0.9} />
+      </mesh>
+    </group>
+  );
 }
 
 const WHITE_KEYS = keysIn(REGIONS.neon.keys).filter((k) => !k.black);

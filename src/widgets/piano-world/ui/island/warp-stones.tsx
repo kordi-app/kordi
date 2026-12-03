@@ -8,6 +8,13 @@ import { mergeParts, useBuilt } from "./shared";
 
 const AWAKE = new THREE.Color("#7fd8ff");
 const ASLEEP = new THREE.Color("#6a6878");
+const STONE_TONES: Record<WarpStone["id"], string> = {
+  plaza: "#828899",
+  drums: "#aa817d",
+  tower: "#9297b3",
+  pipes: "#829380",
+  falls: "#728c9c",
+};
 /** The monolith is a slightly flattened square spire: this deep for its width */
 const DEPTH_SCALE = 0.62;
 const lathe = (points: number[][], segments: number) =>
@@ -32,18 +39,30 @@ const plinthGeometry = () =>
     8,
   );
 
-/** The standing stone: tapered, chamfered at the shoulders, a low pyramid cap. */
-const monolithGeometry = () =>
-  lathe(
-    [
-      [0.58, 0.25],
-      [0.47, 1.86],
-      [0.42, 1.95],
-      [0.4, 2.0],
-      [0, 2.22],
-    ],
-    4,
-  ).scale(1, 1, DEPTH_SCALE);
+/** The standing stone: a subtle inset foot and rounded shoulder courses.
+ * The front face between them stays on its original slope for the note. */
+function monolithGeometry() {
+  const geometry = lathe([
+    [0.58, 0.25], [0.575, 0.32],
+    [0.568, 0.43], [0.55, 0.69], [0.52, 1.12], [0.497, 1.46],
+    [0.47, 1.86], [0.44, 1.93], [0.405, 2.015], [0.31, 2.095], [0, 2.22],
+  ], 4).scale(1, 1, DEPTH_SCALE);
+  const position = geometry.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  const shade = new THREE.Color();
+  const ash = new THREE.Color("#e3dfdc");
+  const umber = new THREE.Color("#8a808a");
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const mineral = 0.52 + Math.sin(x * 7 + y * 3 + z * 5) * 0.14;
+    shade.copy(umber).lerp(ash, mineral + THREE.MathUtils.smoothstep(y, 0.2, 2.2) * 0.3);
+    shade.toArray(colors, i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geometry;
+}
 
 /**
  * Everything that glows with the stone, as one geometry: a ♪ carved into the
@@ -69,14 +88,20 @@ function glyphGeometry() {
     .translate(0, -0.2, 0)
     .rotateX(-lean)
     .translate(0, 1.25, faceZ - Math.tan(lean) * 1.0 + 0.012);
-  const inlay = new THREE.RingGeometry(0.72, 0.8, 32).rotateX(-Math.PI / 2).translate(0, 0.302, 0);
-  return mergeParts([note, inlay]);
+  const inlay = new THREE.RingGeometry(0.72, 0.77, 36).rotateX(-Math.PI / 2).translate(0, 0.302, 0);
+  const ticks = Array.from({ length: 8 }, (_, i) => {
+    const angle = i * Math.PI / 4;
+    return new THREE.PlaneGeometry(0.035, 0.08).rotateX(-Math.PI / 2)
+      .translate(0, 0.303, 0.84).rotateY(angle);
+  });
+  return mergeParts([note, inlay, ...ticks]);
 }
 
 export function WarpStoneMesh({ stone, awake }: { stone: WarpStone; awake: boolean }) {
   const plinth = useBuilt(plinthGeometry);
   const monolith = useBuilt(monolithGeometry);
   const glyph = useBuilt(glyphGeometry);
+  const runeShape = useBuilt(() => lathe([[0, -0.34], [0.19, -0.07], [0.245, 0.015], [0.175, 0.14], [0, 0.34]], 7));
   /** one glowing material for the rune, the carved note and the inlay */
   const glow = useBuilt(() => new THREE.MeshStandardMaterial({ color: ASLEEP, emissive: AWAKE, emissiveIntensity: 0.08, roughness: 0.3 }));
   useEffect(() => {
@@ -104,12 +129,10 @@ export function WarpStoneMesh({ stone, awake }: { stone: WarpStone; awake: boole
         <meshStandardMaterial color="#cfc6b6" roughness={0.92} flatShading />
       </mesh>
       <mesh geometry={monolith} castShadow receiveShadow>
-        <meshStandardMaterial color="#8d8a9c" roughness={0.82} flatShading />
+        <meshStandardMaterial color={STONE_TONES[stone.id]} vertexColors roughness={0.81} flatShading />
       </mesh>
       <mesh geometry={glyph} material={glow} />
-      <mesh ref={rune} position={[0, 2.7, 0]} scale={[1, 1.35, 1]} material={glow}>
-        <octahedronGeometry args={[0.3, 0]} />
-      </mesh>
+      <mesh ref={rune} geometry={runeShape} position={[0, 2.7, 0]} scale={[1, 1.35, 1]} material={glow} />
     </group>
   );
 }

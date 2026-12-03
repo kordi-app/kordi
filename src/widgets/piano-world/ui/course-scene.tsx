@@ -40,9 +40,9 @@ const COLORS: Record<Platform["kind"], string> = {
 
 /** The storm temple's steps are weathered stone (and its summit old gold). */
 const STONE_COLORS: Record<Platform["kind"], string> = {
-  white: "#d9cdb8",
-  black: "#3a302b",
-  rest: "#c4b293",
+  white: "#e1d5c4",
+  black: "#554754",
+  rest: "#c9b9ae",
   goal: "#d9a640",
 };
 
@@ -77,9 +77,11 @@ const PUFFS = [
   [0.35, 0.35, -0.2, 0.65],
   [-0.3, 0.22, 0.25, 0.55],
   [0.1, -0.38, 0, 1.15],
+  [1.35, -0.33, 0.16, 0.5],
+  [-1.42, -0.31, -0.14, 0.43],
 ] as const;
-const CLOUD_TOP = new THREE.Color("#ffffff");
-const CLOUD_BELLY = new THREE.Color("#dfe7f4");
+const CLOUD_TOP = new THREE.Color("#fffaf2");
+const CLOUD_BELLY = new THREE.Color("#b5c7e4");
 
 /**
  * The cloud backdrop: every puff of every cloud in one instanced mesh (one
@@ -97,9 +99,12 @@ function Clouds({ clouds }: { clouds: readonly { x: number; y: number; z: number
     clouds.forEach((c, ci) => {
       PUFFS.forEach(([px, py, pz, r], pi) => {
         const i = ci * PUFFS.length + pi;
+        const spread = 0.9 + hash(ci, 71) * 0.42;
+        const lift = 0.72 + hash(ci, 72) * 0.46;
+        const puff = r * c.scale * (0.88 + hash(i, 74) * 0.2);
         matrix
-          .makeScale(r * c.scale, r * 0.62 * c.scale, r * c.scale)
-          .setPosition(c.x + px * c.scale, c.y + py * c.scale, c.z + pz * c.scale);
+          .makeScale(puff * spread, puff * 0.54 * lift, puff * 0.81)
+          .setPosition(c.x + px * c.scale * spread, c.y + py * c.scale * lift, c.z + pz * c.scale);
         m.setMatrixAt(i, matrix);
         m.setColorAt(i, color.copy(CLOUD_BELLY).lerp(CLOUD_TOP, THREE.MathUtils.clamp((py + 0.4) / 0.75, 0, 1)));
       });
@@ -113,6 +118,52 @@ function Clouds({ clouds }: { clouds: readonly { x: number; y: number; z: number
       <sphereGeometry args={[1, 16, 12]} />
       <meshStandardMaterial roughness={1} />
     </instancedMesh>
+  );
+}
+
+/** A slow-moving cloud deck below the playable keys. Noise is sampled in
+ * the plane's coordinates, so the pattern stays in the world as you climb. */
+function CloudDeck() {
+  const time = useRef({ value: 0 });
+  const material = useMemo(() => {
+    const mist = new THREE.MeshStandardMaterial({ color: "#d1deef", roughness: 1 });
+    mist.onBeforeCompile = (shader) => {
+      shader.uniforms.uCloudTime = time.current;
+      shader.vertexShader = `varying vec2 vCloudDeck;
+${shader.vertexShader}`.replace(
+        "#include <begin_vertex>", `#include <begin_vertex>
+        vCloudDeck = position.xy;`,
+      );
+      const noise = `
+        float cloudHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+        float cloudNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x),
+                     mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0)), f.x), f.y);
+        }`;
+      shader.fragmentShader = `varying vec2 vCloudDeck; uniform float uCloudTime; ${noise}
+${shader.fragmentShader}`.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        vec2 drift = vec2(vCloudDeck.x * 0.19 - uCloudTime * 0.026, vCloudDeck.y * 0.34);
+        float puff = 0.66 * cloudNoise(drift) + 0.24 * cloudNoise(drift * 2.27 + vec2(9.4, 1.8));
+        float top = smoothstep(0.18, 0.79, puff);
+        diffuseColor.rgb *= mix(vec3(0.68, 0.77, 0.9), vec3(1.07, 1.04, 1.0), top);`,
+      );
+    };
+    mist.customProgramCacheKey = () => "cloud-course-deck";
+    return mist;
+  }, []);
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame(({ clock }) => { time.current.value = clock.getElapsedTime(); });
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} material={material} receiveShadow>
+      <planeGeometry args={[140, 80]} />
+    </mesh>
   );
 }
 
@@ -294,6 +345,60 @@ function Searchlight({ beam, course, pool }: { beam: Beam; course: CourseDef; po
   );
 }
 
+/** A low-contrast tide behind the searchlight pools, not a new light source. */
+function NightWater() {
+  const time = useRef({ value: 0 });
+  const material = useMemo(() => {
+    const water = new THREE.MeshStandardMaterial({ color: "#0d1432", roughness: 0.89 });
+    water.onBeforeCompile = (shader) => {
+      shader.uniforms.uNightTide = time.current;
+      shader.vertexShader = `varying vec2 vNightWater;
+${shader.vertexShader}`.replace(
+        "#include <begin_vertex>", `#include <begin_vertex>
+        vNightWater = position.xy;`,
+      );
+      shader.fragmentShader = `varying vec2 vNightWater; uniform float uNightTide;
+${shader.fragmentShader}`.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        vec2 p = vNightWater;
+        float wave = sin(p.y * 3.8 + sin(p.x * 0.62) * 0.85 + uNightTide * 0.55);
+        float broken = 0.6 + sin(p.x * 0.87 - p.y * 0.43 - uNightTide * 0.35) * 0.4;
+        float fade = exp(-abs(p.x - 9.0) * 0.07 - abs(p.y) * 0.024);
+        totalEmissiveRadiance += vec3(0.011, 0.018, 0.044) * smoothstep(0.55, 0.99, wave) * broken * fade;`,
+      );
+    };
+    water.customProgramCacheKey = () => "night-course-tide";
+    return water;
+  }, []);
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame(({ clock }) => { time.current.value = clock.getElapsedTime(); });
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} material={material} receiveShadow>
+      <planeGeometry args={[140, 80]} />
+    </mesh>
+  );
+}
+
+/** Two short strokes at each corner of the actual landing plane.
+ * Unlike a box outline, they don't suggest that the side is a surface. */
+function landingOutline(width: number, depth: number) {
+  const vertices: number[] = [];
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) {
+      const px = x * (width / 2 - 0.035);
+      const pz = z * (depth / 2 - 0.035);
+      vertices.push(
+        px - x * width * 0.25, 0, pz, px, 0, pz,
+        px, 0, pz, px, 0, pz - z * depth * 0.25,
+      );
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  return geometry;
+}
+
 /** Night backdrop: stars that ignore the fog, and a moon. */
 function NightSky() {
   const geometry = useMemo(() => {
@@ -310,6 +415,9 @@ function NightSky() {
   }, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
+  const moonGlow = useMemo(() => makeAlphaTexture((u, v) =>
+    Math.max(0, 1 - 2 * Math.hypot(u - 0.5, v - 0.5)) ** 1.7), []);
+  useEffect(() => () => moonGlow.dispose(), [moonGlow]);
   const stars = useRef<THREE.Points>(null);
   useFrame(({ clock }) => {
     const material = stars.current?.material as THREE.PointsMaterial | undefined;
@@ -326,8 +434,9 @@ function NightSky() {
         <meshBasicMaterial color="#fff4d6" fog={false} toneMapped={false} />
       </mesh>
       <mesh position={[16, 26, -34.5]}>
-        <circleGeometry args={[6, 48]} />
-        <meshBasicMaterial color="#9fb0ff" transparent opacity={0.12} fog={false} depthWrite={false} />
+        <planeGeometry args={[14, 14]} />
+        <meshBasicMaterial map={moonGlow} color="#a5bcff" transparent opacity={0.56}
+          blending={THREE.AdditiveBlending} fog={false} depthWrite={false} toneMapped={false} />
       </mesh>
     </group>
   );
@@ -398,14 +507,8 @@ export const CourseScene = memo(function CourseScene({
   );
   useEffect(() => () => poolTexture.dispose(), [poolTexture]);
   const outlines = useMemo(
-    () =>
-      platforms.map((p) => {
-        const box = new THREE.BoxGeometry(p.width, PLATFORM_THICKNESS, p.depth);
-        const edges = new THREE.EdgesGeometry(box);
-        box.dispose();
-        return edges;
-      }),
-    [platforms],
+    () => night ? platforms.map((p) => landingOutline(p.width, p.depth)) : [],
+    [night, platforms],
   );
   useEffect(() => () => outlines.forEach((g) => g.dispose()), [outlines]);
   // the same boxes as before, with softened edges (same bounds: the top is exactly where you land)
@@ -523,22 +626,14 @@ export const CourseScene = memo(function CourseScene({
       ) : night ? (
         <>
           <NightSky />
-          {/* dark water far below */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-            <planeGeometry args={[140, 80]} />
-            <meshStandardMaterial color="#0b1030" roughness={0.9} />
-          </mesh>
+          <NightWater />
           {beams.map((beam, i) => (
             <Searchlight key={i} beam={beam} course={course} pool={poolTexture} />
           ))}
         </>
       ) : (
         <>
-          {/* the cloud sea you fall back into */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-            <planeGeometry args={[140, 80]} />
-            <meshStandardMaterial color="#dbe7f6" roughness={1} />
-          </mesh>
+          <CloudDeck />
           <Clouds clouds={clouds} />
         </>
       )}
@@ -547,7 +642,7 @@ export const CourseScene = memo(function CourseScene({
         // on the night course, steps that come and go fade with the light (bell stones with the bell)
         const fading = (night && !alwaysLit(p)) || p.behavior === "bell";
         const lantern = night && !fading;
-        const caseColor = p.kind === "goal" ? "#7a5418" : night ? "#151933" : temple ? "#2a201c" : "#2f2b27";
+        const caseColor = p.kind === "goal" ? "#7a5418" : night ? "#151933" : temple ? "#2a201c" : "#526480";
         return (
           <group
             key={i}
@@ -586,8 +681,8 @@ export const CourseScene = memo(function CourseScene({
             </mesh>
             {fading && night ? (
               // a faint outline in the dark, so you can learn the route before the light comes
-              <lineSegments geometry={outlines[i]} position={[p.x, p.y - PLATFORM_THICKNESS / 2, p.z]}>
-                <lineBasicMaterial color="#8fa0ff" transparent opacity={0.3} />
+              <lineSegments geometry={outlines[i]} position={[p.x, p.y + 0.012, p.z]}>
+                <lineBasicMaterial color="#a4b6ff" transparent opacity={0.44} depthWrite={false} />
               </lineSegments>
             ) : null}
             {lantern && p.kind === "rest" ? <Lantern x={p.x - p.width / 2 + 0.2} y={p.y} z={p.z - p.depth / 2 + 0.2} /> : null}

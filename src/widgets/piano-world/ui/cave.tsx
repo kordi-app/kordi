@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { Accessory } from "@/entities/character/three";
 import {
   ABYSS_FLOOR,
@@ -58,9 +59,9 @@ const CARVED = "#0e0c13";
 const INLAY = "#5d5378";
 /** now and then the rock runs to slate blue, or to violet */
 const SEAMS = ["#1c2636", "#33254a"];
-const CRYSTAL = "#4a3a78";
-const CRYSTAL_TIP = "#8f7fd0";
-const STAR_ASLEEP = new THREE.Color("#2a2340");
+const CRYSTAL = "#354063";
+const CRYSTAL_TIP = "#a9bbeb";
+const STAR_ASLEEP = new THREE.Color("#35314d");
 const STAR_AWAKE = [new THREE.Color("#d9ccff"), new THREE.Color("#ffe3a3"), new THREE.Color("#a8e6ff")];
 const CROWN_LIGHT = "#e4dcff";
 const REST_AWAKE = new THREE.Color("#ffd27a");
@@ -292,10 +293,15 @@ function layFloor(put: Put) {
     flags.forEach(([ox, oz, w, d], k) => {
       // a flag may have settled a hair (never where a mound's steps are counted in heights)
       const sunk = cell.top > 0 ? 0 : hash(i * 3 + k, 62) * 0.02;
+      const width = w * CAVE_CELL - JOINT;
+      const depth = d * CAVE_CELL - JOINT;
+      const flagstone = bridge
+        ? new RoundedBoxGeometry(width, thickness, depth, 1, 0.052)
+        : new THREE.BoxGeometry(width, thickness, depth);
       put(
         cell.z,
         paint(
-          new THREE.BoxGeometry(w * CAVE_CELL - JOINT, thickness, d * CAVE_CELL - JOINT).translate(
+          flagstone.translate(
             cell.x + ox * CAVE_CELL,
             cell.top - sunk - thickness / 2,
             cell.z + oz * CAVE_CELL,
@@ -327,6 +333,12 @@ function layFloor(put: Put) {
       // the lip of the cliff: a low kerb where the floor ends over the drop
       if (deep) layKerb(put, cell, r, c, i);
       return;
+    }
+    // Worn silver markers on each surviving deck cell. They're stone inlay,
+    // not lights, and never span the missing section of bridge.
+    for (const side of [-1, 1]) {
+      const x = cell.x + side * CAVE_CELL * 0.31;
+      put(cell.z, paint(laid(new THREE.PlaneGeometry(0.045, CAVE_CELL * 0.72), x, cell.top + INLAY_LIFT, cell.z), "#736b89"));
     }
     // under the deck: a corbel, and a pier going down into the dark
     put(cell.z, paint(new THREE.BoxGeometry(1.72, 0.34, 1.72).translate(cell.x, -DECK - 0.17, cell.z), shade(i + 400)));
@@ -743,7 +755,17 @@ const HAZE_DEPTH = [-3.5, -7.5, -12];
 /** Upright sprites lean back to face the cave's camera, which looks down from the south */
 const FACE_CAMERA = -Math.atan2(REGIONS.cave.camera[1], REGIONS.cave.camera[2]);
 
+/** Taller asymmetric prisms, with the bevels tinted separately from the body. */
+function wallCrystalGeometry() {
+  return mergeParts([
+    paint(new THREE.CylinderGeometry(0.58, 0.7, 1.0, 5).translate(0, -0.04, 0), "#acb5db"),
+    paint(new THREE.ConeGeometry(0.58, 0.62, 5).translate(0, 0.77, 0), "#ffffff"),
+    paint(new THREE.ConeGeometry(0.7, 0.33, 5).rotateZ(Math.PI).translate(0, -0.705, 0), "#8589b3"),
+  ]);
+}
+
 function Starlight({ player, light, owned, remotes, dot }: CaveSceneProps & { dot: THREE.Texture }) {
+  const crystal = useBuilt(wallCrystalGeometry);
   const mesh = useRef<THREE.InstancedMesh>(null);
   const glows = useRef<THREE.InstancedMesh>(null);
   /** how awake each star is, 0–1 (eases up fast near a crown, settles back to WAKE_KEEP once woken) */
@@ -833,9 +855,8 @@ function Starlight({ player, light, owned, remotes, dot }: CaveSceneProps & { do
   });
   return (
     <>
-      <instancedMesh ref={mesh} args={[undefined, undefined, WALL_STARS.length]}>
-        <octahedronGeometry args={[1, 0]} />
-        <meshBasicMaterial toneMapped={false} />
+      <instancedMesh ref={mesh} args={[crystal, undefined, WALL_STARS.length]}>
+        <meshBasicMaterial vertexColors toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={glows} args={[undefined, undefined, GLOW.count]} frustumCulled={false} renderOrder={2}>
         <planeGeometry args={[1, 1]} />
@@ -1079,18 +1100,18 @@ function CrownLights({ player, light, remotes }: Pick<CaveSceneProps, "player" |
     if (mine.current) {
       // a little in front (toward the camera), so it lights Kordi's face, not just the crown
       mine.current.position.set(player.x, player.y + 2.2, player.z + 1.8);
-      mine.current.intensity = (2.2 + 34 * level) * flicker;
-      mine.current.distance = 4 + 13 * level;
+      mine.current.intensity = (2.8 + 34 * level) * flicker;
+      mine.current.distance = 5 + 12 * level;
     }
     if (ahead.current) {
       // the crown also throws its light on the way ahead: the cave runs away from the camera
       // (−z), and with only the light at Kordi's face the next flagstone (or the gap before it)
-      // was as dark as the abyss. Always on (at nothing without the crown): a light switched
+      // was as dark as the abyss. The dim baseline reveals only the next few feet. A light switched
       // on or off changes the light count, and every material in the cave would recompile
       ahead.current.position.set(player.x, player.y + CROWN_AHEAD.height, player.z - CROWN_AHEAD.reach);
-      ahead.current.intensity = CROWN_AHEAD.intensity * level * flicker;
+      ahead.current.intensity = THREE.MathUtils.lerp(2.4, CROWN_AHEAD.intensity, level) * flicker;
       // never 0: to three.js a distance of 0 means no limit at all
-      ahead.current.distance = Math.max(1, CROWN_AHEAD.distance * level);
+      ahead.current.distance = THREE.MathUtils.lerp(5.5, CROWN_AHEAD.distance, level);
     }
     crownedRemotes(remotes.current, player, shines);
     others.current.forEach((lamp, i) => {
@@ -1133,8 +1154,10 @@ export function lightCave(
   level: number,
 ) {
   if (scene.fog instanceof THREE.Fog) {
-    scene.fog.near = theme.fog[0] + 6 * level;
-    scene.fog.far = theme.fog[1] + 24 * level;
+    // The camera is already some distance from the player: keep nearby
+    // stone readable without increasing the crown's maximum sight range.
+    scene.fog.near = theme.fog[0] + 3 + 3 * level;
+    scene.fog.far = theme.fog[1] + 5 + 19 * level;
   }
   if (hemi) hemi.intensity = theme.ambient + 0.4 * level;
 }

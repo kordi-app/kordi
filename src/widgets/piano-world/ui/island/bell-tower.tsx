@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { localDayFraction } from "../../engine/day-night";
 import {
   BELFRY,
@@ -24,7 +25,7 @@ function makeStoneTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#cdbfa6";
+  ctx.fillStyle = "#a1937d";
   ctx.fillRect(0, 0, 256, 256);
   const rows = 8;
   const h = 256 / rows;
@@ -32,9 +33,22 @@ function makeStoneTexture() {
     const offset = r % 2 ? 32 : 0;
     for (let c = -1; c < 4; c++) {
       const x = c * 64 + offset;
-      const shade = 200 + Math.floor(hash(r * 7 + c, 3) * 34);
-      ctx.fillStyle = `rgb(${shade + 22}, ${shade + 10}, ${shade - 12})`;
-      ctx.fillRect(x + 2, r * h + 2, 60, h - 4);
+      const seed = r * 7 + c;
+      const shade = 190 + Math.floor(hash(seed, 3) * 31);
+      const y = r * h + 1;
+      const surface = ctx.createLinearGradient(0, y, 0, y + h - 2);
+      surface.addColorStop(0, `rgb(${shade + 28},${shade + 18},${shade + 4})`);
+      surface.addColorStop(0.15, `rgb(${shade + 16},${shade + 6},${shade - 9})`);
+      surface.addColorStop(0.86, `rgb(${shade + 11},${shade + 1},${shade - 13})`);
+      surface.addColorStop(1, `rgb(${shade - 12},${shade - 19},${shade - 30})`);
+      ctx.fillStyle = surface;
+      ctx.beginPath();
+      ctx.roundRect(x + 1.25, y, 61.5, h - 2, 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(90,72,50,0.14)";
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(x + 5 + hash(seed, 50 + i) * 54, y + 3 + hash(seed, 70 + i) * (h - 7), 2, 1);
+      }
     }
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -283,7 +297,7 @@ function towerTopGeometry() {
   ].map(([r, y]) => new THREE.Vector2(r, y));
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      parts.push(new THREE.LatheGeometry(column, 12).translate(sx * BELFRY.inset, roofY, sz * BELFRY.inset));
+      parts.push(new THREE.LatheGeometry(column, 24).translate(sx * BELFRY.inset, roofY, sz * BELFRY.inset));
     }
   }
   for (const [rot] of FACES) {
@@ -299,9 +313,22 @@ function towerTopGeometry() {
  */
 function spireGeometry() {
   const base = BELFRY.inset + 0.6;
-  const parts: THREE.BufferGeometry[] = [
-    paint(new THREE.ConeGeometry(base * Math.SQRT2, BELFRY.spire, 4).rotateY(Math.PI / 4).translate(0, 0.3 + BELFRY.spire / 2, 0), SLATE),
-  ];
+  // Layered slate courses: each course flares a touch at its lower edge
+  // and overlaps the next before tapering to the original roof outline.
+  const parts: THREE.BufferGeometry[] = [];
+  const courses = 13;
+  const step = BELFRY.spire / courses;
+  const slate = new THREE.Color(SLATE);
+  for (let i = 0; i < courses; i++) {
+    const low = base * (1 - i / courses);
+    const high = base * (1 - (i + 1) / courses);
+    const h = step + (i === courses - 1 ? 0 : 0.035);
+    parts.push(paint(
+      new THREE.CylinderGeometry(high * Math.SQRT2, (low + 0.035) * Math.SQRT2, h, 4, 1, true)
+        .rotateY(Math.PI / 4).translate(0, 0.3 + i * step + h / 2, 0),
+      slate.clone().multiplyScalar(0.86 + hash(i, 511) * 0.24),
+    ));
+  }
   const y = 0.3 + 1.25;
   const out = base * (1 - 1.25 / BELFRY.spire) - 0.25;
   for (const [rot] of FACES) {
@@ -505,21 +532,24 @@ function TowerStairs() {
   const brackets = useRef<THREE.InstancedMesh>(null);
   const rails = useRef<THREE.InstancedMesh>(null);
   const posts = useRef<THREE.InstancedMesh>(null);
+  const tread = useBuilt(() => new RoundedBoxGeometry(STAIR_SIZE, STAIR_THICKNESS, STAIR_SIZE, 2, 0.04));
+  const railShape = useBuilt(() => new RoundedBoxGeometry(STAIR_SIZE, 0.08, 0.12, 2, 0.024));
+  const bracket = useBuilt(() => new THREE.CylinderGeometry(0.36, 0.18, 0.5, 4).rotateY(Math.PI / 4));
 
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
     STAIRS.forEach((stair, i) => {
-      slabs.current?.setMatrixAt(i, m.makeScale(STAIR_SIZE, STAIR_THICKNESS, STAIR_SIZE).setPosition(stair.x, stair.top - STAIR_THICKNESS / 2, stair.z));
+      slabs.current?.setMatrixAt(i, m.makeTranslation(stair.x, stair.top - STAIR_THICKNESS / 2, stair.z));
       slabs.current?.setColorAt(i, i % 2 ? SLAB_WHITE : SLAB_BLACK);
     });
     BRACKETED.forEach((stair, i) => {
       // tucked under the slab, toward the tower wall
       const x = stair.x + (TOWER.x - stair.x) * 0.12;
       const z = stair.z + (TOWER.z - stair.z) * 0.12;
-      brackets.current?.setMatrixAt(i, m.makeScale(0.5, 0.5, 0.5).setPosition(x, stair.top - STAIR_THICKNESS - 0.25, z));
+      brackets.current?.setMatrixAt(i, m.makeTranslation(x, stair.top - STAIR_THICKNESS - 0.25, z));
     });
     STAIR_RAILS.forEach((rail, i) => {
-      rails.current?.setMatrixAt(i, m.makeScale(rail.w, 0.08, rail.d).setPosition(rail.x, rail.top - 0.04, rail.z));
+      rails.current?.setMatrixAt(i, m.makeRotationY(rail.d > rail.w ? Math.PI / 2 : 0).setPosition(rail.x, rail.top - 0.04, rail.z));
       posts.current?.setMatrixAt(i, m.makeScale(1, RAIL_HEIGHT, 1).setPosition(rail.x, rail.top - RAIL_HEIGHT / 2, rail.z));
     });
     for (const mesh of [slabs.current, brackets.current, rails.current, posts.current]) {
@@ -532,17 +562,14 @@ function TowerStairs() {
 
   return (
     <group>
-      <instancedMesh ref={slabs} args={[undefined, undefined, STAIRS.length]} castShadow receiveShadow>
-        <boxGeometry args={[1, 1, 1]} />
+      <instancedMesh ref={slabs} args={[tread, undefined, STAIRS.length]} castShadow receiveShadow>
         <meshStandardMaterial roughness={0.5} />
       </instancedMesh>
-      <instancedMesh ref={brackets} args={[undefined, undefined, BRACKETED.length]} castShadow>
-        <boxGeometry args={[1, 1, 1]} />
+      <instancedMesh ref={brackets} args={[bracket, undefined, BRACKETED.length]} castShadow>
         <meshStandardMaterial color={STONE_DARK} roughness={0.9} />
       </instancedMesh>
-      <instancedMesh ref={rails} args={[undefined, undefined, STAIR_RAILS.length]} castShadow>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color={WOOD} roughness={0.6} />
+      <instancedMesh ref={rails} args={[railShape, undefined, STAIR_RAILS.length]} castShadow>
+        <meshStandardMaterial color={WOOD} roughness={0.47} />
       </instancedMesh>
       <instancedMesh ref={posts} args={[undefined, undefined, STAIR_RAILS.length]}>
         <cylinderGeometry args={[0.045, 0.045, 1, 6]} />

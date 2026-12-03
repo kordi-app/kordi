@@ -30,8 +30,6 @@ import { mergeParts, useBuilt } from "./shared";
 
 const STAR_GOLD = "#ffe9a8";
 const STAR_DIM = "#8fa8d8";
-const GRASS = "#7fd8c8";
-const STONE = "#2c3352";
 
 /** A five-pointed star outline (radius `outer`), in shape space. */
 function starShape(outer: number, inner = outer * 0.48) {
@@ -58,26 +56,73 @@ function starStepGeometry() {
   return g.rotateX(Math.PI / 2);
 }
 
-/** The island's underside: a rough stone cone hanging below the lawn. */
+/** A layered floating outcrop, with broken wedges tapering into the
+ * underside. The walkable lawn remains the original level circle above it. */
 function rockGeometry() {
   const { radius, thickness } = SKY_ISLAND;
-  const rock = new THREE.CylinderGeometry(radius, radius * 0.18, 6, 14, 3).translate(0, -thickness - 3, 0);
-  // knock the cone about a little so it reads as rock, not a funnel
-  const p = rock.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i);
-    if (y > -thickness - 0.01) continue;
-    const wobble = 1 + Math.sin(i * 12.9898) * 0.12;
-    p.setX(i, p.getX(i) * wobble);
-    p.setZ(i, p.getZ(i) * wobble);
+  const sides = 24;
+  const profile = [[1, 0], [0.98, -0.72], [0.78, -1.48], [0.62, -2.45], [0.36, -3.9], [0.14, -5.55], [0, -6]];
+  const layers = ["#62677e", "#3e4969", "#69718b", "#394768", "#343d5e", "#2c3555"];
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const tint = new THREE.Color();
+  const point = (layer: number, side: number) => {
+    const a = (side % sides) * Math.PI * 2 / sides;
+    const [width, y] = profile[layer];
+    const jag = Math.sin(a * 5 + layer * 0.46) * 0.105 + Math.cos(a * 8 - layer * 0.7) * 0.055;
+    const r = radius * width * (1 + jag * Math.min(1, layer * 0.62));
+    return [Math.cos(a) * r, y - thickness + Math.sin(a * 4 + layer) * (layer === 0 || layer === profile.length - 1 ? 0 : 0.24), Math.sin(a) * r];
+  };
+  for (let layer = 0; layer < profile.length - 1; layer++) {
+    for (let side = 0; side < sides; side++) {
+      const a = point(layer, side);
+      const b = point(layer, side + 1);
+      const c = point(layer + 1, side);
+      const d = point(layer + 1, side + 1);
+      const triangles = layer === profile.length - 2 ? [a, b, c] : [a, b, c, b, d, c];
+      tint.set(layers[layer]).multiplyScalar(0.83 + 0.24 * (0.5 + 0.5 * Math.sin(side * 4.28 + layer * 1.73)));
+      for (const vertex of triangles) {
+        positions.push(...vertex);
+        colors.push(tint.r, tint.g, tint.b);
+      }
+    }
   }
-  rock.computeVertexNormals();
-  return rock;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
-/** The lawn you walk on, its top at y = 0 */
-const lawnGeometry = () =>
-  new THREE.CylinderGeometry(SKY_ISLAND.radius, SKY_ISLAND.radius, SKY_ISLAND.thickness, 32).translate(0, -SKY_ISLAND.thickness / 2, 0);
+/** Dark underskirt framing the bright lunar meadow, with its top at y = 0. */
+function lawnGeometry() {
+  const { radius, thickness } = SKY_ISLAND;
+  const deck = new THREE.LatheGeometry([
+    [radius, -thickness], [radius, -0.24], [radius * 0.99, -0.09], [radius * 0.975, 0],
+    ...[0.88, 0.77, 0.66, 0.55, 0.44, 0.33, 0.22, 0.11, 0].map((r) => [radius * r, 0]),
+  ].map(([r, y]) => new THREE.Vector2(r, y)), 64);
+  const pos = deck.getAttribute("position");
+  const colors = new Float32Array(pos.count * 3);
+  const rim = new THREE.Color("#405570");
+  const grass = new THREE.Color("#548f86");
+  const highlight = new THREE.Color("#a0d7b1");
+  const shade = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const patches = 0.38 + Math.sin(x * 1.8 + z * 0.72) * 0.14 + Math.cos(z * 1.27 - x * 0.86) * 0.13;
+    shade.copy(grass).lerp(highlight, patches + (1 - Math.hypot(x, z) / radius) * 0.22);
+    shade.lerp(rim, THREE.MathUtils.clamp(-pos.getY(i) / thickness, 0, 1) * 0.92);
+    shade.toArray(colors, i * 3);
+  }
+  deck.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return deck;
+}
+
+const terraceGeometry = () => mergeParts([
+  new THREE.RingGeometry(SKY_ISLAND.radius - 0.38, SKY_ISLAND.radius - 0.29, 64).rotateX(-Math.PI / 2),
+  new THREE.RingGeometry(SKY_ISLAND.radius - 0.57, SKY_ISLAND.radius - 0.535, 64).rotateX(-Math.PI / 2),
+]);
 
 /** A ring of crystals round the rim */
 
@@ -283,6 +328,7 @@ export function SkyIsland({ found }: { found: boolean }) {
   const stepGeometry = useBuilt(starStepGeometry);
   const island = useBuilt(rockGeometry);
   const rim = useBuilt(lawnGeometry);
+  const terrace = useBuilt(terraceGeometry);
   const crystals = useBuilt(crystalsGeometry);
   const steps = useRef<(THREE.Mesh | null)[]>([]);
   const stepMaterials = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
@@ -340,10 +386,13 @@ export function SkyIsland({ found }: { found: boolean }) {
       ))}
       <group ref={isle} position={[SKY_ISLAND.x, SKY_ISLAND.top, SKY_ISLAND.z]} visible={false}>
         <mesh geometry={island} receiveShadow>
-          <meshStandardMaterial color={STONE} roughness={0.95} emissive="#1a2140" emissiveIntensity={0.5} flatShading />
+          <meshStandardMaterial vertexColors roughness={0.92} emissive="#232c51" emissiveIntensity={0.18} />
         </mesh>
         <mesh geometry={rim} receiveShadow>
-          <meshStandardMaterial color={GRASS} roughness={0.6} emissive={GRASS} emissiveIntensity={0.25} />
+          <meshStandardMaterial vertexColors roughness={0.76} emissive="#3d786f" emissiveIntensity={0.18} />
+        </mesh>
+        <mesh geometry={terrace} position={[0, 0.012, 0]}>
+          <meshStandardMaterial color="#abb8bd" roughness={0.6} emissive="#4d7985" emissiveIntensity={0.32} />
         </mesh>
         <mesh geometry={crystals}>
           <meshStandardMaterial color="#cfe9ff" emissive="#7fb8ff" emissiveIntensity={0.9} roughness={0.2} transparent opacity={0.85} />

@@ -6,6 +6,7 @@ import { BLOSSOMS, BUSHES, FLOWER_BEDS, ROCKS, TREES, bloom, woodland } from "..
 import { DRUMS, ISLAND_BOUNDS, LAMPS, PATHS, STREAM, TOWER, hash } from "../../engine/island";
 import { WHITE_L, keySpan } from "../../engine/layout";
 import { BRIDGE_RAIL_Z, SEA, STREAM_LEVEL } from "../../engine/water";
+import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { SAND, roundedRect } from "./shared";
 import { Water } from "./water";
 
@@ -319,12 +320,30 @@ function paintGround() {
   ctx.clip();
   ctx.fillStyle = "#e0d7c5";
   ctx.fillRect(px(-34), pz(-9), 68 * U, 24 * U);
-  const SLAB = 2;
-  for (let row = 0, z = -8.2; z < 14.2; row++, z += SLAB) {
-    for (let x = -33.2 - (row % 2) * (SLAB / 2); x < 33.2; x += SLAB) {
-      const tone = 236 + Math.floor(hash(row * 131 + Math.round(x * 7), 61) * 14);
-      ctx.fillStyle = `rgb(${tone + 6}, ${tone + 1}, ${tone - 9})`;
-      ctx.fillRect(px(x) + 1, pz(z) + 1, SLAB * U - 2, SLAB * U - 2);
+  // Limestone slabs in unequal widths, with warm chips and a little wear.
+  const slabDepth = 1.6;
+  for (let row = 0, z = -8.2; z < 14.2; row++, z += slabDepth) {
+    let x = -35 - hash(row, 608);
+    for (let slab = 0; x < 34; slab++) {
+      const seed = row * 127 + slab;
+      const width = 1.75 + hash(seed, 609) * 1.3;
+      const tone = 218 + Math.floor(hash(seed, 61) * 20);
+      const top = pz(z) + 0.8;
+      const left = px(x) + 0.75;
+      const stamp = ctx.createLinearGradient(left, top, left, top + slabDepth * U);
+      stamp.addColorStop(0, `rgb(${tone + 10},${tone + 5},${tone - 5})`);
+      stamp.addColorStop(0.2, `rgb(${tone + 2},${tone - 2},${tone - 12})`);
+      stamp.addColorStop(1, `rgb(${tone - 2},${tone - 6},${tone - 17})`);
+      ctx.fillStyle = stamp;
+      ctx.beginPath();
+      ctx.roundRect(left, top, width * U - 1.5, slabDepth * U - 1.6, 1.5);
+      ctx.fill();
+      ctx.fillStyle = "rgba(128,101,65,0.16)";
+      for (let fleck = 0; fleck < 3; fleck++) {
+        ctx.fillRect(left + (0.06 + 0.85 * hash(seed, 620 + fleck)) * width * U,
+          top + (0.08 + 0.76 * hash(seed, 635 + fleck)) * slabDepth * U, 1.2, 0.7);
+      }
+      x += width;
     }
   }
   // an inlaid stave across the open front of the plaza, with a few notes resting on it
@@ -388,20 +407,21 @@ function beachMaterial() {
       `#include <begin_vertex>
       vBeach = (modelMatrix * vec4(transformed, 1.0)).xz;`,
     );
-    shader.fragmentShader = `uniform vec4 uBeach;\nvarying vec2 vBeach;\n${shader.fragmentShader}`.replace(
+    shader.fragmentShader = `uniform vec4 uBeach;\nvarying vec2 vBeach;\n${BEACH_SHORE_GLSL}\n${shader.fragmentShader}`.replace(
       "#include <color_fragment>",
       `#include <color_fragment>
       {
-        vec2 centre = vec2(0.0, (uBeach.y + uBeach.z) * 0.5);
-        vec2 q = abs(vBeach - centre) - vec2(uBeach.x, (uBeach.z - uBeach.y) * 0.5) + uBeach.w;
-        float inland = -(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uBeach.w);
-        vec2 g = floor(vBeach * 7.0);
+        float inland = -beachShore(vBeach, uBeach);
+        if (inland < 0.0) discard;
+        vec2 g = floor(vBeach * 13.0);
         float grain = fract(sin(dot(g, vec2(127.1, 311.7))) * 43758.5453);
-        // the wet line wanders a little along the shore
-        float reach = 1.6 + 0.6 * sin(vBeach.x * 0.21 + vBeach.y * 0.17) + 0.4 * sin(vBeach.x * 0.53 - vBeach.y * 0.37);
-        float wet = smoothstep(reach, 0.2, inland);
-        diffuseColor.rgb *= mix(1.0, 0.78, wet) * (0.97 + grain * 0.05);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.74, 0.60), wet * 0.25);
+        float ripple = sin(inland * 10.0 + sin(vBeach.x * 0.9 + vBeach.y * 0.27));
+        float wet = 1.0 - smoothstep(0.12, 1.55, inland);
+        float wrackLine = (inland - 1.45) * 3.1;
+        float wrack = exp(-wrackLine * wrackLine);
+        float wash = ripple * wet * 0.036;
+        diffuseColor.rgb *= mix(1.0, 0.69, wet) * (0.98 + grain * 0.035 + wash);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.35, 0.23), wrack * grain * 0.10);
       }`,
     );
   };
@@ -413,10 +433,10 @@ export function Ground() {
   const assets = useMemo(() => {
     const { x, zMin, zMax } = ISLAND_BOUNDS;
     return {
-      beach: roundedRect(-x - 9, x + 9, zMin - 9, zMax + 9, 22),
+      beach: new THREE.PlaneGeometry(2 * (x + 9), zMax - zMin + 18).rotateX(-Math.PI / 2).translate(0, 0, (zMin + zMax) / 2),
       grass: roundedRect(GROUND.x0, GROUND.x1, GROUND.z0, GROUND.z1, GRASS_RADIUS),
       sea: new THREE.PlaneGeometry(700, 600, 175, 150).rotateX(-Math.PI / 2),
-      stream: new THREE.PlaneGeometry(STREAM.width, STREAM.zMax - STREAM.zMin + 10, 4, 60).rotateX(-Math.PI / 2),
+      stream: new THREE.PlaneGeometry(STREAM.width, STREAM.zMax - STREAM.zMin + 18, 4, 64).rotateX(-Math.PI / 2),
       painted: paintGround(),
       sand: beachMaterial(),
     };
@@ -426,7 +446,7 @@ export function Ground() {
   return (
     <group>
       <Water kind="sea" geometry={assets.sea} shore={SEA_SHORE} position={[0, SEA.level, 0]} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} geometry={assets.beach} material={assets.sand} receiveShadow />
+      <mesh position={[0, -0.02, 0]} geometry={assets.beach} material={assets.sand} receiveShadow />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} geometry={assets.grass} receiveShadow>
         <meshStandardMaterial map={assets.painted} roughness={1} />
       </mesh>

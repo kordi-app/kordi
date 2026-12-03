@@ -133,7 +133,7 @@ function isleBody(kit: Kit, i: DreamIsle) {
   const depth = rockDepth(i);
 
   // the lawn: mottled, paler at the rim
-  const lawn = warp(new THREE.RingGeometry(0.001, 1, 40, 3).rotateX(-Math.PI / 2), (v) => {
+  const lawn = warp(new THREE.RingGeometry(0.001, 1, 48, 7).rotateX(-Math.PI / 2), (v) => {
     const reach = edge(i, Math.atan2(v.z, v.x));
     v.set(i.x + v.x * reach, i.top, i.z + v.z * reach);
   });
@@ -141,7 +141,8 @@ function isleBody(kit: Kit, i: DreamIsle) {
     const rad = Math.hypot(x - i.x, z - i.z) / i.r;
     const patch = 0.5 + 0.5 * Math.sin(x * 1.7 + s) * Math.cos(z * 1.3 - s);
     mix(LAWN_DEEP, LAWN, patch, out);
-    if (rad > 0.9) out.lerp(C.set(LAWN_PALE), 0.7);
+    const edgeLight = THREE.MathUtils.smoothstep(rad, 0.74, 1.02);
+    out.lerp(C.set(LAWN_PALE), edgeLight * 0.61);
   });
   kit.matte.push(lawn);
 
@@ -165,11 +166,13 @@ function isleBody(kit: Kit, i: DreamIsle) {
     const ragged = down > 0.1 && down < 0.9 ? depth * 0.06 * Math.sin(5 * a + down * 20) : 0;
     v.set(i.x + Math.cos(a) * reach, i.top - TURF - depth * down + ragged, i.z + Math.sin(a) * reach);
   });
-  shade(rock, (_x, y, _z, out) => {
+  shade(rock, (x, y, z, out) => {
     const down = THREE.MathUtils.clamp((i.top - TURF - y) / depth, 0, 1);
+    const seam = 0.5 + 0.5 * Math.cos(down * 35 + x * 0.6 + z * 0.4);
     mix(ROCK, ROCK_DEEP, down, out);
-    if (Math.round(down * 5) % 2 === 1) out.lerp(C.set(VIOLET), 0.12);
+    out.lerp(C.set(VIOLET), seam * (0.16 - 0.09 * down));
   });
+  rock.computeVertexNormals();
   kit.matte.push(rock);
 }
 

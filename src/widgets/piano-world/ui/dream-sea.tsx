@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { WhaleSculpt } from "@/entities/character/three";
 import {
   DREAM_BOUNDS,
   JELLIES,
@@ -32,6 +33,43 @@ const SILVER = "#dfe6ff";
 const DEEP = "#141a46";
 
 // ── the sea ──────────────────────────────────────────────────────────────────
+
+/** A soft tide on the star sea, without a reflection pass or extra lights. */
+function SeaSurface() {
+  const time = useRef({ value: 0 });
+  const material = useBuilt(() => {
+    const water = new THREE.MeshStandardMaterial({
+      color: DEEP, emissive: "#0d1240", emissiveIntensity: 0.6, roughness: 0.31, metalness: 0.23,
+    });
+    water.onBeforeCompile = (shader) => {
+      shader.uniforms.uDreamTime = time.current;
+      shader.vertexShader = `varying vec2 vDreamWater;
+${shader.vertexShader}`.replace(
+        "#include <begin_vertex>", `#include <begin_vertex>
+vDreamWater = position.xy;`,
+      );
+      shader.fragmentShader = `varying vec2 vDreamWater; uniform float uDreamTime;
+${shader.fragmentShader}`.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        vec2 p = vDreamWater;
+        float longWave = sin(p.y * 1.34 + p.x * 0.24 + sin(p.x * 0.27 - uDreamTime * 0.18) - uDreamTime * 0.44);
+        float crossWave = sin(p.x * 0.45 - p.y * 0.66 + uDreamTime * 0.34);
+        float crest = smoothstep(0.33, 0.95, longWave * 0.63 + crossWave * 0.37);
+        float broad = 0.5 + 0.5 * sin(p.x * 0.12 + p.y * 0.08);
+        totalEmissiveRadiance += vec3(0.013, 0.032, 0.072) * crest * (0.53 + broad * 0.47);`,
+      );
+    };
+    water.customProgramCacheKey = () => "dream-sea-tide";
+    return water;
+  });
+  useFrame(({ clock }) => { time.current.value = clock.getElapsedTime(); });
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, (DREAM_BOUNDS.zMin + DREAM_BOUNDS.zMax) / 2]} material={material} receiveShadow>
+      <circleGeometry args={[140, 64]} />
+    </mesh>
+  );
+}
 
 /**
  * Stars scattered on (just under) the sea's surface, twinkling, and motes of
@@ -79,7 +117,7 @@ function SeaStars() {
             // a mote climbs its rise, swaying, over a quarter of a minute, in and out of sight
             float life = fract(time * 0.06 + phase);
             vec3 p = position + mote * vec3(sin(time * 0.6 + phase * 5.0) * 0.2, rise * life, cos(time * 0.5 + phase * 3.0) * 0.2);
-            vTwinkle = (0.45 + 0.55 * sin(time * 1.7 + phase * 3.0)) * mix(1.0, sin(life * 3.14159), mote);
+            vTwinkle = (0.55 + 0.45 * sin(time * 1.7 + phase * 3.0)) * mix(1.0, sin(life * 3.14159), mote);
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
             gl_PointSize = (2.0 + 2.5 * vTwinkle) * (60.0 / -mv.z) * mix(1.0, 0.6, mote);
             gl_Position = projectionMatrix * mv;
@@ -136,6 +174,7 @@ function Wake({ player }: { player: THREE.Vector3 }) {
       if (!ring) return;
       const age = t - s.born[i];
       ring.visible = age < 1.6;
+      if (!ring.visible) return;
       ring.scale.setScalar(0.3 + age * 1.6);
       (ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.55 * (1 - age / 1.6));
     });
@@ -161,28 +200,42 @@ function Wake({ player }: { player: THREE.Vector3 }) {
 
 // ── islands and the dream things on them ─────────────────────────────────────
 
-/** A giant scallop shell, lid lifted, a pearl's glow inside */
+/** The rays are part of the shell itself: raised nacre ribs carry
+ * all the way to its scalloped lip. Both halves share one geometry. */
+function scallopGeometry() {
+  const geometry = new THREE.SphereGeometry(1, 72, 18, 0, Math.PI * 2, 0, Math.PI / 2);
+  const positions = geometry.getAttribute("position");
+  const colors = new Float32Array(positions.count * 3);
+  const pale = new THREE.Color("#fbecf0");
+  const rose = new THREE.Color("#a86d9d");
+  const shade = new THREE.Color();
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+    const angle = Math.atan2(z, x);
+    const edge = 1 - y;
+    const rib = Math.cos(angle * 9) ** 4;
+    const rim = 1 + (rib - 0.35) * 0.16 * edge * edge;
+    positions.setXYZ(i, x * 1.9 * rim, y * (0.48 + rib * edge * 0.15), z * (1.45 + z * 0.2) * rim);
+    shade.copy(pale).lerp(rose, edge * (0.58 - 0.32 * rib));
+    shade.toArray(colors, i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** A giant scallop shell, lid lifted, lit from inside. */
 function Shell() {
   const lid = useRef<THREE.Group>(null);
+  const shell = useBuilt(scallopGeometry);
   const i = isle("shell");
   useFrame(({ clock }) => {
-    // it breathes open and shut, slowly
     if (lid.current) lid.current.rotation.x = -0.75 - Math.sin(clock.getElapsedTime() * 0.6) * 0.15;
   });
-  const ribs = useMemo(() => Array.from({ length: 9 }, (_, k) => ((k - 4) / 4) * 1.2), []);
   const half = (
-    <>
-      <mesh scale={[1.9, 0.55, 1.5]}>
-        <sphereGeometry args={[1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#f6dcec" emissive="#f0b8d8" emissiveIntensity={0.25} roughness={0.35} side={THREE.DoubleSide} />
-      </mesh>
-      {ribs.map((a) => (
-        <mesh key={a} rotation={[0, a, 0]} position={[0, 0.02, 0]} scale={[0.08, 0.56, 1.52]}>
-          <sphereGeometry args={[1, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshStandardMaterial color="#e8c4dc" roughness={0.4} />
-        </mesh>
-      ))}
-    </>
+    <mesh geometry={shell}>
+      <meshStandardMaterial vertexColors emissive="#e1a0c5" emissiveIntensity={0.16} roughness={0.31} side={THREE.DoubleSide} />
+    </mesh>
   );
   return (
     <group position={[i.x, i.top, i.z - 0.6]}>
@@ -211,23 +264,35 @@ function Teacup() {
   });
   const { saucer, cup } = TEACUP;
   const cupHeight = cup.top - saucer.top;
+  const china = useBuilt(() => new THREE.LatheGeometry([
+    [cup.r * 0.73, 0], [cup.r * 0.75, 0.08], [cup.r * 0.85, cupHeight * 0.27],
+    [cup.r * 0.95, cupHeight * 0.65], [cup.r, cupHeight - 0.035],
+    [cup.r * 0.985, cupHeight], [cup.r * 0.94, cupHeight - 0.02], [cup.r * 0.92, cupHeight - 0.14],
+  ].map(([r, y]) => new THREE.Vector2(r, y)), 64));
   return (
     <group position={[TEACUP.x, 0, TEACUP.z]}>
       <mesh position={[0, saucer.top - 0.08, 0]}>
         <cylinderGeometry args={[saucer.r, saucer.r * 0.7, 0.16, 40]} />
         <meshStandardMaterial color="#f4f2ff" emissive="#c9c4ff" emissiveIntensity={0.2} roughness={0.25} />
       </mesh>
-      <mesh position={[0, saucer.top + cupHeight / 2, 0]}>
-        <cylinderGeometry args={[cup.r, cup.r * 0.72, cupHeight, 40, 1, true]} />
-        <meshStandardMaterial color="#f4f2ff" emissive="#c9c4ff" emissiveIntensity={0.2} roughness={0.25} side={THREE.DoubleSide} />
+      <mesh geometry={china} position={[0, saucer.top, 0]}>
+        <meshStandardMaterial color="#f4f2ff" emissive="#c9c4ff" emissiveIntensity={0.2} roughness={0.24} />
+      </mesh>
+      <mesh position={[0, cup.top - 0.018, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[cup.r * 0.98, 0.022, 8, 64]} />
+        <meshStandardMaterial color="#e8ba6c" emissive="#815c32" emissiveIntensity={0.16} metalness={0.48} roughness={0.32} />
+      </mesh>
+      <mesh position={[0, saucer.top + 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[saucer.r * 0.85, saucer.r * 0.88, 64]} />
+        <meshStandardMaterial color="#a996cc" emissive="#75649e" emissiveIntensity={0.23} roughness={0.34} />
       </mesh>
       <mesh position={[0, cup.top - 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[cup.r * 0.97, 40]} />
         <meshStandardMaterial color="#b07a4a" emissive="#5a3418" emissiveIntensity={0.35} roughness={0.15} />
       </mesh>
       {/* the handle */}
-      <mesh position={[cup.r + 0.25, saucer.top + cupHeight / 2, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <torusGeometry args={[0.32, 0.08, 10, 24, Math.PI]} />
+      <mesh position={[cup.r * 0.91, saucer.top + cupHeight * 0.56, 0]} rotation={[0, 0, -Math.PI / 2]} scale={[1.23, 1, 1]}>
+        <torusGeometry args={[0.39, 0.087, 10, 30, Math.PI]} />
         <meshStandardMaterial color="#f4f2ff" roughness={0.25} />
       </mesh>
       <group ref={steam} position={[0, cup.top, 0]}>
@@ -396,7 +461,7 @@ function LostNotes() {
 
 /** Where the whale hovers to sing, beside the summit */
 /** behind the summit (away from the camera), so it faces you across the stones without filling the view */
-const SING_AT = new THREE.Vector3(isle("summit").x + 5, isle("summit").top + 0.5, isle("summit").z - 10);
+const SUMMIT = isle("summit");
 
 /**
  * The whale: swims a wide loop through the sea of stars, rising out of it and
@@ -428,16 +493,18 @@ function keepOut(point: THREE.Vector3, x: number, z: number, length: number, r: 
 
 function Whale({ player }: { player: THREE.Vector3 }) {
   const root = useRef<THREE.Group>(null);
-  const tail = useRef<THREE.Group>(null);
+  const stroke = useRef(0);
   const song = useRef<THREE.Group>(null);
   const state = useRef({ pos: new THREE.Vector3(30, 2, -10), look: new THREE.Vector3(), before: new THREE.Vector3() });
-  useFrame(({ clock }, rawDelta) => {
+  useFrame(({ clock, size }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const t = clock.getElapsedTime();
     const s = state.current;
     const singing = dreamRuntime.sungAt > -Infinity;
+    // In portrait it faces the player at three quarters, below the progress card.
+    const wide = THREE.MathUtils.smoothstep(size.width / size.height, 0.6, 1.45);
     const want = singing
-      ? SING_AT
+      ? s.look.set(SUMMIT.x + 0.65 + wide * 2.8, SUMMIT.top + 1.35 - wide * 0.85, SUMMIT.z - 10.5 + wide * 0.5)
       : s.look.set(Math.cos(t * 0.09) * 24, WHALE_CRUISE.y + Math.sin(t * 0.21) * WHALE_CRUISE.sway, Math.sin(t * 0.09) * 18 - 10);
     if (!singing) keepOut(want, player.x, player.z, WHALE_CLEARANCE.towardCamera, WHALE_CLEARANCE.radius);
     const before = s.before.copy(s.pos);
@@ -447,11 +514,14 @@ function Whale({ player }: { player: THREE.Vector3 }) {
       const vx = s.pos.x - before.x;
       const vz = s.pos.z - before.z;
       if (!singing && Math.hypot(vx, vz) > 1e-4) root.current.rotation.y = Math.atan2(vx, vz);
-      // singing: turn side-on to you, so you see the whole of it
-      if (singing) root.current.rotation.y += (-Math.PI / 2 - root.current.rotation.y) * (1 - Math.exp(-dt * 1.5));
+      if (singing) {
+        const yaw = 0.57 - wide * (Math.PI / 2 + 0.57);
+        const turn = yaw - root.current.rotation.y;
+        root.current.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 1.5));
+      }
       root.current.rotation.x = Math.sin(t * 0.21) * 0.15;
     }
-    if (tail.current) tail.current.rotation.x = Math.sin(t * (singing ? 1.6 : 1.1)) * 0.35;
+    stroke.current += dt * (singing ? 1.6 : 1.1);
     if (song.current) {
       song.current.visible = singing;
       song.current.children.forEach((note, k) => {
@@ -463,42 +533,7 @@ function Whale({ player }: { player: THREE.Vector3 }) {
   });
   return (
     <group ref={root} scale={1.9}>
-      <mesh scale={[1.2, 1, 2.6]}>
-        <sphereGeometry args={[1, 32, 20]} />
-        <meshStandardMaterial color="#3c4fa8" emissive="#4a63d8" emissiveIntensity={0.45} roughness={0.35} />
-      </mesh>
-      <mesh position={[0, -0.32, 0.15]} scale={[0.95, 0.65, 2.3]}>
-        <sphereGeometry args={[1, 28, 16]} />
-        <meshStandardMaterial color="#e8eeff" emissive="#bcd0ff" emissiveIntensity={0.5} roughness={0.5} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * 0.78, 0.12, 1.7]} scale={0.09}>
-          <sphereGeometry args={[1, 10, 8]} />
-          <meshBasicMaterial color="#10132e" />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.98, 0.9]} rotation={[-0.3, 0, 0.6]}>
-        <torusGeometry args={[0.32, 0.08, 10, 24, Math.PI * 1.25]} />
-        <meshBasicMaterial color="#ffe9a0" toneMapped={false} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * 1.15, -0.4, 0.5]} rotation={[0, 0, side * 0.5]} scale={[0.7, 0.1, 0.4]}>
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial color="#33449a" roughness={0.4} />
-        </mesh>
-      ))}
-      <group ref={tail} position={[0, 0.1, -2.3]}>
-        <mesh position={[0, 0, -0.6]} scale={[0.45, 0.38, 0.9]}>
-          <sphereGeometry args={[1, 16, 12]} />
-          <meshStandardMaterial color="#3c4fa8" emissive="#4a63d8" emissiveIntensity={0.45} roughness={0.35} />
-        </mesh>
-        {[-1, 1].map((side) => (
-          <mesh key={side} position={[side * 0.6, 0.05, -1.4]} rotation={[0, side * 0.5, 0]} scale={[0.75, 0.08, 0.38]}>
-            <sphereGeometry args={[1, 12, 8]} />
-            <meshStandardMaterial color="#33449a" roughness={0.4} />
-          </mesh>
-        ))}
-      </group>
+      <WhaleSculpt stroke={stroke} />
       <group ref={song} visible={false}>
         {Array.from({ length: 6 }, (_, k) => (
           <group key={k}>
@@ -514,11 +549,7 @@ function Whale({ player }: { player: THREE.Vector3 }) {
 export function DreamSea({ player }: { player: THREE.Vector3 }) {
   return (
     <group>
-      {/* the sea: dark, faintly lit from within, stretching away into the fog */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, (DREAM_BOUNDS.zMin + DREAM_BOUNDS.zMax) / 2]} receiveShadow>
-        <circleGeometry args={[140, 64]} />
-        <meshStandardMaterial color={DEEP} emissive="#0d1240" emissiveIntensity={0.6} roughness={0.25} metalness={0.3} />
-      </mesh>
+      <SeaSurface />
       <SeaStars />
       <Moons />
       <Wake player={player} />

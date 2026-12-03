@@ -197,6 +197,19 @@ export function CourseCard({ run, isGuest, copy }: { run: CourseRun; isGuest: bo
 
 /** The dream sea: the whale's notes you've found so far. */
 export function DreamCard({ found, total, sung, copy }: { found: number; total: number; sung: boolean; copy: PianoWorldCopy }) {
+  if (sung) {
+    return (
+      <p
+        role="status"
+        className={cn(
+          HUD_CARD,
+          "pointer-events-none absolute left-1/2 top-6 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 px-4 py-2 text-center text-sm text-foreground max-md:portrait:bottom-[12.5rem] max-md:portrait:top-auto",
+        )}
+      >
+        {copy.whaleSings}
+      </p>
+    );
+  }
   return (
     <ProgressCard
       title={copy.dreamTitle}
@@ -207,7 +220,7 @@ export function DreamCard({ found, total, sung, copy }: { found: number; total: 
       }
       ratio={found / total}
       barClass="bg-palette-purple-500"
-      hint={sung ? copy.whaleSings : found >= total ? copy.dreamReady : copy.dreamHint}
+      hint={found >= total ? copy.dreamReady : copy.dreamHint}
     />
   );
 }

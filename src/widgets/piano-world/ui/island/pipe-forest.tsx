@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { PIPES, hash } from "../../engine/island";
 import { mergeParts, paint, sinceHit, useBuilt } from "./shared";
 
@@ -27,11 +28,32 @@ const BASE_COLORS = PIPES.map((_, i) => {
  * under a flattened, pointed upper lip (the "languid"), as one geometry.
  */
 function mouthGeometry() {
-  const slot = paint(new THREE.BoxGeometry(0.5, 0.28, 0.08).translate(0, 0, 0.98), "#2a241c");
+  const slot = paint(new RoundedBoxGeometry(0.58, 0.26, 0.085, 2, 0.038).translate(0, 0, 0.995), "#191c19");
   // the lip: a shallow triangle pressed flat against the pipe above the slot
   const lip = new THREE.CylinderGeometry(0.34, 0.34, 0.05, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI).scale(1, 0.75, 1).translate(0, 0.32, 0.985);
   paint(lip, "#e2d3a8");
-  return mergeParts([slot, lip]);
+  const sill = paint(new RoundedBoxGeometry(0.62, 0.07, 0.12, 2, 0.03).translate(0, -0.16, 0.99), "#b68d58");
+  return mergeParts([slot, lip, sill]);
+}
+
+/** An open pipe with a folded rim and a dark interior. The normalized
+ * geometry retains the pipe's original outside radius and height. */
+function pipeGeometry() {
+  const profile = [
+    [0, -0.5], [0.94, -0.5], [1, -0.475], [1, -0.39], [0.96, -0.35],
+    [0.96, -0.16], [0.985, 0.08], [0.98, 0.42], [1, 0.483], [0.985, 0.5],
+    [0.91, 0.5], [0.87, 0.475], [0.87, 0.37], [0, 0.35],
+  ];
+  const geometry = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 24);
+  const tones = ["#8b836b", "#aa987b", "#b8af97", "#a6ab95", "#99a290",
+    "#c7beaa", "#e8dbbe", "#d7c5a1", "#fff6df", "#f6ddaa",
+    "#ceb381", "#79644d", "#36372e", "#24251e"].map((c) => new THREE.Color(c));
+  const colors = new Float32Array(geometry.getAttribute("position").count * 3);
+  for (let i = 0; i < colors.length / 3; i++) {
+    tones[i % profile.length].toArray(colors, i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geometry;
 }
 
 /** A rolled lip at the top and a moulded collar at the foot (unit radius, flat). */
@@ -40,6 +62,7 @@ const ringGeometry = () => new THREE.TorusGeometry(1, 0.08, 6, 20).rotateX(Math.
 export function PipeForest() {
   const mouth = useBuilt(mouthGeometry);
   const ring = useBuilt(ringGeometry);
+  const body = useBuilt(pipeGeometry);
   const pipes = useRef<THREE.InstancedMesh>(null);
   const mouths = useRef<THREE.InstancedMesh>(null);
   const rings = useRef<THREE.InstancedMesh>(null);
@@ -57,7 +80,7 @@ export function PipeForest() {
       q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (hash(i, 44) - 0.5) * 1.2);
       mouths.current?.setMatrixAt(i, matrix.compose(p.set(pipe.x, MOUTH_Y, pipe.z), q, s.set(pipe.r, Math.max(0.8, pipe.r * 1.6), pipe.r)));
       q.identity();
-      rings.current?.setMatrixAt(i * 2, matrix.compose(p.set(pipe.x, pipe.height - 0.04, pipe.z), q, s.set(pipe.r * 1.02, 0.7, pipe.r * 1.02)));
+      rings.current?.setMatrixAt(i * 2, matrix.compose(p.set(pipe.x, pipe.height - 0.16, pipe.z), q, s.set(pipe.r * 1.02, 0.7, pipe.r * 1.02)));
       rings.current?.setMatrixAt(i * 2 + 1, matrix.compose(p.set(pipe.x, 0.12, pipe.z), q, s.set(pipe.r * 1.08, 1.6, pipe.r * 1.08)));
     });
     for (const mesh of [pipes.current, mouths.current, rings.current]) {
@@ -90,9 +113,8 @@ export function PipeForest() {
 
   return (
     <group>
-      <instancedMesh ref={pipes} args={[undefined, undefined, PIPES.length]} castShadow receiveShadow>
-        <cylinderGeometry args={[1, 1, 1, 20]} />
-        <meshStandardMaterial metalness={0.35} roughness={0.32} />
+      <instancedMesh ref={pipes} args={[body, undefined, PIPES.length]} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors metalness={0.32} roughness={0.39} />
       </instancedMesh>
       <instancedMesh ref={mouths} args={[mouth, undefined, PIPES.length]}>
         <meshStandardMaterial vertexColors metalness={0.35} roughness={0.45} />

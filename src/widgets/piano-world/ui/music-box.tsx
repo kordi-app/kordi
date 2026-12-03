@@ -396,7 +396,7 @@ function buildMaterials() {
       envMapIntensity: 1.15,
     }),
     // the comb: brushed, so it holds a broad soft light instead of a sharp one
-    steel: new THREE.MeshStandardMaterial({ color: STEEL, metalness: RICH ? 0.85 : 0.5, roughness: RICH ? 0.46 : 0.3, envMap: reflection, envMapIntensity: 0.9 }),
+    steel: new THREE.MeshStandardMaterial({ color: "#d3dbe8", metalness: RICH ? 0.81 : 0.39, roughness: 0.41, envMap: reflection, envMapIntensity: 0.9 }),
     // the ballerina and the pearls: glazed
     porcelain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32 }),
     /** light that fades in and out by its own opacity, wherever it is used */
@@ -733,7 +733,7 @@ const quiver = (since: number, seconds: number, size: number) => (since > 0 && s
 function Comb({ materials }: { materials: Materials }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const plate = useRef<THREE.Mesh>(null);
-  const hinge = useBuilt(() => new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5));
+  const hinge = useBuilt(() => new RoundedBoxGeometry(1, 1, 1, 2, 0.049).translate(0, 0, -0.5));
   const glow = useBuilt(
     () => new THREE.MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
   );
@@ -807,17 +807,33 @@ const PLUCK_ANGLE = Math.atan2(TEETH[0].tipZ - CYLINDER.z, TOOTH_TOP - CYLINDER.
 function cylinderGeometry() {
   const parts: THREE.BufferGeometry[] = [];
   const along = (g: THREE.BufferGeometry) => g.rotateZ(Math.PI / 2);
-  parts.push(metal(along(new THREE.CylinderGeometry(CYLINDER.r, CYLINDER.r, CYLINDER.halfLength * 2, 32, 1, true)), BRASS));
-  // a fine line scribed round it between each tooth's track of pins
+  parts.push(metal(along(new THREE.CylinderGeometry(CYLINDER.r, CYLINDER.r, CYLINDER.halfLength * 2, 48, 1, true)), BRASS));
+  // Alternating bands on the brass make the pin tracks legible through the
+  // rotation. They are flush enough not to alter which pins meet the comb.
   const pitch = TEETH[1].x - TEETH[0].x;
+  TEETH.forEach((tooth, i) => {
+    if (i % 2 !== 0) return;
+    parts.push(metal(along(new THREE.CylinderGeometry(CYLINDER.r + 0.008, CYLINDER.r + 0.008, pitch * 0.94, 48, 1, true))
+      .translate(tooth.x, 0, 0), "#bd884b"));
+  });
+  // a fine line scribed round it between each tooth's track of pins
   for (let i = 0; i <= TEETH.length; i++) {
-    parts.push(metal(along(new THREE.CylinderGeometry(CYLINDER.r + 0.004, CYLINDER.r + 0.004, 0.035, 32, 1, true)).translate(TEETH[0].x - pitch / 2 + i * pitch, 0, 0), BRASS_DARK));
+    parts.push(metal(along(new THREE.CylinderGeometry(CYLINDER.r + 0.014, CYLINDER.r + 0.014, 0.035, 48, 1, true)).translate(TEETH[0].x - pitch / 2 + i * pitch, 0, 0), BRASS_DARK));
   }
   for (const side of [-1, 1]) {
     // a rim and a dished cap at each end, and the axle
     parts.push(metal(along(new THREE.CylinderGeometry(CYLINDER.r + 0.12, CYLINDER.r + 0.12, 0.3, 32)).translate(side * CYLINDER.halfLength, 0, 0), BRASS_DARK));
     parts.push(metal(along(new THREE.CylinderGeometry(CYLINDER.r * 0.55, CYLINDER.r * 0.55, 0.36, 20)).translate(side * CYLINDER.halfLength, 0, 0), BRASS));
-    parts.push(metal(along(new THREE.CylinderGeometry(0.3, 0.3, 2.6, 10)).translate(side * (CYLINDER.halfLength + 1.2), 0, 0), STEEL));
+    parts.push(metal(along(new THREE.CylinderGeometry(0.3, 0.3, 2.6, 16)).translate(side * (CYLINDER.halfLength + 1.2), 0, 0), STEEL));
+    const collarX = side * (CYLINDER.halfLength - 0.14);
+    parts.push(metal(new THREE.TorusGeometry(CYLINDER.r + 0.085, 0.054, 8, 48)
+      .rotateY(Math.PI / 2).translate(collarX, 0, 0), "#eec281"));
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * Math.PI * 2;
+      const radius = CYLINDER.r * 0.79;
+      parts.push(metal(new THREE.SphereGeometry(0.09, 10, 6).scale(0.38, 1, 1)
+        .translate(side * (CYLINDER.halfLength + 0.156), Math.sin(a) * radius, Math.cos(a) * radius), "#c69b61"));
+    }
   }
   // the great wheel: a toothed rim on five spokes
   parts.push(metal(along(new THREE.TorusGeometry(WHEEL.r - 0.1, 0.13, 6, 32).rotateX(Math.PI / 2)).translate(WHEEL.x, 0, 0), BRASS));
@@ -826,7 +842,7 @@ function cylinderGeometry() {
     parts.push(metal(new THREE.BoxGeometry(0.14, WHEEL.r - 0.15, 0.2).translate(0, (WHEEL.r - 0.15) / 2 + 0.1, 0).rotateX((k / 5) * Math.PI * 2).translate(WHEEL.x, 0, 0), BRASS_DARK));
   }
   for (let k = 0; k < WHEEL.teeth; k++) {
-    parts.push(metal(new THREE.BoxGeometry(0.2, 0.2, 0.17).translate(0, WHEEL.r + 0.07, 0).rotateX((k / WHEEL.teeth) * Math.PI * 2).translate(WHEEL.x, 0, 0), BRASS));
+    parts.push(metal(new RoundedBoxGeometry(0.2, 0.2, 0.17, 1, 0.026).translate(0, WHEEL.r + 0.07, 0).rotateX((k / WHEEL.teeth) * Math.PI * 2).translate(WHEEL.x, 0, 0), BRASS));
   }
   // the worm: a few turns of thread
   for (let k = -2; k <= 2; k++) {
@@ -932,8 +948,17 @@ function ballerinaGeometry() {
   parts.push(paint(new THREE.SphereGeometry(0.22, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55).rotateX(-0.35).translate(0, 2.42, -0.01), HAIR));
   parts.push(paint(new THREE.SphereGeometry(0.1, 8, 6).translate(0, 2.64, -0.1), HAIR));
   parts.push(paint(new THREE.TorusGeometry(0.075, 0.02, 4, 10).rotateX(Math.PI / 2 - 0.3).translate(0, 2.61, 0.04), "#f0cc78"));
-  // arms: a ring held over the head
-  parts.push(paint(new THREE.TorusGeometry(0.42, 0.05, 6, 18, Math.PI * 1.55).rotateZ(-Math.PI * 0.275).translate(0, 2.42, 0), SKIN));
+  // Two sculpted arms start at the shoulders and turn in above the bun.
+  for (const side of [-1, 1]) {
+    const shoulder = new THREE.Vector3(side * 0.16, 2.04, 0);
+    const arm = new THREE.CubicBezierCurve3(
+      shoulder, new THREE.Vector3(side * 0.74, 2.31, 0.07),
+      new THREE.Vector3(side * 0.37, 2.84, 0.03), new THREE.Vector3(side * 0.057, 2.82, 0.02),
+    );
+    parts.push(paint(new THREE.TubeGeometry(arm, 18, 0.046, 8, false), SKIN));
+    parts.push(paint(new THREE.SphereGeometry(0.057, 10, 8).scale(0.76, 1.16, 0.72)
+      .translate(side * 0.057, 2.82, 0.02), SKIN));
+  }
   return mergeParts(parts);
 }
 

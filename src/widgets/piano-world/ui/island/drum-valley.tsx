@@ -3,10 +3,11 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { DRUMS } from "../../engine/island";
 import { GOLD, sinceHit, useBuilt } from "./shared";
 
-/** The skin sits just above the shell's cap so the two never z-fight */
+/** The skin is lifted a hair above the lip at rest. */
 const SKIN_LIFT = 0.015;
 /** Tension rods (and the lugs holding them) round each shell */
 const RODS = 8;
@@ -27,9 +28,29 @@ function shellGeometry() {
     [1.005, 0.9],
     [1.02, 0.955],
     [0.985, 1],
-    [0, 1],
+    [0.92, 0.995],
+    [0.92, 0.77],
+    [0, 0.77],
   ].map(([r, y]) => new THREE.Vector2(r, y));
-  return new THREE.LatheGeometry(profile, 40);
+  const geometry = new THREE.LatheGeometry(profile, 48);
+  const uv = geometry.getAttribute("uv");
+  const colors = new Float32Array(uv.count * 3);
+  const tone = new THREE.Color();
+  const amber = new THREE.Color("#ffddb0");
+  const walnut = new THREE.Color("#805331");
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i);
+    const v = uv.getY(i);
+    // Twelve staves, each with a soft highlight and a seam. Keep the
+    // colour in the mesh so the same shell can be tinted for every drum.
+    const angle = u * Math.PI * 2;
+    const seam = Math.pow(Math.abs(Math.cos(angle * 6)), 16);
+    const grain = 0.5 + Math.sin(angle * 17 + Math.sin(v * 4.5) * 0.55) * 0.5;
+    tone.copy(amber).lerp(walnut, 0.14 + seam * 0.23 + grain * 0.13 + (1 - v) * 0.18);
+    tone.toArray(colors, i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geometry;
 }
 
 /**
@@ -37,17 +58,20 @@ function shellGeometry() {
  * a darker reinforcing dot in the middle and a shaded edge under the hoop.
  */
 function skinGeometry() {
-  const RINGS = 8;
+  const RINGS = 24;
   const geometry = new THREE.RingGeometry(0, 1, 40, RINGS).rotateX(-Math.PI / 2);
-  const shade = [0.86, 0.88, 1, 1, 1, 0.99, 0.97, 0.94, 0.84];
+  const pale = new THREE.Color("#f8e7c4");
+  const hide = new THREE.Color("#b87e4b");
+  const tone = new THREE.Color();
   const position = geometry.attributes.position;
   const colors = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
     const r = Math.hypot(position.getX(i), position.getZ(i));
-    const s = shade[Math.round(r * RINGS)];
-    colors[i * 3] = s;
-    colors[i * 3 + 1] = s;
-    colors[i * 3 + 2] = s * 0.98;
+    const centre = 1 - THREE.MathUtils.smoothstep(r, 0.2, 0.29);
+    const rim = THREE.MathUtils.smoothstep(r, 0.83, 1);
+    const fibre = (Math.cos(position.getX(i) * 67 + position.getZ(i) * 42) + 1) * 0.015 * Math.min(1, r * 2);
+    tone.copy(pale).lerp(hide, 0.05 + centre * 0.34 + rim * 0.38 + fibre);
+    tone.toArray(colors, i * 3);
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   return geometry;
@@ -60,6 +84,7 @@ export function DrumValley() {
   const shell = useBuilt(shellGeometry);
   const skin = useBuilt(skinGeometry);
   const hoop = useBuilt(hoopGeometry);
+  const lug = useBuilt(() => new RoundedBoxGeometry(1, 1, 1, 2, 0.2));
   const skins = useRef<(THREE.Mesh | null)[]>([]);
   const hoops = useRef<THREE.InstancedMesh>(null);
   const rods = useRef<THREE.InstancedMesh>(null);
@@ -119,7 +144,7 @@ export function DrumValley() {
       {DRUMS.map((drum, i) => (
         <group key={i} position={[drum.x, 0, drum.z]}>
           <mesh geometry={shell} scale={[drum.r, drum.top, drum.r]} castShadow receiveShadow>
-            <meshStandardMaterial color={drum.color} roughness={0.38} metalness={0.05} />
+            <meshStandardMaterial color={drum.color} vertexColors roughness={0.46} metalness={0.03} />
           </mesh>
           <mesh
             ref={(el) => {
@@ -130,7 +155,7 @@ export function DrumValley() {
             scale={[drum.r * 0.98, 1, drum.r * 0.98]}
             receiveShadow
           >
-            <meshStandardMaterial color="#f7f0e0" vertexColors emissive="#fff4d6" emissiveIntensity={0} roughness={0.85} />
+            <meshStandardMaterial vertexColors emissive="#fff4d6" emissiveIntensity={0} roughness={0.85} />
           </mesh>
         </group>
       ))}
@@ -142,8 +167,7 @@ export function DrumValley() {
         <cylinderGeometry args={[0.018, 0.018, 1, 5]} />
         <meshStandardMaterial color="#d9d2c2" metalness={0.6} roughness={0.3} />
       </instancedMesh>
-      <instancedMesh ref={lugs} args={[undefined, undefined, DRUMS.length * RODS]}>
-        <boxGeometry args={[1, 1, 1]} />
+      <instancedMesh ref={lugs} args={[lug, undefined, DRUMS.length * RODS]}>
         <meshStandardMaterial color="#efe6d0" metalness={0.55} roughness={0.28} />
       </instancedMesh>
     </group>

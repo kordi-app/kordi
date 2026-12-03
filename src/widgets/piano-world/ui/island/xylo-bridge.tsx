@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BRIDGE_DEPTH, XYLO_BARS, XYLO_BAR_WIDTH, XYLO_SHARPS, XYLO_SHARP_WIDTH, type XyloBar } from "../../engine/island";
-import { GOLD, WOOD, mergeParts, sinceHit, useBuilt } from "./shared";
+import { GOLD, WOOD, mergeParts, paint, sinceHit, useBuilt } from "./shared";
 
 const BAR_THICKNESS = 0.14;
 const BEVEL = 0.035;
@@ -63,6 +63,25 @@ function ropeGeometry() {
   return mergeParts(parts);
 }
 
+/** Brass pin caps bob through the lacquered deck as the bars ring. The two
+ * rows share one draw call and use the same displacement as their bar. */
+const PIN_Z = BRIDGE_DEPTH / 2 - 0.29;
+const barDip = (t: number) => t < 0.6
+  ? Math.sin(t * 30) * Math.exp(-t * 7) * 0.05 - Math.exp(-t * 9) * 0.05
+  : 0;
+
+function bridgeFrame() {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const z = side * (RAIL_Z + 0.34);
+    const points = XYLO_BARS.map((bar) => new THREE.Vector3(bar.x, bar.top - BAR_THICKNESS - 0.1, z));
+    const sweep = new THREE.CatmullRomCurve3(points);
+    parts.push(paint(new THREE.TubeGeometry(sweep, 32, 0.115, 8, false), "#66452e"));
+    parts.push(paint(new THREE.TubeGeometry(sweep, 32, 0.035, 6, false).translate(0, 0.068, side * 0.088), "#bc8b50"));
+  }
+  return mergeParts(parts);
+}
+
 /** End posts: a turned post with a collar and a brass ball on top. */
 function postGeometry() {
   const profile = [
@@ -86,6 +105,10 @@ export function XyloBridge() {
   const sharpPads = useRef<THREE.InstancedMesh>(null);
   const rope = useBuilt(ropeGeometry);
   const post = useBuilt(postGeometry);
+  const frame = useBuilt(bridgeFrame);
+  const pins = useRef<THREE.InstancedMesh>(null);
+  const pinMatrix = useRef(new THREE.Matrix4());
+  const pinOffsets = useRef<number[]>([]);
   const bars = useRef<(THREE.Mesh | null)[]>([]);
   const rails = useRef<THREE.InstancedMesh>(null);
   const pads = useRef<THREE.InstancedMesh>(null);
@@ -127,20 +150,29 @@ export function XyloBridge() {
 
   useFrame(({ clock }) => {
     const now = clock.getElapsedTime();
+    let movedPins = false;
     XYLO_BARS.forEach((b, i) => {
       const mesh = bars.current[i];
       if (!mesh) return;
       const t = sinceHit(`xylo:${i}`, now);
       // struck: dips and rings back up
-      const dip = t < 0.6 ? Math.sin(t * 30) * Math.exp(-t * 7) * 0.05 + Math.exp(-t * 9) * -0.05 : 0;
+      const dip = barDip(t);
       mesh.position.y = b.top - BAR_THICKNESS / 2 + dip;
+      const pinMesh = pins.current;
+      if (pinMesh && pinOffsets.current[i] !== dip) {
+        pinMesh.setMatrixAt(i * 2, pinMatrix.current.makeTranslation(b.x, b.top + dip + 0.012, -PIN_Z));
+        pinMesh.setMatrixAt(i * 2 + 1, pinMatrix.current.makeTranslation(b.x, b.top + dip + 0.012, PIN_Z));
+        pinOffsets.current[i] = dip;
+        movedPins = true;
+      }
       (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = t < 1 ? 0.6 * Math.exp(-t * 3) : 0;
     });
+    if (movedPins && pins.current) pins.current.instanceMatrix.needsUpdate = true;
     XYLO_SHARPS.forEach((b, i) => {
       const mesh = sharps.current[i];
       if (!mesh) return;
       const t = sinceHit(`xylo-sharp:${i}`, now);
-      const dip = t < 0.6 ? Math.sin(t * 30) * Math.exp(-t * 7) * 0.05 + Math.exp(-t * 9) * -0.05 : 0;
+      const dip = barDip(t);
       mesh.position.y = b.top - BAR_THICKNESS / 2 + dip;
       (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = t < 1 ? 0.6 * Math.exp(-t * 3) : 0;
     });
@@ -148,6 +180,13 @@ export function XyloBridge() {
 
   return (
     <group>
+      <mesh geometry={frame} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.65} />
+      </mesh>
+      <instancedMesh ref={pins} args={[undefined, undefined, XYLO_BARS.length * 2]} frustumCulled={false}>
+        <cylinderGeometry args={[0.049, 0.061, 0.035, 12]} />
+        <meshStandardMaterial color="#f1cb79" roughness={0.32} metalness={0.4} />
+      </instancedMesh>
       {XYLO_BARS.map((b, i) => (
         <mesh
           key={i}

@@ -56,6 +56,25 @@ function makeSwirlTexture() {
     ctx.stroke();
   }
 
+  // Fine ribbons sit just inside the broad spiral arms, giving the opening
+  // a softer trail towards the edge instead of one thick painted line.
+  for (let arm = 0; arm < 6; arm++) {
+    const offset = (arm / 6) * Math.PI * 2 + 0.3;
+    ctx.beginPath();
+    for (let i = 0; i <= 70; i++) {
+      const t = i / 70;
+      const a = offset + t * Math.PI * 2.7;
+      const r = 15 + t * (c - 21);
+      const x = c + Math.cos(a) * r;
+      const y = c + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.26)";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+  }
+
   // fade the square's corners so only a soft disc remains
   ctx.globalCompositeOperation = "destination-in";
   const mask = ctx.createRadialGradient(c, c, c * 0.6, c, c, c);
@@ -125,6 +144,42 @@ function makeRuneTexture() {
   return texture;
 }
 
+/** Two calligraphic strokes around the opening. They taper into the
+ * existing light so the silhouette reads without a hard enclosing frame. */
+function makeRimGeometry() {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const segments = 54;
+  for (const [start, arc, radius, width, luma] of [
+    [-1.32, 2.82, 0.465, 0.026, 1],
+    [1.76, 2.77, 0.465, 0.024, 0.8],
+    [-1.18, 1.25, 0.535, 0.010, 0.7],
+    [1.89, 1.5, 0.535, 0.009, 0.7],
+  ]) {
+    const from = positions.length / 3;
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const a = start + arc * t;
+      const weight = Math.sin(Math.PI * t);
+      const edge = radius + 0.006 * Math.sin(a * 3);
+      const thickness = width * (0.12 + 0.88 * weight ** 0.6);
+      for (const side of [-1, 1]) {
+        const r = edge + side * thickness;
+        positions.push(Math.cos(a) * r, Math.sin(a) * r, 0);
+        colors.push(1, 1, 1, luma * weight ** 0.48);
+      }
+      const k = from + i * 2;
+      if (i < segments) indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
 /**
  * Swirl layers stacked front-to-back inside the gate. Each turns at its own
  * speed and sits at its own depth, so moving around the portal shows real
@@ -179,7 +234,7 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
     orbitGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ORBIT_COUNT * 3), 3));
     const orbitPhase = Float32Array.from({ length: ORBIT_COUNT }, (_, i) => hash(i, 5) * Math.PI * 2);
 
-    return { swirls, glowTexture, runeTexture, sparkGeometry, speeds, orbitGeometry, orbitPhase };
+    return { swirls, glowTexture, runeTexture, sparkGeometry, speeds, orbitGeometry, orbitPhase, rim: makeRimGeometry() };
   }, []);
 
   useEffect(
@@ -189,6 +244,7 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
       assets.runeTexture.dispose();
       assets.sparkGeometry.dispose();
       assets.orbitGeometry.dispose();
+      assets.rim.dispose();
     },
     [assets],
   );
@@ -278,11 +334,16 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
 
       {/* a rune circle on the floor, turning slowly */}
       <mesh ref={runes} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
-        <planeGeometry args={[GATE_WIDTH * 1.5, GATE_WIDTH * 1.5]} />
+        <planeGeometry args={[GATE_WIDTH * 1.65, GATE_WIDTH * 1.65]} />
         <meshBasicMaterial map={assets.runeTexture} {...material} opacity={0.35 * fade} />
       </mesh>
 
       <group ref={gate} position={[0, GATE_CENTER_Y, 0]}>
+        {!portal.hidden ? (
+          <mesh geometry={assets.rim} position={[0, 0, 0.29]} scale={[GATE_WIDTH, GATE_HEIGHT, 1]}>
+            <meshBasicMaterial {...material} vertexColors opacity={glow ? 0.68 : 0.43} />
+          </mesh>
+        ) : null}
         {/* soft halo behind, so the light seems to spill outward */}
         <mesh ref={halo} position={[0, 0, -0.32]}>
           <planeGeometry args={[1, 1]} />

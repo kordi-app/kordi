@@ -1,12 +1,13 @@
 "use client";
 
+import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { POOL_PROFILE_GLSL } from "./pool-shore";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { quality } from "../quality";
 import { skyAt } from "../../engine/day-night";
-import { STREAM_ROCKS, WATER_RIPPLES, WATER_RIPPLE_SECONDS, waterRipples } from "../../engine/water";
+import { SEA, STREAM_ROCKS, WATER_RIPPLES, WATER_RIPPLE_SECONDS, waterRipples } from "../../engine/water";
 import { reflectionUniforms, registerSurface } from "./water-reflection";
 
 /**
@@ -69,6 +70,7 @@ const FRAGMENT = /* glsl */ `
   /* sea: halfX, zMin, zMax, corner radius | stream: centreX, halfWidth, the bridge rails' z (±) | pool: centreX, centreZ, radius, fallsZ */
   uniform vec4 uShore;
   uniform float uOpacity;
+  uniform vec4 uSeaCoast;
   /** the sand under the shallows */
   uniform vec3 uBed;
   /** rings from someone wading: x, z, start time, strength */
@@ -101,10 +103,7 @@ const FRAGMENT = /* glsl */ `
     vec2 f = flow();
     return noise(p * 0.35 + f * 0.3) * 0.55 + noise(p * 0.95 - f * 0.6) * 0.3 + noise(p * 2.3 + f) * 0.15;
   }
-  float sdRoundBox(vec2 p, vec2 b, float r) {
-    vec2 q = abs(p) - b + r;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-  }
+  ${BEACH_SHORE_GLSL}
 
   void main() {
     vec2 p = vWorld.xz;
@@ -136,9 +135,7 @@ const FRAGMENT = /* glsl */ `
     // distance to the water's edge (in world units), for depth colour and foam
     float shore;
     if (uMode < 0.5) {
-      vec2 centre = vec2(0.0, (uShore.y + uShore.z) * 0.5);
-      vec2 half_ = vec2(uShore.x, (uShore.z - uShore.y) * 0.5);
-      shore = max(sdRoundBox(p - centre, half_, uShore.w), 0.0);
+      shore = max(beachShore(p, uShore), 0.0);
     } else if (uMode < 1.5) {
       shore = uShore.y - abs(p.x - uShore.x);
     } else {
@@ -199,12 +196,13 @@ const FRAGMENT = /* glsl */ `
     float band = uMode < 0.5 ? 2.4 : 0.45;
     float foam = smoothstep(band, 0.0, shore + (churn - 0.5) * band);
     if (uMode < 0.5) {
-      // the wash: the edge foam breathes in and out with the swell
-      float wash = sin(uTime * 0.8 + p.x * 0.05 + p.y * 0.04) * 0.5 + 0.5;
-      foam = max(foam, smoothstep(band * (1.0 + wash * 0.6), 0.0, shore + (churn - 0.5) * band) * 0.6);
-      // a second, fainter line of surf further out, rolling in
-      float swell = sin(shore * 1.4 - uTime * 1.6) * 0.5 + 0.5;
-      foam = max(foam, smoothstep(0.82, 1.0, swell) * smoothstep(9.0, 2.0, shore) * churn);
+      // Thin wash that separates into two interrupted seams, rather than
+      // painting a solid white band along the entire beach.
+      float wash = 0.5 + 0.5 * sin(uTime * 0.84 + p.x * 0.057 + p.y * 0.04);
+      float rim = (1.0 - smoothstep(0.05, 0.88 + wash * 0.55, shore)) * (0.64 + 0.36 * churn);
+      float rolling = 0.5 + 0.5 * sin(shore * 2.2 + uTime * 1.65 + churn * 1.3);
+      float streak = smoothstep(0.82, 0.97, rolling) * (1.0 - smoothstep(1.3, 7.0, shore)) * churn;
+      foam = max(rim, streak * 0.65);
     } else if (uMode < 1.5) {
       // the current: long streaks running downstream (−z), quick ones midstream, lazy ones by the banks
       float mid = clamp(shore / uShore.y, 0.0, 1.0);
@@ -249,7 +247,12 @@ const FRAGMENT = /* glsl */ `
     colour = mix(colour, white, foam * 0.85);
     colour = mix(colour, white, clamp(rings, 0.0, 1.0) * 0.6);
 
-    gl_FragColor = vec4(colour, uOpacity);
+    float opacity = uOpacity;
+    if (uMode > 0.5 && uMode < 1.5) {
+      float ocean = beachShore(p, uSeaCoast);
+      opacity *= 1.0 - smoothstep(-0.2, 2.7, ocean);
+    }
+    gl_FragColor = vec4(colour, opacity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 #ifdef REFLECT
@@ -331,6 +334,7 @@ export function Water({
           uDark: { value: 0 },
           uShore: { value: new THREE.Vector4(...shore) },
           uOpacity: { value: opacity },
+          uSeaCoast: { value: new THREE.Vector4(SEA.halfX, SEA.zMin, SEA.zMax, SEA.radius) },
           uBed: { value: new THREE.Color(BED) },
         },
       ]),
@@ -338,8 +342,8 @@ export function Water({
       fragmentShader: FRAGMENT,
       defines: tierDefines(),
       fog: true,
-      transparent: opacity < 1,
-      depthWrite: opacity >= 1,
+      transparent: opacity < 1 || kind === "stream",
+      depthWrite: opacity >= 1 && kind !== "stream",
     });
     // shared with every water, by reference (merge above would have copied them):
     // the rings are written in place by the frame loop, the mirror by its own pass

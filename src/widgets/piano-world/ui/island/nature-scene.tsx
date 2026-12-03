@@ -75,14 +75,23 @@ function swaying(params: THREE.MeshStandardMaterialParameters, strength: number,
       shader.fragmentShader = `uniform vec3 uKordi;\nvarying vec3 vNatureWorld;\n${shader.fragmentShader}`.replace(
         "void main() {",
         `void main() {
-        // the camera looks down at Kordi from in front (+z): clear a soft column in between
-        vec3 toward = vNatureWorld - uKordi;
-        float inFront = smoothstep(0.3, 1.5, toward.z) * (1.0 - smoothstep(9.0, 12.0, toward.z));
-        float across = 1.0 - smoothstep(1.8, 3.2, abs(toward.x));
-        float above = smoothstep(0.6, 1.6, vNatureWorld.y - uKordi.y);
-        float clear = inFront * across * above;
-        float dither = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + 0.125);
-        if (clear > 0.0 && dither < clear * 0.85) discard;`,
+        // Only clear what falls immediately between the camera and Kordi.
+        // The old world-axis column faded much of the foreground, even when
+        // its leaves didn't actually overlap the player in the image.
+        vec3 head = uKordi + vec3(0.0, 0.78, 0.0);
+        vec3 toCamera = cameraPosition - head;
+        vec3 toLeaf = vNatureWorld - head;
+        float along = dot(toLeaf, toCamera) / max(dot(toCamera, toCamera), 0.001);
+        if (along > 0.0 && along < 1.0) {
+          float side = length(toLeaf - toCamera * along);
+          float core = mix(1.02, 0.62, along);
+          float edge = 1.0 - smoothstep(core, core + 0.45, side);
+          float depth = smoothstep(0.0, 0.032, along) * (1.0 - smoothstep(0.73, 0.94, along));
+          float clear = edge * depth;
+          // A less visible edge pattern than a repeating 2x4 checkerboard.
+          float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (dither < clear) discard;
+        }`,
       );
     }
   };
@@ -90,34 +99,72 @@ function swaying(params: THREE.MeshStandardMaterialParameters, strength: number,
   return material;
 }
 
-const merge = (parts: THREE.BufferGeometry[]) => {
-  const merged = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
-  parts.forEach((g) => g.dispose());
-  merged.computeVertexNormals();
+function merge(parts: THREE.BufferGeometry[]) {
+  const merged = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
   return merged;
-};
+}
+
+/** A few asymmetrical leaf masses, with smooth normals and a slightly uneven silhouette. */
+function foliageLobe(seed: number, x: number, y: number, z: number, width: number, height: number, depth: number) {
+  const geometry = new THREE.IcosahedronGeometry(1, 1);
+  const positions = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
+  const normal = new THREE.Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    const px = positions.getX(i);
+    const py = positions.getY(i);
+    const pz = positions.getZ(i);
+    const wave = 1 + 0.08 * Math.sin(px * 3.8 + py * 2.1 + seed) * Math.cos(pz * 4.2 - py * 1.7);
+    positions.setXYZ(i, x + px * width * wave, y + py * height * wave, z + pz * depth * wave);
+    normal.set(px / width, py / height, pz / depth).normalize();
+    normals.setXYZ(i, normal.x, normal.y, normal.z);
+  }
+  return geometry;
+}
 
 function oakCanopy() {
   return merge([
-    new THREE.IcosahedronGeometry(1.5, 1).translate(0, 3.9, 0),
-    new THREE.IcosahedronGeometry(1.15, 1).translate(0.95, 3.35, 0.35),
-    new THREE.IcosahedronGeometry(1.05, 1).translate(-0.85, 3.45, -0.3),
-    new THREE.IcosahedronGeometry(0.95, 1).translate(0.15, 4.75, -0.2),
+    foliageLobe(1, -0.12, 4.03, 0, 1.48, 1.4, 1.25),
+    foliageLobe(2, 0.98, 3.63, 0.35, 1.05, 1.02, 0.88),
+    foliageLobe(3, -0.9, 3.48, -0.3, 0.94, 0.97, 0.81),
+    foliageLobe(4, 0.24, 4.78, -0.3, 0.99, 0.94, 0.94),
+    foliageLobe(5, 0.05, 3.34, 0.75, 0.91, 0.75, 0.87),
   ]);
 }
+
 function pineFoliage() {
   return merge([
-    new THREE.ConeGeometry(1.7, 2.4, 8).translate(0, 2.3, 0),
-    new THREE.ConeGeometry(1.35, 2.1, 8).translate(0, 3.5, 0),
-    new THREE.ConeGeometry(0.95, 1.8, 8).translate(0, 4.6, 0),
-    new THREE.ConeGeometry(0.5, 1.2, 8).translate(0, 5.5, 0),
+    [1.62, 1.25], [1.29, 2.53], [0.92, 3.72], [0.57, 4.72],
+  ].map(([width, y], layer) =>
+    new THREE.LatheGeometry([
+      [0, 0], [width * 0.88, 0.03], [width, 0.12],
+      [width * 0.68, 0.48], [width * 0.31, 1.02], [0, 1.9 - layer * 0.17],
+    ].map(([r, h]) => new THREE.Vector2(r, h)), 12)
+      .rotateZ(layer % 2 ? 0.05 : -0.04).translate(layer * 0.045, y, 0)));
+}
+
+function oakBark() {
+  const branch = (to: THREE.Vector3, fromHeight: number, radius: number) => {
+    const from = new THREE.Vector3(0, fromHeight, 0);
+    const vector = to.clone().sub(from);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), vector.clone().normalize());
+    return new THREE.CylinderGeometry(radius * 0.48, radius, vector.length(), 8)
+      .applyQuaternion(q).translate(...from.addScaledVector(vector, 0.5).toArray());
+  };
+  return merge([
+    new THREE.LatheGeometry([[0.4, 0], [0.38, 0.15], [0.29, 0.42], [0.25, 1.35], [0.215, 2.25], [0.15, 3.25], [0.08, 3.65]]
+      .map(([r, y]) => new THREE.Vector2(r, y)), 10),
+    branch(new THREE.Vector3(0.93, 3.65, 0.32), 1.9, 0.18),
+    branch(new THREE.Vector3(-0.83, 3.48, -0.3), 2.04, 0.15),
   ]);
 }
+
 function bushShape() {
   return merge([
-    new THREE.IcosahedronGeometry(0.75, 1).translate(0, 0.55, 0),
-    new THREE.IcosahedronGeometry(0.55, 1).translate(0.6, 0.4, 0.2),
-    new THREE.IcosahedronGeometry(0.5, 1).translate(-0.55, 0.38, -0.15),
+    foliageLobe(6, 0, 0.47, 0, 0.75, 0.65, 0.65),
+    foliageLobe(7, 0.54, 0.33, 0.19, 0.54, 0.48, 0.46),
+    foliageLobe(8, -0.53, 0.33, -0.15, 0.52, 0.5, 0.5),
   ]);
 }
 function grassTuft() {
@@ -137,10 +184,10 @@ function grassTuft() {
 }
 
 /* Palettes run dark → light, so a 0–1 tint blends smoothly between neighbours. */
-const OAK_GREENS = ["#6f9f52", "#7fae5a", "#8fbf63", "#9cc46e"].map((c) => new THREE.Color(c));
+const OAK_GREENS = ["#527646", "#6b9352", "#82ab61", "#a2bc72"].map((c) => new THREE.Color(c));
 const BLOSSOM_PINKS = ["#ee8fae", "#f5a6bf", "#fabfd0"].map((c) => new THREE.Color(c));
 const PINE_GREENS =["#476f52", "#4f7f5a", "#5d8c62"].map((c) => new THREE.Color(c));
-const BUSH_GREENS = ["#6c9a50", "#7aa85a", "#86b465"].map((c) => new THREE.Color(c));
+const BUSH_GREENS = ["#587d49", "#719456", "#8dab64"].map((c) => new THREE.Color(c));
 const GRASS_GREENS = ["#78a454", "#86b35f", "#9cc46b", "#a9cb79"].map((c) => new THREE.Color(c));
 const ROCK_GREYS = ["#938c84", "#a39d94", "#b3ada3"].map((c) => new THREE.Color(c));
 const PETALS = ["#ff8fa8", "#ffd166", "#ffffff", "#b39dff", "#ff9f6b", "#8fd3ff"].map((c) => new THREE.Color(c));
@@ -267,13 +314,13 @@ function Trees() {
   const pineLeaves = useRef<THREE.InstancedMesh>(null);
   const assets = useMemo(
     () => ({
-      oakTrunk: new THREE.CylinderGeometry(0.22, 0.36, 3.4, 7).translate(0, 1.7, 0),
+      oakTrunk: oakBark(),
       oakCanopy: oakCanopy(),
       pineTrunk: new THREE.CylinderGeometry(0.18, 0.3, 1.8, 7).translate(0, 0.9, 0),
       pineFoliage: pineFoliage(),
       bark: swaying({ roughness: 0.9 }, 0, true, [0, 2.4, 0.72, 1]),
-      leaves: swaying({ roughness: 0.8, flatShading: true }, 0.012, true, [2.4, 5.4, 0.78, 1.1]),
-      needles: swaying({ roughness: 0.85, flatShading: true }, 0.008, true, [1.2, 6, 0.75, 1.1]),
+      leaves: swaying({ roughness: 0.82 }, 0.012, true, [2.4, 5.4, 0.78, 1.1]),
+      needles: swaying({ roughness: 0.87 }, 0.008, true, [1.2, 6, 0.75, 1.1]),
     }),
     [],
   );
@@ -305,7 +352,7 @@ function Undergrowth() {
       tuft: grassTuft(),
       stem: new THREE.CylinderGeometry(0.018, 0.022, 0.55, 4).translate(0, 0.275, 0),
       bloom: new THREE.IcosahedronGeometry(0.11, 0).scale(1, 0.6, 1).translate(0, 0.57, 0),
-      bushMaterial: swaying({ roughness: 0.85, flatShading: true }, 0.03, false, [0, 1, 0.74, 1.08]),
+      bushMaterial: swaying({ roughness: 0.87 }, 0.03, false, [0, 1, 0.74, 1.08]),
       rockMaterial: swaying({ roughness: 0.95, flatShading: true }, 0, false, [0, 0.9, 0.8, 1.05]),
       // roots only a little darker than the painted ground they grow from, so a tuft reads as
       // part of the lawn rather than a dark weed on it

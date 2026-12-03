@@ -26,6 +26,9 @@ import { mergeParts, paint, useBuilt } from "./shared";
 const STONE = "#9d998f";
 const STONE_DARK = "#7d7970";
 const STONE_PALE = "#b9b6ad";
+const FIGURE_STONE = "#b3aca0";
+const HARP_STONE = "#97816b";
+const HARP_EDGE = "#d8c3a0";
 const CARVED = "#4c4841";
 const STREAK = "#615d55";
 const LICHEN_PALE = "#c6cbae";
@@ -299,10 +302,10 @@ function figureParts() {
   const parts: THREE.BufferGeometry[] = [];
   parts.push(
     weather(
-      new THREE.CapsuleGeometry(1, BODY.half * 2, 8, 20, 3).scale(1, 1, BODY.depth).rotateX(BODY.nod).translate(0, BODY_Y, 0),
-      STONE,
+      new THREE.CapsuleGeometry(1, BODY.half * 2, 10, 32, 6).scale(1, 1, BODY.depth).rotateX(BODY.nod).translate(0, BODY_Y, 0),
+      FIGURE_STONE,
       1,
-      { moss: 0.85, lichen: 0.8, streaks: 0.9 },
+      { moss: 0.72, lichen: 0.55, streaks: 0.55 },
     ),
   );
   for (const side of [-1, 1]) {
@@ -312,7 +315,7 @@ function figureParts() {
     // arms wrapped round the harp
     parts.push(
       weather(
-        new THREE.SphereGeometry(0.3, 10, 8)
+        new THREE.SphereGeometry(0.3, 18, 12)
           .scale(1.7, 0.72, 0.8)
           .rotateY(side * -0.75)
           .translate(side * 0.7, BODY_Y - 0.12, 0.78),
@@ -323,28 +326,44 @@ function figureParts() {
     );
     // eyes closed: a little carved arc each, curving down
     const [ex, ey, ez] = EYES[side < 0 ? 0 : 1];
-    parts.push(paint(new THREE.TorusGeometry(0.13, 0.032, 4, 8, Math.PI).rotateZ(Math.PI).rotateX(-0.2).translate(ex, ey + 0.05, ez + 0.02), CARVED));
+    parts.push(paint(new THREE.TorusGeometry(0.13, 0.036, 8, 18, Math.PI).rotateZ(Math.PI).rotateX(-0.2).translate(ex, ey + 0.05, ez + 0.02), CARVED));
     // and a round cheek under each, raised and worn smooth
     parts.push(paint(new THREE.SphereGeometry(0.1, 8, 6).scale(1, 0.8, 0.3).translate(side * 0.58, BODY_Y + 0.3, 0.76), STONE_PALE));
   }
   // whatever it dreams of, it is smiling
-  parts.push(paint(new THREE.TorusGeometry(0.085, 0.024, 4, 8, Math.PI).rotateZ(Math.PI).rotateX(-0.12).translate(0, BODY_Y + 0.4, 0.935), CARVED));
+  parts.push(paint(new THREE.TorusGeometry(0.085, 0.026, 8, 16, Math.PI).rotateZ(Math.PI).rotateX(-0.12).translate(0, BODY_Y + 0.4, 0.935), CARVED));
   // frost has been at it: one crack from the crown down past an eye, a shorter one low on the other side
   parts.push(bodyCrack(-0.5, 1.36, 0.1, 3), bodyCrack(0.95, -0.2, -1.05, 7), bodyCrack(2.4, 1.1, -0.3, 11));
 
-  // the small harp in its lap: a curved neck ending in a scroll, a pillar, a soundboard with its holes, the strings
+  // The carved frame runs through the original string endpoints so the
+  // glow still lines up with the harp when the statue wakes.
+  const neck = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.36, 0.45, 0),
+    new THREE.Vector3(-0.23, 0.37, 0),
+    new THREE.Vector3(0, 0.33, 0),
+    new THREE.Vector3(0.28, 0.32, 0),
+    new THREE.Vector3(0.39, 0.43, 0),
+  ]);
+  const soundboard = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.37, -0.6, 0),
+    ...HARP_STRINGS.map(([x, length, y]) => new THREE.Vector3(x, y - length / 2, 0)),
+    new THREE.Vector3(0.38, 0.07, 0),
+  ]);
   const harp: [THREE.BufferGeometry, string][] = [
-    [new THREE.TorusGeometry(0.42, 0.065, 5, 12, Math.PI * 0.75).rotateZ(Math.PI * 0.3).translate(0.06, 0.2, 0), STONE_PALE],
-    [new THREE.TorusGeometry(0.075, 0.04, 4, 8).translate(0.44, 0.33, 0), STONE_PALE],
-    [new THREE.CylinderGeometry(0.06, 0.07, 0.95, 6).translate(-0.34, -0.1, 0), STONE_PALE],
-    [new THREE.CylinderGeometry(0.085, 0.085, 0.06, 6).translate(-0.34, 0.36, 0), STONE_PALE],
-    [new THREE.BoxGeometry(0.72, 0.12, 0.2).rotateZ(0.5).translate(0.02, -0.48, 0), STONE_PALE],
-    ...[-0.16, 0.02, 0.2].map((x): [THREE.BufferGeometry, string] => [new THREE.CircleGeometry(0.028, 6).translate(x, -0.55 + (x + 0.16) * 0.55, 0.108), CARVED]),
+    [new THREE.TubeGeometry(neck, 24, 0.065, 10, false), HARP_STONE],
+    [new THREE.TubeGeometry(neck, 24, 0.018, 6, false).translate(0, 0, 0.057), HARP_EDGE],
+    [new THREE.TubeGeometry(soundboard, 24, 0.085, 10, false), HARP_STONE],
+    [new THREE.TubeGeometry(soundboard, 24, 0.021, 6, false).translate(0, 0, 0.078), HARP_EDGE],
+    [new THREE.CylinderGeometry(0.064, 0.085, 1.05, 12).translate(-0.36, -0.08, 0), HARP_STONE],
+    [new THREE.SphereGeometry(0.081, 12, 8).translate(-0.36, 0.45, 0), HARP_EDGE],
+    [new THREE.TorusGeometry(0.075, 0.034, 8, 16).translate(0.39, 0.43, 0), HARP_EDGE],
   ];
   HARP_STRINGS.forEach(([x, length, y], i) => {
-    if (i !== SNAPPED_STRING) harp.push([new THREE.BoxGeometry(0.025, length, 0.025).translate(x, y, 0), STONE_PALE]);
-    // the snapped one: a stub left at each end
-    else for (const end of [-1, 1]) harp.push([new THREE.BoxGeometry(0.025, 0.12, 0.025).translate(x, y + end * (length / 2 - 0.06), 0), STONE_PALE]);
+    harp.push([new THREE.SphereGeometry(0.028, 8, 6).translate(x, y + length / 2, 0.055), HARP_EDGE]);
+    if (i !== SNAPPED_STRING) harp.push([new THREE.CylinderGeometry(0.014, 0.014, length, 7).translate(x, y, 0), HARP_EDGE]);
+    else for (const end of [-1, 1]) {
+      harp.push([new THREE.CylinderGeometry(0.014, 0.014, 0.12, 7).translate(x, y + end * (length / 2 - 0.06), 0), HARP_EDGE]);
+    }
   });
   for (const [part, color] of harp) parts.push(paint(inLap(part), color));
 
@@ -592,7 +611,6 @@ function mirrorParts() {
 /** Everything of stone, and everything lying on the ground, in the statue's own space (origin: the ground under the statue; it faces +z) */
 function stoneGeometry() {
   const parts: THREE.BufferGeometry[] = [...plinthParts()];
-  for (const part of figureParts()) parts.push(part.scale(FIGURE_SCALE, FIGURE_SCALE, FIGURE_SCALE).translate(0, PLINTH.top, 0));
   STANDING_STONES.forEach((stone, i) => {
     parts.push(standingStone(stone, i));
     for (const mark of glyph(i)) parts.push(paint(onStone(mark, stone, GLYPH_UP, 0.014), CARVED));
@@ -731,6 +749,11 @@ const additive = (color: THREE.ColorRepresentation) =>
 
 export function DreamingStatue() {
   const stone = useBuilt(stoneGeometry);
+  const figure = useBuilt(() => {
+    const parts = figureParts();
+    for (const part of parts) part.deleteAttribute("uv");
+    return mergeParts(parts);
+  });
   const zShape = useBuilt(() => zGeometry(0.42));
   const marks = useBuilt(glyphLights);
   const strings = useBuilt(stringLights);
@@ -823,6 +846,9 @@ export function DreamingStatue() {
     <group position={[STATUE.x, 0, STATUE.z]}>
       <mesh geometry={stone} castShadow receiveShadow>
         <meshStandardMaterial vertexColors flatShading roughness={0.92} />
+      </mesh>
+      <mesh geometry={figure} position={[0, PLINTH.top, 0]} scale={FIGURE_SCALE} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.81} />
       </mesh>
       {/* one material for all that glows; each piece shows and hides by its scale or how much of it is drawn */}
       <group position={[MIRROR_AT.x, MIRROR_STONE.top + 0.012, MIRROR_AT.z]}>

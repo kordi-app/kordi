@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeParts, paint, useBuilt } from "./island/shared";
 import { FIRE_REACH, courseRuntime, fireX, type CourseDef } from "../engine/course";
 
 /**
@@ -28,14 +30,30 @@ const SKY_VERTEX = /* glsl */ `
 const SKY_FRAGMENT = /* glsl */ `
   varying vec3 vDir;
   uniform float uFlash;
+  float stormHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float stormNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 t = fract(p);
+    t = t*t*(3.0-2.0*t);
+    return mix(mix(stormHash(i), stormHash(i + vec2(1.0, 0.0)), t.x),
+               mix(stormHash(i + vec2(0.0, 1.0)), stormHash(i + vec2(1.0)), t.x), t.y);
+  }
+
   void main() {
     float h = vDir.y;
     vec3 abyss = vec3(0.10, 0.05, 0.07);
     vec3 ember = vec3(0.86, 0.42, 0.20);
     vec3 dusk = vec3(0.55, 0.27, 0.30);
     vec3 high = vec3(0.17, 0.10, 0.22);
-    vec3 c = h < 0.0 ? mix(ember, abyss, smoothstep(0.0, -0.35, h))
+    vec3 c = h < 0.0 ? mix(ember, abyss, 1.0 - smoothstep(-0.35, 0.0, h))
                      : mix(mix(ember, dusk, smoothstep(0.0, 0.18, h)), high, smoothstep(0.18, 0.7, h));
+    vec2 wind = vec2(vDir.x * 6.0 + vDir.z * 2.0, h * 18.0);
+    float layers = 0.7 * stormNoise(wind) + 0.3 * stormNoise(wind * 2.3 + 14.0);
+    float mask = smoothstep(-0.42, -0.07, h) * (1.0 - smoothstep(0.4, 0.85, h));
+    c = mix(c, vec3(0.21, 0.13, 0.21), smoothstep(0.38, 0.74, layers) * mask * 0.68);
     c += vec3(0.55, 0.5, 0.65) * uFlash;
     gl_FragColor = vec4(c, 1.0);
   }
@@ -104,24 +122,81 @@ function Vortex() {
   );
 }
 
-const STONE = new THREE.MeshStandardMaterial({ color: "#8c7a6a", roughness: 0.95 });
-const STONE_DARK = new THREE.MeshStandardMaterial({ color: "#5e4f45", roughness: 1 });
+const STONE = "#9a8677";
+const STONE_DARK = "#625870";
+
+function brokenColumn() {
+  const shaft = new THREE.CylinderGeometry(0.49, 0.58, 2.9, 16, 2);
+  const pos = shaft.getAttribute("position");
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) > 1.4) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, 1.26 + x * 0.48 + Math.sin(z * 23) * 0.07);
+    }
+  }
+  shaft.computeVertexNormals();
+  return mergeParts([
+    paint(shaft, STONE),
+    paint(new THREE.CylinderGeometry(0.64, 0.64, 0.13, 16).translate(0, -1.19, 0), "#b7a48f"),
+    paint(new RoundedBoxGeometry(1.48, 0.36, 1.45, 2, 0.1).translate(0, -1.54, 0), STONE_DARK),
+  ]);
+}
+
+function archRuin() {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const width = i === 0 ? 0.78 : 0.59 + hash(i + side * 7, 42) * 0.08;
+      parts.push(paint(new RoundedBoxGeometry(width, 0.49, 0.72, 2, 0.055)
+        .translate(side * 1.12, -1.44 + i * 0.51, 0), i % 2 ? "#ac9384" : STONE));
+    }
+  }
+  for (let i = 0; i < 9; i++) {
+    const from = i * Math.PI / 9 + 0.012;
+    const to = (i + 1) * Math.PI / 9 - 0.012;
+    const outer = i === 4 ? 1.49 : 1.41 + hash(i, 44) * 0.045;
+    const inner = 0.85;
+    const wedge = new THREE.Shape();
+    wedge.moveTo(outer * Math.cos(from), outer * Math.sin(from));
+    wedge.absarc(0, 0, outer, from, to, false);
+    wedge.lineTo(inner * Math.cos(to), inner * Math.sin(to));
+    wedge.absarc(0, 0, inner, to, from, true);
+    wedge.closePath();
+    parts.push(paint(new THREE.ExtrudeGeometry(wedge, {
+      depth: 0.62, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.025, bevelSegments: 1, curveSegments: 3,
+    }).translate(0, 0.35, -0.31), i === 4 ? "#c5a98c" : i % 2 ? "#8e7f81" : STONE));
+  }
+  return mergeParts(parts);
+}
+
+function fallenSlab() {
+  return mergeParts([
+    paint(new RoundedBoxGeometry(2.9, 0.38, 2.1, 2, 0.09), STONE_DARK),
+    paint(new RoundedBoxGeometry(2.42, 0.17, 1.7, 2, 0.05).rotateY(0.05).translate(0.05, 0.22, 0), "#95838a"),
+    paint(new THREE.DodecahedronGeometry(0.66, 0).scale(1.2, 0.49, 0.9).translate(-0.58, 0.4, 0.14), STONE),
+  ]);
+}
 
 /** Pieces of the temple adrift around the climb: broken columns, arches and slabs, bobbing slowly. */
 function FloatingRuins() {
+  const column = useBuilt(brokenColumn);
+  const arch = useBuilt(archRuin);
+  const slab = useBuilt(fallenSlab);
+  const material = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }));
+  const models = [column, arch, slab];
   const pieces = useMemo(
     () =>
       Array.from({ length: 22 }, (_, i) => {
         const side = i % 2 === 0 ? -1 : 1;
         return {
-          kind: i % 3,
-          x: side * (16 + hash(i, 1) * 26),
-          y: 2 + hash(i, 2) * 34,
-          z: -10 - hash(i, 3) * 34,
+          kind: i === 0 ? 1 : i === 1 ? 0 : i % 3,
+          x: side * (i < 2 ? 12.8 + i * 0.5 : 16 + hash(i, 1) * 26),
+          y: i < 2 ? 0.1 + i * 1.7 : 2 + hash(i, 2) * 34,
+          z: i < 2 ? -9 - i * 3 : -10 - hash(i, 3) * 34,
           tilt: (hash(i, 4) - 0.5) * 0.9,
-          spin: (hash(i, 5) - 0.5) * 0.12,
+          spin: i < 2 ? 0.024 : (hash(i, 5) - 0.5) * 0.12,
           scale: 0.8 + hash(i, 6) * 1.6,
-          bob: hash(i, 7) * Math.PI * 2,
+          bob: i < 2 ? 0.2 : hash(i, 7) * Math.PI * 2,
         };
       }),
     [],
@@ -148,40 +223,7 @@ function FloatingRuins() {
           rotation={[0, 0, p.tilt]}
           scale={p.scale}
         >
-          {p.kind === 0 ? (
-            // a broken column: drum, shaft snapped off at an angle, capital lost
-            <>
-              <mesh material={STONE} position={[0, 0, 0]}>
-                <cylinderGeometry args={[0.55, 0.6, 3.2, 10]} />
-              </mesh>
-              <mesh material={STONE_DARK} position={[0, -1.75, 0]}>
-                <boxGeometry args={[1.5, 0.35, 1.5]} />
-              </mesh>
-            </>
-          ) : p.kind === 1 ? (
-            // an arch: two piers and a lintel
-            <>
-              <mesh material={STONE} position={[-1.2, 0, 0]}>
-                <boxGeometry args={[0.6, 3, 0.7]} />
-              </mesh>
-              <mesh material={STONE} position={[1.2, 0, 0]}>
-                <boxGeometry args={[0.6, 3, 0.7]} />
-              </mesh>
-              <mesh material={STONE_DARK} position={[0, 1.7, 0]}>
-                <boxGeometry args={[3.2, 0.5, 0.8]} />
-              </mesh>
-            </>
-          ) : (
-            // a slab of floor, torn away with its steps
-            <>
-              <mesh material={STONE_DARK}>
-                <boxGeometry args={[3, 0.5, 2.2]} />
-              </mesh>
-              <mesh material={STONE} position={[0.4, 0.4, 0]}>
-                <boxGeometry args={[1.6, 0.3, 1.6]} />
-              </mesh>
-            </>
-          )}
+          <mesh geometry={models[p.kind]} material={material} />
         </group>
       ))}
     </>
