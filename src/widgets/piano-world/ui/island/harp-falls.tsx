@@ -7,6 +7,7 @@ import { ILLUSORY_WALL } from "../../engine/cave";
 import { CAVE, CLIFF, CRYSTALS, HARP, HARP_STRINGS, hash } from "../../engine/island";
 import { POOL } from "../../engine/water";
 import { FallsSpray } from "./falls-spray";
+import { buildHarpWood, buildHarpBrass, HARP_STRING_BASE, harpStringLength } from "./harp-model";
 import { ROCK, GOLD, mergeParts, paint, sinceHit, useBuilt } from "./shared";
 import { Water } from "./water";
 
@@ -38,14 +39,7 @@ function makeFallTexture(seed: number) {
   return texture;
 }
 
-const HARP_FIRST = HARP_STRINGS[0].x;
-const HARP_LAST = HARP_STRINGS[HARP_STRINGS.length - 1].x;
-/** Long bass strings at one end, short treble at the other: a harp's curve */
-const harpLength = (i: number) => HARP.height - 0.6 - (i / (HARP_STRINGS.length - 1)) * (HARP.height * 0.55);
-
-
 const HARP_Z = (HARP.zMin + HARP.zMax) / 2;
-const SOUNDBOARD = "#b0803a";
 const MOSS = "#8fb36a";
 const MOSS_DARK = "#7a9f58";
 const STRATA = ["#968c80", "#b6ad9f", "#9f9588"];
@@ -272,68 +266,6 @@ function shardMaterial() {
   return material;
 }
 
-/**
- * The harp's whole frame as one vertex-coloured mesh: soundboard with an
- * inlaid strip and string eyelets, a turned pillar with base and crown, the
- * stepped neck with a tuning peg over every string, and a slim column with a
- * scroll closing the treble end.
- */
-function harpFrameGeometry() {
-  const parts: THREE.BufferGeometry[] = [];
-  const boardW = HARP_LAST - HARP_FIRST + 0.9;
-  const boardX = (HARP_FIRST + HARP_LAST) / 2;
-  parts.push(paint(new THREE.BoxGeometry(boardW, 0.44, 0.5).translate(boardX, 0.22, 0), SOUNDBOARD));
-  parts.push(paint(new THREE.BoxGeometry(boardW + 0.08, 0.08, 0.58).translate(boardX, 0.04, 0), "#8c6430"));
-  parts.push(paint(new THREE.BoxGeometry(boardW - 0.2, 0.05, 0.16).translate(boardX, 0.445, 0), GOLD));
-  HARP_STRINGS.forEach((string) => {
-    parts.push(paint(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 8).translate(string.x, 0.47, 0), "#5a3d1c"));
-  });
-  // the pillar: a turned column, flared foot, ringed capital and a crown
-  const pillarX = HARP_FIRST - 0.35;
-  const pillar = new THREE.LatheGeometry(
-    [
-      [0.3, 0],
-      [0.3, 0.12],
-      [0.2, 0.3],
-      [0.16, 0.5],
-      [0.14, 3.4],
-      [0.19, 3.5],
-      [0.14, 3.6],
-      [0.15, HARP.height - 0.5],
-      [0.24, HARP.height - 0.35],
-      [0.24, HARP.height - 0.22],
-      [0.17, HARP.height - 0.1],
-      [0.17, HARP.height],
-      [0, HARP.height],
-    ].map(([r, y]) => new THREE.Vector2(r, y)),
-    14,
-  ).translate(pillarX, 0, 0);
-  parts.push(paint(pillar, GOLD));
-  parts.push(paint(new THREE.SphereGeometry(0.26, 14, 10).translate(pillarX, HARP.height + 0.2, 0), GOLD));
-  parts.push(paint(new THREE.SphereGeometry(0.09, 10, 8).translate(pillarX, HARP.height + 0.5, 0), GOLD));
-  // the neck: the same stepped segments as before, now with a peg over each string
-  HARP_STRINGS.slice(0, -1).forEach((string, i) => {
-    const next = HARP_STRINGS[i + 1];
-    const y0 = 0.35 + harpLength(i);
-    const y1 = 0.35 + harpLength(i + 1);
-    const segment = new THREE.BoxGeometry(Math.hypot(next.x - string.x, y1 - y0) + 0.06, 0.2, 0.22)
-      .rotateZ(Math.atan2(y1 - y0, next.x - string.x))
-      .translate((string.x + next.x) / 2, (y0 + y1) / 2 + 0.08, 0);
-    parts.push(paint(segment, GOLD));
-  });
-  HARP_STRINGS.forEach((string, i) => {
-    const y = 0.35 + harpLength(i) + 0.08;
-    parts.push(paint(new THREE.CylinderGeometry(0.03, 0.03, 0.36, 6).rotateX(Math.PI / 2).translate(string.x, y, 0), "#f4e3b0"));
-  });
-  // the treble end: a slim column up from the soundboard, and a scroll on top
-  const endX = HARP_LAST + 0.22;
-  const endTop = 0.35 + harpLength(HARP_STRINGS.length - 1) + 0.08;
-  parts.push(paint(new THREE.BoxGeometry(endX - HARP_LAST + 0.06, 0.2, 0.22).translate((HARP_LAST + endX) / 2, endTop, 0), GOLD));
-  parts.push(paint(new THREE.CylinderGeometry(0.07, 0.09, endTop - 0.44, 10).translate(endX, 0.44 + (endTop - 0.44) / 2, 0), GOLD));
-  parts.push(paint(new THREE.TorusGeometry(0.17, 0.06, 8, 18, Math.PI * 1.6).rotateZ(-Math.PI / 2).translate(endX + 0.05, endTop + 0.2, 0), GOLD));
-  return mergeParts(parts);
-}
-
 export function HarpFalls() {
   const texture = useMemo(() => makeFallTexture(7), []);
   const spray = useMemo(() => makeFallTexture(17), []);
@@ -351,7 +283,8 @@ export function HarpFalls() {
   const crystals = useRef<(THREE.Mesh | null)[]>([]);
   const fall = useRef<THREE.MeshStandardMaterial>(null);
   const dressing = useBuilt(cliffDressingGeometry);
-  const frame = useBuilt(harpFrameGeometry);
+  const harpWood = useBuilt(buildHarpWood);
+  const harpBrass = useBuilt(buildHarpBrass);
   const shards = useBuilt(shardsGeometry);
   const shardGlow = useBuilt(shardMaterial);
   const rocks = useRef<THREE.InstancedMesh>(null);
@@ -452,7 +385,7 @@ export function HarpFalls() {
       <Water kind="pool" geometry={poolGeometry} shore={POOL_SHORE} position={[POOL.x, POOL.level, POOL.z]} />
       {/* mist rising and droplets thrown out where the water lands (one mesh, alive in its shader) */}
       <FallsSpray position={[(CAVE.x0 + CAVE.x1) / 2, POOL.level, CLIFF.front + 0.25]} halfWidth={caveWidth / 2} />
-      {/* the harp standing in the spray: a golden frame and glowing strings */}
+      {/* The harp standing in the spray: carved wood, brass and glowing strings. */}
       <group position={[0, 0, HARP_Z]}>
         {HARP_STRINGS.map((string, i) => (
           <mesh
@@ -460,15 +393,17 @@ export function HarpFalls() {
             ref={(el) => {
               strings.current[i] = el;
             }}
-            position={[string.x, 0.35 + harpLength(i) / 2, 0]}
+            position={[string.x, HARP_STRING_BASE + harpStringLength(string.x) / 2, 0]}
           >
-            <cylinderGeometry args={[0.03, 0.03, harpLength(i), 6]} />
+            <cylinderGeometry args={[0.03, 0.03, harpStringLength(string.x), 8]} />
             <meshStandardMaterial color="#fff6d8" emissive="#ffe9a8" emissiveIntensity={0.35} />
           </mesh>
         ))}
-        {/* soundboard, pillar, neck and treble column: one mesh */}
-        <mesh geometry={frame} castShadow>
-          <meshStandardMaterial vertexColors roughness={0.38} metalness={0.25} />
+        <mesh geometry={harpWood} castShadow receiveShadow>
+          <meshStandardMaterial color="#8c472a" roughness={0.38} />
+        </mesh>
+        <mesh geometry={harpBrass}>
+          <meshStandardMaterial color={GOLD} roughness={0.32} metalness={0.42} />
         </mesh>
       </group>
       {/* singing crystals in the cave */}
