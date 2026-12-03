@@ -62,6 +62,10 @@ export interface PianoWorldCopy {
   /** "{note}" is filled in */
   dreamNote: string;
   whaleSings: string;
+  whalePending: string;
+  whaleOffline: string;
+  whaleUnconfirmed: string;
+  whaleOwned: string;
   /** the cave of sleeping stars: coming in without the cosmic crown, and with it */
   caveDark: string;
   caveLit: string;

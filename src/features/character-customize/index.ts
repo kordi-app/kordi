@@ -1,1 +1,1 @@
-export { CharacterEditor } from "./ui/character-editor";
+export { CharacterEditor, CharacterInventory } from "./ui/character-editor";

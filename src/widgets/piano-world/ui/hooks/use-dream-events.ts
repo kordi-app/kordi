@@ -6,49 +6,43 @@ import { LOST_NOTES, SERVER_MIN_STAY_SECONDS, WHALE_SONG, dreamRuntime, type Dre
 import { useDreamSea } from "./use-dream-sea";
 import type { WorldFeedback } from "./world-feedback";
 
-/**
- * The cat's dream sea: the lost notes you find, the whale coming down to sing,
- * telling the server (members get the baby whale from it) and the whale
- * carrying you home afterwards.
- *
- * @param sendWhale tells the server the whale sang for me
- * @param carryHome takes you back to the island (the scene's portal hop)
- */
+const SONG_MS = 11_000;
+const CLAIM_RETRY_MS = 4_000;
+
+interface DreamOptions {
+  isGuest: boolean;
+  inDream: boolean;
+  ownsWhale: boolean;
+  online: boolean;
+  sendWhale: () => boolean;
+  refreshCharacter: () => void;
+  carryHome: () => void;
+}
+
 export function useDreamEvents(
   { copy, audio, say, celebrate }: WorldFeedback,
-  { isGuest, sendWhale, carryHome }: { isGuest: boolean; sendWhale: () => void; carryHome: () => void },
+  { isGuest, inDream, ownsWhale, online, sendWhale, refreshCharacter, carryHome }: DreamOptions,
 ) {
   const { voice, progression, warpEffect } = audio;
   const { found, markFound, guestWhale, adoptGuestWhale } = useDreamSea();
-  /** notes found on this visit (for the card) */
   const [notes, setNotes] = useState(0);
-  const [sang, setSang] = useState(false);
-  /** when I reached the sea (its socket opens with the region) */
+  const [sungAt, setSungAt] = useState<number | null>(null);
+  const [timedOut, setTimedOut] = useState(false);
   const arrivedAt = useRef(0);
-  /** telling the server the whale sang, held back until it will believe it */
-  const whaleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** the whale carrying you home (cancelled by any trip, so it can't fire on a later visit) */
-  const homeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(whaleTimer.current);
-      clearTimeout(homeTimer.current);
-    },
-    [],
-  );
+  const hasReward = isGuest ? guestWhale : ownsWhale;
 
-  /** Any trip anywhere: the whale's pending errands are off. */
+  useEffect(() => {
+    if (inDream) arrivedAt.current = performance.now();
+  }, [inDream]);
+
   const leave = useCallback(() => {
-    clearTimeout(whaleTimer.current);
-    clearTimeout(homeTimer.current);
+    setSungAt(null);
+    setTimedOut(false);
   }, []);
 
-  /** Coming into the sea: you found the cat's way in, so a link (or the pawprints) can bring you back. */
   const enter = useCallback(() => {
     markFound();
     setNotes(0);
-    setSang(false);
-    arrivedAt.current = performance.now();
     warpEffect("arrive");
   }, [markFound, warpEffect]);
 
@@ -61,25 +55,51 @@ export function useDreamEvents(
         say(count >= LOST_NOTES.length ? copy.dreamReady : copy.dreamNote.replace("{note}", midiToNoteName(event.midi)));
         return;
       }
-      setSang(true);
-      // the whale sings its song whole again, low and slow
+      setSungAt(performance.now());
       progression(WHALE_SONG.map((midi) => [midi - 24, midi]));
       celebrate();
-      if (isGuest) adoptGuestWhale();
-      say(copy.whaleSings);
-      // members: the server only believes it after a minute here (plus a margin for lag)
-      const wait = Math.max(0, SERVER_MIN_STAY_SECONDS * 1000 + 1500 - (performance.now() - arrivedAt.current));
-      clearTimeout(whaleTimer.current);
-      whaleTimer.current = setTimeout(sendWhale, wait);
-      // then it carries you home (never before the server has heard)
-      clearTimeout(homeTimer.current);
-      homeTimer.current = setTimeout(() => {
-        warpEffect("depart");
-        carryHome();
-      }, Math.max(11_000, wait + 1500));
+      if (isGuest) {
+        adoptGuestWhale();
+        say(copy.whaleSings);
+      }
     },
-    [voice, say, copy, progression, celebrate, sendWhale, isGuest, adoptGuestWhale, warpEffect, carryHome],
+    [voice, say, copy, progression, celebrate, isGuest, adoptGuestWhale],
   );
 
-  return { dreamFound: found, guestWhale, notes, sang, enter, leave, handleDream };
+  // A sent WebSocket message does not confirm the grant. The character read also
+  // recovers a lost notification and an already-owned pet on older servers.
+  useEffect(() => {
+    if (!inDream || sungAt === null || isGuest || ownsWhale || timedOut) return;
+    const eligibleAt = arrivedAt.current + SERVER_MIN_STAY_SECONDS * 1000 + 1500;
+    const deadline = Math.max(eligibleAt, sungAt) + 75_000;
+    const timeout = window.setTimeout(() => setTimedOut(true), Math.max(0, deadline - performance.now()));
+    let retry: number | undefined;
+    function claim() {
+      if (online) sendWhale();
+      refreshCharacter();
+      retry = window.setTimeout(claim, CLAIM_RETRY_MS);
+    }
+    retry = window.setTimeout(claim, Math.max(0, eligibleAt - performance.now()));
+    return () => {
+      window.clearTimeout(timeout);
+      window.clearTimeout(retry);
+    };
+  }, [inDream, sungAt, isGuest, ownsWhale, timedOut, online, sendWhale, refreshCharacter]);
+
+  useEffect(() => {
+    if (!inDream || sungAt === null || !hasReward) return;
+    const timer = window.setTimeout(() => {
+      warpEffect("depart");
+      carryHome();
+    }, Math.max(1500, sungAt + SONG_MS - performance.now()));
+    return () => window.clearTimeout(timer);
+  }, [inDream, sungAt, hasReward, carryHome, warpEffect]);
+
+  let songMessage: string | null = null;
+  if (sungAt !== null) {
+    if (hasReward) songMessage = isGuest ? copy.whaleSings : copy.whaleOwned;
+    else if (timedOut) songMessage = copy.whaleUnconfirmed;
+    else songMessage = online ? copy.whalePending : copy.whaleOffline;
+  }
+  return { dreamFound: found, guestWhale, notes, songMessage, enter, leave, handleDream };
 }

@@ -8,6 +8,7 @@ import { DirectionInput } from "../../engine/direction-input";
 const EMOTE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4"];
 
 interface ControlHandlers {
+  panelOpen: boolean;
   /** first gesture: unlock audio */
   onGesture: () => void;
   /** E / Enter; return true if it did something (so the key is swallowed) */
@@ -27,6 +28,11 @@ interface ControlHandlers {
 export function useWorldControls(handlers: ControlHandlers) {
   const [directions] = useState(() => new DirectionInput());
   const input = useRef(directions.input);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const changeInventory = useCallback((open: boolean) => {
+    directions.reset();
+    setInventoryOpen(open);
+  }, [directions]);
   const containerRef = useRef<HTMLDivElement>(null);
   // Assume visible until the observer reports otherwise, so the first frame always draws
   const visibleRef = useRef(true);
@@ -48,9 +54,17 @@ export function useWorldControls(handlers: ControlHandlers) {
   }, [directions]);
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (e.code === "Escape" && handlers.onEscape()) return;
-    // fields keep their keys, and Space/Enter on a focused button or link activate it
-    if (shouldIgnoreKey(e) || !visibleRef.current) return;
+    if (e.defaultPrevented || e.isComposing) return;
+    if (!inventoryOpen && e.code === "Escape" && handlers.onEscape()) return;
+    // Fields keep their keys, and Space/Enter on a focused button or link activate it.
+    if (!visibleRef.current || shouldIgnoreKey(e)) return;
+    const inDialog = e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], dialog[open]');
+    if (e.code === "KeyI" && !e.repeat && !e.shiftKey && (inventoryOpen || (!handlers.panelOpen && !inDialog))) {
+      e.preventDefault();
+      changeInventory(!inventoryOpen);
+      return;
+    }
+    if (inventoryOpen || inDialog) return;
 
     if (e.code === "KeyE" || e.code === "Enter") {
       if (handlers.onInteract()) e.preventDefault();
@@ -124,6 +138,7 @@ export function useWorldControls(handlers: ControlHandlers) {
   const pressDirection = useCallback(
     (direction: Direction, pressed: boolean, cancelled = false) => {
       const key = `pad-${direction}`;
+      if (pressed && inventoryOpen) return;
       if (pressed) {
         directions.press(key, direction, performance.now());
         onGesture();
@@ -131,19 +146,20 @@ export function useWorldControls(handlers: ControlHandlers) {
         directions.release(key, cancelled);
       }
     },
-    [directions, onGesture],
+    [directions, onGesture, inventoryOpen],
   );
   /** Touch jump button: press starts the jump, holding makes it higher. */
   const pressJump = useCallback(
     (pressed: boolean) => {
+      if (pressed && inventoryOpen) return;
       if (pressed) {
         input.current.jump = true;
         onGesture();
       }
       input.current.jumpHeld = pressed;
     },
-    [onGesture],
+    [onGesture, inventoryOpen],
   );
 
-  return { input, containerRef, visible, takeJump, pressDirection, pressJump };
+  return { input, containerRef, visible, takeJump, pressDirection, pressJump, inventoryOpen, changeInventory };
 }

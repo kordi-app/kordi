@@ -11,7 +11,9 @@ export function EmoteBar({
   emote,
   onToggle,
   copy,
+  children,
 }: {
+  children: ReactNode;
   emote: EmoteId | null;
   onToggle: (id: EmoteId) => void;
   copy: PianoWorldCopy;
@@ -45,6 +47,7 @@ export function EmoteBar({
           {EMOTE_ICON[id]}
         </button>
       ))}
+      {children}
     </div>
   );
 }

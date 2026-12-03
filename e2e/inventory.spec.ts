@@ -1,0 +1,66 @@
+import { expect, test } from "@playwright/test";
+import { openWorld, waitForRegion, walkUntilMoved, where } from "./world";
+
+test("the inventory takes keyboard focus and releases movement when closed", async ({ page }) => {
+  await openWorld(page, "neon");
+  const dialog = page.getByRole("dialog");
+  await page.keyboard.press("KeyI");
+  await expect(dialog).toBeVisible();
+
+  const position = await where(page);
+  await page.keyboard.down("ArrowLeft");
+  try {
+    // Keep the key down through several game frames while the inventory owns focus.
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      let frames = 0;
+      function tick() {
+        if (++frames >= 5) resolve();
+        else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }));
+  } finally {
+    await page.keyboard.up("ArrowLeft");
+  }
+  expect((await where(page)).x).toBeCloseTo(position.x, 3);
+  await page.keyboard.press("KeyI");
+  await expect(dialog).toBeHidden();
+  await walkUntilMoved(page, "ArrowRight");
+});
+
+test("the bag button opens and closes the inventory in portrait", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWorld(page, "neon");
+  const trigger = page.getByRole("button", { name: "인벤토리", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "펫", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: /^아기 달고래/ })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("a guest can put an earned pet in the bag and equip it again after reloading", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kordi:v1:world.moon-whale", "true"));
+  await openWorld(page, "neon");
+  const dialog = page.getByRole("dialog", { name: "인벤토리" });
+  const pets = dialog.getByRole("button", { name: "펫", exact: true });
+  const whale = dialog.getByRole("button", { name: /^아기 달고래/ });
+
+  await page.keyboard.press("KeyI");
+  await pets.click();
+  await expect(whale).toHaveAttribute("aria-pressed", "true");
+  await whale.click();
+  await expect(whale).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await waitForRegion(page, "neon");
+
+  await page.keyboard.press("KeyI");
+  await pets.click();
+  await expect(whale).toHaveAttribute("aria-pressed", "false");
+  await whale.click();
+  await expect(whale).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

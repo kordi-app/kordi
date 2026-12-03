@@ -5,6 +5,7 @@ import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_APPEARANCE, characterQueries, type Appearance, type MyCharacter, type RewardId } from "@/entities/character";
+import { useLocalStorage } from "@/shared/lib/react/use-local-storage";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "./copy";
 import { EMOTES } from "../engine/interactables";
@@ -16,6 +17,8 @@ import { useInteractions } from "./hooks/use-interactions";
 import { useMelodyGame } from "./hooks/use-melody-game";
 import { readRegionLink, resolveRegionLink, useRegionTravel } from "./hooks/use-region-travel";
 import { useWorldAudio } from "../audio/use-world-audio";
+import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit";
+import { WorldInventory } from "./hud/world-inventory";
 import { useWorldControls } from "./hooks/use-world-controls";
 import type { CaveReplyMessage, CourseRecordMessage } from "../net/protocol";
 import { useWorldPresence } from "../net/use-world-presence";
@@ -129,7 +132,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
   const caveReplyRef = useRef<(reply: CaveReplyMessage) => void>(() => {});
   /** The server gave me a reward item (members: the whale, the necklace): fetch my look, which now has it on. */
   const handleReward = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: characterQueries.me().queryKey });
+    void queryClient.invalidateQueries({ queryKey: characterQueries.me().queryKey }, { cancelRefetch: false });
   }, [queryClient]);
   const {
     remotes,
@@ -188,7 +191,8 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
     [setPanel, silence, warp, warpEffect],
   );
 
-  const { input, containerRef, visible, takeJump, pressDirection, pressJump } = useWorldControls({
+  const { input, containerRef, visible, takeJump, pressDirection, pressJump, inventoryOpen, changeInventory } = useWorldControls({
+    panelOpen: interactions.panel !== null,
     onGesture: startAudio,
     onInteract: () => {
       if (panelRef.current) return false;
@@ -211,13 +215,12 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
   });
 
   const { handlePlatform: handleCoursePlatform, enter: enterCourse } = course;
-  // Members wear what they chose (and earned) on the server; guests wear the best crown
-  // they've earned in this browser, put on automatically
   const rewards = isGuest ? course.localRewards : (character?.unlocked ?? NO_REWARDS);
   const memberAppearance = character?.appearance;
   const inCave = region.feature === "cave";
-  // guests don't pick a hat: owning the cosmic crown is enough (they put it on in the cave)
-  const cosmicCrown = isGuest ? rewards.includes("star-crown") : memberAppearance?.hat === "star-crown";
+  const [guestChoices, setGuestChoices] = useLocalStorage<Partial<Appearance> | null>("world.guest-outfit", null);
+  const wornGuestHat = guestHat(guestChoices, rewards, inCave);
+  const cosmicCrown = (isGuest ? wornGuestHat : memberAppearance?.hat) === "star-crown";
 
   const online = presenceInfo.status === "online";
   const cave = useCaveEvents(feedback, { isGuest, inCave, online, cosmicCrown, rewards, sendCave, showBanner });
@@ -230,7 +233,10 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
   const carryHome = useCallback(() => {
     if (regionRef.current.feature === "dream") portalRef.current("hall");
   }, [regionRef]);
-  const dream = useDreamEvents(feedback, { isGuest, sendWhale, carryHome });
+  const dream = useDreamEvents(feedback, {
+    isGuest, inDream: region.feature === "dream", ownsWhale: rewards.includes("moon-whale"),
+    online, sendWhale, refreshCharacter: handleReward, carryHome,
+  });
   const musicBox = useMusicBoxEvents(feedback, { showBanner });
 
   const { leave: leaveDream, enter: enterDream } = dream;
@@ -349,23 +355,16 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
 
   const guestWhale = dream.guestWhale;
   const guestNecklace = cave.guestNecklace;
-  const appearance = useMemo<Appearance>(
-    () =>
-      isGuest
-        ? {
-            ...DEFAULT_APPEARANCE,
-            // the best crown earned: the storm temple's, then the night's, then the clouds' —
-            // except in the cave, where the cosmic crown (if you have it) is the one that lights the way
-            hat:
-              (inCave && rewards.includes("star-crown")
-                ? "star-crown"
-                : (["flame-crown", "star-crown", "crown"] as const).find((hat) => rewards.includes(hat))) ?? null,
-            accessory: guestNecklace ? "gold-necklace" : null,
-            pet: guestWhale ? "moon-whale" : null,
-          }
-        : (memberAppearance ?? DEFAULT_APPEARANCE),
-    [isGuest, rewards, guestWhale, guestNecklace, memberAppearance, inCave],
-  );
+  const guestItems = useMemo(() => {
+    const items: RewardId[] = [...course.localRewards];
+    if (guestWhale) items.push("moon-whale");
+    if (guestNecklace) items.push("gold-necklace");
+    return items;
+  }, [course.localRewards, guestWhale, guestNecklace]);
+  const appearance = useMemo<Appearance>(() => isGuest
+    ? guestOutfit(guestChoices, wornGuestHat, guestItems)
+    : (memberAppearance ?? DEFAULT_APPEARANCE), [isGuest, guestChoices, wornGuestHat, guestItems, memberAppearance]);
+  const equipGuest = (next: Appearance) => setGuestChoices({ ...guestChoices, ...changedOutfitSlots(appearance, next) });
   const hasNecklace = cave.hasNecklace;
 
   const target = region.feature === "melody" ? melody.target : null;
@@ -449,11 +448,16 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
         <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
       ) : null}
       {region.feature === "course" ? <CourseCard run={course.run} isGuest={isGuest} copy={copy} /> : null}
-      {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} sung={dream.sang} copy={copy} /> : null}
+      {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
       <PlaceBanner banner={banner} />
       <NoteDisplay store={audio.noteStore} />
       <NameChip name={name} isGuest={isGuest} onReroll={rerollName} copy={copy} />
-      <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
+      <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy}>
+        <WorldInventory
+          open={inventoryOpen} onOpenChange={changeInventory} disabled={panel !== null} closeLabel={copy.close}
+          guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
+        />
+      </EmoteBar>
       <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />
 
       <SpeechBubble text={interactions.speech} />

@@ -96,6 +96,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
 
   useEffect(() => {
     let disposed = false;
+    const abort = new AbortController();
     let retryMs = 1_000;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     /** keeps an idle connection (standing still, a quiet tab) from timing out on the server */
@@ -155,7 +156,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             if (signedIn) {
               // the auth cookie is httpOnly: trade it (via the BFF) for a ticket the socket can carry
               bffClient
-                .post("world/ticket")
+                .post("world/ticket", { signal: abort.signal, retry: { methods: ["post"], limit: 3 } })
                 .json<ApiSchema<"WorldTicketResponse">>()
                 .then(({ ticket }) => {
                   if (!disposed && socket.readyState === WebSocket.OPEN) {
@@ -248,6 +249,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     connect();
     return () => {
       disposed = true;
+      abort.abort();
       clearTimeout(retryTimer);
       clearInterval(heartbeat);
       live?.close();

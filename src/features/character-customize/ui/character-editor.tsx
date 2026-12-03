@@ -1,187 +1,156 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Backpack, Check, CircleDashed, Crown, Gem, Palette, PawPrint, Shirt, Smile } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import {
-  ACCESSORY_IDS,
-  BODY_COLORS,
-  BODY_IDS,
-  FACE_IDS,
-  HAT_IDS,
-  PET_IDS,
-  isRewardAccessory,
-  isRewardHat,
-  characterQueries,
-  type Appearance,
-  type MyCharacter,
+  ACCESSORY_IDS, BODY_COLORS, BODY_IDS, FACE_IDS, HAT_IDS, PET_IDS, characterQueries,
+  isRewardAccessory, isRewardHat, type Appearance, type BodyColor, type MyCharacter, type RewardId,
 } from "@/entities/character";
-import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { cn } from "@/shared/lib/utils";
 import { updateCharacter } from "../api/update-character";
+import styles from "./wardrobe.module.css";
 
-// three.js and WebGL: load on the client only, after the editor, like the home world
 const CharacterPreview = dynamic(() => import("./character-preview").then((m) => m.CharacterPreview), {
   ssr: false,
-  loading: () => <Skeleton className="aspect-square w-full rounded-2xl" />,
+  loading: () => <Skeleton className={styles.previewLoading} />,
 });
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="mb-3 text-sm font-semibold text-foreground">{title}</h2>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </section>
-  );
+const SLOTS = ["body", "hat", "face", "accessory", "pet"] as const;
+type Slot = typeof SLOTS[number];
+const ICONS = { body: Palette, hat: Crown, face: Smile, accessory: Gem, pet: PawPrint };
+/** The 4×4 atlas is rendered from the same hats, accessories, faces and whale as the stage. */
+const ART = [
+  "crown", "star-crown", "flame-crown", "ribbon", "beret", "headphones", "flower", "default",
+  "smile", "sparkle", "sleepy", "scarf", "bowtie", "glasses", "gold-necklace", "moon-whale",
+];
+
+function ItemArt({ slot, item }: { slot: Slot; item: string | null }) {
+  if (!item) {
+    const Icon = ICONS[slot];
+    return <Icon aria-hidden className={styles.ghost} />;
+  }
+  if (slot === "body") {
+    return <span aria-hidden className={styles.swatch} style={{ "--swatch": BODY_COLORS[item as BodyColor] } as CSSProperties} />;
+  }
+  const index = ART.indexOf(item);
+  if (index < 0) return null;
+  return <span aria-hidden className={styles.art} style={{ backgroundPosition: `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 100 / 3}%` }} />;
 }
 
-function Choice({
-  selected,
-  onSelect,
-  children,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors",
-        selected
-          ? "border-foreground bg-foreground text-background"
-          : "border-border bg-card text-foreground hover:bg-muted",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
+type InventoryData = {
+  appearance: Appearance;
+  unlocked: readonly RewardId[];
+  onEquip: (appearance: Appearance) => void;
+};
 
-/** The editor itself, once the saved look has loaded: edits a local draft until saved. */
-function Editor({ saved }: { saved: MyCharacter }) {
+function Bag({ appearance, unlocked, onEquip, pending = false, failed = false }: InventoryData & { pending?: boolean; failed?: boolean }) {
   const t = useTranslations("character");
-  const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Appearance>(saved.appearance);
-  const unlocked = new Set(saved.unlocked);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved.appearance);
-  const earnedPets = PET_IDS.filter((pet) => unlocked.has(pet));
-
-  const { mutate, isPending } = useMutation({
-    mutationFn: updateCharacter,
-    onSuccess: (next) => {
-      queryClient.setQueryData(characterQueries.me().queryKey, next);
-      toast.success(t("saved"));
-    },
-    onError: () => toast.error(t("saveFailed")),
-  });
-
-  const set = (patch: Partial<Appearance>) => setDraft((current) => ({ ...current, ...patch }));
+  const [slot, setSlot] = useState<Slot>("hat");
+  const [announcement, announce] = useState("");
+  const items: Record<Slot, readonly string[]> = {
+    body: BODY_IDS, face: FACE_IDS,
+    hat: HAT_IDS.filter((id) => !isRewardHat(id) || unlocked.includes(id)),
+    accessory: ACCESSORY_IDS.filter((id) => !isRewardAccessory(id) || unlocked.includes(id)),
+    pet: PET_IDS.filter((id) => unlocked.includes(id)),
+  };
+  const required = slot === "body" || slot === "face";
+  const label = (category: Slot, id: string) => t(`${category}.${id}` as Parameters<typeof t>[0]);
+  function equip(item: string) {
+    const selected = appearance[slot] === item;
+    if (pending || (selected && required)) return;
+    onEquip({ ...appearance, [slot]: selected ? null : item });
+    announce(t(selected ? "removedItem" : "equippedItem", { item: label(slot, item) }));
+  }
 
   return (
-    <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,360px)_1fr]">
-      <div className="flex flex-col gap-3">
-        <CharacterPreview appearance={draft} />
-        <p className="text-center text-xs text-muted-foreground">{t("dragHint")}</p>
-      </div>
-
-      <div className="flex flex-col gap-7">
-        <Section title={t("sections.body")}>
-          {BODY_IDS.map((body) => (
-            <button
-              key={body}
-              type="button"
-              aria-pressed={draft.body === body}
-              aria-label={t(`body.${body}`)}
-              title={t(`body.${body}`)}
-              onClick={() => set({ body })}
-              className={cn(
-                "size-9 rounded-full border-2 transition-transform hover:scale-105",
-                draft.body === body ? "border-foreground" : "border-border",
-              )}
-              style={{ backgroundColor: BODY_COLORS[body] }}
-            />
-          ))}
-        </Section>
-
-        <Section title={t("sections.hat")}>
-          <Choice selected={draft.hat === null} onSelect={() => set({ hat: null })}>
-            {t("none")}
-          </Choice>
-          {/* course reward hats only appear once you've earned them */}
-          {HAT_IDS.filter((hat) => !isRewardHat(hat) || unlocked.has(hat)).map((hat) => (
-            <Choice key={hat} selected={draft.hat === hat} onSelect={() => set({ hat })}>
-              {t(`hat.${hat}`)}
-            </Choice>
-          ))}
-        </Section>
-
-        <Section title={t("sections.face")}>
-          {FACE_IDS.map((face) => (
-            <Choice key={face} selected={draft.face === face} onSelect={() => set({ face })}>
-              {t(`face.${face}`)}
-            </Choice>
-          ))}
-        </Section>
-
-        <Section title={t("sections.accessory")}>
-          <Choice selected={draft.accessory === null} onSelect={() => set({ accessory: null })}>
-            {t("none")}
-          </Choice>
-          {/* found accessories (the cave's necklace) only appear once you have them */}
-          {ACCESSORY_IDS.filter((accessory) => !isRewardAccessory(accessory) || unlocked.has(accessory)).map((accessory) => (
-            <Choice key={accessory} selected={draft.accessory === accessory} onSelect={() => set({ accessory })}>
-              {t(`accessory.${accessory}`)}
-            </Choice>
-          ))}
-        </Section>
-
-        {/* every pet is a secret: nothing here (not even a hint) until you've found one */}
-        {earnedPets.length > 0 ? (
-          <Section title={t("sections.pet")}>
-            <Choice selected={!draft.pet} onSelect={() => set({ pet: null })}>
-              {t("none")}
-            </Choice>
-            {earnedPets.map((pet) => (
-              <Choice key={pet} selected={draft.pet === pet} onSelect={() => set({ pet })}>
-                {t(`pet.${pet}`)}
-              </Choice>
-            ))}
-          </Section>
-        ) : null}
-
-        <div className="flex gap-2">
-          <Button type="button" disabled={!dirty || isPending} onClick={() => mutate(draft)}>
-            {t("save")}
-          </Button>
-          <Button type="button" variant="outline" disabled={!dirty || isPending} onClick={() => setDraft(saved.appearance)}>
-            {t("reset")}
-          </Button>
+    <div className={styles.inventory}>
+      <div className={styles.layout}>
+        <div className={styles.loadout}>
+          <CharacterPreview appearance={appearance} />
+          <section className={styles.equipment}>
+            <h2><Shirt aria-hidden />{t("equipment")}</h2>
+            <div className={styles.slots}>
+              {SLOTS.map((category) => {
+                const id = appearance[category];
+                const name = id ? label(category, id) : t("emptySlot");
+                return <button key={category} type="button" className={styles.slot} onClick={() => setSlot(category)}
+                  aria-label={`${t(`sections.${category}`)} · ${name}`} title={name}>
+                  <span className={styles.socket} data-empty={!id}><ItemArt slot={category} item={id} /></span>
+                  <span>{t(`sections.${category}`)}</span>
+                </button>;
+              })}
+            </div>
+          </section>
         </div>
+
+        <section className={styles.bag}>
+          <header className={styles.bagHeader}>
+            <span className={styles.bagIcon}><Backpack aria-hidden /></span>
+            <h2>{t("bag")}</h2>
+          </header>
+          <div className={styles.categories} role="group" aria-label={t("category")}>
+            {SLOTS.map((category) => {
+              const Icon = ICONS[category];
+              return <button type="button" key={category} onClick={() => setSlot(category)} aria-pressed={category === slot}>
+                <Icon aria-hidden /><span>{t(`sections.${category}`)}</span>
+              </button>;
+            })}
+          </div>
+          <div className={styles.contents} aria-busy={pending}>
+            <div className={styles.shelfHeading}><h3>{t(`sections.${slot}`)}</h3><span>{t("ownedCount", { count: items[slot].length })}</span></div>
+            {items[slot].length ? <div className={styles.tiles}>
+              {items[slot].map((item) => {
+                const selected = appearance[slot] === item;
+                const action = selected ? required ? t("equipped") : t("unequip") : t("equip");
+                return <button key={item} type="button" className={styles.tile} aria-pressed={selected}
+                  aria-label={`${label(slot, item)} · ${action}`} disabled={pending}
+                  aria-disabled={pending || (required && selected)} onClick={() => equip(item)}>
+                  <span className={styles.itemStage}>
+                    <ItemArt slot={slot} item={item} />
+                    {selected ? <span className={styles.check} aria-label={t("equipped")}><Check aria-hidden /></span> : null}
+                  </span>
+                  <span className={styles.itemName}>{label(slot, item)}</span>
+                  <span className={styles.action}>{action}</span>
+                </button>;
+              })}
+            </div> : <div className={styles.empty}><CircleDashed aria-hidden /><span>{t("emptyPet")}</span></div>}
+          </div>
+          <p className={failed ? styles.error : "sr-only"} role="status">{failed ? t("saveFailed") : pending ? t("saving") : announcement}</p>
+        </section>
       </div>
     </div>
   );
 }
 
-/** Dress Kordi: body colour, hat (including course rewards), face and accessory. */
-export function CharacterEditor() {
+function MemberInventory() {
   const t = useTranslations("character");
-  const { data, isError } = useQuery(characterQueries.me());
-  if (isError) return <p className="text-sm text-muted-foreground">{t("loadFailed")}</p>;
-  if (!data) {
-    return (
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,360px)_1fr]">
-        <Skeleton className="aspect-square w-full rounded-2xl" />
-        <Skeleton className="h-80 w-full rounded-2xl" />
-      </div>
-    );
-  }
-  // remount when the saved look changes underneath (e.g. a crown just won in the world)
-  return <Editor key={JSON.stringify(data)} saved={data} />;
+  const client = useQueryClient();
+  const query = characterQueries.me();
+  const { data, isError } = useQuery(query);
+  const mutation = useMutation({
+    mutationFn: updateCharacter,
+    onMutate: async (appearance) => {
+      await client.cancelQueries({ queryKey: query.queryKey });
+      const previous = client.getQueryData<MyCharacter>(query.queryKey);
+      if (previous) client.setQueryData(query.queryKey, { ...previous, appearance });
+      return previous;
+    },
+    onSuccess: (next) => client.setQueryData(query.queryKey, next),
+    onError: (_error, _appearance, previous) => {
+      if (previous) client.setQueryData(query.queryKey, previous);
+      return client.invalidateQueries({ queryKey: query.queryKey });
+    },
+  });
+  if (!data && isError) return <p role="alert">{t("loadFailed")}</p>;
+  if (!data) return <div aria-busy="true" aria-label={t("bag")}><Skeleton className="h-80 w-full rounded-2xl" /></div>;
+  return <Bag {...data} onEquip={mutation.mutate} pending={mutation.isPending} failed={mutation.isError} />;
 }
+
+export function CharacterInventory({ guest }: { guest?: InventoryData } = {}) {
+  return guest ? <Bag {...guest} /> : <MemberInventory />;
+}
+
+export { CharacterInventory as CharacterEditor };

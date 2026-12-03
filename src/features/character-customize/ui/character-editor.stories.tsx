@@ -36,3 +36,9 @@ export const AllRewards: Story = {
 
 /** Nothing seeded: skeletons while the request is in flight, then the error message once it fails. */
 export const Unseeded: Story = { parameters: { queries: [] } };
+
+export const MoonWhaleEquipped: Story = {
+  parameters: {
+    queries: [[ME, { appearance: { body: "cream", hat: null, face: "default", accessory: null, pet: "moon-whale" }, unlocked: ["moon-whale"] }]],
+  },
+};
