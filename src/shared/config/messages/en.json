@@ -442,6 +442,16 @@
     "reviewEntryDue": "Today's review {count}"
   },
   "accompaniment": {
+    "chart": {
+      "title": "Chord chart",
+      "meter": "Four beats per bar",
+      "measure": "Bar {n}",
+      "atBeat": "Beat {n}",
+      "range": "Bars {first}–{last}",
+      "practiceRange": "Practice bars {first}–{last}",
+      "nextLesson": "Next lesson · {lesson}",
+      "playFull": "Play the full chart"
+    },
     "stage": {
       "next": "Up next",
       "finalBar": "Final bar",
@@ -494,6 +504,14 @@
       "retrySave": "Save again"
     },
     "lessons": {
+      "jazz2": {
+        "title": "Jazz in half bars",
+        "tip": "Change chords on beat three in bars one and three. Count two beats before each change."
+      },
+      "pop8": {
+        "title": "8-bar pop",
+        "tip": "Read one bar ahead and connect both lines without stopping."
+      },
       "pop": {
         "title": "Pop ballad",
         "tip": "Play one chord per bar. Once you can connect them, try breaking up the right-hand chords like the example."

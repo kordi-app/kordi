@@ -2,14 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as Tone from "tone";
 import { leaseTransport } from "./transport";
 import {
+  BEATS_PER_BAR,
+  chordAtBeat,
+  gradeBar,
+  practiceTempo,
   matchesAccompaniment,
+  type BarRange,
+  type ChordChange,
   type AccompanimentLesson,
   type AccompanimentResult,
 } from "./accompaniment";
 
 type PracticeMode = "guided" | "play";
 type Mode = "listen" | PracticeMode;
-const EIGHTHS_PER_BAR = 8;
+const EIGHTHS_PER_BAR = BEATS_PER_BAR * 2;
 const ON_TIME_MS = 300;
 
 function makeBacking() {
@@ -47,15 +53,17 @@ function playBarTick(
   eighth: number,
   time: number,
 ) {
-  const current = lesson.bars[bar];
-  if (!current) {
+  const measure = lesson.bars[bar];
+  if (!measure) {
     if (eighth % 2 === 0) backing.beat.triggerAttackRelease("32n", time, eighth === 0 ? 1 : 0.6);
     return;
   }
 
-  const style = lesson.id;
-  if (eighth === 0 || eighth === 4 || (style === "jazz" && eighth % 2 === 0)) {
-    const fifth = style === "jazz" && eighth >= 4 ? 7 : 0;
+  const current = chordAtBeat(measure, Math.floor(eighth / 2));
+  const chordOnset = eighth === current.beat * 2;
+  const style = lesson.style;
+  if (chordOnset || eighth === 4 || (style === "jazz" && eighth % 2 === 0)) {
+    const fifth = style === "jazz" && eighth - current.beat * 2 >= 4 ? 7 : 0;
     backing.bass.triggerAttackRelease(midiFrequency(current.bass + fifth), "8n", time, 0.85);
   }
   if (eighth % 2 === 0 || style !== "pop") {
@@ -67,7 +75,7 @@ function playBarTick(
   const { voicing } = current;
   if (style === "pop") {
     backing.keys.triggerAttackRelease(midiFrequency(voicing[eighth % voicing.length]), "8n", time, 0.72);
-  } else if (eighth === 0 || eighth === (style === "jazz" ? 3 : 5)) {
+  } else if (chordOnset || eighth === (style === "jazz" ? 3 : 5)) {
     backing.keys.triggerAttackRelease(voicing.map(midiFrequency), "4n", time, 0.7);
   }
 }
@@ -81,12 +89,14 @@ export function useAccompaniment(
   const [mode, setMode] = useState<Mode | null>(null);
   const [position, setPosition] = useState({ bar: -1, beat: -1 });
   const [completedMode, setCompletedMode] = useState<PracticeMode | null>(null);
+  const [range, setRange] = useState<BarRange | null>(null);
   const [results, setResults] = useState<AccompanimentResult[]>([]);
+  const [barDetails, setBarDetails] = useState<AccompanimentResult[][]>([]);
   const [audioError, setAudioError] = useState(false);
   const generation = useRef(0);
   const stopAudio = useRef<(() => void) | null>(null);
   const attempt = useRef({
-    bar: -1,
+    chord: null as ChordChange | null,
     downbeat: 0,
     played: new Set<number>(),
     firstNote: 0,
@@ -98,8 +108,8 @@ export function useAccompaniment(
     const attacks = activeNotes.filter((note) => !previousNotes.current.includes(note));
     previousNotes.current = activeNotes;
     const current = attempt.current;
-    const bar = lesson.bars[current.bar];
-    if (!mode || mode === "listen" || !bar || current.result || attacks.length === 0) return;
+    const chord = current.chord;
+    if (!mode || mode === "listen" || !chord || current.result || attacks.length === 0) return;
 
     const now = performance.now();
     if (current.played.size === 0) current.firstNote = now;
@@ -107,18 +117,18 @@ export function useAccompaniment(
     // A clean simultaneous chord can recover from earlier wrong notes. The accumulated
     // set also lets the learner play the illustrated voicing as an arpeggio.
     const held = activeNotes.map(({ midi }) => midi);
-    const accumulated = matchesAccompaniment(bar, [...current.played]);
-    if (accumulated || matchesAccompaniment(bar, held)) {
+    const accumulated = matchesAccompaniment(chord, [...current.played]);
+    if (accumulated || matchesAccompaniment(chord, held)) {
       const attackTime = accumulated ? current.firstNote : now;
       current.result = attackTime - current.downbeat <= ON_TIME_MS ? "onTime" : "late";
     }
-  }, [activeNotes, lesson, mode]);
+  }, [activeNotes, mode]);
 
   const retire = useCallback(() => {
     generation.current++;
     stopAudio.current?.();
     stopAudio.current = null;
-    attempt.current.bar = -1;
+    attempt.current.chord = null;
   }, []);
 
   useEffect(() => retire, [retire]);
@@ -129,11 +139,15 @@ export function useAccompaniment(
     setPosition({ bar: -1, beat: -1 });
   }, [retire]);
 
-  async function start(nextMode: Mode) {
+  async function start(nextMode: Mode, selection: BarRange | null = null) {
     retire();
     const id = generation.current;
+    const first = selection?.first ?? 0;
+    const last = selection?.last ?? lesson.bars.length - 1;
+    setRange(selection);
     setCompletedMode(null);
     setResults([]);
+    setBarDetails([]);
     setAudioError(false);
     setPosition({ bar: -1, beat: -1 });
     setMode(nextMode);
@@ -147,34 +161,47 @@ export function useAccompaniment(
         lease.release();
         backing.dispose();
       };
-      lease.set({ bpm: lesson.bpm, swing: lesson.id === "jazz" ? 0.6 : 0, swingSubdivision: "8n" });
+      lease.set({ bpm: practiceTempo(lesson.bpm, selection), swing: lesson.style === "jazz" ? 0.6 : 0, swingSubdivision: "8n" });
       let tick = 0;
       const runResults: AccompanimentResult[] = [];
+      const details: AccompanimentResult[][] = [];
+      let chordResults: AccompanimentResult[] = [];
       lease.repeat((time) => {
-        const bar = Math.floor(tick / EIGHTHS_PER_BAR) - 1;
+        const relativeBar = Math.floor(tick / EIGHTHS_PER_BAR) - 1;
+        const bar = relativeBar < 0 ? -1 : first + relativeBar;
         const eighth = tick++ % EIGHTHS_PER_BAR;
-        if (bar < lesson.bars.length) playBarTick(backing, lesson, nextMode, bar, eighth, time);
-        if (eighth % 2 !== 0 || bar > lesson.bars.length) return;
+        if (bar <= last) playBarTick(backing, lesson, nextMode, bar, eighth, time);
+        if (eighth % 2 !== 0 || (bar > last && eighth !== 0)) return;
+
+        const beat = eighth / 2;
+        const change = bar >= 0 && bar <= last
+          ? lesson.bars[bar].find((event) => event.beat === beat)
+          : undefined;
 
         Tone.getDraw().schedule(() => {
           if (id !== generation.current || !lease.active) return;
-          if (eighth === 0) {
+          if (change || bar > last) {
             const previous = attempt.current;
-            if (previous.bar >= 0 && nextMode !== "listen") {
-              const result = previous.result ?? "tryAgain";
-              runResults.push(result);
-              setResults([...runResults]);
+            if (previous.chord && nextMode !== "listen") {
+              chordResults.push(previous.result ?? "tryAgain");
+              if (beat === 0) {
+                runResults.push(gradeBar(chordResults));
+                details.push(chordResults);
+                chordResults = [];
+                setResults([...runResults]);
+              }
             }
-            attempt.current = { bar, downbeat: performance.now(), played: new Set(), firstNote: 0, result: null };
+            attempt.current = { chord: change ?? null, downbeat: performance.now(), played: new Set(), firstNote: 0, result: null };
           }
-          if (bar === lesson.bars.length) {
+          if (bar > last) {
             stop();
             if (nextMode !== "listen") {
+              setBarDetails(details);
               setCompletedMode(nextMode);
-              onComplete?.(nextMode, runResults);
+              if (!selection) onComplete?.(nextMode, runResults);
             }
           } else {
-            setPosition({ bar, beat: eighth / 2 });
+            setPosition({ bar, beat });
           }
         }, time);
       }, "8n");
@@ -189,10 +216,12 @@ export function useAccompaniment(
 
   const selectLesson = useCallback(() => {
     stop();
+    setRange(null);
     setCompletedMode(null);
     setResults([]);
+    setBarDetails([]);
     setAudioError(false);
   }, [stop]);
 
-  return { mode, completedMode, position, results, audioError, start, stop, selectLesson };
+  return { mode, completedMode, range, position, results, barDetails, audioError, start, stop, selectLesson };
 }

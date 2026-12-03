@@ -13,14 +13,14 @@ export function LessonPicker({ lesson, onSelect }: {
   return (
     <>
       <select value={lesson.id} aria-label={t("choose")}
-        className="min-h-11 min-w-0 max-w-full rounded-control border border-control-border bg-background px-2 font-medium sm:hidden"
+        className="min-h-11 min-w-0 max-w-full rounded-control border border-control-border bg-background px-2 font-medium lg:hidden"
         onChange={(event) => {
           const selected = ACCOMPANIMENT_LESSONS.find(({ id }) => id === event.target.value);
           if (selected) onSelect(selected);
         }}>
         {ACCOMPANIMENT_LESSONS.map(({ id }) => <option key={id} value={id}>{t(`lessons.${id}.title`)}</option>)}
       </select>
-      <div role="group" aria-label={t("choose")} className="relative isolate hidden gap-2 sm:grid sm:grid-cols-3"
+      <div role="group" aria-label={t("choose")} className="relative isolate hidden auto-cols-fr grid-flow-col gap-2 lg:grid"
         style={{ "--lesson-index": ACCOMPANIMENT_LESSONS.findIndex(({ id }) => id === lesson.id), "--lesson-count": ACCOMPANIMENT_LESSONS.length } as CSSProperties}>
         <span aria-hidden="true" className={cn(styles.indicator, styles.horizontal, "pointer-events-none absolute rounded-control bg-accent")} />
         {ACCOMPANIMENT_LESSONS.map((item) => (

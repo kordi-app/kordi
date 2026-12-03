@@ -30,7 +30,7 @@ export const ModeTransition: StoryObj = {
         training={{
           ...training,
           mode,
-          position: { bar: 0, beat: 0 },
+          position: { bar: 0, beat: 2 },
           start: async (mode) => setMode(mode),
           stop: () => setMode(null),
         }}
@@ -40,14 +40,17 @@ export const ModeTransition: StoryObj = {
   play: async ({ canvas, userEvent }) => {
     const mobilePicker = canvas.queryByRole("combobox", { name: "반주 과제" });
     if (mobilePicker) {
-      await userEvent.selectOptions(mobilePicker, "jazz");
+      await userEvent.selectOptions(mobilePicker, "jazz2");
     } else {
-      const jazz = canvas.getByRole("button", { name: "재즈 ii–V–I" });
+      const jazz = canvas.getByRole("button", { name: "재즈 두 박 전환" });
       await userEvent.click(jazz);
       await expect(jazz).toHaveAttribute("aria-pressed", "true");
     }
     await expect(canvas.getByText("Dm7")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "건반 안내로 연습" }));
+    const chart = canvas.getByRole("figure", { name: "코드 악보" });
+    await expect(chart.querySelector('[aria-current="step"] [data-current-chord]')).toHaveTextContent("G7");
+    await expect(chart.querySelector("[data-current-beat]")).toHaveAttribute("data-current-beat", "3");
     await expect(canvas.getByText("건반 안내로 연습", { exact: true })).toHaveAttribute("data-motion", "status-text");
     await userEvent.click(canvas.getByRole("button", { name: "정지" }));
     await expect(canvas.getByRole("button", { name: "건반 안내로 연습" })).toBeVisible();
@@ -69,6 +72,7 @@ export const CompletedResult: StoryObj = {
           ...training,
           completedMode: finished ? "play" : null,
           results: finished ? ["onTime", "late", "tryAgain"] : [],
+          barDetails: finished ? [["onTime"], ["late"], ["tryAgain"]] : [],
           start: async (mode) => { if (mode === "play") setFinished(false); },
         }}
       />
@@ -81,6 +85,7 @@ export const CompletedResult: StoryObj = {
     const detail = within(await screen.findByRole("dialog"));
     await waitFor(() => expect(detail.getByText("코드 성공 2/3마디")).toBeVisible());
     await expect(detail.getAllByRole("listitem")).toHaveLength(3);
+    await expect(detail.getByRole("button", { name: "2–3마디 연습" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await userEvent.click(result.getByRole("button", { name: "다시 연주" }));

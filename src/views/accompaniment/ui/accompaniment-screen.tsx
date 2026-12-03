@@ -1,12 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { AccompanimentLesson, useAccompaniment } from "@/features/accompaniment-playback";
 import type { usePianoInput } from "@/features/piano-player";
 import { MetronomeDisplay } from "@/widgets/chord-practice-game";
 import { MidiStatus, PracticeKeyboard } from "@/widgets/piano-keyboard";
-import { displaySuffix } from "@/shared/lib/music";
+import { ACCOMPANIMENT_LESSONS, chordAtBeat, practiceTempo, type BarRange } from "@kordi/practice/accompaniment";
+import { ChordChart } from "./chord-chart";
 import { Button } from "@/shared/ui/button";
 import { LessonPicker } from "./lesson-picker";
 import { SessionResult } from "./session-result";
@@ -21,27 +22,31 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
 }) {
   const t = useTranslations("accompaniment");
   const { mode, completedMode, position: { bar, beat } } = training;
-  const currentIndex = Math.max(0, bar);
-  const current = lesson.bars[currentIndex];
-  const upcoming = lesson.bars.slice(currentIndex + 1);
-  const previousResult = bar > 0 ? training.results[bar - 1] : undefined;
+  const stopButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (mode) stopButton.current?.focus({ preventScroll: true }); }, [mode]);
+  const range = mode || completedMode ? training.range : null;
+  const nextLesson = completedMode === "play" && !range && training.results.every((result) => result === "onTime")
+    ? ACCOMPANIMENT_LESSONS.find(({ id }) => id === lesson.nextLesson)
+    : undefined;
+  const current = chordAtBeat(lesson.bars[Math.max(0, bar)], beat);
+  const previousResult = training.results[bar - (range?.first ?? 0) - 1];
   const modeLabel = mode && (beat < 0 ? t("starting") : bar < 0 ? t("countIn") : t(mode));
 
-  function start(nextMode: "listen" | "guided" | "play") {
+  function start(nextMode: "listen" | "guided" | "play", selection: BarRange | null = null) {
     void piano.startAudio().catch(() => {});
-    void training.start(nextMode);
+    void training.start(nextMode, selection);
   }
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-2 px-3 py-2 sm:gap-4 sm:px-page-x sm:py-5 md:px-page-x-wide">
-      <header className="space-y-2 border-b border-border pb-3">
+      <header className="space-y-1 border-b border-border pb-2 sm:space-y-2 sm:pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-headline-md">{t("title")}</h1>
           {back}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <LessonPicker lesson={lesson} onSelect={onSelectLesson} />
-          <span className="text-xs tabular-nums text-muted-foreground">{lesson.bpm} BPM</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{practiceTempo(lesson.bpm, range)} BPM</span>
           <div className="ms-auto max-w-full">
             <MidiStatus inline midiName={piano.midi.selectedDevice?.name} fallback={t("noMidiDevice")} status={piano.midi.status}
               devices={piano.midi.devices} selectedDeviceId={piano.midi.selectedDeviceId} onSelectDevice={piano.midi.selectDevice} />
@@ -49,25 +54,25 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
         </div>
       </header>
 
-      <div className="flex min-h-52 flex-1 flex-col items-center justify-center gap-2 py-2 sm:min-h-64">
+      <div className="flex min-h-48 flex-1 flex-col items-center justify-center gap-1 py-1 sm:min-h-64 sm:gap-2 sm:py-2">
         {completedMode ? (
-          <SessionResult lesson={lesson} results={training.results} onReplay={() => start(completedMode)} onChooseMode={training.selectLesson} />
+          <SessionResult lesson={lesson} results={training.results} barDetails={training.barDetails} range={range}
+            nextAction={nextLesson && <Button onClick={() => onSelectLesson(nextLesson)}>{t("chart.nextLesson", { lesson: t(`lessons.${nextLesson.id}.title`) })}</Button>}
+            onReplay={(selection) => start(completedMode, selection)} onChooseMode={training.selectLesson} />
         ) : (
           <section aria-label={t("progression")} className="flex w-full flex-col items-center gap-2 text-center">
-            {modeLabel && <div className="flex min-h-5 items-center justify-center gap-3">
-              <p role="status" className="text-sm text-muted-foreground"><span key={modeLabel} data-motion="status-text">{modeLabel}</span></p>
-              <MetronomeDisplay currentBeat={beat} beatsPerBar={4} isPlaying={beat >= 0} />
+            {modeLabel && <div className="flex min-h-5 flex-wrap items-center justify-center gap-x-3">
+              <p role="status" className="text-sm text-muted-foreground"><span key={modeLabel} data-motion="status-text">{modeLabel}</span>
+                {range && <> · {t("chart.range", { first: range.first + 1, last: range.last + 1 })}</>}
+              </p>
+              {bar < 0 && <MetronomeDisplay currentBeat={beat} beatsPerBar={4} isPlaying={beat >= 0} />}
             </div>}
-            <p data-current-chord className="font-heading text-6xl leading-none font-semibold tracking-tight sm:text-8xl">{displaySuffix(current.chord)}</p>
-            <p className="flex min-h-6 flex-wrap items-baseline justify-center gap-x-2 text-muted-foreground">
-              <span className="text-xs">{upcoming.length ? t("stage.next") : t("stage.finalBar")}</span>
-              {upcoming.length > 0 && <span className="text-base font-medium">{upcoming.map(({ chord }) => displaySuffix(chord)).join(" → ")}</span>}
-            </p>
+            <ChordChart lesson={lesson} bar={mode ? bar : -1} beat={beat} range={range} />
             {mode ? (
-              <>
-                <p className="min-h-5 text-xs text-muted-foreground">{previousResult && t(`result.${previousResult}`)}</p>
-                <Button variant="outline" onClick={training.stop}>{t("stop")}</Button>
-              </>
+              <div className="flex items-center justify-center gap-3">
+                {previousResult && <p className="text-xs text-muted-foreground">{t(`result.${previousResult}`)}</p>}
+                <Button ref={stopButton} variant="outline" onClick={training.stop}>{t("stop")}</Button>
+              </div>
             ) : (
               <>
                 <p className="max-w-md text-xs text-muted-foreground sm:text-sm">{t(`lessons.${lesson.id}.tip`)}</p>

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
 test("open accompaniment from home and replay without scrolling on a phone", async ({ page }) => {
-  await page.goto("/ko", { waitUntil: "domcontentloaded" });
+  await page.goto("/ko");
   const shortcuts = page.getByRole("navigation", { name: "연습 바로가기" });
   await expect(shortcuts.getByRole("link", { name: "자유 연주" })).toHaveAttribute("href", /\/piano$/);
   await shortcuts.getByRole("link", { name: "반주 시작" }).click();
@@ -12,14 +12,16 @@ test("open accompaniment from home and replay without scrolling on a phone", asy
   const keyboard = page.getByRole("group", { name: "피아노 건반" });
   const keyboardY = async () => (await keyboard.boundingBox())!.y;
   const restingY = await keyboardY();
-  const chord = page.getByRole("region", { name: "코드 진행" }).locator("[data-current-chord]");
-  await expect(chord).toHaveText("Dm7");
+  const chart = page.getByRole("figure", { name: "코드 악보" });
+  const chord = chart.locator("[data-current-chord]");
+  await expect(chart.getByRole("listitem")).toHaveCount(3);
+  await expect(chart.getByRole("listitem").first()).toContainText("Dm7");
   await expect(page.getByRole("button", { name: "안내 없이 연주" })).toBeInViewport();
   const bounds = (await keyboard.boundingBox())!;
   expect(bounds.y).toBeGreaterThanOrEqual(0);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(640);
   await page.getByRole("button", { name: "안내 없이 연주" }).click();
-  await expect(chord).toHaveText("G7");
+  await expect(chord).toContainText("G7");
 
   const result = page.getByRole("region", { name: "연습 결과" });
   await expect(result).toBeVisible();
@@ -33,5 +35,37 @@ test("open accompaniment from home and replay without scrolling on a phone", asy
 
   await result.getByRole("button", { name: "다시 연주" }).click();
   await expect(page.getByRole("status").filter({ hasText: "안내 없이 연주" })).toBeVisible();
+  await page.getByRole("button", { name: "정지" }).click();
+});
+
+test("read a mid-bar change and retry two bars at the marked place", async ({ page }) => {
+  await page.goto("/ko/chord-practice/accompaniment?lesson=jazz2");
+  const chart = page.getByRole("figure", { name: "코드 악보" });
+  const measures = chart.getByRole("listitem");
+  await expect(measures).toHaveCount(4);
+  await page.getByRole("button", { name: "건반 안내로 연습" }).click();
+  await expect(measures.nth(0).locator("[data-current-chord]")).toContainText("Dm7");
+  await page.keyboard.down("f");
+  await page.keyboard.down("k");
+  await page.keyboard.up("k");
+  await page.keyboard.up("f");
+  await expect(measures.nth(0).locator("[data-current-beat='3']")).toBeVisible();
+  await expect(measures.nth(0).locator("[data-current-chord]")).toContainText("G7");
+  await expect(page.locator('[data-midi="59"][data-hint]')).toBeVisible();
+
+  const result = page.getByRole("region", { name: "연습 결과" });
+  await result.getByRole("button", { name: "마디별 결과" }).click();
+  const firstBar = page.getByRole("dialog").getByRole("listitem").first();
+  await expect(firstBar.getByRole("definition").first()).toHaveText(/박자에 맞았어요|조금 늦었어요/);
+  await expect(firstBar.getByRole("definition").last()).toHaveText("다시 연습해 봐요");
+  await page.getByRole("dialog").getByRole("button", { name: "2–3마디 연습" }).click();
+  await expect(page.getByText("61 BPM")).toBeVisible();
+  await expect(measures.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(measures.nth(2)).toHaveAttribute("aria-current", "step");
+  await expect(result.getByRole("heading")).toContainText("2–3마디");
+  await expect(result.getByText("0/2", { exact: true })).toBeVisible();
+  await result.getByRole("button", { name: "전체 다시 연주" }).click();
+  await expect(page.getByText("76 BPM")).toBeVisible();
+  await expect(measures.first()).toHaveAttribute("aria-current", "step");
   await page.getByRole("button", { name: "정지" }).click();
 });

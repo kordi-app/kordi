@@ -15,6 +15,9 @@ export const PopBallad: Story = {};
 
 export const Jazz: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: /ii–V–I/ }));
+    const canvas = within(canvasElement);
+    const picker = canvas.queryByRole("combobox", { name: "반주 과제" });
+    if (picker) await userEvent.selectOptions(picker, "jazz");
+    else await userEvent.click(canvas.getByRole("button", { name: "재즈 ii–V–I" }));
   },
 };

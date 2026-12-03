@@ -442,6 +442,16 @@
     "reviewEntryDue": "오늘의 복습 {count}"
   },
   "accompaniment": {
+    "chart": {
+      "title": "코드 악보",
+      "meter": "4분의 4박자",
+      "measure": "{n}마디",
+      "atBeat": "{n}박",
+      "range": "{first}–{last}마디",
+      "practiceRange": "{first}–{last}마디 연습",
+      "nextLesson": "다음 과제 · {lesson}",
+      "playFull": "전체 다시 연주"
+    },
     "stage": {
       "next": "다음 코드",
       "finalBar": "마지막 마디",
@@ -494,6 +504,14 @@
       "retrySave": "다시 저장"
     },
     "lessons": {
+      "jazz2": {
+        "title": "재즈 두 박 전환",
+        "tip": "첫째·셋째 마디에서는 3박에 코드를 바꿔요. 두 박씩 세며 다음 화음으로 이어 보세요."
+      },
+      "pop8": {
+        "title": "팝 8마디",
+        "tip": "악보를 한 마디 앞서 읽으며 두 줄을 쉬지 않고 연결해 보세요."
+      },
       "pop": {
         "title": "팝 발라드",
         "tip": "한 마디에 한 코드씩 이어 쳐 보세요. 익숙해지면 예시처럼 오른손으로 화음을 나눠 쳐 보세요."
