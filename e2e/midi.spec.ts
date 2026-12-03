@@ -148,3 +148,34 @@ test("piano MIDI device selection has visible keyboard focus and announces the s
   await expect(selector).toHaveText("Second keyboard");
   await expect(page.getByRole("status").filter({ hasText: "MIDI 연결됨" })).toHaveText("MIDI 연결됨: Second keyboard");
 });
+
+test("key label stays on one line and clears the MIDI message at desktop and phone widths", async ({ page }) => {
+  await page.goto("/ko/piano");
+  const trigger = page.getByRole("button", { name: /^조성 / });
+  const label = page.getByText("조성", { exact: true });
+  const status = page.getByRole("status").filter({ hasText: "MIDI" });
+  for (const width of [1440, 360, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    expect(await label.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    })).toBe(1);
+    const button = (await trigger.boundingBox())!;
+    const message = (await status.boundingBox())!;
+    expect(button.x + button.width <= message.x || button.y + button.height <= message.y).toBe(true);
+  }
+  await trigger.click();
+  const menu = page.getByRole("menu", { name: "조성" });
+  expect((await menu.boundingBox())!.height).toBeLessThanOrEqual(240);
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveText("B minor");
+  await page.evaluate(() => window.testMidi.setPermissionDenied());
+  await page.getByRole("button", { name: /소리 켜고 시작하기/ }).click();
+  await expect(status).toContainText("사이트 권한");
+  const button = (await trigger.boundingBox())!;
+  const message = (await status.boundingBox())!;
+  expect(message.y).toBeGreaterThanOrEqual(button.y + button.height);
+  expect(message.x + message.width).toBeLessThanOrEqual(320);
+});

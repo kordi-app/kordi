@@ -19,7 +19,11 @@ export const Auto: Story = {
     const trigger = canvas.getByRole("button", { name: "조성 자동" });
     trigger.focus();
     await userEvent.keyboard("{Enter}");
+    const menu = screen.getByRole("menu", { name: "조성" });
+    await expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
     await expect(screen.getByRole("menuitemradio", { name: "자동" })).toBeChecked();
+    await userEvent.keyboard("{End}");
+    await expect(screen.getByRole("menuitemradio", { name: "B minor" })).toHaveFocus();
     await userEvent.keyboard("{Escape}");
     await expect(trigger).toHaveFocus();
   },

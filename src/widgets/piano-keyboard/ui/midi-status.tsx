@@ -66,10 +66,10 @@ export function MidiStatus({
 
   const label = selectedDevice?.name ?? idleLabel;
   const pill = (
-    <div className="min-w-0">
+    <div className="min-w-0 max-w-full">
       <div role="status" className={cn(showSelector ? "sr-only" : PILL, !connected && "text-muted-foreground")}>
         {showSelector ? null : dot}
-        <span key={label} data-motion="status-text" className={cn("inline-block", connected && "font-medium")}>
+        <span key={label} data-motion="status-text" className={cn("min-w-0 wrap-anywhere", connected && "font-medium")}>
           {showSelector ? t("midi.connected", { name: label }) : label}
         </span>
       </div>

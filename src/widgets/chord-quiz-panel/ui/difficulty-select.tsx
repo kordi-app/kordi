@@ -1,6 +1,8 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/shared/ui/button";
 import type { QuizDifficulty } from "@/entities/chord-quiz";
 
 interface DifficultySelectProps {
@@ -11,10 +13,11 @@ interface DifficultySelectProps {
 const DIFFICULTIES: {
   value: QuizDifficulty;
   key: string;
+  examples: string;
 }[] = [
-  { value: "EASY", key: "easy" },
-  { value: "MEDIUM", key: "medium" },
-  { value: "HARD", key: "hard" },
+  { value: "EASY", key: "easy", examples: "C · Am · G7" },
+  { value: "MEDIUM", key: "medium", examples: "CM7 · Dsus4 · Am9" },
+  { value: "HARD", key: "hard", examples: "G7♭9 · Dm11 · C13" },
 ];
 
 export function DifficultySelect({
@@ -24,30 +27,24 @@ export function DifficultySelect({
   const t = useTranslations("chordQuiz");
 
   return (
-    <div className="flex w-full flex-col items-center gap-6">
-      <h2 className="font-heading text-xl font-semibold uppercase tracking-tight text-foreground">
-        {t("selectDifficulty")}
-      </h2>
-      <div className="grid w-full max-w-sm gap-3">
-        {DIFFICULTIES.map(({ value, key }) => (
-          <button
-            key={value}
-            onClick={() => onSelect(value)}
-            disabled={isLoading}
-            className="flex items-center gap-4 rounded-lg border border-border bg-card p-5 transition-all hover:bg-muted disabled:opacity-50"
-          >
-            <div className="flex size-10 items-center justify-center rounded-lg border border-border bg-primary text-primary-foreground">
-              <span className="font-heading text-lg font-semibold">
-                {key.charAt(0).toUpperCase()}
-              </span>
-            </div>
-            <span className="font-heading text-lg font-semibold -tracking-[0.01em]">
-              {t(key)}
+    <div className="@container space-y-4">
+      <div>
+        <h2 className="text-t5 font-semibold text-foreground">{t("selectDifficulty")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("instructions")}</p>
+      </div>
+      <div className="grid gap-2 @min-[36rem]:grid-cols-3 @min-[36rem]:gap-3">
+        {DIFFICULTIES.map(({ value, key, examples }) => (
+          <Button key={value} variant="outline" disabled={isLoading} onClick={() => onSelect(value)}
+            className="h-auto min-h-16 w-full justify-between gap-2 px-4 py-3 text-start">
+            <span>
+              <span className="block text-base font-semibold">{t(key)}</span>
+              <span className="block text-sm font-normal text-muted-foreground">{examples}</span>
             </span>
-          </button>
+            <ChevronRight aria-hidden="true" />
+          </Button>
         ))}
       </div>
-      {isLoading && <p className="text-sm opacity-60">{t("loading")}</p>}
+      {isLoading && <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>}
     </div>
   );
 }

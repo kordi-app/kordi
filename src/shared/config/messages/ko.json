@@ -655,6 +655,8 @@
     }
   },
   "chordQuiz": {
+    "instructions": "제한 시간 안에 화면에 나온 코드를 연주하세요.",
+    "seconds": "{seconds}초",
     "title": "코드 퀴즈",
     "clickToStart": "소리 켜고 시작하기",
     "audioDescription": "브라우저 정책상 한 번 눌러야 소리가 나요",

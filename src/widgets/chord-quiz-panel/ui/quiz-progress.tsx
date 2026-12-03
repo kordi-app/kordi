@@ -24,28 +24,28 @@ export function QuizProgress({
   const progress = timePerQuestionMs > 0 ? (timeLeft / timePerQuestionMs) * 100 : 0;
 
   return (
-    <div className="flex w-full max-w-4xl flex-col gap-3">
+    <div className="flex w-full flex-col gap-2">
       {/* Question number + Time + Score */}
-      <div className="flex items-center justify-between">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2">
         <span className="text-xs font-semibold uppercase tracking-widest opacity-70 tabular-nums">
           {t("question")} {currentIndex + 1}/{totalCount}
         </span>
-        <span
+        <span role="timer" aria-label={t("timeLeft")}
           className={cn(
-            "font-heading text-4xl font-semibold tabular-nums leading-none text-foreground",
-            seconds <= 2 && "animate-pulse",
+            "font-heading text-xl sm:text-2xl font-semibold tabular-nums leading-none text-foreground",
+            seconds <= 2 && "motion-safe:animate-pulse",
           )}
         >
-          {seconds}
+          {t("seconds", { seconds })}
         </span>
 
-        <span className="text-xs font-semibold uppercase tracking-widest text-foreground tabular-nums">
+        <span className="text-end text-xs font-semibold uppercase tracking-widest text-foreground tabular-nums">
           {t("totalScore")}: {totalScore}
         </span>
       </div>
 
       {/* Timer bar */}
-      <div className="h-2 w-full overflow-hidden rounded-full border border-border bg-card">
+      <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full border border-border bg-card">
         <div
           className="h-full bg-primary transition-all duration-100"
           style={{ width: `${progress}%` }}

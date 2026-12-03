@@ -14,6 +14,7 @@ import {
   QuizFeedbackOverlay,
 } from "@/widgets/chord-quiz-panel";
 import { toDisplayChordName } from "@/shared/lib/music";
+import { SectionHeader } from "@/shared/ui/section-header";
 import { Countdown } from "@/shared/ui/countdown";
 import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
@@ -51,65 +52,23 @@ export function ChordQuizPage() {
     <>
       <QuizFeedbackOverlay feedback={feedbackState} />
 
-      {/* Centered phases: select / loading / countdown / result */}
-      {!isPlaying && (
-        <div className="flex w-full flex-1 flex-col items-center justify-center gap-10 px-6 py-10">
-          {state.phase === "select" && !isFetching && !showCountdown && (
-            <DifficultySelect
-              onSelect={handleSelectDifficulty}
-              isLoading={isFetching}
-            />
-          )}
+      <section className="practice-surface mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-4 px-4 py-3 sm:gap-6 sm:px-8 sm:py-6">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border pb-3">
+          <SectionHeader as="h1" size="lg">{t("title")}</SectionHeader>
+          {isPlaying && <MidiStatus inline midi={midi} fallback={t("noMidiDevice")} />}
+        </header>
 
-          {state.phase === "select" && loadFailed && !isFetching && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("loadError")}
-            </p>
-          )}
+        {state.phase === "select" && !showCountdown && (
+          <div className="space-y-3">
+            <DifficultySelect onSelect={handleSelectDifficulty} isLoading={isFetching} />
+            {loadFailed && !isFetching && <p role="alert" className="text-sm text-destructive">{t("loadError")}</p>}
+          </div>
+        )}
 
-          {isFetching && !showCountdown && (
-            <p className="text-sm opacity-60">{t("loading")}</p>
-          )}
+        {showCountdown && <Countdown from={countdownSeconds} onComplete={handleCountdownComplete} />}
 
-          {showCountdown && (
-            <Countdown from={countdownSeconds} onComplete={handleCountdownComplete} />
-          )}
-
-          {state.phase === "result" && (
-            <QuizResult
-              state={state}
-              result={resultMutation.data}
-              isSaving={resultMutation.isPending}
-              saveFailed={resultMutation.isError}
-              onRetrySave={canRetrySubmit ? handleRetrySubmit : undefined}
-              onRetry={handleRetry}
-              onBackToSelect={handleBackToSelect}
-              muted={piano.sound.isMuted}
-            />
-          )}
-
-          {/* the server recorded the missed chords with the result: review them now */}
-          {state.phase === "result" &&
-          resultMutation.data &&
-          resultMutation.data.correctCount < resultMutation.data.totalCount ? (
-            <Link
-              href={ROUTES.CHORD_REVIEW}
-              className={buttonVariants({ variant: "secondary", size: "lg" })}
-            >
-              {t("reviewMissed")}
-            </Link>
-          ) : null}
-        </div>
-      )}
-
-      {/* Playing phase: chord-practice-style top-aligned layout */}
-      {isPlaying && currentChord && (
-        <div className="w-full px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
-          <div className="mx-auto w-full max-w-[44rem] space-y-10">
-            <div className="flex justify-end">
-              <MidiStatus inline midi={midi} fallback={t("noMidiDevice")} />
-            </div>
-
+        {isPlaying && currentChord && (
+          <>
             <LiveQuizProgress
               currentIndex={state.currentIndex}
               totalCount={state.questions.length}
@@ -117,19 +76,31 @@ export function ChordQuizPage() {
               timePerQuestionMs={state.timePerQuestionMs}
               totalScore={totalScore}
             />
-
-            <div className="flex flex-col items-center gap-6">
-              <ChordPrompt
-                ns="chordQuiz"
-                chordName={toDisplayChordName(currentChord.name)}
-                feedbackState={feedbackState}
-              />
+            <div className="grid flex-1 place-items-center py-3 sm:py-6">
+              <ChordPrompt ns="chordQuiz" chordName={toDisplayChordName(currentChord.name)} feedbackState={feedbackState} />
             </div>
+            <PracticeKeyboard fillWidth centerMidi={56} input={piano} feedback={feedbackState} />
+          </>
+        )}
 
-            <PracticeKeyboard input={piano} feedback={feedbackState} />
-          </div>
-        </div>
-      )}
+        {state.phase === "result" && (
+          <QuizResult
+            state={state}
+            result={resultMutation.data}
+            isSaving={resultMutation.isPending}
+            saveFailed={resultMutation.isError}
+            onRetrySave={canRetrySubmit ? handleRetrySubmit : undefined}
+            onRetry={handleRetry}
+            onBackToSelect={handleBackToSelect}
+            muted={piano.sound.isMuted}
+            reviewAction={resultMutation.data && resultMutation.data.correctCount < resultMutation.data.totalCount && (
+              <Link href={ROUTES.CHORD_REVIEW} className={buttonVariants({ variant: "secondary" })}>
+                {t("reviewMissed")}
+              </Link>
+            )}
+          />
+        )}
+      </section>
     </>
   );
 }

@@ -9,24 +9,26 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
 
-export function ChoiceField<Value extends string | number>({ label, value, options, onChange, className }: {
+export function ChoiceField<Value extends string | number>({ label, value, options, onChange, className, inline = false }: {
   label: string;
   value: Value;
   options: readonly { value: Value; label: string; detail?: string }[];
   onChange: (value: Value) => void;
   className?: string;
+  inline?: boolean;
 }) {
   const id = useId();
   return (
-    <div className={cn("grid min-w-0 gap-1 text-xs text-muted-foreground", className)}>
-      <label id={id + "-label"} htmlFor={id}>{label}</label>
+    <div className={cn("min-w-0 text-xs text-muted-foreground", inline ? "inline-flex shrink-0 items-center gap-2" : "grid gap-1", className)}>
+      <label id={id + "-label"} htmlFor={id} className={inline ? "shrink-0 whitespace-nowrap" : undefined}>{label}</label>
       <DropdownMenu>
         <DropdownMenuTrigger id={id} aria-labelledby={id + "-label " + id + "-value"}
-          render={<Button variant="outline" className="h-11 w-full min-w-0 justify-between gap-1 px-2.5" />}>
+          render={<Button variant="outline" size={inline ? "sm" : "default"}
+            className={cn("min-w-0 justify-between gap-1 px-2.5", inline ? "min-w-16 pointer-coarse:min-h-11" : "h-11 w-full")} />}>
           <span id={id + "-value"} className="truncate">{options.find(option => option.value === value)?.label}</span>
           <ChevronDown aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent aria-labelledby={id + "-label"}>
+        <DropdownMenuContent aria-labelledby={id + "-label"} className={inline ? "max-h-[min(15rem,var(--available-height))]" : undefined}>
           <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
             {options.map(option => (
               <DropdownMenuRadioItem key={option.value} value={option.value} label={option.label} className="min-h-9 pointer-coarse:min-h-11">
