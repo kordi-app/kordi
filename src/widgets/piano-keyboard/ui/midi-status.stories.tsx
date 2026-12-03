@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn } from "storybook/test";
+import { useState } from "react";
+import { expect, fn } from "storybook/test";
+import { Button } from "@/shared/ui/button";
 import { MidiStatus } from "./midi-status";
 
 const meta = {
@@ -32,3 +34,31 @@ export const MultipleDevices: Story = {
 
 /** Just the pill, without the right-aligned row wrapper. */
 export const Inline: Story = { args: { midiName: "Yamaha P-125", inline: true } };
+
+export const ConnectionTransition: Story = {
+  render: function ConnectionTransition(args) {
+    const [connected, setConnected] = useState(false);
+    return (
+      <div className="flex flex-wrap items-center gap-4">
+        <Button onClick={() => setConnected((value) => !value)}>
+          {connected ? "연결 끊기" : "연결하기"}
+        </Button>
+        <MidiStatus {...args} inline midiName={connected ? "Roland FP-30X" : undefined} />
+      </div>
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const status = canvas.getByRole("status");
+    await expect(status).toHaveTextContent("MIDI 장치 없음");
+    await userEvent.click(canvas.getByRole("button", { name: "연결하기" }));
+    await expect(status).toHaveTextContent("Roland FP-30X");
+    await userEvent.click(canvas.getByRole("button", { name: "연결 끊기" }));
+    await expect(status).toHaveTextContent("MIDI 장치 없음");
+  },
+};
+
+export const Searching: Story = { args: { status: "searching" } };
+
+export const PermissionBlocked: Story = { args: { status: "denied" } };
+
+export const ConnectionLost: Story = { args: { status: "disconnected" } };

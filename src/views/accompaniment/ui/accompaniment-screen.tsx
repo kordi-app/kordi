@@ -24,6 +24,7 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
   const t = useTranslations("accompaniment");
   const { bar, beat } = training.position;
   const current = lesson.bars[bar];
+  const modeLabel = training.mode && (beat < 0 ? t("starting") : current ? t(training.mode) : t("countIn"));
 
   function start(mode: "listen" | "guided" | "play") {
     void piano.startAudio().catch(() => {});
@@ -78,7 +79,7 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p role="status" className="text-t3 text-muted-foreground">
-                {beat < 0 ? t("starting") : current ? t(training.mode) : t("countIn")}
+                <span key={modeLabel || undefined} data-motion="status-text" className="inline-block">{modeLabel}</span>
               </p>
               <MetronomeDisplay currentBeat={beat} beatsPerBar={4} isPlaying={beat >= 0} />
             </div>

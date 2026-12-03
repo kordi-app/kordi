@@ -56,7 +56,13 @@
     "loginRequired": "Sign-in required"
   },
   "midi": {
-    "unsupported": "MIDI works in Chrome or Edge"
+    "unsupported": "MIDI works in Chrome or Edge",
+    "idle": "Turn on sound to check for MIDI devices",
+    "searching": "Looking for MIDI devices…",
+    "disconnected": "MIDI disconnected. Reconnect your cable to continue.",
+    "denied": "MIDI access is blocked. Allow it in your browser’s site settings, then reload.",
+    "error": "Could not start MIDI. Check your device connection, then reload.",
+    "connected": "MIDI connected: {name}"
   },
   "sidebar": {
     "groups": {

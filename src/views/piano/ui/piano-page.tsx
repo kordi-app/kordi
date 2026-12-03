@@ -37,7 +37,7 @@ export function PianoPage() {
     <main className="flex flex-1 flex-col px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
         <InstrumentSelector />
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <KeySelect
             value={musicKey}
             onChange={setMusicKey}
@@ -48,6 +48,7 @@ export function PianoPage() {
             inline
             midiName={midi.selectedDevice?.name}
             fallback={t("noMidiDevice")}
+            status={midi.status}
             devices={midi.devices}
             selectedDeviceId={midi.selectedDeviceId}
             onSelectDevice={midi.selectDevice}

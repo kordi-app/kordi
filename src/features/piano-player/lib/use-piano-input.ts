@@ -77,7 +77,7 @@ export function usePianoInput() {
     [handleNoteOff]
   );
 
-  const { devices, selectedDeviceId, selectDevice } = useMidiInput({
+  const { devices, selectedDeviceId, selectDevice, status } = useMidiInput({
     onNoteOn: midiNoteOn,
     onNoteOff: midiNoteOff,
     onSustainChange: handlePedalSustain,
@@ -102,7 +102,7 @@ export function usePianoInput() {
     isLoaded,
     startAudio,
     keyboard: { octave, velocity, sustain: sustain || pedalSustain },
-    midi: { devices, selectedDevice, selectedDeviceId, selectDevice },
+    midi: { status, devices, selectedDevice, selectedDeviceId, selectDevice },
     mouse: { onNoteOn: mouseNoteOn, onNoteOff: mouseNoteOff },
     sound: { isMuted, toggleMute },
   };

@@ -4,6 +4,10 @@ declare global {
   interface Window {
     testMidi: {
       setConnected: (connected: boolean) => void;
+      setSecondDevice: () => void;
+      setPermissionDenied: () => void;
+      holdRequest: () => void;
+      releaseRequest: () => void;
       isListening: () => boolean;
       send: (messages: number[][]) => void;
     };
@@ -16,6 +20,10 @@ test.beforeEach(async ({ page }) => {
     const access = Object.assign(new EventTarget(), {
       inputs: new Map<string, MIDIInput>(),
     });
+
+    let permissionDenied = false;
+    let pendingRequest: Promise<void> = Promise.resolve();
+    let releaseRequest: () => void = () => {};
 
     window.testMidi = {
       setConnected(connected) {
@@ -36,6 +44,13 @@ test.beforeEach(async ({ page }) => {
         }
         access.dispatchEvent(new Event("statechange"));
       },
+      setSecondDevice() {
+        access.inputs.set("second-keyboard", { id: "second-keyboard", name: "Second keyboard", state: "connected", onmidimessage: null } as MIDIInput);
+        access.dispatchEvent(new Event("statechange"));
+      },
+      setPermissionDenied() { permissionDenied = true; },
+      holdRequest() { pendingRequest = new Promise((resolve) => { releaseRequest = resolve; }); },
+      releaseRequest() { releaseRequest(); },
       isListening: () => Boolean(access.inputs.get(id)?.onmidimessage),
       send(messages) {
         const input = access.inputs.get(id);
@@ -47,7 +62,11 @@ test.beforeEach(async ({ page }) => {
     };
 
     window.testMidi.setConnected(true);
-    Object.defineProperty(navigator, "requestMIDIAccess", { value: async () => access });
+    Object.defineProperty(navigator, "requestMIDIAccess", { value: async () => {
+      await pendingRequest;
+      if (permissionDenied) throw new DOMException("MIDI denied", "NotAllowedError");
+      return access;
+    } });
   });
 });
 
@@ -69,7 +88,7 @@ test("piano releases held keys and sustain when MIDI disconnects and resumes on 
   await expect(heldE).toHaveAttribute("data-active", "true");
 
   await page.evaluate(() => window.testMidi.setConnected(false));
-  await expect(page.getByText("MIDI 장치 없음", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "MIDI 연결이 끊겼어요" })).toBeVisible();
   await expect(middleC).not.toHaveAttribute("data-ringing", "true");
   await expect(heldE).not.toHaveAttribute("data-active", "true");
   await expect(heldE).not.toHaveAttribute("data-ringing", "true");
@@ -94,4 +113,36 @@ test("MIDI notes answer the chord shown in practice", async ({ page }) => {
   const notes = await hintedKeys.evaluateAll((keys) => keys.map((key) => Number(key.getAttribute("data-midi"))));
   await sendMidi(page, ...notes.map((note) => [0x90, note, 100]));
   await expect(page.getByText("정확도", { exact: true }).locator("..")).toContainText("100%");
+});
+
+test("piano distinguishes idle, searching and blocked MIDI permissions", async ({ page }) => {
+  await page.goto("/ko/piano", { waitUntil: "domcontentloaded" });
+  const status = page.getByRole("status").filter({ hasText: "MIDI" });
+  await expect(status).toHaveText("소리를 켜면 MIDI 장치를 찾아요");
+  await page.evaluate(() => {
+    window.testMidi.holdRequest();
+    window.testMidi.setPermissionDenied();
+  });
+  await page.getByRole("button", { name: "소리 켜고 시작하기" }).click();
+  await expect(status).toHaveText("MIDI 장치를 찾는 중…");
+  await page.evaluate(() => window.testMidi.releaseRequest());
+  await expect(status).toContainText("브라우저의 사이트 권한에서 허용");
+});
+
+test("piano MIDI device selection has visible keyboard focus and announces the selected device", async ({ page }) => {
+  await page.goto("/ko/piano", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => window.testMidi.setSecondDevice());
+  await page.getByRole("button", { name: "소리 켜고 시작하기" }).click();
+  const selector = page.getByRole("combobox", { name: "MIDI 장치" });
+  await expect(selector).toHaveValue("test-keyboard");
+  await page.mouse.click(1, 1);
+  for (let i = 0; i < 30 && !(await selector.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(selector).toBeFocused();
+  await expect(selector).toHaveCSS("outline-width", "2px");
+  // Chromium headless does not reliably drive the OS-native select popup.
+  await selector.selectOption("second-keyboard");
+  await expect(selector).toHaveValue("second-keyboard");
+  await expect(page.getByRole("status").filter({ hasText: "MIDI 연결됨" })).toHaveText("MIDI 연결됨: Second keyboard");
 });

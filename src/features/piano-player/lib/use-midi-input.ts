@@ -4,6 +4,8 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { MidiDeviceInfo } from "../model/types";
 
 const CC_SUSTAIN_PEDAL = 64;
+type MidiAccessState = "ready" | "disconnected" | "denied" | "error";
+
 const NO_MIDI_INPUTS: MIDIInput[] = [];
 
 interface UseMidiInputOptions {
@@ -19,6 +21,7 @@ export function useMidiInput({
   onSustainChange,
   enabled = true,
 }: UseMidiInputOptions) {
+  const [accessState, setAccessState] = useState<MidiAccessState | null>(null);
   const [inputs, setInputs] = useState<MIDIInput[]>(NO_MIDI_INPUTS);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const reportNoteOn = useEffectEvent((midi: number, velocity: number) =>
@@ -45,8 +48,11 @@ export function useMidiInput({
     navigator.requestMIDIAccess().then((access) => {
       if (subscription.signal.aborted) return;
 
+      let hadDevice = false;
       const updateInputs = () => {
         const connected = Array.from(access.inputs.values()).filter((port) => port.state === "connected");
+        hadDevice ||= connected.length > 0;
+        setAccessState(hadDevice && connected.length === 0 ? "disconnected" : "ready");
         setInputs(connected);
         setSelectedDeviceId((previous) =>
           connected.some(({ id }) => id === previous) ? previous : (connected[0]?.id ?? null),
@@ -54,12 +60,15 @@ export function useMidiInput({
       };
       access.addEventListener("statechange", updateInputs, { signal: subscription.signal });
       updateInputs();
-    }).catch(() => {
-      // MIDI may be unavailable or permission denied.
+    }).catch((error: unknown) => {
+      if (subscription.signal.aborted) return;
+      const denied = error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError");
+      setAccessState(denied ? "denied" : "error");
     });
 
     return () => {
       subscription.abort();
+      setAccessState(null);
       setInputs(NO_MIDI_INPUTS);
     };
   }, [enabled]);
@@ -97,7 +106,9 @@ export function useMidiInput({
     };
   }, [input]);
 
+  const status: MidiAccessState | "idle" | "searching" = !enabled ? "idle" : accessState ?? "searching";
   return {
+    status,
     devices,
     selectedDeviceId: input?.id ?? null,
     selectDevice: setSelectedDeviceId,

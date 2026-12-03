@@ -56,7 +56,13 @@
     "loginRequired": "로그인 필요"
   },
   "midi": {
-    "unsupported": "MIDI는 Chrome/Edge에서 지원돼요"
+    "unsupported": "MIDI는 Chrome/Edge에서 지원돼요",
+    "idle": "소리를 켜면 MIDI 장치를 찾아요",
+    "searching": "MIDI 장치를 찾는 중…",
+    "disconnected": "MIDI 연결이 끊겼어요. 케이블을 다시 연결해 주세요.",
+    "denied": "MIDI 접근이 차단됐어요. 브라우저의 사이트 권한에서 허용한 뒤 새로고침해 주세요.",
+    "error": "MIDI를 시작하지 못했어요. 장치 연결을 확인하고 새로고침해 주세요.",
+    "connected": "MIDI 연결됨: {name}"
   },
   "sidebar": {
     "groups": {
