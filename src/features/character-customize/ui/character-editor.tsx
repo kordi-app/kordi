@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import dynamic from "next/dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Backpack, Check, CircleDashed, Crown, Gem, Palette, PawPrint, Shirt, Smile } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -11,12 +10,8 @@ import {
 } from "@/entities/character";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { updateCharacter } from "../api/update-character";
+import { CharacterPreview } from "./character-preview";
 import styles from "./wardrobe.module.css";
-
-const CharacterPreview = dynamic(() => import("./character-preview").then((m) => m.CharacterPreview), {
-  ssr: false,
-  loading: () => <Skeleton className={styles.previewLoading} />,
-});
 
 const SLOTS = ["body", "hat", "face", "accessory", "pet"] as const;
 type Slot = typeof SLOTS[number];
@@ -46,7 +41,12 @@ type InventoryData = {
   onEquip: (appearance: Appearance) => void;
 };
 
-function Bag({ appearance, unlocked, onEquip, pending = false, failed = false }: InventoryData & { pending?: boolean; failed?: boolean }) {
+function Bag({ appearance, unlocked, onEquip, pending = false, failed = false, loadFailed = false }: Omit<InventoryData, "appearance"> & {
+  appearance?: Appearance;
+  pending?: boolean;
+  failed?: boolean;
+  loadFailed?: boolean;
+}) {
   const t = useTranslations("character");
   const [slot, setSlot] = useState<Slot>("hat");
   const [announcement, announce] = useState("");
@@ -59,6 +59,7 @@ function Bag({ appearance, unlocked, onEquip, pending = false, failed = false }:
   const required = slot === "body" || slot === "face";
   const label = (category: Slot, id: string) => t(`${category}.${id}` as Parameters<typeof t>[0]);
   function equip(item: string) {
+    if (!appearance) return;
     const selected = appearance[slot] === item;
     if (pending || (selected && required)) return;
     onEquip({ ...appearance, [slot]: selected ? null : item });
@@ -74,9 +75,9 @@ function Bag({ appearance, unlocked, onEquip, pending = false, failed = false }:
             <h2><Shirt aria-hidden />{t("equipment")}</h2>
             <div className={styles.slots}>
               {SLOTS.map((category) => {
-                const id = appearance[category];
+                const id = appearance?.[category] ?? null;
                 const name = id ? label(category, id) : t("emptySlot");
-                return <button key={category} type="button" className={styles.slot} onClick={() => setSlot(category)}
+                return <button key={category} type="button" className={styles.slot} disabled={!appearance} onClick={() => setSlot(category)}
                   aria-label={`${t(`sections.${category}`)} · ${name}`} title={name}>
                   <span className={styles.socket} data-empty={!id}><ItemArt slot={category} item={id} /></span>
                   <span>{t(`sections.${category}`)}</span>
@@ -94,14 +95,18 @@ function Bag({ appearance, unlocked, onEquip, pending = false, failed = false }:
           <div className={styles.categories} role="group" aria-label={t("category")}>
             {SLOTS.map((category) => {
               const Icon = ICONS[category];
-              return <button type="button" key={category} onClick={() => setSlot(category)} aria-pressed={category === slot}>
+              return <button type="button" key={category} disabled={!appearance} onClick={() => setSlot(category)} aria-pressed={category === slot}>
                 <Icon aria-hidden /><span>{t(`sections.${category}`)}</span>
               </button>;
             })}
           </div>
-          <div className={styles.contents} aria-busy={pending}>
-            <div className={styles.shelfHeading}><h3>{t(`sections.${slot}`)}</h3><span>{t("ownedCount", { count: items[slot].length })}</span></div>
-            {items[slot].length ? <div className={styles.tiles}>
+          <div key={slot} className={styles.contents} role="region" aria-label={t(`sections.${slot}`)} tabIndex={0} aria-busy={pending || (!appearance && !loadFailed)}>
+            <div className={styles.shelfHeading}><h3>{t(`sections.${slot}`)}</h3><span>{appearance ? t("ownedCount", { count: items[slot].length }) : null}</span></div>
+            {loadFailed ? <p role="alert">{t("loadFailed")}</p> : !appearance ? (
+              <div className={styles.tiles} aria-label={t("bag")}>
+                {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className={styles.loadingTile} />)}
+              </div>
+            ) : items[slot].length ? <div className={styles.tiles}>
               {items[slot].map((item) => {
                 const selected = appearance[slot] === item;
                 const action = selected ? required ? t("equipped") : t("unequip") : t("equip");
@@ -126,7 +131,6 @@ function Bag({ appearance, unlocked, onEquip, pending = false, failed = false }:
 }
 
 function MemberInventory() {
-  const t = useTranslations("character");
   const client = useQueryClient();
   const query = characterQueries.me();
   const { data, isError } = useQuery(query);
@@ -144,9 +148,8 @@ function MemberInventory() {
       return client.invalidateQueries({ queryKey: query.queryKey });
     },
   });
-  if (!data && isError) return <p role="alert">{t("loadFailed")}</p>;
-  if (!data) return <div aria-busy="true" aria-label={t("bag")}><Skeleton className="h-80 w-full rounded-2xl" /></div>;
-  return <Bag {...data} onEquip={mutation.mutate} pending={mutation.isPending} failed={mutation.isError} />;
+  return <Bag appearance={data?.appearance} unlocked={data?.unlocked ?? []} onEquip={mutation.mutate}
+    pending={mutation.isPending} failed={mutation.isError} loadFailed={!data && isError} />;
 }
 
 export function CharacterInventory({ guest }: { guest?: InventoryData } = {}) {

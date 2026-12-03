@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -15,6 +15,7 @@ import {
   STAIR_RAILS,
   STAIR_SIZE,
   STAIR_THICKNESS,
+  type Stair,
   TOWER,
   hash,
 } from "../../engine/island";
@@ -75,7 +76,8 @@ export function clearTowerCamera(camera: THREE.Vector3, player: THREE.Vector3Lik
   const across = Math.abs(player.x - TOWER.x);
   const nearWall = THREE.MathUtils.smoothstep(behind, TOWER.half - 1, TOWER.half)
     * (1 - THREE.MathUtils.smoothstep(across, TOWER.half + 0.7, TOWER.half + 3.5))
-    * (1 - THREE.MathUtils.smoothstep(groundY, TOWER.top - 3, TOWER.top));
+    // Stay clear of the roof overhang on the last rear flight as well.
+    * (1 - THREE.MathUtils.smoothstep(groundY, TOWER.top - STAIR_THICKNESS, TOWER.top));
   const clearZ = Math.max(player.z, TOWER.z - TOWER.half - STAIR_SIZE - 0.8);
   camera.z -= Math.max(0, camera.z - clearZ) * nearWall;
 }
@@ -532,7 +534,7 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
           <meshStandardMaterial color="#8a6a2a" metalness={0.4} roughness={0.4} />
         </mesh>
       </group>
-      <TowerStairs />
+      <TowerStairs player={player} />
     </group>
   );
 }
@@ -543,7 +545,8 @@ const SLAB_BLACK = new THREE.Color("#2c2620");
 const BRACKETED = STAIRS.filter((stair) => stair.top > 0.8);
 
 /** The stairs as four instanced meshes: piano-key slabs, stone brackets, handrails and their posts. */
-function TowerStairs() {
+function TowerStairs({ player }: { player: THREE.Vector3 }) {
+  const cutaway = useRef(new Set<Stair>());
   const slabs = useRef<THREE.InstancedMesh>(null);
   const brackets = useRef<THREE.InstancedMesh>(null);
   const rails = useRef<THREE.InstancedMesh>(null);
@@ -552,29 +555,75 @@ function TowerStairs() {
   const railShape = useBuilt(() => new RoundedBoxGeometry(STAIR_SIZE, 0.08, 0.12, 2, 0.024));
   const bracket = useBuilt(() => new THREE.CylinderGeometry(0.36, 0.18, 0.5, 4).rotateY(Math.PI / 4));
 
-  useLayoutEffect(() => {
+  // Pack visible pieces into the same four batches. Collision still uses the full staircase.
+  const drawStairs = useCallback(() => {
+    if (!slabs.current || !brackets.current || !rails.current || !posts.current) return;
     const m = new THREE.Matrix4();
-    STAIRS.forEach((stair, i) => {
-      slabs.current?.setMatrixAt(i, m.makeTranslation(stair.x, stair.top - STAIR_THICKNESS / 2, stair.z));
-      slabs.current?.setColorAt(i, i % 2 ? SLAB_WHITE : SLAB_BLACK);
-    });
-    BRACKETED.forEach((stair, i) => {
-      // tucked under the slab, toward the tower wall
+    let slabCount = 0;
+    let bracketCount = 0;
+    let railCount = 0;
+    for (const [i, stair] of STAIRS.entries()) {
+      if (cutaway.current.has(stair)) continue;
+      slabs.current.setMatrixAt(slabCount, m.makeTranslation(stair.x, stair.top - STAIR_THICKNESS / 2, stair.z));
+      slabs.current.setColorAt(slabCount, i % 2 ? SLAB_WHITE : SLAB_BLACK);
+      slabCount++;
+    }
+    for (const stair of BRACKETED) {
+      if (cutaway.current.has(stair)) continue;
       const x = stair.x + (TOWER.x - stair.x) * 0.12;
       const z = stair.z + (TOWER.z - stair.z) * 0.12;
-      brackets.current?.setMatrixAt(i, m.makeTranslation(x, stair.top - STAIR_THICKNESS - 0.25, z));
-    });
-    STAIR_RAILS.forEach((rail, i) => {
-      rails.current?.setMatrixAt(i, m.makeRotationY(rail.d > rail.w ? Math.PI / 2 : 0).setPosition(rail.x, rail.top - 0.04, rail.z));
-      posts.current?.setMatrixAt(i, m.makeScale(1, RAIL_HEIGHT, 1).setPosition(rail.x, rail.top - RAIL_HEIGHT / 2, rail.z));
-    });
+      brackets.current.setMatrixAt(bracketCount++, m.makeTranslation(x, stair.top - STAIR_THICKNESS - 0.25, z));
+    }
+    for (const rail of STAIR_RAILS) {
+      if (cutaway.current.has(rail.stair)) continue;
+      rails.current.setMatrixAt(railCount, m.makeRotationY(rail.d > rail.w ? Math.PI / 2 : 0).setPosition(rail.x, rail.top - 0.04, rail.z));
+      posts.current.setMatrixAt(railCount, m.makeScale(1, RAIL_HEIGHT, 1).setPosition(rail.x, rail.top - RAIL_HEIGHT / 2, rail.z));
+      railCount++;
+    }
+    slabs.current.count = slabCount;
+    brackets.current.count = bracketCount;
+    rails.current.count = posts.current.count = railCount;
     for (const mesh of [slabs.current, brackets.current, rails.current, posts.current]) {
-      if (!mesh) continue;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
+      // The first layout includes the full stairway, so this bound covers every subsequent subset.
+      if (!mesh.boundingSphere) mesh.computeBoundingSphere();
     }
   }, []);
+
+  useLayoutEffect(drawStairs, [drawStairs]);
+  useFrame(({ camera }) => {
+    const hidden = cutaway.current;
+    const behindTower = player.z < TOWER.z - TOWER.half + STAIR_SIZE
+      && player.z > TOWER.z - TOWER.half - STAIR_SIZE * 2
+      && Math.abs(player.x - TOWER.x) < TOWER.half + STAIR_SIZE * 2;
+    if (!behindTower || player.y >= TOWER.top) {
+      if (hidden.size) {
+        hidden.clear();
+        drawStairs();
+      }
+      return;
+    }
+    const chestY = player.y + 1.1;
+    const rise = camera.position.y - chestY;
+    let changed = false;
+    for (const stair of STAIRS) {
+      // At each higher tread, project the silhouette towards the camera.
+      // Keep the tread underfoot and reachable steps visible throughout a jump.
+      const t = (stair.top - chestY) / Math.max(0.01, rise);
+      const x = player.x + (camera.position.x - player.x) * t;
+      const z = player.z + (camera.position.z - player.z) * t;
+      const wasHidden = hidden.has(stair);
+      const reach = STAIR_SIZE / 2 + 1.05 * (1 - t) + (wasHidden ? 0.18 : 0.05);
+      const blocks = stair.top > player.y + 2.4 && t > 0 && t < 1
+        && Math.abs(stair.x - x) < reach && Math.abs(stair.z - z) < reach;
+      if (wasHidden === blocks) continue;
+      if (blocks) hidden.add(stair);
+      else hidden.delete(stair);
+      changed = true;
+    }
+    if (changed) drawStairs();
+  });
 
   return (
     <group>

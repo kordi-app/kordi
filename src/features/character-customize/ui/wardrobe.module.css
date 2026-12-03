@@ -79,7 +79,9 @@
 .empty { display: grid; justify-items: center; align-content: center; min-height: 139px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: .82rem; gap: 9px; }
 .empty svg { width: 24px; height: 24px; }
 .error { margin: 0 18px 16px; color: #973c47; font-size: .86rem; }
-.previewLoading { width: 100%; aspect-ratio: 1; border-radius: 20px; }
+.previewLoading { height: 100%; width: 100%; background: #78748b30; }
+.loadingTile { aspect-ratio: 1; border-radius: 8px; }
+.contents:focus-visible { outline: 2px solid #5986bd; outline-offset: -2px; }
 .inventory button:focus-visible, .preview button:focus-visible { outline: 3px solid #5986bd; outline-offset: 2px; }
 @media (hover:hover) {
   .tile:hover, .slot:hover .socket { border-color: #9278a2; }
@@ -88,11 +90,13 @@
 }
 @container wardrobe (min-width: 700px) {
   .layout { grid-template-columns: minmax(0, .92fr) minmax(0, 1.22fr); gap: 18px; }
-  .bag { min-height: 100%; }
+  /* The fitting room sets the row height. Only the list changes when a category is selected. */
+  .bag { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
+  .contents { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; contain: size; }
 }
 @container wardrobe (max-width: 699px) {
   .scene { aspect-ratio: 1.62; }
-  .contents { min-height: 0; }
+  .contents { min-height: 0; block-size: clamp(13rem, 72cqi, 22rem); overflow-y: auto; scrollbar-gutter: stable; }
 }
 @container wardrobe (max-width: 390px) {
   .equipment { padding: 12px; }
@@ -175,6 +179,7 @@
 :global([data-world-inventory]) .check { top: 3px; right: 3px; background: var(--gold); color: #352c23; border-radius: 3px; }
 :global([data-world-inventory]) .empty { border-radius: 4px; border-color: #545871; background: #202338; }
 :global([data-world-inventory]) .error { color: #ffb1aa; }
+:global([data-world-inventory]) .contents:focus-visible { outline-color: #a6d5ff; }
 :global([data-world-inventory]) .inventory button:focus-visible { outline-color: #a6d5ff; outline-offset: 1px; }
 @media (hover:hover) {
   :global([data-world-inventory]) .tile:hover, :global([data-world-inventory]) .slot:hover .socket { border-color: #d8cbb2; }
@@ -182,18 +187,29 @@
 }
 @container wardrobe (min-width: 700px) {
   :global([data-world-inventory]) .layout { grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr); }
-  :global([data-world-inventory]) .scene { aspect-ratio: 1.14; }
-  :global([data-world-inventory]) .bag { min-height: 100%; }
+  :global([data-world-inventory]) .scene { aspect-ratio: 1.14; max-height: max(8rem, calc(92dvh - 16rem)); }
 }
-@container wardrobe (max-width: 699px) {
-  :global([data-world-inventory]) .loadout { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); gap: 8px; }
-  :global([data-world-inventory]) .scene { aspect-ratio: 1.12; }
-  :global([data-world-inventory]) .equipment { margin: 0; padding: 9px; }
-  :global([data-world-inventory]) .slots { display: grid; grid-template-columns: 1fr; gap: 3px; margin-top: 5px; }
-  :global([data-world-inventory]) .slot { grid-template-columns: 28px 1fr; align-items: center; justify-items: start; gap: 8px; min-height: 29px; text-align: left; }
-  :global([data-world-inventory]) .socket { width: 27px; }
-  :global([data-world-inventory]) .rotation { gap: 5px; }
-  :global([data-world-inventory]) .rotation span { display: none; }
-  :global([data-world-inventory]) .bagHeader { padding-top: 11px; }
-  :global([data-world-inventory]) .tiles { grid-template-columns: repeat(auto-fill,minmax(min(84px,30%),1fr)); }
+@media (min-height: 501px), (max-width: 539px) {
+  @container wardrobe (max-width: 699px) {
+    :global([data-world-inventory]) .loadout { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); gap: 8px; }
+    :global([data-world-inventory]) .scene { aspect-ratio: 1.12; }
+    :global([data-world-inventory]) .equipment { margin: 0; padding: 9px; }
+    :global([data-world-inventory]) .slots { display: grid; grid-template-columns: 1fr; gap: 3px; margin-top: 5px; }
+    :global([data-world-inventory]) .slot { grid-template-columns: 28px 1fr; align-items: center; justify-items: start; gap: 8px; min-height: 29px; text-align: left; }
+    :global([data-world-inventory]) .socket { width: 27px; }
+    :global([data-world-inventory]) .rotation { gap: 5px; }
+    :global([data-world-inventory]) .rotation span { display: none; }
+    :global([data-world-inventory]) .bagHeader { padding-top: 11px; }
+    :global([data-world-inventory]) .contents { block-size: clamp(10rem, min(74cqi, 34dvh), 20rem); }
+    :global([data-world-inventory]) .tiles { grid-template-columns: repeat(auto-fill,minmax(min(84px,30%),1fr)); }
+  }
+}
+
+@media (max-height: 500px) and (min-width: 540px) {
+  @container wardrobe (max-width: 699px) {
+    :global([data-world-inventory]) .layout { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); }
+    :global([data-world-inventory]) .scene { max-height: max(6rem, calc(92dvh - 15rem)); }
+    :global([data-world-inventory]) .bag { align-self: stretch; display: flex; flex-direction: column; }
+    :global([data-world-inventory]) .contents { block-size: auto; flex: 1 1 0; contain: size; }
+  }
 }

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { openWorld, waitForRegion, walkUntilMoved, where } from "./world";
 
 test("the inventory takes keyboard focus and releases movement when closed", async ({ page }) => {
@@ -64,3 +64,42 @@ test("a guest can put an earned pet in the bag and equip it again after reloadin
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+async function inventoryAnchors(dialog: Locator) {
+  const anchors = [
+    dialog, dialog.getByRole("button", { name: "닫기", exact: true }), dialog.getByRole("region", { name: "피팅룸" }),
+    dialog.getByRole("heading", { name: "장착 슬롯" }), dialog.getByRole("group"),
+  ];
+  return Promise.all(anchors.map(async (element) => {
+    const box = await element.boundingBox();
+    if (!box) throw new Error("Inventory control is missing");
+    return [box.x, box.y, box.width, box.height].map(Math.round);
+  }));
+}
+
+for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 }, { width: 820, height: 420 }, { width: 667, height: 375 }]) {
+  test(`inventory controls stay in place across categories at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openWorld(page, "neon");
+    const dialog = page.getByRole("dialog", { name: "인벤토리" });
+    await page.keyboard.press("KeyI");
+    await expect(dialog.getByRole("group")).toBeVisible();
+    const anchors = await inventoryAnchors(dialog);
+    await expect(dialog.locator("canvas")).toBeVisible();
+    for (const name of ["몸 색", "펫", "모자"]) {
+      await dialog.getByRole("button", { name, exact: true }).click();
+      const shelf = dialog.getByRole("region", { name, exact: true });
+      await expect(shelf).toBeVisible();
+      if (name === "몸 색") {
+        const last = shelf.getByRole("button").last();
+        await last.focus();
+        await expect(last).toBeInViewport();
+        // Focusing the last item scrolls the shelf, keeping the controls outside it in place.
+        expect(await shelf.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      }
+      expect(await inventoryAnchors(dialog)).toEqual(anchors);
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "인벤토리", exact: true })).toBeFocused();
+  });
+}

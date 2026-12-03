@@ -179,10 +179,11 @@ export const STAIRS: readonly Stair[] = Array.from({ length: STAIR_COUNT }, (_, 
 });
 
 /** Handrails along the stairs' outer edges: solid, so the climb is safe. */
-export const STAIR_RAILS: readonly { x: number; z: number; w: number; d: number; top: number }[] = STAIRS.slice(
+export const STAIR_RAILS: readonly { stair: Stair; x: number; z: number; w: number; d: number; top: number }[] = STAIRS.slice(
   OPEN_STEPS,
 ).flatMap((stair) =>
   stair.outward.map((n) => ({
+    stair,
     x: stair.x + n.x * (STAIR_SIZE / 2 - 0.06),
     z: stair.z + n.z * (STAIR_SIZE / 2 - 0.06),
     w: n.x ? 0.12 : STAIR_SIZE,

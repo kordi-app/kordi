@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { STAIRS } from "../src/widgets/piano-world/engine/island";
 import { collectErrors, jumpUntilUp, openWorld, seedGuest, teleport, waitForRegion, walkUntilMoved, where } from "./world";
 
 /**
@@ -118,4 +119,11 @@ test("the face marker needs substantial cover", async ({ page }) => {
     await page.waitForTimeout(1500); // allow the follow camera to settle behind Kordi
     await expect.poll(marker).toBe(false);
   }
+
+  // On the first lap behind the bell tower the second lap sits directly over Kordi.
+  const rearTread = STAIRS[15];
+  await teleport(page, { x: rearTread.x, y: rearTread.top, z: rearTread.z });
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(rearTread.top);
+  await page.waitForTimeout(1800);
+  await expect.poll(marker).toBe(false);
 });

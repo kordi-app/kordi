@@ -40,7 +40,7 @@ export function WorldInventory({ open, onOpenChange, disabled, guest, closeLabel
             <X aria-hidden />
           </DialogClose>
         </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain p-2.5 sm:p-4">
+        <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-2.5 sm:p-4">
           <CharacterInventory guest={guest} />
         </div>
       </DialogContent>
