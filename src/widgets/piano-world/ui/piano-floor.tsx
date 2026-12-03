@@ -42,14 +42,26 @@ function makeKeyGeometry(key: KeyDef) {
   const geometry = new RoundedBoxGeometry(key.width, key.height, key.length, 2, radius);
   if (key.black) {
     const position = geometry.getAttribute("position") as THREE.BufferAttribute;
+    const normal = geometry.getAttribute("normal") as THREE.BufferAttribute;
+    const taperedNormal = new THREE.Vector3();
     for (let i = 0; i < position.count; i++) {
       // 0 at the bottom, 1 at the top: narrow the top a little
       const up = position.getY(i) / key.height + 0.5;
-      const squeeze = 1 - 0.1 * up;
-      position.setX(i, position.getX(i) * squeeze);
-      position.setZ(i, position.getZ(i) * (1 - 0.03 * up));
+      const x = position.getX(i);
+      const z = position.getZ(i);
+      const widthScale = 1 - 0.1 * up;
+      const lengthScale = 1 - 0.03 * up;
+      position.setX(i, x * widthScale);
+      position.setZ(i, z * lengthScale);
+
+      // Transform the existing smooth normals by the inverse transpose of
+      // the taper. Recomputing on this non-indexed mesh makes its bevel faceted.
+      const nx = normal.getX(i) / widthScale;
+      const nz = normal.getZ(i) / lengthScale;
+      const ny = normal.getY(i) + (0.1 * x * nx + 0.03 * z * nz) / key.height;
+      taperedNormal.set(nx, ny, nz).normalize();
+      normal.setXYZ(i, taperedNormal.x, taperedNormal.y, taperedNormal.z);
     }
-    geometry.computeVertexNormals();
   }
   return geometry;
 }
@@ -66,6 +78,7 @@ function KeyRow({
   pressedColor,
   glow,
   roughness,
+  clearcoat,
   shadows,
 }: {
   keys: readonly KeyDef[];
@@ -74,6 +87,7 @@ function KeyRow({
   pressedColor: string;
   glow: string | null;
   roughness: number;
+  clearcoat: number;
   shadows: boolean;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -143,7 +157,7 @@ function KeyRow({
 
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, keys.length]} castShadow={shadows} receiveShadow>
-      <meshStandardMaterial roughness={roughness} />
+      <meshPhysicalMaterial roughness={roughness} clearcoat={clearcoat} clearcoatRoughness={0.3} />
     </instancedMesh>
   );
 }
@@ -174,6 +188,12 @@ export const PianoFloor = memo(function PianoFloor({
       id: range ? range.join("-") : "all",
     };
   }, [range]);
+  const shell = useMemo(() => new RoundedBoxGeometry(caseWidth, CASE_H, WHITE_L + 0.9, 2, 0.045), [caseWidth]);
+  const fallboard = useMemo(() => new RoundedBoxGeometry(caseWidth, 0.54, 0.3, 2, 0.065), [caseWidth]);
+  useEffect(() => () => {
+    shell.dispose();
+    fallboard.dispose();
+  }, [shell, fallboard]);
   return (
     <group>
       {ground ? (
@@ -184,14 +204,12 @@ export const PianoFloor = memo(function PianoFloor({
       ) : null}
 
       {/* keyboard case */}
-      <mesh position={[caseX, CASE_H / 2, -0.15]} receiveShadow castShadow>
-        <boxGeometry args={[caseWidth, CASE_H, WHITE_L + 0.9]} />
-        <meshStandardMaterial color={theme.keyboardCase} roughness={0.5} />
+      <mesh geometry={shell} position={[caseX, CASE_H / 2, -0.15]} receiveShadow castShadow>
+        <meshPhysicalMaterial color={theme.keyboardCase} roughness={0.38} clearcoat={0.45} clearcoatRoughness={0.28} />
       </mesh>
       {/* like a real piano: the fallboard behind the keys, a strip of red felt, and end blocks */}
-      <mesh position={[caseX, CASE_H + 0.27, BACK + 0.15]} castShadow receiveShadow>
-        <boxGeometry args={[caseWidth, 0.54, 0.3]} />
-        <meshStandardMaterial color={theme.keyboardCase} roughness={0.35} />
+      <mesh geometry={fallboard} position={[caseX, CASE_H + 0.27, BACK + 0.15]} castShadow receiveShadow>
+        <meshPhysicalMaterial color={theme.keyboardCase} roughness={0.34} clearcoat={0.45} clearcoatRoughness={0.28} />
       </mesh>
       <mesh position={[caseX, CASE_H + 0.025, BACK + 0.36]}>
         <boxGeometry args={[caseWidth - 0.2, 0.05, 0.12]} />
@@ -203,8 +221,8 @@ export const PianoFloor = memo(function PianoFloor({
         <boxGeometry args={[caseWidth - 0.6, 0.035, 0.004]} />
         <meshStandardMaterial color={TRIM} metalness={0.55} roughness={0.35} />
       </mesh>
-      <mesh position={[caseX, CASE_H - 0.03, FRONT + 0.002]}>
-        <boxGeometry args={[caseWidth, 0.03, 0.004]} />
+      <mesh position={[caseX, CASE_H / 2, FRONT + 0.002]}>
+        <boxGeometry args={[caseWidth - 0.12, 0.024, 0.004]} />
         <meshStandardMaterial color={TRIM} metalness={0.55} roughness={0.35} />
       </mesh>
       {[-1, 1].map((side) => (
@@ -226,7 +244,8 @@ export const PianoFloor = memo(function PianoFloor({
         color={theme.white}
         pressedColor={theme.whitePressed}
         glow={theme.pressedGlow}
-        roughness={0.5}
+        roughness={0.46}
+        clearcoat={0.16}
         shadows={false}
       />
       <KeyRow
@@ -236,7 +255,8 @@ export const PianoFloor = memo(function PianoFloor({
         color={theme.black}
         pressedColor={theme.blackPressed}
         glow={theme.pressedGlow}
-        roughness={0.35}
+        roughness={0.31}
+        clearcoat={0.3}
         shadows
       />
     </group>
