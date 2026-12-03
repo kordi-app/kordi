@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn, userEvent, within } from "storybook/test";
+import { userEvent, within } from "storybook/test";
 import { AddFriendSearch } from "./add-friend-search";
 
 const found = { id: 7, nickname: "재즈냥", profileImageUrl: null };
@@ -8,7 +8,7 @@ const meta = {
   title: "Features/Friendship/AddFriendSearch",
   component: AddFriendSearch,
   tags: ["autodocs"],
-  args: { currentUserId: 1, onClose: fn() },
+  args: { currentUserId: 1, friends: [], sent: [], received: [] },
   decorators: [(Story) => <div className="max-w-xl"><Story /></div>],
 } satisfies Meta<typeof AddFriendSearch>;
 

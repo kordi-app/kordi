@@ -66,7 +66,7 @@ export const WithRequests: Story = {
   parameters: { queries: seed(makeFriends(3), received, sent) },
 };
 
-/** Empty state with the add-friend dialog trigger. */
+/** An empty friend list with the nickname search. */
 export const NoFriends: Story = {
   parameters: { queries: seed([], [], []) },
 };
