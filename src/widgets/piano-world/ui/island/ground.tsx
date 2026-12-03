@@ -3,9 +3,9 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { BLOSSOMS, BUSHES, FLOWER_BEDS, ROCKS, TREES, bloom, woodland } from "../../engine/nature";
-import { DRUMS, ISLAND_BOUNDS, LAMPS, PATHS, STREAM_SECTIONS, TOWER, hash, streamBankX } from "../../engine/island";
+import { BRIDGE_DEPTH, DRUMS, ISLAND_BOUNDS, LAMPS, PATHS, STREAM_SECTIONS, TOWER, XYLO_BARS, XYLO_BAR_WIDTH, hash, streamBankX, streamSection } from "../../engine/island";
 import { WHITE_L, keySpan } from "../../engine/layout";
-import { BRIDGE_RAIL_Z, SEA, STREAM_LEVEL } from "../../engine/water";
+import { SEA, STREAM_LEVEL } from "../../engine/water";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { SAND, roundedRect } from "./shared";
 import { Water } from "./water";
@@ -392,14 +392,24 @@ function paintGround() {
 
 /** Shore parameters for the water shaders (stable objects: they key the materials) */
 const SEA_SHORE: [number, number, number, number] = [SEA.halfX, SEA.zMin, SEA.zMax, SEA.radius];
-const STREAM_SHORE: [number, number, number, number] = [0, 0, BRIDGE_RAIL_Z, 0];
+const STREAM_SHORE: [number, number, number, number] = [
+  XYLO_BARS[0].x - XYLO_BAR_WIDTH / 2, XYLO_BARS[XYLO_BARS.length - 1].x + XYLO_BAR_WIDTH / 2,
+  BRIDGE_DEPTH / 2, Math.max(...XYLO_BARS.map((bar) => bar.top)) - STREAM_LEVEL,
+];
 
 function streamSurface() {
-  const positions = [], uv = [], indices = [];
+  const positions = [], uv = [], bends = [], indices = [];
   for (const [i, { x, z, halfWidth }] of STREAM_SECTIONS.entries()) {
     positions.push(x - halfWidth, 0, z, x + halfWidth, 0, z);
     // Signed distance across the channel and its local half-width, in world units.
     uv.push(-halfWidth, halfWidth, halfWidth, halfWidth);
+    // Gravel collects on the inside of each bend. Sample the change in slope over four metres.
+    const upstream = streamSection(z - 2).x;
+    const downstream = streamSection(z + 2).x;
+    const slope = (downstream - upstream) / 4;
+    const curvature = (downstream + upstream - 2 * x) / (4 * (1 + slope * slope) ** 1.5);
+    const bend = THREE.MathUtils.clamp(curvature * 9, -1, 1);
+    bends.push(bend, bend);
     const left = i * 2;
     if (i > 0) indices.push(left - 2, left, left - 1, left - 1, left, left + 1);
   }
@@ -407,6 +417,7 @@ function streamSurface() {
   geometry.setIndex(indices);
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute("aBend", new THREE.Float32BufferAttribute(bends, 1));
   return geometry;
 }
 

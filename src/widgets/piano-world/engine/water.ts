@@ -1,4 +1,4 @@
-import { BRIDGE_DEPTH, CAVE, CLIFF, ISLAND_BOUNDS, STREAM_SECTIONS, streamSection } from "./island";
+import { CAVE, CLIFF, ISLAND_BOUNDS, STREAM_SECTIONS, streamSection } from "./island";
 
 /**
  * Where the island's water lies — the sea round the beach, the stream, the
@@ -17,8 +17,6 @@ export const SEA = {
 export const STREAM_LEVEL = 0.02;
 /** The pool the harp falls land in, at the cliff's foot */
 export const POOL = { x: (CAVE.x0 + CAVE.x1) / 2, z: CLIFF.front + 1.6, r: 3.2, level: 0.03 };
-/** The bridge's two rails stand in the stream, this far either side of z = 0 (xylo-bridge.tsx) */
-export const BRIDGE_RAIL_Z = BRIDGE_DEPTH / 2 - 0.35;
 
 /**
  * Boulders standing in the stream, for the current to part around. Nobody can

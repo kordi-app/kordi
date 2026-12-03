@@ -4,9 +4,9 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { ISLAND_BOUNDS, STREAM, hash, streamBankX } from "../../engine/island";
 import { TREES, woodland } from "../../engine/nature";
-import { STREAM_ROCKS } from "../../engine/water";
+import { STREAM_LEVEL, STREAM_ROCKS } from "../../engine/water";
 import { quality } from "../quality";
-import { mergeParts, paint } from "./shared";
+import { mergeParts, paint, useBuilt } from "./shared";
 
 /**
  * Small things that finish the landscape's edges, none of them solid: stones
@@ -54,26 +54,55 @@ function stone(x: number, y: number, z: number, size: number, n: number, colours
   );
 }
 
-function streamBanks(parts: Parts) {
-  let n = 0;
-  // boulders standing in the current (the water's shader parts round these same spots)
+/** Water-worn stones have a broad crown, a dark damp base and a slight lean to one side. */
+function riverStone(x: number, z: number, size: number, seed: number, boulder = false) {
+  const geometry = new THREE.IcosahedronGeometry(1, boulder ? 2 : 1);
+  const positions = geometry.getAttribute("position");
+  const colour = new THREE.Color(STONES[seed % STONES.length]);
+  const colors = new Float32Array(positions.count * 3);
+  const lean = (hash(seed, 303) - 0.5) * 0.38;
+  const yaw = hash(seed, 304) * Math.PI * 2;
+  for (let i = 0; i < positions.count; i++) {
+    const px = positions.getX(i), py = positions.getY(i), pz = positions.getZ(i);
+    const swell = 1 + 0.09 * px * pz + lean * py;
+    positions.setXYZ(i, px * swell, py + 0.10 * px * pz, pz + 0.12 * px * py);
+    const dry = THREE.MathUtils.smoothstep(py, -0.03, 0.43);
+    const grain = 0.94 + 0.06 * Math.sin(4 * px + pz * 3 + seed);
+    const value = (0.46 + 0.54 * dry) * grain;
+    colors.set([colour.r * value, colour.g * value, colour.b * value], i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geometry.scale(size * (boulder ? 1 : 1.22), size * (boulder ? 0.70 : 0.44), size * 0.87)
+    .rotateY(yaw).translate(x, STREAM_LEVEL + size * 0.10, z);
+}
+
+function streamStones() {
+  const stones: THREE.BufferGeometry[] = [];
   STREAM_ROCKS.forEach((rock, i) => {
-    const boulder = new THREE.DodecahedronGeometry(rock.r * 1.12, 0)
-      .scale(1, 0.72, 1)
-      .rotateY(hash(i, 306) * 6.28)
-      .translate(rock.x, rock.r * 0.2, rock.z);
-    parts.push({ x: rock.x, geometry: paint(boulder, STONES[i % STONES.length]) });
-    parts.push({ x: rock.x, geometry: stone(rock.x + rock.r * 0.9, 0, rock.z + rock.r * 0.55, rock.r * 0.45, i + 40, STONES) });
+    stones.push(riverStone(rock.x, rock.z, rock.r, i, true));
+    stones.push(riverStone(rock.x + rock.r * 0.9, rock.z + rock.r * 0.55, rock.r * 0.45, i + 40));
   });
   for (const side of [-1, 1]) {
-    // stones straddling the waterline, bigger ones now and then
-    for (let z = STREAM.zMin + 2; z < STREAM.zMax - 2; z += 0.8 + hash(n, 311) * 1.5) {
-      n++;
-      if (Math.abs(z) < 2.8 || n % STRIDE !== 0) continue; // the bridge's footings stay clear
-      const size = 0.16 + hash(n, 312) ** 2 * 0.36;
-      const x = streamBankX(z, side) + side * (hash(n, 313) - 0.4) * 0.5;
-      parts.push({ x, geometry: stone(x, 0, z, size, n, STONES) });
+    let group = side < 0 ? 0 : 100;
+    for (let z = STREAM.zMin + 3; z < STREAM.zMax - 3; z += 3 + hash(group, 311) * 4.5) {
+      group++;
+      const count = STRIDE === 1 ? 3 + Math.floor(hash(group, 312) * 4) : 3;
+      for (let i = 0; i < count; i++) {
+        const seed = group * 8 + i;
+        const bankZ = z + (hash(seed, 313) - 0.5) * 2.5;
+        if (Math.abs(bankZ) < 2.8) continue;
+        const x = streamBankX(bankZ, side) + side * (hash(seed, 314) - 0.38) * 0.85;
+        const size = i === 0 ? 0.28 + hash(seed, 315) * 0.24 : 0.08 + hash(seed, 316) ** 2 * 0.24;
+        stones.push(riverStone(x, bankZ, size, seed));
+      }
     }
+  }
+  return mergeParts(stones);
+}
+
+function streamReeds(parts: Parts) {
+  let n = 0;
+  for (const side of [-1, 1]) {
     // reeds standing in the shallows, a cattail or two among them
     for (let z = STREAM.zMin + 6; z < STREAM.zMax - 4; z += 4 + hash(n, 314) * 7) {
       n++;
@@ -174,7 +203,7 @@ function mushrooms(parts: Parts) {
 
 function build() {
   const parts: Parts = [];
-  streamBanks(parts);
+  streamReeds(parts);
   beach(parts);
   mushrooms(parts);
   const bands = new Map<number, THREE.BufferGeometry[]>();
@@ -193,6 +222,7 @@ function build() {
 
 export function IslandDressing() {
   const bands = useMemo(() => build(), []);
+  const stones = useBuilt(streamStones);
   const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }), []);
   useEffect(
     () => () => {
@@ -203,6 +233,9 @@ export function IslandDressing() {
   );
   return (
     <group>
+      <mesh geometry={stones} receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.72} />
+      </mesh>
       {bands.map((geometry, i) => (
         <mesh key={i} geometry={geometry} material={material} receiveShadow />
       ))}

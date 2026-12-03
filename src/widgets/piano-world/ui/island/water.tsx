@@ -18,7 +18,7 @@ import { reflectionUniforms, registerSurface } from "./water-reflection";
  * and under the waterfall. Near the shore the bed shows through, sand and
  * pebbles, before the blue deepens. Rings spread from whoever wades in it
  * (engine/water.ts keeps the last few). The stream runs: streaks follow the
- * current, white water spills over the bridge's rails and parts round the
+ * current, gravel shows through on the inside of bends and foam parts round the
  * boulders standing in it. On capable devices, caustics play over the shallows,
  * sparkles flash on the ripples, and the scene is mirrored softly in the
  * surface (water-reflection.tsx). Fog-aware, so the sea fades into the horizon.
@@ -35,7 +35,10 @@ const VERTEX = /* glsl */ `
   uniform float uTime;
   uniform float uWaves;
   varying vec3 vWorld;
-  varying vec2 vChannel;
+  varying vec3 vChannel;
+#ifdef STREAM_BED
+  attribute float aBend;
+#endif
   /** wave height, −1…1: crests catch a little more light */
   varying float vCrest;
 #ifdef REFLECT
@@ -51,7 +54,10 @@ const VERTEX = /* glsl */ `
     world.y += w * uWaves;
     vCrest = w / 0.26 * uWaves;
     vWorld = world.xyz;
-    vChannel = uv;
+    vChannel = vec3(uv, 0.0);
+#ifdef STREAM_BED
+    vChannel.z = aBend;
+#endif
 #ifdef REFLECT
     vRefl = uReflMatrix * world;
 #endif
@@ -70,7 +76,7 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform float uDark;
-  /* sea: halfX, zMin, zMax, corner radius | stream: unused x/y, the bridge rails' z (±) | pool: centreX, centreZ, radius, fallsZ */
+  /* sea: halfX, zMin, zMax, corner radius | stream: deck xMin, xMax, halfDepth, height over water | pool: centreX, centreZ, radius, fallsZ */
   uniform vec4 uShore;
   uniform float uOpacity;
   uniform vec4 uSeaCoast;
@@ -89,7 +95,7 @@ const FRAGMENT = /* glsl */ `
   varying vec4 vRefl;
 #endif
   varying vec3 vWorld;
-  varying vec2 vChannel;
+  varying vec3 vChannel;
   varying float vCrest;
   #include <fog_pars_fragment>
 
@@ -150,14 +156,24 @@ const FRAGMENT = /* glsl */ `
     }
     // depth falls off exponentially: a clear shallow shelf, then the blue deepens steadily
     float reach = uMode < 0.5 ? 7.0 : 1.1;
-    float depth = 1.0 - exp(-shore / reach);
+    float bedDepth = shore;
+#ifdef STREAM_BED
+    float side = clamp(vChannel.x / vChannel.y, -1.0, 1.0);
+    float gravel = max(0.0, vChannel.z * side);
+    float outerBank = max(0.0, -vChannel.z * side);
+    bedDepth *= mix(1.0, 0.24, gravel) + 1.5 * outerBank;
+#endif
+    float depth = 1.0 - exp(-bedDepth / reach);
     vec3 water = mix(uShallow, uDeep, depth);
     // a band of lighter turquoise where the shelf drops off
     water += (uShallow - uDeep) * 0.18 * smoothstep(0.25, 0.5, depth) * smoothstep(0.85, 0.5, depth) * (1.0 - uDark);
     // see-through shallows: by the shore the bed shows, sand and pebbles, wobbling under the ripples
     float clearReach = uMode < 0.5 ? 3.4 : uMode < 1.5 ? 0.75 : 0.55;
-    float clear = exp(-shore / clearReach);
+    float clear = exp(-bedDepth / clearReach);
     vec3 bed = uBed;
+#ifdef STREAM_BED
+    bed *= mix(vec3(1.0), vec3(1.12, 1.01, 0.79), gravel);
+#endif
 #ifndef MINIMAL
     {
       vec2 g = (p + n.xz * 0.5) * (uMode < 0.5 ? 1.25 : 2.2);
@@ -215,12 +231,6 @@ const FRAGMENT = /* glsl */ `
       float slow = smoothstep(0.68, 0.90, noise(vec2(drift * 2.6, p.y * 0.70 + uTime * 1.3)));
       float quick = smoothstep(0.74, 0.96, noise(vec2(drift * 4.5 + 4.0, p.y * 0.62 + uTime * 2.4)));
       foam = max(foam * (0.38 + churn * 0.6), (slow * 0.22 + quick * 0.31 * mid) * lace);
-      // white water spilling over the bridge's two rails: piled up a little above each, churning below
-      for (int k = 0; k < 2; k++) {
-        float past = (k == 0 ? uShore.z : -uShore.z) - p.y;
-        float spill = past > 0.0 ? smoothstep(1.1, 0.0, past) * (0.3 + 0.55 * lace) : smoothstep(0.22, 0.0, -past) * 0.7;
-        foam = max(foam, spill);
-      }
 #ifndef MINIMAL
       // …and parting round the boulders: a collar piled against the upstream face, a wake opening behind
       for (int i = 0; i < ROCKS; i++) {
@@ -229,7 +239,8 @@ const FRAGMENT = /* glsl */ `
         if (rel.y > 1.6 || rel.y < -6.5) continue;
         float along = -rel.y;
         float across = vChannel.x - uRocks[i].w;
-        float collar = smoothstep(r + 0.42, r + 0.06, length(rel)) * (0.3 + 0.7 * smoothstep(-r, r, rel.y));
+        float upstream = smoothstep(-0.24 * r, 0.85 * r, rel.y);
+        float collar = (1.0 - smoothstep(r * 0.9, r + 0.23, length(rel))) * upstream * (0.34 + 0.46 * lace);
         float arm = r * 0.85 + along * 0.2;
         float behind = step(0.0, along);
         float wake = smoothstep(0.14 + along * 0.06, 0.0, abs(abs(across) - arm)) * smoothstep(5.5, 0.4, along) * behind * (0.45 + 0.55 * lace);
@@ -252,6 +263,13 @@ const FRAGMENT = /* glsl */ `
     vec3 white = vec3(0.96, 0.98, 1.0) * (1.0 - uDark * 0.55);
     colour = mix(colour, white, foam * 0.85);
     colour = mix(colour, white, clamp(rings, 0.0, 1.0) * 0.6);
+#ifdef STREAM_BED
+    // Project the deck onto the water along the same sun or moon direction as the island.
+    vec2 beneath = p + uSunDir.xz * (uShore.w / max(uSunDir.y, 0.25));
+    float offDeck = max(max(uShore.x - beneath.x, beneath.x - uShore.y), abs(beneath.y) - uShore.z);
+    float shade = 1.0 - smoothstep(-0.15, 0.40, offDeck);
+    colour *= mix(vec3(1.0), vec3(0.61, 0.74, 0.81), shade * (1.0 - 0.5 * uDark));
+#endif
 
     float opacity = uOpacity;
     if (uMode > 0.5 && uMode < 1.5) {
@@ -289,12 +307,13 @@ const BED = "#eadfc2";
 /** uRocks: x, z, radius and cross-stream offset of each boulder (fixed, so one array for every water) */
 const ROCKS = new Float32Array(STREAM_ROCKS.flatMap((rock) => [rock.x, rock.z, rock.r, rock.x - streamSection(rock.z).x]));
 
-function tierDefines() {
+function tierDefines(kind: WaterKind) {
   const defines: Record<string, string | number> = {
     RIPPLES: WATER_RIPPLES,
     RIPPLE_LIFE: WATER_RIPPLE_SECONDS.toFixed(2),
     ROCKS: STREAM_ROCKS.length,
   };
+  if (kind === "stream") defines.STREAM_BED = "";
   // phones skip the caustics, sparkles and lacy foam (three fewer noise lookups per pixel)
   if (quality.tier !== "high") defines.LOW_QUALITY = "";
   // the CPU renderer also skips the pebbles on the bed and the boulders' wakes
@@ -346,7 +365,7 @@ export function Water({
       ]),
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      defines: tierDefines(),
+      defines: tierDefines(kind),
       fog: true,
       transparent: opacity < 1 || kind === "stream",
       depthWrite: opacity >= 1 && kind !== "stream",
