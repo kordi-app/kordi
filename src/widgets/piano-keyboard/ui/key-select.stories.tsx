@@ -21,6 +21,7 @@ export const Auto: Story = {
     await userEvent.keyboard("{Enter}");
     const menu = screen.getByRole("menu", { name: "조성" });
     await expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
+    await expect(menu).toHaveStyle({ scrollbarWidth: "thin", scrollbarGutter: "stable" });
     await expect(screen.getByRole("menuitemradio", { name: "자동" })).toBeChecked();
     await userEvent.keyboard("{End}");
     await expect(screen.getByRole("menuitemradio", { name: "B minor" })).toHaveFocus();

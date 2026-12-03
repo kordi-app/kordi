@@ -9,12 +9,13 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
 
-export function ChoiceField<Value extends string | number>({ label, value, options, onChange, className, inline = false }: {
+export function ChoiceField<Value extends string | number>({ label, value, options, onChange, className, triggerClassName, inline = false }: {
   label: string;
   value: Value;
   options: readonly { value: Value; label: string; detail?: string }[];
   onChange: (value: Value) => void;
   className?: string;
+  triggerClassName?: string;
   inline?: boolean;
 }) {
   const id = useId();
@@ -24,7 +25,7 @@ export function ChoiceField<Value extends string | number>({ label, value, optio
       <DropdownMenu>
         <DropdownMenuTrigger id={id} aria-labelledby={id + "-label " + id + "-value"}
           render={<Button variant="outline" size={inline ? "sm" : "default"}
-            className={cn("min-w-0 justify-between gap-1 px-2.5", inline ? "min-w-16 pointer-coarse:min-h-11" : "h-11 w-full")} />}>
+            className={cn("min-w-0 justify-between gap-1 px-2.5", inline ? "min-w-16 pointer-coarse:min-h-11" : "h-11 w-full", triggerClassName)} />}>
           <span id={id + "-value"} className="truncate">{options.find(option => option.value === value)?.label}</span>
           <ChevronDown aria-hidden="true" />
         </DropdownMenuTrigger>

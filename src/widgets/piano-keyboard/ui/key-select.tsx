@@ -13,7 +13,7 @@ interface KeySelectProps {
 
 export function KeySelect({ value, onChange, label, autoLabel }: KeySelectProps) {
   return (
-    <ChoiceField label={label} inline
+    <ChoiceField label={label} inline className="gap-1.5" triggerClassName="w-[5.25rem] px-1.5 text-xs"
       value={value?.name ?? AUTO}
       options={[{ value: AUTO, label: autoLabel }, ...ALL_KEYS.map(key => ({ value: key.name, label: key.name }))]}
       onChange={name => onChange(ALL_KEYS.find(key => key.name === name) ?? null)}

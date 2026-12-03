@@ -42,7 +42,7 @@ export function FreePianoScreen({ piano }: { piano: ReturnType<typeof usePianoIn
     <section aria-label={t("title")} className="practice-surface flex min-w-0 flex-1 flex-col px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
         <InstrumentSelector />
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-3">
           <KeySelect
             value={musicKey}
             onChange={setMusicKey}

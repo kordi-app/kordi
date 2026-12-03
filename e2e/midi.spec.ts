@@ -149,12 +149,20 @@ test("piano MIDI device selection has visible keyboard focus and announces the s
   await expect(page.getByRole("status").filter({ hasText: "MIDI 연결됨" })).toHaveText("MIDI 연결됨: Second keyboard");
 });
 
-test("key label stays on one line and clears the MIDI message at desktop and phone widths", async ({ page }) => {
+test("changing the piano key keeps the label, MIDI message and keyboard in place", async ({ page }) => {
   await page.goto("/ko/piano");
   const trigger = page.getByRole("button", { name: /^조성 / });
   const label = page.getByText("조성", { exact: true });
   const status = page.getByRole("status").filter({ hasText: "MIDI" });
-  for (const width of [1440, 360, 320]) {
+  await trigger.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const buttonId = await trigger.getAttribute("id");
+  const control = page.locator(`[id="${buttonId}"]`);
+  const idlePill = page.locator('[role="status"]').filter({ hasText: "소리를 켜면 MIDI 장치를 찾아요" });
+  const middleC = page.locator('[data-midi="60"]');
+  const layout = () => Promise.all([label, control, idlePill, middleC].map(el => el.boundingBox()));
+  const menu = page.getByRole("menu", { name: "조성" });
+  for (const width of [1440, 768, 360, 320]) {
     await page.setViewportSize({ width, height: 640 });
     expect(await label.evaluate(el => {
       const range = document.createRange();
@@ -164,11 +172,26 @@ test("key label stays on one line and clears the MIDI message at desktop and pho
     const button = (await trigger.boundingBox())!;
     const message = (await status.boundingBox())!;
     expect(button.x + button.width <= message.x || button.y + button.height <= message.y).toBe(true);
+    const initial = await layout();
+    for (const name of ["C# minor", "자동"]) {
+      await trigger.click();
+      await expect(menu).toBeVisible();
+      expect(await layout()).toEqual(initial);
+      await page.getByRole("menuitemradio", { name, exact: true }).click();
+      await expect(menu).toBeHidden();
+      await expect(trigger).toHaveText(name);
+      expect(await layout()).toEqual(initial);
+      const value = control.locator("span").first();
+      expect(await value.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
   }
-  await trigger.click();
-  const menu = page.getByRole("menu", { name: "조성" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitemradio", { name: "자동", exact: true })).toBeFocused();
   expect((await menu.boundingBox())!.height).toBeLessThanOrEqual(240);
   await page.keyboard.press("End");
+  await expect(page.getByRole("menuitemradio", { name: "B minor", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(trigger).toHaveText("B minor");
   await page.evaluate(() => window.testMidi.setPermissionDenied());
