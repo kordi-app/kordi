@@ -6,9 +6,9 @@ import { cva } from "class-variance-authority"
  */
 
 /**
- * The one button of the cream system. Every size shares one corner (8px, the
+ * The shared button. Every size uses the same corner (8px, the
  * input radius) and steps up evenly in height; emphasis comes from fill, not
- * from weight or caps. Focus is a warm ink ring, disabled simply fades.
+ * from weight or caps. Focus uses a neutral ring, disabled simply fades.
  */
 export const buttonVariants = cva(
   [
@@ -22,7 +22,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        /** The main action: charcoal with a soft inset edge */
+        /** The main action: near-black on white */
         default:
           "bg-primary text-primary-foreground shadow-button hover:bg-primary-hover",
         /** A quieter filled action */

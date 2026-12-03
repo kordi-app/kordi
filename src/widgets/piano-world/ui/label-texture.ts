@@ -12,7 +12,7 @@ export function useLabelTexture(text: string, { background = "rgba(252, 251, 248
   const label = useMemo(() => {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d")!;
-    const font = "600 44px Pretendard Variable, Pretendard, system-ui, sans-serif";
+    const font = "600 44px system-ui, sans-serif";
     ctx.font = font;
     const width = Math.ceil(ctx.measureText(text).width) + 48;
     canvas.width = width;

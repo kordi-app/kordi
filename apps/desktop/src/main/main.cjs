@@ -23,7 +23,7 @@ function createWindow() {
     height: 780,
     minWidth: 640,
     minHeight: 520,
-    backgroundColor: "#f5f3ed",
+    backgroundColor: "#ffffff",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

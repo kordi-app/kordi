@@ -528,7 +528,7 @@ function drawRose(): THREE.CanvasTexture {
 
   // each quadrant's note, in bright glass
   ctx.globalCompositeOperation = "source-over";
-  ctx.font = "700 64px Pretendard Variable, Pretendard, system-ui, sans-serif";
+  ctx.font = "700 64px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineWidth = 8;

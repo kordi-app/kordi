@@ -41,10 +41,10 @@ export const PianoKey = memo(function PianoKey({
         className={cn(
           "flex flex-col items-center justify-end",
           "h-[60%] w-full rounded-b-md",
-          "bg-[oklch(0.22_0.01_75)] dark:bg-[oklch(0.13_0.01_75)]",
+          "bg-[oklch(0.22_0_0)] dark:bg-[oklch(0.13_0_0)]",
           "border border-[oklch(0_0_0/10%)] dark:border-[oklch(1_0_0/6%)]",
           "transition-all duration-75",
-          "hover:bg-[oklch(0.26_0.01_75)] dark:hover:bg-[oklch(0.17_0.01_75)]",
+          "hover:bg-[oklch(0.26_0_0)] dark:hover:bg-[oklch(0.17_0_0)]",
           "data-[ringing]:bg-[oklch(0.29_0.04_150)] dark:data-[ringing]:bg-[oklch(0.22_0.03_150)]",
           "data-[hint]:bg-[oklch(0.55_0.12_70)] dark:data-[hint]:bg-[oklch(0.5_0.11_70)]",
           "data-[active]:bg-[oklch(0.35_0.08_150)] dark:data-[active]:bg-[oklch(0.3_0.06_150)]",
@@ -54,7 +54,7 @@ export const PianoKey = memo(function PianoKey({
       >
         {isHinted ? <HintDot /> : null}
         {keyboardShortcut && (
-          <span className="mb-1 text-t1 font-mono text-[oklch(0.4_0.02_75)]">
+          <span className="mb-1 text-t1 font-mono text-primary-foreground/80">
             {keyboardShortcut}
           </span>
         )}
@@ -73,10 +73,10 @@ export const PianoKey = memo(function PianoKey({
       className={cn(
         "relative flex flex-col items-center justify-end",
         "h-full flex-1 rounded-b-lg",
-        "bg-[oklch(0.97_0.012_85)] dark:bg-[oklch(0.92_0.005_75)]",
+        "bg-[oklch(0.99_0_0)] dark:bg-[oklch(0.92_0_0)]",
         "border border-[oklch(0_0_0/8%)] dark:border-[oklch(0.8_0.01_75)]",
         "transition-all duration-75",
-        "hover:bg-[oklch(0.94_0.014_85)] dark:hover:bg-[oklch(0.88_0.01_75)]",
+        "hover:bg-[oklch(0.95_0_0)] dark:hover:bg-[oklch(0.88_0_0)]",
         "data-[ringing]:bg-[oklch(0.93_0.025_150)] dark:data-[ringing]:bg-[oklch(0.87_0.02_150)]",
         "data-[hint]:bg-[oklch(0.88_0.09_80)] dark:data-[hint]:bg-[oklch(0.82_0.09_80)]",
         "data-[active]:bg-[oklch(0.88_0.05_150)] dark:data-[active]:bg-[oklch(0.82_0.04_150)]",
@@ -86,7 +86,7 @@ export const PianoKey = memo(function PianoKey({
     >
       {isHinted ? <HintDot /> : null}
       {keyboardShortcut && (
-        <span className="mb-2 text-t1 font-mono text-[oklch(0.5_0.02_75)]">
+        <span className="mb-2 text-t1 font-mono text-muted-foreground">
           {keyboardShortcut}
         </span>
       )}

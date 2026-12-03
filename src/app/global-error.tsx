@@ -1,7 +1,6 @@
 "use client"; // Error boundaries must be Client Components
 
 import { useEffect } from "react";
-import "./web-font.css";
 import "./globals.css";
 
 /**

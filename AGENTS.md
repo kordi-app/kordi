@@ -94,6 +94,8 @@ content players are never told about (how each secret opens, what it gives, whic
 
 ## Kordi UI guidelines
 
+Use [DESIGN.md](DESIGN.md) for the shared palette and typography. Keep changes to the document and runtime tokens aligned.
+
 - Keep screens already shared by the web and Mac apps, such as accompaniment, in one component. Put platform-specific navigation and persistence in each app's adapter.
 - Keep piano input, beat indicators, and quiz O/X feedback immediate. Motion must not delay feedback or input. Respect `prefers-reduced-motion` for nonessential transitions.
 - Keep controls keyboard-operable with visible focus. Announce meaningful status changes, such as MIDI connection or permission failures, without relying on color or motion alone.
