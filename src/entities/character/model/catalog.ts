@@ -18,9 +18,9 @@ export const BODY_COLORS: Record<BodyColor, string> = {
 export const BODY_IDS = Object.keys(BODY_COLORS) as BodyColor[];
 export const HAT_IDS: HatId[] = ["crown", "star-crown", "flame-crown", "ribbon", "beret", "headphones", "flower"];
 export const FACE_IDS: FaceId[] = ["default", "smile", "sparkle", "sleepy"];
-export const ACCESSORY_IDS: AccessoryId[] = ["scarf", "bowtie", "glasses", "gold-necklace"];
+export const ACCESSORY_IDS: AccessoryId[] = ["scarf", "bowtie", "glasses", "gold-necklace", "musicbox-brooch"];
 /** Found, not chosen: only shows in the wardrobe once you have it */
-export const REWARD_ACCESSORIES: readonly RewardAccessoryId[] = ["gold-necklace"];
+export const REWARD_ACCESSORIES: readonly RewardAccessoryId[] = ["gold-necklace", "musicbox-brooch"];
 export const isRewardAccessory = (accessory: AccessoryId): accessory is RewardAccessoryId =>
   (REWARD_ACCESSORIES as readonly AccessoryId[]).includes(accessory);
 /** Every pet is a reward: only the ones you've earned show in the wardrobe */

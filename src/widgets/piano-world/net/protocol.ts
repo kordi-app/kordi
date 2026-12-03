@@ -131,7 +131,7 @@ export interface PetMessage {
   item: string;
 }
 
-/** I found a reward accessory just now (the cave's gold necklace; the server put it on me, my look follows as a "look"). */
+/** I found a reward accessory just now (the server put it on me, my look follows as a "look"). */
 export interface ItemMessage {
   t: "item";
   item: string;
@@ -144,6 +144,13 @@ export interface CaveReplyMessage {
   /** why not: "altar" | "stay" | "guest" | "region" | "crown" | "movement" | "path" | "error" ("ok" when it is) */
   reason: string;
   /** worth asking again shortly (the server heard my position a step behind, or my connection is too new) */
+  retry: boolean;
+}
+
+export interface MusicBoxReplyMessage {
+  t: "musicbox";
+  ok: boolean;
+  reason: "granted" | "owned" | "tune" | "movement" | "region" | "guest" | "error";
   retry: boolean;
 }
 
@@ -173,7 +180,8 @@ export type ServerMessage =
   | BallMessage
   | PetMessage
   | ItemMessage
-  | CaveReplyMessage;
+  | CaveReplyMessage
+  | MusicBoxReplyMessage;
 
 // ── client → server ──────────────────────────────────────────────────────────
 
@@ -228,6 +236,7 @@ export type ClientMessage =
   | KickMessage
   | WhaleMessage
   | CaveMessage
+  | { t: "musicbox" }
   | PingMessage;
 
 // ── connection ───────────────────────────────────────────────────────────────

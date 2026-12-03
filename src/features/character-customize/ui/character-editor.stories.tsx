@@ -42,3 +42,9 @@ export const MoonWhaleEquipped: Story = {
     queries: [[ME, { appearance: { body: "cream", hat: null, face: "default", accessory: null, pet: "moon-whale" }, unlocked: ["moon-whale"] }]],
   },
 };
+
+export const ClockworkBroochEquipped: Story = {
+  parameters: {
+    queries: [[ME, { appearance: { body: "cream", hat: null, face: "default", accessory: "musicbox-brooch", pet: null }, unlocked: ["musicbox-brooch"] }]],
+  },
+};

@@ -3,11 +3,11 @@ import type { ApiSchema, AssertTrue, FitsContract } from "@/shared/api";
 export type BodyColor = "cream" | "sky" | "pink" | "mint" | "lemon" | "lilac" | "cocoa";
 export type HatId = "crown" | "star-crown" | "flame-crown" | "ribbon" | "beret" | "headphones" | "flower";
 export type FaceId = "default" | "smile" | "sparkle" | "sleepy";
-export type AccessoryId = "scarf" | "bowtie" | "glasses" | "gold-necklace";
+export type AccessoryId = "scarf" | "bowtie" | "glasses" | "gold-necklace" | "musicbox-brooch";
 /** Companions that follow Kordi around (all of them earned, none chosen freely) */
 export type PetId = "moon-whale";
-/** Accessories found rather than chosen: the gold necklace waits in the cave of sleeping stars */
-export type RewardAccessoryId = Extract<AccessoryId, "gold-necklace">;
+/** Accessories discovered in the world and kept in the item bag. */
+export type RewardAccessoryId = Extract<AccessoryId, "gold-necklace" | "musicbox-brooch">;
 /** Anything that has to be earned before it can be worn */
 export type RewardId = HatId | PetId | RewardAccessoryId;
 

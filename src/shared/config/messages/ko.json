@@ -272,6 +272,9 @@
       "statueWakes": "석상이 천천히 눈을 떠요…",
       "musicBoxArrive": "석상이 꾸던 꿈이에요",
       "musicBoxDone": "오르골이 노래를 되찾았어요 · 발레리나가 춤을 춰요",
+      "broochFound": "첫 완주 선물이에요. 가슴에 달았어요!",
+      "broochUnconfirmed": "브로치 지급을 확인하지 못했어요. 연결된 상태에서 오르골에 다시 들어와 연주해 주세요.",
+      "broochUpdate": "회원 브로치 보상은 서버 업데이트 후에 열려요. 그때 다시 연주해 주세요.",
       "courseRankingTitle": "역대 랭킹",
       "courseRankingEmpty": "아직 기록이 없어요 · 첫 주인공이 되어 보세요",
       "courseRankSaved": "랭킹 {rank}위에 올랐어요!",
@@ -768,7 +771,8 @@
       "scarf": "목도리",
       "bowtie": "나비넥타이",
       "glasses": "안경",
-      "gold-necklace": "황금 목걸이"
+      "gold-necklace": "황금 목걸이",
+      "musicbox-brooch": "태엽 브로치"
     },
     "pet": {
       "moon-whale": "아기 달고래"

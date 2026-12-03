@@ -20,7 +20,7 @@ import { useWorldAudio } from "../audio/use-world-audio";
 import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit";
 import { WorldInventory } from "./hud/world-inventory";
 import { useWorldControls } from "./hooks/use-world-controls";
-import type { CaveReplyMessage, CourseRecordMessage } from "../net/protocol";
+import type { CaveReplyMessage, CourseRecordMessage, MusicBoxReplyMessage } from "../net/protocol";
 import { useWorldPresence } from "../net/use-world-presence";
 import { useWarpStones } from "./hooks/use-warp-stones";
 import { useAdaptiveQuality } from "./hooks/use-adaptive-quality";
@@ -130,6 +130,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
 
   /** the cave's answer handler (the cave's hook needs presence first, so it's wired in below) */
   const caveReplyRef = useRef<(reply: CaveReplyMessage) => void>(() => {});
+  const musicBoxReplyRef = useRef<(reply: MusicBoxReplyMessage) => void>(() => {});
   /** The server gave me a reward item (members: the whale, the necklace): fetch my look, which now has it on. */
   const handleReward = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: characterQueries.me().queryKey }, { cancelRefetch: false });
@@ -143,11 +144,19 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
     sendBall,
     sendWhale,
     sendCave,
+    sendMusicBox,
   } = useWorldPresence(name, region.id, !isGuest, {
     onRecord: handleRecord,
     onBell: sky.handleRemoteBell,
-    onReward: handleReward,
+    onReward: (item) => {
+      if (item === "musicbox-brooch") {
+        musicBoxReplyRef.current({ t: "musicbox", ok: true, reason: "granted", retry: false });
+      } else {
+        handleReward();
+      }
+    },
     onCaveReply: (reply) => caveReplyRef.current(reply),
+    onMusicBoxReply: (reply) => musicBoxReplyRef.current(reply),
   });
 
   /** I rang the bell: by day one stroke; at night midnight's twelve, and the channel hears it too. */
@@ -237,7 +246,17 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
     isGuest, inDream: region.feature === "dream", ownsWhale: rewards.includes("moon-whale"),
     online, sendWhale, refreshCharacter: handleReward, carryHome,
   });
-  const musicBox = useMusicBoxEvents(feedback, { showBanner });
+  const equipGuestBrooch = useCallback(() => {
+    setGuestChoices({ ...guestChoices, accessory: "musicbox-brooch" });
+  }, [guestChoices, setGuestChoices]);
+  const musicBox = useMusicBoxEvents(feedback, {
+    isGuest, ownsBrooch: rewards.includes("musicbox-brooch"), equipGuestBrooch,
+    sendMusicBox, refreshCharacter: handleReward, showBanner,
+  });
+  const { handleReply: handleMusicBoxReply, guestBrooch } = musicBox;
+  useEffect(() => {
+    musicBoxReplyRef.current = handleMusicBoxReply;
+  }, [handleMusicBoxReply]);
 
   const { leave: leaveDream, enter: enterDream } = dream;
   const { enter: enterCave } = cave;
@@ -359,8 +378,9 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
     const items: RewardId[] = [...course.localRewards];
     if (guestWhale) items.push("moon-whale");
     if (guestNecklace) items.push("gold-necklace");
+    if (guestBrooch) items.push("musicbox-brooch");
     return items;
-  }, [course.localRewards, guestWhale, guestNecklace]);
+  }, [course.localRewards, guestWhale, guestNecklace, guestBrooch]);
   const appearance = useMemo<Appearance>(() => isGuest
     ? guestOutfit(guestChoices, wornGuestHat, guestItems)
     : (memberAppearance ?? DEFAULT_APPEARANCE), [isGuest, guestChoices, wornGuestHat, guestItems, memberAppearance]);

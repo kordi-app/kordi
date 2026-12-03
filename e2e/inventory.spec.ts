@@ -84,6 +84,8 @@ for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 
     const dialog = page.getByRole("dialog", { name: "인벤토리" });
     await page.keyboard.press("KeyI");
     await expect(dialog.getByRole("group")).toBeVisible();
+    // The opening transition scales the whole dialog before it reaches its layout size.
+    await expect(dialog).toHaveCSS("opacity", "1");
     const anchors = await inventoryAnchors(dialog);
     await expect(dialog.locator("canvas")).toBeVisible();
     for (const name of ["몸 색", "펫", "모자"]) {

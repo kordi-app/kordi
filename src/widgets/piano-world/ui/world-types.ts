@@ -74,6 +74,7 @@ export interface WorldPresence {
     h: number,
     m: number | null,
     e: EmoteId | null,
+    contactChanged?: boolean,
   ) => void;
   /** the channel's ball news since the last call, oldest first (the scene takes it every frame) */
   takeBallNews: () => readonly BallNews[];

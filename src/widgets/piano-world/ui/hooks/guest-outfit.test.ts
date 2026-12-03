@@ -21,5 +21,8 @@ describe("guest equipment", () => {
   it("cannot turn a saved equipment choice into an earned reward", () => {
     const saved = { hat: "star-crown", accessory: "gold-necklace", pet: "moon-whale" } as const;
     expect(guestOutfit(saved, guestHat(saved, [], true), [])).toEqual(DEFAULT_APPEARANCE);
+    expect(guestOutfit({ accessory: "musicbox-brooch" }, null, ["gold-necklace"]).accessory).toBe("gold-necklace");
+    expect(guestOutfit(saved, null, ["musicbox-brooch"]).accessory).toBe("musicbox-brooch");
+    expect(guestOutfit({ accessory: null }, null, ["musicbox-brooch"]).accessory).toBeNull();
   });
 });

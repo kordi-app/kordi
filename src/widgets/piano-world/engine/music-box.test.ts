@@ -59,6 +59,32 @@ describe("the music box's comb", () => {
     expect(toothOf(null)).toBeNull();
   });
 
+  it("lets you walk onto either exposed side from the velvet and up to the tooth", () => {
+    for (const [i, direction] of [[0, -1], [TEETH.length - 1, 1]]) {
+      const tooth = TEETH[i];
+      const z = (tooth.tipZ + tooth.rootZ) / 2;
+      for (let distance = 1.4, feetY = 0; distance >= 0; distance -= 0.05) {
+        const x = tooth.x + distance * direction;
+        expect(terrainBlocked(MUSICBOX_TERRAIN, x, z, feetY)).toBe(false);
+        feetY = groundAt(box, x, z, feetY).height;
+      }
+      expect(groundAt(box, tooth.x, z, 0)).toMatchObject({ height: TOOTH_TOP, solid: i });
+    }
+  });
+
+  it("rings the nearer tooth as the feet cross a seam in either direction", () => {
+    for (let i = 1; i < TEETH.length; i++) {
+      const left = TEETH[i - 1];
+      const right = TEETH[i];
+      const middle = (left.x + right.x) / 2;
+      const z = (right.tipZ + right.rootZ) / 2;
+      expect(groundAt(box, middle - 0.02, z, TOOTH_TOP).solid).toBe(i - 1);
+      expect(groundAt(box, middle + 0.02, z, TOOTH_TOP).solid).toBe(i);
+      // At the longer tooth's root, only the longer tooth can support the foot.
+      expect(groundAt(box, middle + 0.02, left.rootZ + 0.1, TOOTH_TOP).solid).toBe(i - 1);
+    }
+  });
+
   it("keeps the cylinder and the ballerina's pedestal out of reach (decor, not ground)", () => {
     expect(terrainBlocked(MUSICBOX_TERRAIN, 0, CYLINDER.z, TOOTH_TOP)).toBe(true);
     expect(terrainBlocked(MUSICBOX_TERRAIN, MUSICBOX_BOUNDS.x - 1, CYLINDER.z, 0)).toBe(true);

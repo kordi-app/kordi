@@ -19,6 +19,7 @@ async function resolvePlayer(adjectives: string[], nouns: string[]) {
 /** Home is the walkable keyboard, filling everything below the app header. */
 export async function HomePage() {
   const t = await getTranslations("home.world");
+  const accessoryName = await getTranslations("character.accessory");
   const nameAdjectives = t.raw("nameAdjectives") as string[];
   const nameNouns = t.raw("nameNouns") as string[];
   const player = await resolvePlayer(nameAdjectives, nameNouns);
@@ -96,6 +97,10 @@ export async function HomePage() {
             statueWakes: t("statueWakes"),
             musicBoxArrive: t("musicBoxArrive"),
             musicBoxDone: t("musicBoxDone"),
+            broochTitle: accessoryName("musicbox-brooch"),
+            broochFound: t("broochFound"),
+            broochUnconfirmed: t("broochUnconfirmed"),
+            broochUpdate: t("broochUpdate"),
             courseBest: t("courseBest"),
             courseDone: t("courseDone"),
             nightDone: t("nightDone"),

@@ -30,6 +30,9 @@ function ItemArt({ slot, item }: { slot: Slot; item: string | null }) {
   if (slot === "body") {
     return <span aria-hidden className={styles.swatch} style={{ "--swatch": BODY_COLORS[item as BodyColor] } as CSSProperties} />;
   }
+  if (item === "musicbox-brooch") {
+    return <span aria-hidden className={styles.art} style={{ background: "url('/kordi/musicbox-brooch.webp') center / contain no-repeat" }} />;
+  }
   const index = ART.indexOf(item);
   if (index < 0) return null;
   return <span aria-hidden className={styles.art} style={{ backgroundPosition: `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 100 / 3}%` }} />;

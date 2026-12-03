@@ -25,6 +25,24 @@ const HAPPY_ENDS = [HAPPY_ROLL, HAPPY_ROLL + HAPPY.arc].map(
 /** how far the eyes turn to sit flat on the head's curve (at x ±0.19) */
 const EYE_YAW = 0.42;
 
+/** The pierced butterfly grip of a clock key, cut from one beveled brass plate. */
+function windingKeyGrip() {
+  const plate = new THREE.Shape();
+  plate.moveTo(0, -0.031);
+  plate.bezierCurveTo(-0.028, -0.031, -0.063, 0.002, -0.096, 0.01);
+  plate.bezierCurveTo(-0.158, 0.026, -0.142, 0.116, -0.084, 0.117);
+  plate.bezierCurveTo(-0.042, 0.12, -0.027, 0.068, 0, 0.058);
+  plate.bezierCurveTo(0.027, 0.068, 0.042, 0.12, 0.084, 0.117);
+  plate.bezierCurveTo(0.142, 0.116, 0.158, 0.026, 0.096, 0.01);
+  plate.bezierCurveTo(0.063, 0.002, 0.028, -0.031, 0, -0.031);
+  for (const side of [-1, 1]) {
+    const hole = new THREE.Path();
+    hole.absellipse(side * 0.084, 0.064, 0.034, 0.043, 0, 2 * Math.PI, false, -side * 0.58);
+    plate.holes.push(hole);
+  }
+  return new THREE.ExtrudeGeometry(plate, { depth: 0.018, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 14 });
+}
+
 const GEO = {
   sphere: new THREE.SphereGeometry(1, 20, 14),
   cone: new THREE.ConeGeometry(1, 1, 16),
@@ -40,6 +58,12 @@ const GEO = {
   eye: new THREE.SphereGeometry(0.085, 28, 20),
   glint: new THREE.SphereGeometry(0.03, 14, 10),
   glintSmall: new THREE.SphereGeometry(0.013, 10, 8),
+  keyGrip: windingKeyGrip(),
+  keyBarrel: new THREE.LatheGeometry([
+    [0, -0.145], [0.018, -0.145], [0.021, -0.14], [0.021, -0.125], [0.015, -0.12],
+    [0.015, -0.067], [0.022, -0.063], [0.022, -0.05], [0.029, -0.046], [0.029, -0.028],
+    [0.019, -0.025], [0.019, 0.012], [0, 0.012],
+  ].map(([r, y]) => new THREE.Vector2(r, y)), 24),
 };
 
 const mat = (color: string, roughness = 0.5) => new THREE.MeshStandardMaterial({ color, roughness });
@@ -57,6 +81,8 @@ const MAT = {
   bowtie: mat("#3a5bd9", 0.5),
   gold: new THREE.MeshStandardMaterial({ color: "#f2c14e", metalness: 0.85, roughness: 0.22, emissive: "#7a4a00", emissiveIntensity: 0.3 }),
   amber: new THREE.MeshStandardMaterial({ color: "#ffb347", emissive: "#ff8a1f", emissiveIntensity: 1.1, toneMapped: false }),
+  brass: new THREE.MeshStandardMaterial({ color: "#e7ab52", metalness: 0.48, roughness: 0.3 }),
+  enamel: mat("#22666b", 0.23),
 };
 
 /** The gold necklace: a fine chain resting on the shoulders, dipping to a sun medallion */
@@ -166,6 +192,14 @@ export function Hat({ hat }: { hat: HatId }) {
 
 export function Accessory({ accessory }: { accessory: AccessoryId }) {
   switch (accessory) {
+    case "musicbox-brooch":
+      return (
+        <group position={[0.229, 0.667, 0.41]} rotation={[0, 0.44, -0.31]}>
+          <mesh geometry={GEO.keyGrip} material={MAT.brass} />
+          <mesh position={[0, 0, 0.009]} geometry={GEO.keyBarrel} material={MAT.brass} />
+          <mesh position={[0, 0.021, 0.024]} scale={[0.017, 0.02, 0.009]} geometry={GEO.sphere} material={MAT.enamel} />
+        </group>
+      );
     case "scarf":
       return (
         <group>

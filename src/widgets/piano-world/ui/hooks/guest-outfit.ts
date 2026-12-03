@@ -13,13 +13,13 @@ export function guestHat(choices: Partial<Appearance> | null, rewards: readonly 
 
 export function guestOutfit(choices: Partial<Appearance> | null, hat: Appearance["hat"], rewards: readonly RewardId[]): Appearance {
   const accessory = choices?.accessory;
-  const ownsNecklace = rewards.includes("gold-necklace");
+  const defaultAccessory = (["gold-necklace", "musicbox-brooch"] as const).find((item) => rewards.includes(item)) ?? null;
   return {
     body: choices?.body && BODY_IDS.includes(choices.body) ? choices.body : DEFAULT_APPEARANCE.body,
     face: choices?.face && FACE_IDS.includes(choices.face) ? choices.face : DEFAULT_APPEARANCE.face,
     hat,
-    accessory: accessory === null || (accessory && ACCESSORY_IDS.includes(accessory) && (!isRewardAccessory(accessory) || ownsNecklace))
-      ? accessory : ownsNecklace ? "gold-necklace" : null,
+    accessory: accessory === null || (accessory && ACCESSORY_IDS.includes(accessory) && (!isRewardAccessory(accessory) || rewards.includes(accessory)))
+      ? accessory : defaultAccessory,
     pet: rewards.includes("moon-whale") && choices?.pet !== null ? "moon-whale" : null,
   };
 }

@@ -70,6 +70,10 @@ export interface Terrain {
   readonly solids: readonly Solid[];
   readonly cell: number;
   readonly buckets: ReadonlyMap<number, readonly number[]>;
+  readonly stepUp: number;
+  readonly footRadius: number;
+  /** Select between surfaces of the same height when both support a foot. */
+  readonly preferGround?: (candidate: Solid, current: Solid, x: number) => boolean;
 }
 
 const CELL = 6;
@@ -98,7 +102,7 @@ export function buildTerrain(solids: readonly Solid[], cell = CELL): Terrain {
       }
     }
   });
-  return { solids, cell, buckets };
+  return { solids, cell, buckets, stepUp: STEP_UP, footRadius: FOOT_RADIUS };
 }
 
 /** Indices of solids whose cells touch the square (x ± r, z ± r); each listed once. */
@@ -131,24 +135,24 @@ function nearby(t: Terrain, x: number, z: number, r: number): readonly number[] 
 export function terrainGround(t: Terrain, x: number, z: number, y: number): { height: number; index: number | null } {
   let height = -Infinity;
   let index: number | null = null;
-  for (const i of nearby(t, x, z, FOOT_RADIUS)) {
+  for (const i of nearby(t, x, z, t.footRadius)) {
     const s = t.solids[i];
     if (absent(s)) continue;
-    if (s.top <= y + STEP_UP && s.top > height && overlaps(s.foot, x, z, FOOT_RADIUS)) {
-      height = s.top;
-      index = i;
-    }
+    if (s.top > y + t.stepUp || s.top < height || !overlaps(s.foot, x, z, t.footRadius)) continue;
+    if (s.top === height && index !== null && !t.preferGround?.(s, t.solids[index], x)) continue;
+    height = s.top;
+    index = i;
   }
   return { height, index };
 }
 
-const blocks = (s: Solid, y: number) => !absent(s) && s.top > y + STEP_UP && y + BODY_HEIGHT > s.bottom;
+const blocks = (s: Solid, y: number, stepUp: number) => !absent(s) && s.top > y + stepUp && y + BODY_HEIGHT > s.bottom;
 
 /** Would a body at (x, y, z) be inside something it can't step onto? */
 export function terrainBlocked(t: Terrain, x: number, z: number, y: number) {
   for (const i of nearby(t, x, z, BODY_RADIUS)) {
     const s = t.solids[i];
-    if (blocks(s, y) && overlaps(s.foot, x, z, BODY_RADIUS + sidePadding(s.foot))) return true;
+    if (blocks(s, y, t.stepUp) && overlaps(s.foot, x, z, BODY_RADIUS + sidePadding(s.foot))) return true;
   }
   return false;
 }
@@ -176,7 +180,7 @@ export function terrainDepenetrate(t: Terrain, x: number, z: number, y: number) 
     let moved = false;
     for (const i of nearby(t, x, z, BODY_RADIUS)) {
       const s = t.solids[i];
-      if (!blocks(s, y)) continue;
+      if (!blocks(s, y, t.stepUp)) continue;
       const f = s.foot;
       const dx = x - f.x;
       const dz = z - f.z;

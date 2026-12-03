@@ -80,6 +80,10 @@ export interface PianoWorldCopy {
   /** inside the music box: the line under its name as you arrive, and the tune remembered */
   musicBoxArrive: string;
   musicBoxDone: string;
+  broochTitle: string;
+  broochFound: string;
+  broochUnconfirmed: string;
+  broochUpdate: string;
   courseBest: string;
   courseDone: string;
   /** the night course's finish: its crown is the cosmic one */

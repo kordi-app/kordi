@@ -291,7 +291,8 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
     }
     // island terrain you walk onto plays its own instrument (drums sound on landing, above)
     const solidUnder = s.airborne ? null : ground.solid;
-    if (terrain && solidUnder !== s.solid) {
+    const contactChanged = solidUnder !== s.solid;
+    if (terrain && contactChanged) {
       s.solid = solidUnder;
       const piece = solidUnder === null ? null : terrain.solids[solidUnder];
       if (piece?.sound && !piece.bounce) {
@@ -317,7 +318,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
         }
       }
     }
-    sendPosition(s.pos.x, s.pos.y, s.pos.z, s.heading, midi, emote);
+    sendPosition(s.pos.x, s.pos.y, s.pos.z, s.heading, midi, emote, region.feature === "musicbox" && contactChanged);
     if (debugSeam) {
       debugSeam.region = region.id;
       debugSeam.pos = { x: s.pos.x, y: s.pos.y, z: s.pos.z };

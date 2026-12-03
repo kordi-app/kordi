@@ -15,6 +15,7 @@ import {
   type ClientMessage,
   type CourseRecordMessage,
   type MoveMessage,
+  type MusicBoxReplyMessage,
   type RemotePlayer,
 } from "./protocol";
 
@@ -64,6 +65,7 @@ export interface PresenceHandlers {
   onReward: (item: string) => void;
   /** the server's answer to my claim on the cave's necklace */
   onCaveReply: (reply: CaveReplyMessage) => void;
+  onMusicBoxReply: (reply: MusicBoxReplyMessage) => void;
 }
 
 /**
@@ -75,6 +77,8 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   const reportBell = useEffectEvent((leftMs: number, rung: boolean) => handlers.onBell(leftMs, rung));
   const reportReward = useEffectEvent((item: string) => handlers.onReward(item));
   const reportCaveReply = useEffectEvent((reply: CaveReplyMessage) => handlers.onCaveReply(reply));
+  const reportMusicBoxReply = useEffectEvent((reply: MusicBoxReplyMessage) => handlers.onMusicBoxReply(reply));
+  const serverVersion = useRef(0);
   const remotes = useRef(new Map<string, RemotePlayer>());
   /** ball news not yet taken by the scene (see takeBallNews) */
   const ballNews = useRef<BallNews[]>([]);
@@ -87,7 +91,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   });
   const socketRef = useRef<WebSocket | null>(null);
   const myId = useRef<string | null>(null);
-  const lastSent = useRef({ at: 0, key: "" });
+  const lastSent = useRef({ at: 0, key: "", repeatContact: false });
 
   const syncOthers = useCallback(() => {
     const others = [...remotes.current.values()].map(({ id, name }) => ({ id, name }));
@@ -112,6 +116,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
       const socket = new WebSocket(
         `${WORLD_SOCKET_URL}?region=${encodeURIComponent(region)}&name=${encodeURIComponent(name)}&v=${PROTOCOL_VERSION}`,
       );
+      serverVersion.current = 0;
       live = socket;
       socketRef.current = socket;
       setInfo((prev) => ({ ...prev, status: "connecting" }));
@@ -133,6 +138,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             }
             retryMs = 1_000;
             myId.current = message.id;
+            serverVersion.current = message.v ?? 1;
             clearInterval(heartbeat);
             heartbeat = setInterval(() => {
               if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "ping" }));
@@ -140,7 +146,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             remotes.current = new Map(
               message.players.filter((p) => p.id !== message.id).map((p) => [p.id, p]),
             );
-            lastSent.current = { at: 0, key: "" }; // announce our position right away
+            lastSent.current = { at: 0, key: "", repeatContact: false }; // announce our position right away
             setInfo({
               status: "online",
               channel: message.ch,
@@ -190,6 +196,9 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
           case "pet":
           case "item":
             reportReward(message.item);
+            break;
+          case "musicbox":
+            reportMusicBoxReply(message);
             break;
           case "cave":
             reportCaveReply(message);
@@ -262,16 +271,18 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
 
   /** Report my position; throttled to 10/s and skipped when nothing changed. */
   const sendPosition = useCallback(
-    (x: number, y: number, z: number, h: number, m: number | null, e: EmoteId | null) => {
-    const socket = socketRef.current;
-    if (!socket || socket.readyState !== WebSocket.OPEN || !myId.current) return;
-    const now = performance.now();
-    if (now - lastSent.current.at < SEND_INTERVAL_MS) return; // cheap check first: this runs every frame
-    const payload: MoveMessage = { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), h: +h.toFixed(2), m, e };
-    const key = encodeClientMessage(payload);
-    if (key === lastSent.current.key || now - lastSent.current.at < SEND_INTERVAL_MS) return;
-    lastSent.current = { at: now, key };
-    socket.send(key);
+    (x: number, y: number, z: number, h: number, m: number | null, e: EmoteId | null, contactChanged = false) => {
+      const socket = socketRef.current;
+      if (!socket || socket.readyState !== WebSocket.OPEN || !myId.current) return;
+      const now = performance.now();
+      if (!contactChanged && now - lastSent.current.at < SEND_INTERVAL_MS) return;
+      const payload: MoveMessage = { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), h: +h.toFixed(2), m, e };
+      const key = encodeClientMessage(payload);
+      if (key === lastSent.current.key && !lastSent.current.repeatContact) return;
+      // The server can throttle a contact just after a normal position. Confirm it once,
+      // even when the player stops as soon as the key sounds.
+      lastSent.current = { at: now, key, repeatContact: contactChanged };
+      socket.send(key);
     },
     [],
   );
@@ -310,5 +321,11 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   /** Tell the server I took the cave's necklace (members get it from that); false while offline. */
   const sendCave = useCallback(() => send({ t: "cave" }), [send]);
 
-  return { remotes, takeBallNews, info, sendPosition, sendBell, sendBall, sendWhale, sendCave };
+  const sendMusicBox = useCallback(() => {
+    if (region !== "musicbox" || !myId.current) return "offline";
+    if (serverVersion.current < 3) return "unsupported";
+    return send({ t: "musicbox" }) ? "sent" : "offline";
+  }, [region, send]);
+
+  return { remotes, takeBallNews, info, sendPosition, sendBell, sendBall, sendWhale, sendCave, sendMusicBox };
 }

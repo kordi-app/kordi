@@ -272,6 +272,9 @@
       "statueWakes": "The statue slowly opens its eyes…",
       "musicBoxArrive": "This is what the statue was dreaming",
       "musicBoxDone": "The music box remembers its song · the ballerina dances",
+      "broochFound": "A gift for your first performance, now pinned to your lapel!",
+      "broochUnconfirmed": "Your brooch could not be confirmed. Return to the music box and play again when connected.",
+      "broochUpdate": "The account reward opens with the next server update. Play again then to claim your brooch.",
       "courseRankingTitle": "All-time ranking",
       "courseRankingEmpty": "No times yet · be the first",
       "courseRankSaved": "You're #{rank} on the ranking!",
@@ -768,7 +771,8 @@
       "scarf": "Scarf",
       "bowtie": "Bow tie",
       "glasses": "Glasses",
-      "gold-necklace": "Gold necklace"
+      "gold-necklace": "Gold necklace",
+      "musicbox-brooch": "Clockwork Brooch"
     },
     "pet": {
       "moon-whale": "Baby moon-whale"

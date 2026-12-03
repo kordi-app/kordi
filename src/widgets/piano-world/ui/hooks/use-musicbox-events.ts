@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { useLocalStorage } from "@/shared/lib/react/use-local-storage";
+import type { MusicBoxReplyMessage } from "../../net/protocol";
 import { TEETH, TUNE, type MusicBoxEvent } from "../../engine/music-box";
 import { markFound } from "./secret-places";
 import type { WorldFeedback } from "./world-feedback";
@@ -11,6 +13,15 @@ const TUNE_BEAT_MS = 330;
 /** ...starting once the last tooth you stepped has rung */
 const TUNE_LEAD_MS = 700;
 
+interface MusicBoxRewards {
+  isGuest: boolean;
+  ownsBrooch: boolean;
+  equipGuestBrooch: () => void;
+  sendMusicBox: () => "sent" | "offline" | "unsupported";
+  refreshCharacter: () => void;
+  showBanner: (title: string, sub: string, tone: Banner["tone"]) => void;
+}
+
 /**
  * The dreaming statue and what it dreams of: its chime as it wakes, the
  * banner as you arrive inside the music box, and the box playing its tune
@@ -18,9 +29,58 @@ const TUNE_LEAD_MS = 700;
  */
 export function useMusicBoxEvents(
   { copy, audio, say, celebrate }: WorldFeedback,
-  { showBanner }: { showBanner: (title: string, sub: string, tone: Banner["tone"]) => void },
+  { isGuest, ownsBrooch, equipGuestBrooch, sendMusicBox, refreshCharacter, showBanner }: MusicBoxRewards,
 ) {
   const { voice, warpEffect } = audio;
+
+  const [guestBrooch, setGuestBrooch] = useLocalStorage("world.musicbox-brooch", false);
+  const claimTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const clearClaim = useCallback(() => {
+    clearTimeout(claimTimer.current);
+    claimTimer.current = undefined;
+  }, []);
+  const announceBrooch = useCallback(() => {
+    showBanner(copy.broochTitle, copy.broochFound, "treasure");
+  }, [copy, showBanner]);
+
+  const handleReply = useCallback((reply: MusicBoxReplyMessage) => {
+    if (reply.ok) refreshCharacter();
+    if (claimTimer.current === undefined) return;
+    if (reply.ok) {
+      clearClaim();
+      if (reply.reason === "granted") announceBrooch();
+    } else if (!reply.retry) {
+      clearClaim();
+      say(copy.broochUnconfirmed);
+    }
+  }, [announceBrooch, clearClaim, copy, refreshCharacter, say]);
+
+  const award = useCallback(() => {
+    if (isGuest) {
+      if (!guestBrooch) {
+        setGuestBrooch(true);
+        equipGuestBrooch();
+        announceBrooch();
+      }
+      return;
+    }
+    if (ownsBrooch || claimTimer.current !== undefined) return;
+    let attempts = 0;
+    const claim = () => {
+      // The game frame reports the last footstep before this first claim runs.
+      const sent = attempts < 5 ? sendMusicBox() : "timeout";
+      if (sent === "timeout" || sent === "unsupported") {
+        clearClaim();
+        refreshCharacter();
+        say(sent === "unsupported" ? copy.broochUpdate : copy.broochUnconfirmed);
+        return;
+      }
+      attempts++;
+      claimTimer.current = setTimeout(claim, 1500);
+    };
+    claimTimer.current = setTimeout(claim, 0);
+  }, [isGuest, guestBrooch, setGuestBrooch, equipGuestBrooch, announceBrooch, ownsBrooch,
+    sendMusicBox, clearClaim, refreshCharacter, say, copy]);
 
   /** the tune's notes still to come (cancelled by any trip, so it can't ring on somewhere else) */
   const tuneTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -33,9 +93,10 @@ export function useMusicBoxEvents(
   useEffect(
     () => () => {
       stopTune();
+      clearClaim();
       chimeTimers.current.forEach(clearTimeout);
     },
-    [stopTune],
+    [stopTune, clearClaim],
   );
 
   /** The statue opened its eyes: a soft rising chime, and the warp's hum as the dream takes you. */
@@ -57,7 +118,10 @@ export function useMusicBoxEvents(
   }, [warpEffect, showBanner, copy]);
 
   /** Any trip anywhere: the tune stops with it. */
-  const leave = stopTune;
+  const leave = useCallback(() => {
+    stopTune();
+    clearClaim();
+  }, [stopTune, clearClaim]);
 
   const handleMusicBox = useCallback(
     (event: MusicBoxEvent) => {
@@ -65,6 +129,7 @@ export function useMusicBoxEvents(
       if (event.kind !== "done") return;
       celebrate();
       say(copy.musicBoxDone);
+      award();
       stopTune();
       let beat = 0;
       for (const [tooth, beats] of TUNE) {
@@ -79,8 +144,8 @@ export function useMusicBoxEvents(
         beat += beats;
       }
     },
-    [celebrate, say, copy, stopTune, voice],
+    [celebrate, say, copy, award, stopTune, voice],
   );
 
-  return { wake, enter, leave, handleMusicBox };
+  return { wake, enter, leave, handleMusicBox, handleReply, guestBrooch };
 }

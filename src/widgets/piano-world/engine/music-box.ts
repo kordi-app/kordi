@@ -1,4 +1,7 @@
-import { buildTerrain, type Solid } from "./terrain";
+import { buildTerrain, type Solid, type Terrain } from "./terrain";
+import { WORLD_CONTRACT } from "./world-contract";
+
+const comb = WORLD_CONTRACT.musicBox;
 
 /**
  * Inside the music box: what the island's dreaming statue (statue.ts) dreams
@@ -21,7 +24,7 @@ export const MUSICBOX_BOUNDS = { x: 12, zMin: -11.4, zMax: 10 };
 export const MUSICBOX_WALL_TOP = 5.2;
 
 /** Where you arrive (from the statue, or by a link), and the way out by the winding key */
-export const MUSICBOX_ARRIVAL = { x: 0, z: 7.6 };
+export const MUSICBOX_ARRIVAL = comb.arrival;
 export const MUSICBOX_HOME = { x: 8, z: 5.4 };
 /** The winding key, through the east wall beside the way out */
 export const WINDING_KEY = { x: MUSICBOX_BOUNDS.x + 0.6, y: 2.3, z: 2.4 };
@@ -40,17 +43,15 @@ export interface Tooth {
 
 /** One octave of C major, up high where a music box sings (C6–C7) */
 const TOOTH_NOTES = [84, 86, 88, 89, 91, 93, 95, 96];
-export const TOOTH_WIDTH = 1.45;
-const TOOTH_PITCH = 1.6;
-const TIP_Z = -6.9;
+export const TOOTH_WIDTH = comb.width;
 /** A tooth's top: a gentle step up from the comb's base, which is a gentle step up from the velvet */
-export const TOOTH_TOP = 0.5;
+export const TOOTH_TOP = comb.top;
 export const COMB_BASE = { top: 0.28, frontZ: -0.9 };
 
 export const TEETH: readonly Tooth[] = TOOTH_NOTES.map((midi, i) => ({
-  x: (i - (TOOTH_NOTES.length - 1) / 2) * TOOTH_PITCH,
-  tipZ: TIP_Z,
-  rootZ: TIP_Z + 5 - i * 0.22,
+  x: (i - (comb.toothCount - 1) / 2) * comb.pitch,
+  tipZ: comb.tipZ,
+  rootZ: comb.tipZ + comb.longest - i * comb.shortenBy,
   midi,
 }));
 
@@ -90,7 +91,7 @@ export const TUNE: readonly (readonly [tooth: number, beats: number])[] = [
 const TUNE_BEATS = TUNE.reduce((sum, [, beats]) => sum + beats, 0);
 
 /** The teeth to step, in order: the tune's opening phrase ("twinkle, twinkle, little star") */
-export const MELODY: readonly number[] = TUNE.slice(0, 7).map(([tooth]) => tooth);
+export const MELODY: readonly number[] = comb.melody;
 
 /** One pin per note of the tune: over its tooth, as far round the cylinder as the note is into the tune */
 export const CYLINDER_PINS: readonly { x: number; angle: number }[] = (() => {
@@ -119,7 +120,7 @@ export const MUSICBOX_SOLIDS: readonly Solid[] = [
   // the comb's base, under each tooth's root: the step you take up from the velvet (silent)
   ...TEETH.map(
     (tooth): Solid => ({
-      foot: { shape: "box", x: tooth.x, z: (tooth.rootZ - 0.4 + COMB_BASE.frontZ) / 2, w: TOOTH_PITCH, d: COMB_BASE.frontZ - (tooth.rootZ - 0.4) },
+      foot: { shape: "box", x: tooth.x, z: (tooth.rootZ - 0.4 + COMB_BASE.frontZ) / 2, w: comb.pitch, d: COMB_BASE.frontZ - (tooth.rootZ - 0.4) },
       top: COMB_BASE.top,
       bottom: 0,
     }),
@@ -133,7 +134,18 @@ export const MUSICBOX_SOLIDS: readonly Solid[] = [
   { foot: { shape: "circle", x: BALLERINA.x, z: BALLERINA.z, r: BALLERINA.r }, top: UNCLIMBABLE, bottom: -1 },
 ];
 
-export const MUSICBOX_TERRAIN = buildTerrain(MUSICBOX_SOLIDS);
+export const MUSICBOX_TERRAIN: Terrain = {
+  ...buildTerrain(MUSICBOX_SOLIDS),
+  // The exposed sides of the comb sit directly above velvet, without the front base to step on.
+  stepUp: TOOTH_TOP,
+  footRadius: comb.footRadius,
+  // In the narrow gap both teeth support the foot. Ring the nearer one from either direction.
+  preferGround: (candidate, current, x) => {
+    const a = Math.abs(candidate.foot.x - x);
+    const b = Math.abs(current.foot.x - x);
+    return a < b || (a === b && candidate.foot.x < current.foot.x);
+  },
+};
 
 // ── a visit ──────────────────────────────────────────────────────────────────
 
