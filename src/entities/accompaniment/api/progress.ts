@@ -8,3 +8,7 @@ export const accompanimentProgressQuery = (userId: number) =>
     queryKey: ["accompaniment", "progress", userId] as const,
     queryFn: () => bffClient.get("accompaniment/progress").json<AccompanimentProgress[]>(),
   });
+
+export function getPopReadingAttempts() {
+  return bffClient.get("accompaniment/pop-reading").json<ApiSchema<"PopReadingAttempt">[]>();
+}

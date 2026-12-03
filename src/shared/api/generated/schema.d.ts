@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/accompaniment/pop-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPopReading"];
+        put: operations["updatePopReading"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accompaniment/progress": {
         parameters: {
             query?: never;
@@ -570,6 +586,9 @@ export interface components {
         ApiResponseListFriendshipResponse: {
             data: components["schemas"]["FriendshipResponse"][];
         };
+        ApiResponseListPopReadingAttempt: {
+            data: components["schemas"]["PopReadingAttempt"][];
+        };
         ApiResponseListQuizChordResponse: {
             data: components["schemas"]["QuizChordResponse"][];
         };
@@ -661,6 +680,25 @@ export interface components {
         };
         /** @enum {string} */
         OAuthProvider: "GOOGLE" | "NAVER" | "KAKAO";
+        /** @enum {string} */
+        Outcome: "onTime" | "late" | "tryAgain";
+        PopReadingAttempt: {
+            /** Format: uuid */
+            attemptId: string;
+            results: components["schemas"]["Outcome"][] | null;
+            /** Format: int64 */
+            reviewAt: number;
+            stage: components["schemas"]["Stage"];
+            /** Format: int64 */
+            startedAt: number;
+        };
+        PopReadingCommand: {
+            /** Format: uuid */
+            attemptId: string;
+            results: components["schemas"]["Outcome"][] | null;
+            stage: components["schemas"]["Stage"];
+            timeZone: string;
+        };
         QuizAnswerRequest: {
             /** Format: int32 */
             elapsedMs: number;
@@ -768,6 +806,8 @@ export interface components {
             /** Format: int32 */
             totalScore: number;
         };
+        /** @enum {string} */
+        Stage: "before" | "practice" | "after" | "followup";
         TokenResponse: {
             accessToken: string;
             refreshToken: string;
@@ -807,6 +847,68 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getPopReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListPopReadingAttempt"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    updatePopReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PopReadingCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListPopReadingAttempt"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     getAccompanimentProgress: {
         parameters: {
             query?: never;

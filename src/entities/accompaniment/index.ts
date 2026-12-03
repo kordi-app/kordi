@@ -1,1 +1,1 @@
-export { accompanimentProgressQuery, type AccompanimentProgress } from "./api/progress";
+export { accompanimentProgressQuery, getPopReadingAttempts, type AccompanimentProgress } from "./api/progress";

@@ -30,6 +30,8 @@ const c: ChordChange = { beat: 0, chord: "C", bass: 36, voicing: [55, 60, 64] };
 const g: ChordChange = { beat: 0, chord: "G", bass: 43, voicing: [55, 59, 62] };
 const am: ChordChange = { beat: 0, chord: "Am", bass: 45, voicing: [57, 60, 64] };
 const f: ChordChange = { beat: 0, chord: "F", bass: 41, voicing: [57, 60, 65] };
+export const POP_CHORDS = { C: c, G: g, Am: am, F: f };
+
 const dm7: ChordChange = { beat: 0, chord: "Dm7", bass: 38, voicing: [53, 60] };
 const g7: ChordChange = { beat: 0, chord: "G7", bass: 43, voicing: [53, 59] };
 const cMaj7: ChordChange = { beat: 0, chord: "Cmaj7", bass: 36, voicing: [52, 59] };

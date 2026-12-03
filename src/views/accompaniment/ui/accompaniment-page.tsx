@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { useSaveAccompanimentProgress } from "@/features/chord-practice";
+import { accountReadingStore, useSaveAccompanimentProgress } from "@/features/chord-practice";
 import { ACCOMPANIMENT_LESSONS, useAccompaniment } from "@/features/accompaniment-playback";
 import { usePianoInput } from "@/features/piano-player";
 import { Link } from "@/shared/config/i18n/navigation";
@@ -35,6 +35,8 @@ export function AccompanimentPage({ userId, initialLesson }: AccompanimentPagePr
   return (
     <AccompanimentScreen
       lesson={lesson}
+      readingStore={userId === undefined ? undefined : accountReadingStore}
+      readingKey={userId === undefined ? "device" : "user-" + userId}
       onSelectLesson={(item) => {
         training.selectLesson();
         setLesson(item);

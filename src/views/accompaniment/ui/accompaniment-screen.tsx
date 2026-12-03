@@ -1,25 +1,31 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { AccompanimentLesson, useAccompaniment } from "@/features/accompaniment-playback";
 import type { usePianoInput } from "@/features/piano-player";
 import { MetronomeDisplay } from "@/widgets/chord-practice-game";
 import { MidiStatus, PracticeKeyboard } from "@/widgets/piano-keyboard";
 import { ACCOMPANIMENT_LESSONS, chordAtBeat, practiceTempo, type BarRange } from "@kordi/practice/accompaniment";
+import { deviceReadingStore } from "@/features/accompaniment-playback";
+import type { ReadingStore } from "@kordi/practice/pop-reading";
+import { PopReadingCourse } from "./pop-reading-course";
 import { ChordChart } from "./chord-chart";
 import { Button } from "@/shared/ui/button";
 import { LessonPicker } from "./lesson-picker";
 import { SessionResult } from "./session-result";
 
-export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, back, saveStatus }: {
+export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, back, saveStatus, readingStore = deviceReadingStore, readingKey = "device" }: {
   lesson: AccompanimentLesson;
   onSelectLesson: (lesson: AccompanimentLesson) => void;
   piano: ReturnType<typeof usePianoInput>;
   training: ReturnType<typeof useAccompaniment>;
   back?: ReactNode;
   saveStatus?: ReactNode;
+  readingStore?: ReadingStore;
+  readingKey?: string;
 }) {
+  const [checking, setChecking] = useState(false);
   const t = useTranslations("accompaniment");
   const { mode, completedMode, position: { bar, beat } } = training;
   const stopButton = useRef<HTMLButtonElement>(null);
@@ -37,12 +43,17 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
     void training.start(nextMode, selection);
   }
 
+  if (checking) return <PopReadingCourse key={readingKey} store={readingStore} storageKey={readingKey} piano={piano} onExit={() => setChecking(false)} />;
+
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-2 px-3 py-2 sm:gap-4 sm:px-page-x sm:py-5 md:px-page-x-wide">
       <header className="space-y-1 border-b border-border pb-2 sm:space-y-2 sm:pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-headline-md">{t("title")}</h1>
-          {back}
+          <div className="flex flex-wrap gap-1">
+            {lesson.style === "pop" && !mode && <Button size="sm" variant="outline" onClick={() => setChecking(true)}>{t("reading.title")}</Button>}
+            {back}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <LessonPicker lesson={lesson} onSelect={onSelectLesson} />
