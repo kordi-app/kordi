@@ -1,0 +1,21 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect } from "storybook/test";
+import { HomePracticeLinks } from "./home-practice-links";
+
+const meta = {
+  title: "Views/Home/PracticeLinks",
+  component: HomePracticeLinks,
+} satisfies Meta<typeof HomePracticeLinks>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const Guest: Story = {};
+export const ReturningPlayer: Story = {
+  args: { userId: 42 },
+  parameters: { queries: [[["accompaniment", "progress", 42], [
+    { lesson: "rnb", mode: "guided", lastPracticedAt: "2026-01-05T00:00:00Z" },
+    { lesson: "jazz", mode: "play", lastPracticedAt: "2026-01-06T00:00:00Z" },
+  ]]] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: "재즈 ii–V–I 이어하기" })).toHaveAttribute("href", "/ko/chord-practice/accompaniment?lesson=jazz");
+  },
+};

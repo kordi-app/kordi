@@ -80,6 +80,7 @@ export function useAccompaniment(
 ) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [position, setPosition] = useState({ bar: -1, beat: -1 });
+  const [completedMode, setCompletedMode] = useState<PracticeMode | null>(null);
   const [results, setResults] = useState<AccompanimentResult[]>([]);
   const [audioError, setAudioError] = useState(false);
   const generation = useRef(0);
@@ -131,6 +132,7 @@ export function useAccompaniment(
   async function start(nextMode: Mode) {
     retire();
     const id = generation.current;
+    setCompletedMode(null);
     setResults([]);
     setAudioError(false);
     setPosition({ bar: -1, beat: -1 });
@@ -167,7 +169,10 @@ export function useAccompaniment(
           }
           if (bar === lesson.bars.length) {
             stop();
-            if (nextMode !== "listen") onComplete?.(nextMode, runResults);
+            if (nextMode !== "listen") {
+              setCompletedMode(nextMode);
+              onComplete?.(nextMode, runResults);
+            }
           } else {
             setPosition({ bar, beat: eighth / 2 });
           }
@@ -184,9 +189,10 @@ export function useAccompaniment(
 
   const selectLesson = useCallback(() => {
     stop();
+    setCompletedMode(null);
     setResults([]);
     setAudioError(false);
   }, [stop]);
 
-  return { mode, position, results, audioError, start, stop, selectLesson };
+  return { mode, completedMode, position, results, audioError, start, stop, selectLesson };
 }

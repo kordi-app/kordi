@@ -1,0 +1,36 @@
+import type { CSSProperties } from "react";
+import { useTranslations } from "next-intl";
+import { ACCOMPANIMENT_LESSONS, type AccompanimentLesson } from "@/features/accompaniment-playback";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import styles from "./accompaniment-screen.module.css";
+
+export function LessonPicker({ lesson, onSelect }: {
+  lesson: AccompanimentLesson;
+  onSelect: (lesson: AccompanimentLesson) => void;
+}) {
+  const t = useTranslations("accompaniment");
+  return (
+    <>
+      <select value={lesson.id} aria-label={t("choose")}
+        className="min-h-11 min-w-0 max-w-full rounded-control border border-control-border bg-background px-2 font-medium sm:hidden"
+        onChange={(event) => {
+          const selected = ACCOMPANIMENT_LESSONS.find(({ id }) => id === event.target.value);
+          if (selected) onSelect(selected);
+        }}>
+        {ACCOMPANIMENT_LESSONS.map(({ id }) => <option key={id} value={id}>{t(`lessons.${id}.title`)}</option>)}
+      </select>
+      <div role="group" aria-label={t("choose")} className="relative isolate hidden gap-2 sm:grid sm:grid-cols-3"
+        style={{ "--lesson-index": ACCOMPANIMENT_LESSONS.findIndex(({ id }) => id === lesson.id), "--lesson-count": ACCOMPANIMENT_LESSONS.length } as CSSProperties}>
+        <span aria-hidden="true" className={cn(styles.indicator, styles.horizontal, "pointer-events-none absolute rounded-control bg-accent")} />
+        {ACCOMPANIMENT_LESSONS.map((item) => (
+          <Button key={item.id} variant="outline" aria-pressed={lesson.id === item.id}
+            className="relative h-auto min-h-10 bg-transparent hover:bg-transparent aria-pressed:border-primary aria-pressed:font-semibold"
+            onClick={() => { if (lesson.id !== item.id) onSelect(item); }}>
+            {t(`lessons.${item.id}.title`)}
+          </Button>
+        ))}
+      </div>
+    </>
+  );
+}

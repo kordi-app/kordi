@@ -132,7 +132,7 @@ export function PianoKeyboard({
           aria-label={t("pianoKeyboard")}
           className="relative flex w-full touch-none select-none"
           {...pointerInput}
-          style={{ height: WHITE_KEY_PX * KEY_LENGTH_RATIO }}
+          style={{ height: `var(--piano-key-height, ${WHITE_KEY_PX * KEY_LENGTH_RATIO}px)` }}
         >
           {/* White keys */}
           {whiteKeys.map(({ midi }) => (

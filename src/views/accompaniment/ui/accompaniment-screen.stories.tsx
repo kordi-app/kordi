@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { ACCOMPANIMENT_LESSONS, type AccompanimentLesson } from "@kordi/practice/accompaniment";
-import { expect, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 import { useAccompaniment } from "@/features/accompaniment-playback";
 import { usePianoInput } from "@/features/piano-player";
 import { AccompanimentScreen } from "./accompaniment-screen";
@@ -38,12 +38,14 @@ export const ModeTransition: StoryObj = {
     );
   },
   play: async ({ canvas, userEvent }) => {
-    const pop = canvas.getByRole("button", { name: "팝 발라드" });
-    const jazz = canvas.getByRole("button", { name: "재즈 ii–V–I" });
-    await expect(pop).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(jazz);
-    await expect(jazz).toHaveAttribute("aria-pressed", "true");
-    await expect(pop).toHaveAttribute("aria-pressed", "false");
+    const mobilePicker = canvas.queryByRole("combobox", { name: "반주 과제" });
+    if (mobilePicker) {
+      await userEvent.selectOptions(mobilePicker, "jazz");
+    } else {
+      const jazz = canvas.getByRole("button", { name: "재즈 ii–V–I" });
+      await userEvent.click(jazz);
+      await expect(jazz).toHaveAttribute("aria-pressed", "true");
+    }
     await expect(canvas.getByText("Dm7")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "건반 안내로 연습" }));
     await expect(canvas.getByText("건반 안내로 연습", { exact: true })).toHaveAttribute("data-motion", "status-text");
@@ -65,16 +67,23 @@ export const CompletedResult: StoryObj = {
         piano={{ ...piano, startAudio: async () => {} }}
         training={{
           ...training,
+          completedMode: finished ? "play" : null,
           results: finished ? ["onTime", "late", "tryAgain"] : [],
-          start: async () => setFinished(false),
+          start: async (mode) => { if (mode === "play") setFinished(false); },
         }}
       />
     );
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     const result = within(canvas.getByRole("region", { name: "연습 결과" }));
     await expect(result.getByText("1/3", { exact: true })).toBeVisible();
-    await expect(result.getByText("코드 성공 2/3마디")).toBeVisible();
-    await expect(result.getAllByRole("listitem")).toHaveLength(3);
+    await userEvent.click(result.getByRole("button", { name: "마디별 결과" }));
+    const detail = within(await screen.findByRole("dialog"));
+    await waitFor(() => expect(detail.getByText("코드 성공 2/3마디")).toBeVisible());
+    await expect(detail.getAllByRole("listitem")).toHaveLength(3);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await userEvent.click(result.getByRole("button", { name: "다시 연주" }));
+    await expect(canvas.getByText("Dm7")).toBeVisible();
   },
 };

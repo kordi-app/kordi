@@ -198,6 +198,11 @@
     "loadFailed": "악기를 불러오지 못했어요. 잠시 후 다시 시도해 주세요"
   },
   "home": {
+    "shortcuts": {
+      "label": "연습 바로가기",
+      "start": "반주 시작",
+      "resume": "{lesson} 이어하기"
+    },
     "world": {
       "soundOff": "키를 누르면 소리가 켜져요",
       "soundLoading": "피아노 소리 불러오는 중…",
@@ -437,6 +442,13 @@
     "reviewEntryDue": "오늘의 복습 {count}"
   },
   "accompaniment": {
+    "stage": {
+      "next": "다음 코드",
+      "finalBar": "마지막 마디",
+      "replay": "다시 연주",
+      "breakdown": "마디별 결과",
+      "changeMode": "모드 선택"
+    },
     "sessionResult": {
       "title": "연습 결과",
       "onTime": "마디를 박자에 맞췄어요",

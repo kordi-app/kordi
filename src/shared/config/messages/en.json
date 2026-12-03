@@ -198,6 +198,11 @@
     "loadFailed": "Couldn't load that instrument. Try again in a moment"
   },
   "home": {
+    "shortcuts": {
+      "label": "Practice shortcuts",
+      "start": "Start accompaniment",
+      "resume": "Resume {lesson}"
+    },
     "world": {
       "soundOff": "Sound starts on your first key press",
       "soundLoading": "Loading piano sounds…",
@@ -437,6 +442,13 @@
     "reviewEntryDue": "Today's review {count}"
   },
   "accompaniment": {
+    "stage": {
+      "next": "Up next",
+      "finalBar": "Final bar",
+      "replay": "Play again",
+      "breakdown": "Bar details",
+      "changeMode": "Choose mode"
+    },
     "sessionResult": {
       "title": "Practice result",
       "onTime": "bars on time",

@@ -60,7 +60,7 @@ function App() {
   }
 
   return (
-    <main>
+    <main className="flex min-h-svh flex-col">
       <nav aria-label="연습 메뉴" className="mx-auto flex max-w-3xl flex-wrap gap-2 px-4 pt-4">
         {([["accompaniment", "코드 반주"], ["practice", "코드 연습"], ["piano", "자유 연주"]] as const).map(([id, title]) =>
           <Button key={id} variant={page === id ? "default" : "ghost"} aria-pressed={page === id} onClick={() => navigate(id)}>{title}</Button>,
