@@ -1,5 +1,9 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { completedJazzLessons } from "@kordi/practice/jazz-voicings";
+import { findAccompanimentLesson } from "@kordi/practice/accompaniment";
+import { accompanimentProgressQuery, readDeviceJazzLessons } from "@/entities/accompaniment";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -20,14 +24,18 @@ interface AccompanimentPageProps {
 
 export function AccompanimentPage({ userId, initialLesson }: AccompanimentPageProps) {
   const t = useTranslations("accompaniment");
-  const piano = usePianoInput();
   const [lesson, setLesson] = useState(() =>
-    ACCOMPANIMENT_LESSONS.find(({ id }) => id === initialLesson) ?? ACCOMPANIMENT_LESSONS[0],
+    findAccompanimentLesson(initialLesson) ?? ACCOMPANIMENT_LESSONS[0],
   );
+  const piano = usePianoInput(!!lesson.jazz);
+  const account = useQuery({ ...accompanimentProgressQuery(userId ?? 0), select: completedJazzLessons,
+    enabled: userId !== undefined && lesson.style === "jazz" });
+  const device = useQuery({ queryKey: ["jazz", "device"], queryFn: readDeviceJazzLessons,
+    enabled: userId === undefined && lesson.style === "jazz" });
   const save = useSaveAccompanimentProgress(userId);
-  const notifySaved = () => toast.success(t("progress.saved"), { id: "accompaniment-progress-saved" });
+  const notifySaved = () => toast.success(t(userId === undefined ? "progress.savedOnDevice" : "progress.saved"), { id: "accompaniment-progress-saved" });
   const training = useAccompaniment(lesson, piano.activeNotes, (mode, results) => {
-    if (userId === undefined) return;
+    if (userId === undefined && (!lesson.jazz || results.includes("tryAgain"))) return;
     save.mutate({ lesson: lesson.id, mode, results }, { onSuccess: notifySaved });
   });
   const showSave = !training.mode && training.results.length === lesson.bars.length &&
@@ -35,6 +43,7 @@ export function AccompanimentPage({ userId, initialLesson }: AccompanimentPagePr
   return (
     <AccompanimentScreen
       lesson={lesson}
+      learnedJazz={userId === undefined ? device.data : account.data}
       readingStore={userId === undefined ? undefined : accountReadingStore}
       readingKey={userId === undefined ? "device" : "user-" + userId}
       onSelectLesson={(item) => {

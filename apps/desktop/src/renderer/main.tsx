@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import messages from "@/shared/config/messages/ko.json";
+import { completedJazzLessons, jazzLesson } from "@kordi/practice/jazz-voicings";
 import { PopRoadmap } from "@/views/chord-practice/screen";
 import { deviceRoadmapStore, useAccompaniment } from "@/features/accompaniment-playback";
 import { usePianoInput } from "@/features/piano-player";
@@ -31,6 +32,7 @@ const chordTargets = ["C", "F", "G", "Am"];
 
 function App() {
   const t = useTranslations("accompaniment.progress");
+  const jazz = useTranslations("accompaniment.jazzCourse");
   const course = useTranslations("popRoadmap");
   const [page, setPage] = useState<Page>("accompaniment");
   const [lesson, setLesson] = useState(ACCOMPANIMENT_LESSONS[0]);
@@ -38,7 +40,7 @@ function App() {
   const [loadError, setLoadError] = useState(false);
   const [failedSave, setFailedSave] = useState<Attempt | null>(null);
   const [chordIndex, setChordIndex] = useState(0);
-  const piano = usePianoInput();
+  const piano = usePianoInput(page === "accompaniment" && !!lesson.jazz);
 
   function save(attempt: Attempt) {
     setFailedSave(null);
@@ -71,6 +73,7 @@ function App() {
       {page === "accompaniment" ? (
         <AccompanimentScreen
           lesson={lesson}
+          learnedJazz={completedJazzLessons(progress.map(row => ({ lesson: row.lesson, bestMatched: row.matched })))}
           onSelectLesson={(item) => {
             run.selectLesson();
             setLesson(item);
@@ -91,7 +94,8 @@ function App() {
       ) : page === "practice" ? (
         <PopRoadmap piano={piano} store={deviceRoadmapStore}
           quickAction={<Button variant="outline" onClick={() => navigate("quick")}>{course("quick")}</Button>}
-          libraryAction={<Button variant="ghost" onClick={() => navigate("accompaniment")}>{course("library")}</Button>} />
+          libraryAction={<><Button variant="ghost" onClick={() => navigate("accompaniment")}>{course("library")}</Button>
+            <Button variant="ghost" onClick={() => { run.selectLesson(); setLesson(jazzLesson("intro", 0)); navigate("accompaniment"); }}>{jazz("enter")}</Button></>} />
       ) : (
         <section aria-label={page === "piano" ? "자유 연주" : "코드 연습"} className="mx-auto max-w-3xl space-y-4 p-4">
           {page === "quick" ? (

@@ -1,8 +1,9 @@
 "use client";
 
+import { parseJazzId, jazzLessonId } from "@kordi/practice/jazz-voicings";
 import { popSteps, type PopResult, type PopRoadmapStore } from "@kordi/practice/pop-roadmap";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { accompanimentProgressQuery, getAccompanimentProgress, type AccompanimentProgress } from "@/entities/accompaniment";
+import { accompanimentProgressQuery, getAccompanimentProgress, saveDeviceJazzLesson, type AccompanimentProgress } from "@/entities/accompaniment";
 import { bffClient, type ApiSchema } from "@/shared/api";
 
 type Submission = ApiSchema<"AccompanimentProgressRequest">;
@@ -35,10 +36,18 @@ export const accountRoadmapStore: PopRoadmapStore = {
 export function useSaveAccompanimentProgress(userId: number | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: saveProgress,
+    mutationFn: async (attempt: PracticeAttempt) => {
+      if (userId !== undefined) return saveProgress(attempt);
+      const jazz = parseJazzId(attempt.lesson);
+      if (jazz && attempt.results.every(result => result !== "tryAgain")) {
+        saveDeviceJazzLesson(jazzLessonId(jazz.stage, jazz.key));
+      }
+    },
     onSuccess: () => {
       if (userId !== undefined) {
         void queryClient.invalidateQueries({ queryKey: accompanimentProgressQuery(userId).queryKey });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ["jazz", "device"] });
       }
     },
   });

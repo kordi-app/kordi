@@ -37,10 +37,12 @@ export function ChordPracticePage({ signedIn, quick }: { signedIn: boolean; quic
 
 function RoadmapPage({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("popRoadmap");
+  const jazz = useTranslations("accompaniment.jazzCourse");
   const piano = usePianoInput();
   return <PopRoadmap store={signedIn ? accountRoadmapStore : deviceRoadmapStore} piano={piano}
     quickAction={<Link href={{ pathname: ROUTES.CHORD_PRACTICE, query: { mode: "quick" } }} className={buttonVariants({ variant: "outline" })}>{t("quick")}</Link>}
-    libraryAction={<Link href={ROUTES.ACCOMPANIMENT} className={buttonVariants({ variant: "ghost", size: "sm" })}>{t("library")}</Link>}
+    libraryAction={<><Link href={ROUTES.ACCOMPANIMENT} className={buttonVariants({ variant: "ghost", size: "sm" })}>{t("library")}</Link>
+      <Link href={{ pathname: ROUTES.ACCOMPANIMENT, query: { lesson: "jintro0" } }} className={buttonVariants({ variant: "ghost", size: "sm" })}>{jazz("enter")}</Link></>}
     reviewAction={<ReviewEntryLink signedIn={signedIn} />} />;
 }
 

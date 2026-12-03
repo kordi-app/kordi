@@ -28,6 +28,13 @@ export const NOTE_KEY_OFFSETS: Record<string, number> = {
   KeyP: 15, // D#'
 };
 
+// Jazz close voicings can straddle the top of the usual typing range.
+// The number row continues chromatically from F above the semicolon key.
+export const JAZZ_KEY_OFFSETS = {
+  ...NOTE_KEY_OFFSETS,
+  ...Object.fromEntries(Array.from("1234567890", (digit, i) => ["Digit" + digit, 17 + i])),
+};
+
 // Control keys
 export const CONTROL_KEYS = {
   OCTAVE_DOWN: "KeyZ",
@@ -51,13 +58,15 @@ export function offsetToMidi(offset: number, octave: number): number {
 
 // Build display label map for current octave
 export function buildKeyboardLabelMap(
-  octave: number
+  octave: number,
+  extended = false,
 ): Map<number, string> {
   const map = new Map<number, string>();
-  for (const [code, offset] of Object.entries(NOTE_KEY_OFFSETS)) {
+  for (const [code, offset] of Object.entries(extended ? JAZZ_KEY_OFFSETS : NOTE_KEY_OFFSETS)) {
     const midi = offsetToMidi(offset, octave);
     const label = code
       .replace("Key", "")
+      .replace("Digit", "")
       .replace("Semicolon", ";")
       .toLowerCase();
     map.set(midi, label);

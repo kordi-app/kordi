@@ -21,6 +21,7 @@ interface PracticeKeyboardProps {
   ringingNotes?: number[];
   /** a chord's tones shown as a hint (chord practice, after a miss or a long wait) */
   hintNotes?: number[];
+  commonNotes?: readonly number[];
 }
 
 /**
@@ -35,6 +36,7 @@ export function PracticeKeyboard({
   endMidi,
   ringingNotes,
   hintNotes,
+  commonNotes,
 }: PracticeKeyboardProps) {
   const { activeNotes, isAudioStarted, isLoaded, keyboard, mouse, sound } = input;
 
@@ -61,10 +63,12 @@ export function PracticeKeyboard({
           activeNotes={activeNotes}
           ringingNotes={ringingNotes}
           hintNotes={hintNotes}
+          commonNotes={commonNotes}
           onNoteOn={mouse.onNoteOn}
           onNoteOff={mouse.onNoteOff}
           showShortcuts
           octave={keyboard.octave}
+          extended={keyboard.extended}
         />
       </div>
     </div>

@@ -490,6 +490,36 @@
     "reviewEntryDue": "Today's review {count}"
   },
   "accompaniment": {
+    "jazzCourse": {
+      "formMatched": "Target voicing in {matched}/{total} bars",
+      "otherForms": "Correct harmony in a different voicing in {count} {count, plural, one {bar} other {bars}}",
+      "mastery": "Completed keys · A {a}/12 · B {b}/12",
+      "enter": "Jazz 9ths, 13ths and A/B forms",
+      "exercise": "Voicing exercise",
+      "key": "Key",
+      "shuffle": "Mix learned keys and forms",
+      "shell": "Basic shell voicings",
+      "intro": "From shells to 9ths and 13ths",
+      "a": "Connect form A",
+      "b": "Connect form B",
+      "long": "Comp with melody · full bars",
+      "short": "Comp with melody · half bars",
+      "title": "{key} major · {name}",
+      "common": "─ Keep {notes}",
+      "tips": {
+        "intro": "Let the bass play the roots. Start with the 3rd and 7th, then add two notes in the second bar to hear the ninth chord.",
+        "a": "Start on the 3rd of ii. Lines mark notes to keep and dots mark new notes. Then try reading just the chord symbols.",
+        "b": "Start on the 7th of ii. Only the bottom note drops a semitone into V. Try connecting the chords without hints.",
+        "long": "Comp once per bar under the melody. Use the 9th on ii and I and the 13th on V. Choose either form in a comfortable register.",
+        "short": "Play ii on beat one and V on beat three, then resolve to I on the next downbeat. Choose either form under the melody."
+      },
+      "feedback": {
+        "form": "The {chord} harmony is right. Start with {bottom} at the bottom and play {notes} in that order from low to high.",
+        "tension": "The basic harmony is right. Add the tension for {chord}.",
+        "wrong": "Check the chord tones and try {chord} again.",
+        "correct": "Correct."
+      }
+    },
     "reading": {
       "title": "Pop reading check",
       "exit": "Back to accompaniment",

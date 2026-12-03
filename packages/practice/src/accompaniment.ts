@@ -1,5 +1,7 @@
 import { validateChord } from "@kordi/music/chord-validator";
 
+import { jazzLesson, jazzVerdict, parseJazzId, type JazzExercise, type JazzLessonId } from "./jazz-voicings";
+
 type Style = "pop" | "jazz" | "rnb";
 export const BEATS_PER_BAR = 4;
 
@@ -8,6 +10,7 @@ export interface AccompanimentChord {
   bass: number;
   voicing: readonly number[];
   extension?: string;
+  jazzTarget?: "form" | "free";
 }
 
 export interface ChordChange extends AccompanimentChord {
@@ -19,7 +22,9 @@ export type AccompanimentBar = readonly [ChordChange, ...ChordChange[]];
 export type BarRange = { first: number; last: number };
 
 export interface AccompanimentLesson {
-  id: Style | "pop8" | "jazz2";
+  id: Style | "pop8" | "jazz2" | JazzLessonId;
+  jazz?: JazzExercise;
+  melody?: readonly (readonly number[])[];
   style: Style;
   nextLesson?: AccompanimentLesson["id"];
   bpm: number;
@@ -38,7 +43,7 @@ const cMaj7: ChordChange = { beat: 0, chord: "Cmaj7", bass: 36, voicing: [52, 59
 
 export const ACCOMPANIMENT_LESSONS: readonly AccompanimentLesson[] = [
   { id: "pop", style: "pop", nextLesson: "pop8", bpm: 64, bars: [[c], [g], [am], [f]] },
-  { id: "jazz", style: "jazz", nextLesson: "jazz2", bpm: 80, bars: [[dm7], [g7], [cMaj7]] },
+  { id: "jazz", style: "jazz", nextLesson: "jintro0", bpm: 80, bars: [[dm7], [g7], [cMaj7]] },
   {
     id: "rnb", style: "rnb", bpm: 72,
     bars: [
@@ -59,6 +64,11 @@ export const ACCOMPANIMENT_LESSONS: readonly AccompanimentLesson[] = [
     ],
   },
 ];
+
+export function findAccompanimentLesson(id?: string) {
+  const jazz = parseJazzId(id);
+  return jazz ? jazzLesson(jazz.stage, jazz.key) : ACCOMPANIMENT_LESSONS.find(lesson => lesson.id === id);
+}
 
 export function chordAtBeat(bar: AccompanimentBar, beat: number) {
   return bar.findLast((change) => change.beat <= beat) ?? bar[0];
@@ -81,13 +91,7 @@ export function gradeBar(chords: readonly AccompanimentResult[]): AccompanimentR
 }
 
 export function matchesAccompaniment(bar: AccompanimentChord, notes: readonly number[]) {
+  if (bar.jazzTarget || bar.voicing.length === 2) return jazzVerdict(bar, notes) === "correct";
   const midi = [...notes];
-  if (validateChord(bar.chord, midi) || (bar.extension && validateChord(bar.extension, midi))) return true;
-  if (bar.voicing.length !== 2) return false;
-
-  // The backing supplies the root in the jazz shell-voicing exercise.
-  const shell = bar.voicing.map((note) => note % 12);
-  const played = new Set(notes.map((note) => note % 12));
-  played.delete(bar.bass % 12);
-  return played.size === shell.length && shell.every((note) => played.has(note));
+  return validateChord(bar.chord, midi) || Boolean(bar.extension && validateChord(bar.extension, midi));
 }

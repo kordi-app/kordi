@@ -10,7 +10,7 @@ import { useSoundEngine } from "./use-sound-engine";
  * Facade hook: wires up sound engine + keyboard + MIDI + mouse input.
  * Eliminates duplicated callback wrappers in piano-page and chord-quiz-page.
  */
-export function usePianoInput() {
+export function usePianoInput(extendedKeyboard = false) {
   const { activeNotes, noteOn, noteOff } = useActiveNotes();
 
   const {
@@ -65,6 +65,7 @@ export function usePianoInput() {
     onNoteOn: keyboardNoteOn,
     onNoteOff: keyboardNoteOff,
     onSustainChange: handleKeySustain,
+    extended: extendedKeyboard,
     enabled: isAudioStarted,
   });
 
@@ -101,7 +102,7 @@ export function usePianoInput() {
     isAudioStarted,
     isLoaded,
     startAudio,
-    keyboard: { octave, velocity, sustain: sustain || pedalSustain },
+    keyboard: { octave, velocity, extended: extendedKeyboard, sustain: sustain || pedalSustain },
     midi: { status, devices, selectedDevice, selectedDeviceId, selectDevice },
     mouse: { onNoteOn: mouseNoteOn, onNoteOff: mouseNoteOff },
     sound: { isMuted, toggleMute },

@@ -11,6 +11,7 @@ interface PianoKeyProps {
   isRinging?: boolean;
   /** A tone of the chord being hinted (a different colour from a pressed key) */
   isHinted?: boolean;
+  isCommon?: boolean;
   keyboardShortcut?: string;
   noteName: string;
 }
@@ -26,6 +27,7 @@ export const PianoKey = memo(function PianoKey({
   isActive,
   isRinging = false,
   isHinted = false,
+  isCommon = false,
   keyboardShortcut,
   noteName,
 }: PianoKeyProps) {
@@ -34,6 +36,7 @@ export const PianoKey = memo(function PianoKey({
       <button
         role="button"
         aria-label={noteName}
+        data-common={isCommon || undefined}
         data-midi={midi}
         data-active={isActive || undefined}
         data-ringing={isRinging || undefined}
@@ -52,7 +55,7 @@ export const PianoKey = memo(function PianoKey({
           "touch-none select-none cursor-pointer"
         )}
       >
-        {isHinted ? <HintDot /> : null}
+        {isCommon ? <span aria-hidden className="mb-1.5 h-1 w-3 rounded-full bg-primary-foreground" /> : isHinted ? <HintDot /> : null}
         {keyboardShortcut && (
           <span className="mb-1 text-t1 font-mono text-primary-foreground/80">
             {keyboardShortcut}
@@ -66,6 +69,7 @@ export const PianoKey = memo(function PianoKey({
     <button
       role="button"
       aria-label={noteName}
+      data-common={isCommon || undefined}
       data-midi={midi}
       data-active={isActive || undefined}
       data-ringing={isRinging || undefined}
@@ -84,7 +88,7 @@ export const PianoKey = memo(function PianoKey({
         "touch-none select-none cursor-pointer"
       )}
     >
-      {isHinted ? <HintDot /> : null}
+      {isCommon ? <span aria-hidden className="mb-1.5 h-1 w-3 rounded-full bg-current" /> : isHinted ? <HintDot /> : null}
       {keyboardShortcut && (
         <span className="mb-2 text-t1 font-mono text-muted-foreground">
           {keyboardShortcut}

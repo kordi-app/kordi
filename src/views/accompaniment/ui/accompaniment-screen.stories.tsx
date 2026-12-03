@@ -1,3 +1,4 @@
+import { jazzLesson } from "@kordi/practice/jazz-voicings";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { ACCOMPANIMENT_LESSONS, type AccompanimentLesson } from "@kordi/practice/accompaniment";
@@ -90,5 +91,23 @@ export const CompletedResult: StoryObj = {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await userEvent.click(result.getByRole("button", { name: "다시 연주" }));
     await expect(canvas.getByText("Dm7")).toBeVisible();
+  },
+};
+
+export const JazzForms: StoryObj = {
+  render: function JazzForms() {
+    const [lesson, setLesson] = useState(jazzLesson("a", 0));
+    const piano = usePianoInput(true);
+    const training = useAccompaniment(lesson, piano.activeNotes);
+    return <AccompanimentScreen lesson={lesson} piano={piano} training={training}
+      learnedJazz={["ja0", "jb1"]} onSelectLesson={setLesson} />;
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "보이싱 과제" }), "b");
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "조성" }), "1");
+    await expect(canvas.getByRole("figure")).toHaveTextContent("Gm7");
+    await userEvent.click(canvas.getByRole("button", { name: "익힌 조·폼 섞기" }));
+    await expect(canvas.getByRole("combobox", { name: "보이싱 과제" })).toHaveValue("a");
+    await expect(canvas.getByRole("combobox", { name: "조성" })).toHaveValue("0");
   },
 };

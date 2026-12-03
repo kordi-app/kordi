@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Tone from "tone";
+import { jazzVerdict, type JazzVerdict } from "./jazz-voicings";
 import { leaseTransport } from "./transport";
 import {
   BEATS_PER_BAR,
@@ -70,6 +71,8 @@ function playBarTick(
     const accent = eighth === 2 || eighth === 6;
     backing.beat.triggerAttackRelease("32n", time, accent ? 0.85 : 0.36);
   }
+  const melody = lesson.melody?.[bar]?.[eighth];
+  if (melody) backing.keys.triggerAttackRelease(midiFrequency(melody), "8n", time, 0.82);
   if (mode !== "listen") return;
 
   const { voicing } = current;
@@ -82,7 +85,7 @@ function playBarTick(
 
 export function useAccompaniment(
   lesson: AccompanimentLesson,
-  activeNotes: readonly { midi: number }[],
+  activeNotes: readonly { midi: number; source?: string }[],
   ensureAudioStarted: () => Promise<void>,
   onComplete?: (mode: PracticeMode, results: readonly AccompanimentResult[]) => void,
 ) {
@@ -92,6 +95,8 @@ export function useAccompaniment(
   const [range, setRange] = useState<BarRange | null>(null);
   const [results, setResults] = useState<AccompanimentResult[]>([]);
   const [barDetails, setBarDetails] = useState<AccompanimentResult[][]>([]);
+  const [voicingFeedback, setVoicingFeedback] = useState<JazzVerdict | null>(null);
+  const [voicingDetails, setVoicingDetails] = useState<(JazzVerdict | null)[][]>([]);
   const [audioError, setAudioError] = useState(false);
   const generation = useRef(0);
   const stopAudio = useRef<(() => void) | null>(null);
@@ -101,6 +106,7 @@ export function useAccompaniment(
     played: new Set<number>(),
     firstNote: 0,
     result: null as AccompanimentResult | null,
+    feedback: null as JazzVerdict | null,
   });
   const previousNotes = useRef<typeof activeNotes>([]);
 
@@ -117,10 +123,24 @@ export function useAccompaniment(
     // A clean simultaneous chord can recover from earlier wrong notes. The accumulated
     // set also lets the learner play the illustrated voicing as an arpeggio.
     const held = activeNotes.map(({ midi }) => midi);
-    const accumulated = matchesAccompaniment(chord, [...current.played]);
+    // A physical A/B hand shape is graded from sounding notes. A single pointer can
+    // enter its pitches one at a time, preserving the actual octave of each note.
+    const allowArpeggio = !chord.jazzTarget || attacks.every(note => note.source === "mouse");
+    const accumulated = allowArpeggio && matchesAccompaniment(chord, [...current.played]);
     if (accumulated || matchesAccompaniment(chord, held)) {
       const attackTime = accumulated ? current.firstNote : now;
       current.result = attackTime - current.downbeat <= ON_TIME_MS ? "onTime" : "late";
+      if (chord.jazzTarget) {
+        current.feedback = null;
+        setVoicingFeedback("correct");
+      }
+    } else if (chord.jazzTarget) {
+      const verdict = jazzVerdict(chord, allowArpeggio ? [...current.played] : held);
+      if (verdict !== "partial") {
+        current.feedback = verdict;
+        setVoicingFeedback(verdict);
+        if (allowArpeggio && current.played.size >= chord.voicing.length) current.played.clear();
+      }
     }
   }, [activeNotes, mode]);
 
@@ -148,6 +168,8 @@ export function useAccompaniment(
     setCompletedMode(null);
     setResults([]);
     setBarDetails([]);
+    setVoicingDetails([]);
+    setVoicingFeedback(null);
     setAudioError(false);
     setPosition({ bar: -1, beat: -1 });
     setMode(nextMode);
@@ -166,6 +188,8 @@ export function useAccompaniment(
       const runResults: AccompanimentResult[] = [];
       const details: AccompanimentResult[][] = [];
       let chordResults: AccompanimentResult[] = [];
+      const verdicts: (JazzVerdict | null)[][] = [];
+      let measureVerdicts: (JazzVerdict | null)[] = [];
       lease.repeat((time) => {
         const relativeBar = Math.floor(tick / EIGHTHS_PER_BAR) - 1;
         const bar = relativeBar < 0 ? -1 : first + relativeBar;
@@ -184,19 +208,24 @@ export function useAccompaniment(
             const previous = attempt.current;
             if (previous.chord && nextMode !== "listen") {
               chordResults.push(previous.result ?? "tryAgain");
+              measureVerdicts.push(previous.feedback);
               if (beat === 0) {
                 runResults.push(gradeBar(chordResults));
                 details.push(chordResults);
+                verdicts.push(measureVerdicts);
+                measureVerdicts = [];
                 chordResults = [];
                 setResults([...runResults]);
               }
             }
-            attempt.current = { chord: change ?? null, downbeat: performance.now(), played: new Set(), firstNote: 0, result: null };
+            setVoicingFeedback(null);
+            attempt.current = { chord: change ?? null, downbeat: performance.now(), played: new Set(), firstNote: 0, result: null, feedback: null };
           }
           if (bar > last) {
             stop();
             if (nextMode !== "listen") {
               setBarDetails(details);
+              setVoicingDetails(verdicts);
               setCompletedMode(nextMode);
               if (!selection) onComplete?.(nextMode, runResults);
             }
@@ -220,8 +249,10 @@ export function useAccompaniment(
     setCompletedMode(null);
     setResults([]);
     setBarDetails([]);
+    setVoicingDetails([]);
+    setVoicingFeedback(null);
     setAudioError(false);
   }, [stop]);
 
-  return { mode, completedMode, range, position, results, barDetails, audioError, start, stop, selectLesson };
+  return { mode, completedMode, range, position, results, barDetails, voicingFeedback, voicingDetails, audioError, start, stop, selectLesson };
 }

@@ -6,6 +6,11 @@ const { pathToFileURL } = require("node:url");
 const origin = "app://kordi";
 const renderer = path.join(__dirname, "renderer");
 const barCounts = { pop: 4, jazz: 3, rnb: 4, pop8: 8, jazz2: 4 };
+for (let key = 0; key < 12; key++) {
+  for (const [stage, bars] of Object.entries({ intro: 4, a: 3, b: 3, long: 4, short: 2 })) {
+    barCounts["j" + stage + key] = bars;
+  }
+}
 const outcomes = new Set(["onTime", "late", "tryAgain"]);
 
 protocol.registerSchemesAsPrivileged([

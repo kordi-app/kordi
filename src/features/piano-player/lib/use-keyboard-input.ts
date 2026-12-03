@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   NOTE_KEY_OFFSETS,
+  JAZZ_KEY_OFFSETS,
   CONTROL_KEYS,
   DEFAULT_OCTAVE,
   MIN_OCTAVE,
@@ -18,6 +19,7 @@ interface UseKeyboardInputOptions {
   onNoteOff: (midi: number) => void;
   onSustainChange?: (on: boolean) => void;
   enabled?: boolean;
+  extended?: boolean;
 }
 
 export function useKeyboardInput({
@@ -25,6 +27,7 @@ export function useKeyboardInput({
   onNoteOff,
   onSustainChange,
   enabled = true,
+  extended = false,
 }: UseKeyboardInputOptions) {
   const [octave, setOctave] = useState(DEFAULT_OCTAVE);
   const [velocity, setVelocity] = useState(DEFAULT_VELOCITY);
@@ -83,7 +86,7 @@ export function useKeyboardInput({
         return;
       }
 
-      const offset = NOTE_KEY_OFFSETS[code];
+      const offset = (extended ? JAZZ_KEY_OFFSETS : NOTE_KEY_OFFSETS)[code];
       if (offset === undefined) return;
       if (pressedKeys.current.has(code)) return;
 
@@ -123,7 +126,7 @@ export function useKeyboardInput({
       document.removeEventListener("visibilitychange", handleVisibility);
       releaseAll();
     };
-  }, [enabled]);
+  }, [enabled, extended]);
 
   return { octave, velocity, sustain };
 }

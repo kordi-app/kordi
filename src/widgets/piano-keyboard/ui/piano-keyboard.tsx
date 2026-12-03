@@ -19,10 +19,12 @@ interface PianoKeyboardProps {
   ringingNotes?: number[];
   /** Tones of a chord being hinted — their own colour, under a pressed key's */
   hintNotes?: number[];
+  commonNotes?: readonly number[];
   onNoteOn: (midi: number) => void;
   onNoteOff: (midi: number) => void;
   showShortcuts?: boolean;
   octave?: number;
+  extended?: boolean;
   className?: string;
 }
 
@@ -51,15 +53,17 @@ export function PianoKeyboard({
   activeNotes,
   ringingNotes,
   hintNotes,
+  commonNotes,
   onNoteOn,
   onNoteOff,
   showShortcuts = true,
   octave = 3,
+  extended = false,
   className,
 }: PianoKeyboardProps) {
   const keyboardLabelMap = useMemo(
-    () => buildKeyboardLabelMap(octave),
-    [octave],
+    () => buildKeyboardLabelMap(octave, extended),
+    [octave, extended],
   );
 
   const activeMidiSet = useMemo(
@@ -142,6 +146,7 @@ export function PianoKeyboard({
               isBlack={false}
               isActive={activeMidiSet.has(midi)}
               isRinging={!activeMidiSet.has(midi) && ringingMidiSet.has(midi)}
+              isCommon={commonNotes?.includes(midi)}
               isHinted={!activeMidiSet.has(midi) && hintMidiSet.has(midi)}
               noteName={midiToNoteName(midi)}
               keyboardShortcut={
@@ -172,6 +177,7 @@ export function PianoKeyboard({
                   isRinging={
                     !activeMidiSet.has(midi) && ringingMidiSet.has(midi)
                   }
+                  isCommon={commonNotes?.includes(midi)}
                   isHinted={!activeMidiSet.has(midi) && hintMidiSet.has(midi)}
                   noteName={midiToNoteName(midi)}
                   keyboardShortcut={

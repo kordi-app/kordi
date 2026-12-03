@@ -2,6 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
+import { accompanimentTitle } from "@kordi/practice/jazz-voicings";
+import { findAccompanimentLesson } from "@kordi/practice/accompaniment";
 import { accompanimentProgressQuery } from "@/entities/accompaniment";
 import { ACCOMPANIMENT_LESSONS } from "@/features/accompaniment-playback";
 import { Link } from "@/shared/config/i18n/navigation";
@@ -16,6 +18,12 @@ export function AccompanimentProgressPanel({ userId }: { userId: number }) {
   const format = useFormatter();
   const progress = useQuery(accompanimentProgressQuery(userId));
 
+  const practicedJazz = [...new Set(progress.data?.map(record => record.lesson))]
+    .flatMap(id => {
+      const lesson = findAccompanimentLesson(id);
+      return lesson?.jazz ? [lesson] : [];
+    });
+
   return (
     <MonoCard className="space-y-4 px-5 py-5 sm:px-6">
       <SectionHeader as="h2" size="sm">{t("progress.title")}</SectionHeader>
@@ -28,7 +36,7 @@ export function AccompanimentProgressPanel({ userId }: { userId: number }) {
         </div>
       ) : (
         <ul className="divide-y divide-border">
-          {ACCOMPANIMENT_LESSONS.map((lesson) => {
+          {[...ACCOMPANIMENT_LESSONS, ...practicedJazz].map((lesson) => {
             const records = progress.data?.filter((record) => record.lesson === lesson.id) ?? [];
             const total = lesson.bars.length;
             const finished = records.some((record) => record.mode === "play" && record.bestMatched >= total);
@@ -41,7 +49,7 @@ export function AccompanimentProgressPanel({ userId }: { userId: number }) {
             return (
               <li key={lesson.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="space-y-1">
-                  <h3 className="text-t4 font-semibold text-foreground">{t(`lessons.${lesson.id}.title`)}</h3>
+                  <h3 className="text-t4 font-semibold text-foreground">{accompanimentTitle(lesson.id, t)}</h3>
                   <p className="text-t3 text-muted-foreground">
                     {t(`progress.${status}`)}
                     {last ? ` · ${t("progress.bestOnTime", { best, total })}` : ""}
