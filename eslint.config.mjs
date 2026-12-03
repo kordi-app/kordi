@@ -140,12 +140,19 @@ const eslintConfig = defineConfig([
   // Layers inside widgets/piano-world (after the widgets block, so they win).
   ...Object.entries(PIANO_WORLD_DEPS).map(pianoWorldBoundary),
 
+  // Electron's sandboxed preload is CommonJS, and its renderer imports browser-only
+  // entry points without pulling Next.js navigation or server adapters into Vite.
+  { files: ["apps/desktop/src/main/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
+  { files: ["apps/desktop/src/renderer/**/*.{ts,tsx}"], rules: { "no-restricted-imports": "off" } },
+
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
-    "build/**",
+    "**/build/**",
+    "**/.next/**",
+    "kordi-server/**",
     "next-env.d.ts",
     // tooling and build output, not app code
     ".claude/**",

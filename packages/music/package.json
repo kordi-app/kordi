@@ -1,0 +1,8 @@
+{
+  "name": "@kordi/music",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  }
+}

@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/shared/lib/react/theme-provider";
 import { routing } from "@/shared/config/i18n/routing";
 import { QueryProvider } from "@/shared/lib/react/query-provider";
 import { Toaster } from "@/shared/ui/sonner";
+import "../web-font.css";
 import "../globals.css";
 
 export async function generateMetadata({
