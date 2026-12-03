@@ -3,9 +3,10 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { ImprovedNoise } from "three/examples/jsm/math/ImprovedNoise.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { DRUMS } from "../../engine/island";
-import { GOLD, sinceHit, useBuilt } from "./shared";
+import { sinceHit, useBuilt } from "./shared";
 
 /** The skin is lifted a hair above the lip at rest. */
 const SKIN_LIFT = 0.015;
@@ -32,7 +33,7 @@ function shellGeometry() {
     [0.92, 0.77],
     [0, 0.77],
   ].map(([r, y]) => new THREE.Vector2(r, y));
-  const geometry = new THREE.LatheGeometry(profile, 48);
+  const geometry = new THREE.LatheGeometry(profile, 72);
   const uv = geometry.getAttribute("uv");
   const colors = new Float32Array(uv.count * 3);
   const tone = new THREE.Color();
@@ -44,45 +45,84 @@ function shellGeometry() {
     // Twelve staves, each with a soft highlight and a seam. Keep the
     // colour in the mesh so the same shell can be tinted for every drum.
     const angle = u * Math.PI * 2;
-    const seam = Math.pow(Math.abs(Math.cos(angle * 6)), 16);
+    const seam = Math.pow(Math.abs(Math.cos(angle * 6)), 20);
     const grain = 0.5 + Math.sin(angle * 17 + Math.sin(v * 4.5) * 0.55) * 0.5;
-    tone.copy(amber).lerp(walnut, 0.14 + seam * 0.23 + grain * 0.13 + (1 - v) * 0.18);
+    tone.copy(amber).lerp(walnut, 0.09 + seam * 0.58 + grain * 0.19 + (1 - v) * 0.11);
     tone.toArray(colors, i * 3);
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   return geometry;
 }
 
-/**
- * The drum head, flat on the ground plane, unit radius: vertex colours give it
- * a darker reinforcing dot in the middle and a shaded edge under the hoop.
- */
-function skinGeometry() {
-  const RINGS = 24;
-  const geometry = new THREE.RingGeometry(0, 1, 40, RINGS).rotateX(-Math.PI / 2);
-  const pale = new THREE.Color("#f8e7c4");
-  const hide = new THREE.Color("#b87e4b");
-  const tone = new THREE.Color();
-  const position = geometry.attributes.position;
-  const colors = new Float32Array(position.count * 3);
-  for (let i = 0; i < position.count; i++) {
-    const r = Math.hypot(position.getX(i), position.getZ(i));
-    const centre = 1 - THREE.MathUtils.smoothstep(r, 0.2, 0.29);
-    const rim = THREE.MathUtils.smoothstep(r, 0.83, 1);
-    const fibre = (Math.cos(position.getX(i) * 67 + position.getZ(i) * 42) + 1) * 0.015 * Math.min(1, r * 2);
-    tone.copy(pale).lerp(hide, 0.05 + centre * 0.34 + rim * 0.38 + fibre);
-    tone.toArray(colors, i * 3);
+/** One hide shared by the nine heads, turned differently on each shell. */
+function hideTexture() {
+  const size = 192;
+  const pixels = new Uint8Array(size * size * 4);
+  const noise = new ImprovedNoise();
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const x = (2 * (col + 0.5)) / size - 1;
+      const y = (2 * (row + 0.5)) / size - 1;
+      const r = Math.hypot(x, y);
+      const angle = Math.atan2(y, x);
+      const marbling = noise.noise(x * 4, y * 5, 4.3) + 0.45 * noise.noise(x * 13, y * 16, 1.7);
+      const grain = noise.noise(x * 29, y * 58, 2.1);
+      const wear = Math.exp(-13 * ((x + 0.09) ** 2 + 1.25 * (y - 0.04) ** 2));
+      const edge = THREE.MathUtils.smoothstep(r + marbling * 0.018, 0.67, 1);
+      // The hide puckers most where the tension bolts draw it over the hoop.
+      const fold = Math.pow(0.5 + 0.5 * Math.cos(RODS * angle + Math.sin(5 * angle)), 5);
+      const shade = 0.15 + 0.15 * marbling + 0.065 * grain + 0.31 * wear + edge * (0.30 + 0.24 * fold);
+      const i = (row * size + col) * 4;
+      pixels[i] = 250 - 52 * shade;
+      pixels[i + 1] = 231 - 90 * shade;
+      pixels[i + 2] = 196 - 112 * shade;
+      pixels[i + 3] = 255;
+    }
   }
-  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** A stepped brass hoop with a dark rolled underside and a polished crown. */
+function hoopGeometry() {
+  const profile = [
+    [0.946, -0.04, "#714424"],
+    [1.018, -0.05, "#704022"],
+    [1.044, -0.032, "#a46b36"],
+    [1.047, 0.015, "#c48946"],
+    [1.037, 0.032, "#ffda89"],
+    [0.986, 0.032, "#e7b669"],
+    [0.966, 0.012, "#84552f"],
+    [0.946, -0.04, "#714424"],
+  ] as const;
+  const geometry = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 64);
+  const colors = profile.map(([, , color]) => new THREE.Color(color));
+  const count = geometry.attributes.position.count;
+  const values = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) colors[i % colors.length].toArray(values, i * 3);
+  geometry.setAttribute("color", new THREE.BufferAttribute(values, 3));
   return geometry;
 }
 
-/** Thin hoops: unit radius, flat; scaled to each drum's rim */
-const hoopGeometry = () => new THREE.TorusGeometry(1, 0.035, 8, 48).rotateX(Math.PI / 2);
+/** Bolt shaft and hex heads turn and scale together in a single instance. */
+function boltGeometry() {
+  const profile = [
+    [0.023, -0.5], [0.053, -0.47], [0.053, -0.36], [0.024, -0.33],
+    [0.024, 0.34], [0.063, 0.36], [0.063, 0.47], [0.053, 0.5], [0, 0.5],
+  ];
+  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 6);
+}
 
 export function DrumValley() {
   const shell = useBuilt(shellGeometry);
-  const skin = useBuilt(skinGeometry);
+  const skin = useBuilt(() => new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2));
+  const hide = useBuilt(hideTexture);
+  const bolt = useBuilt(boltGeometry);
   const hoop = useBuilt(hoopGeometry);
   const lug = useBuilt(() => new RoundedBoxGeometry(1, 1, 1, 2, 0.2));
   const skins = useRef<(THREE.Mesh | null)[]>([]);
@@ -97,10 +137,10 @@ export function DrumValley() {
     const s = new THREE.Vector3();
     DRUMS.forEach((drum, i) => {
       // a top and a bottom hoop
-      [drum.top - 0.04, 0.06].forEach((y, k) => {
-        hoops.current?.setMatrixAt(i * 2 + k, m.compose(p.set(drum.x, y, drum.z), q.identity(), s.set(drum.r * 1.025, 1, drum.r * 1.025)));
+      [drum.top, 0.052].forEach((y, k) => {
+        hoops.current?.setMatrixAt(i * 2 + k, m.compose(p.set(drum.x, y, drum.z), q.identity(), s.set(drum.r, 1, drum.r)));
       });
-      const rodLength = drum.top - 0.12;
+      const rodLength = drum.top - 0.034;
       for (let k = 0; k < RODS; k++) {
         const a = ((k + 0.5) / RODS) * Math.PI * 2;
         const cx = Math.cos(a);
@@ -108,13 +148,13 @@ export function DrumValley() {
         q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -a);
         rods.current?.setMatrixAt(
           i * RODS + k,
-          m.compose(p.set(drum.x + cx * drum.r * 1.05, drum.top / 2, drum.z + cz * drum.r * 1.05), q, s.set(1, rodLength, 1)),
+          m.compose(p.set(drum.x + cx * drum.r * 1.043, drum.top / 2 + 0.035, drum.z + cz * drum.r * 1.043), q, s.set(1, rodLength, 1)),
         );
         // the lug: a little bevelled block on the shell's belly
         const lugHeight = Math.min(0.24, drum.top * 0.32);
         lugs.current?.setMatrixAt(
           i * RODS + k,
-          m.compose(p.set(drum.x + cx * drum.r * 1.045, drum.top / 2, drum.z + cz * drum.r * 1.045), q, s.set(0.07, lugHeight, 0.13)),
+          m.compose(p.set(drum.x + cx * drum.r * 1.045, drum.top / 2, drum.z + cz * drum.r * 1.045), q, s.set(0.10, lugHeight, 0.17)),
         );
       }
     });
@@ -151,24 +191,24 @@ export function DrumValley() {
               skins.current[i] = el;
             }}
             geometry={skin}
+            rotation={[0, (i * Math.PI) / 4, 0]}
             position={[0, drum.top + SKIN_LIFT, 0]}
             scale={[drum.r * 0.98, 1, drum.r * 0.98]}
             receiveShadow
           >
-            <meshStandardMaterial vertexColors emissive="#fff4d6" emissiveIntensity={0} roughness={0.85} />
+            <meshStandardMaterial map={hide} emissive="#fff4d6" emissiveIntensity={0} roughness={0.85} />
           </mesh>
         </group>
       ))}
       {/* all the drums' hoops, rods and lugs: three draw calls */}
       <instancedMesh ref={hoops} args={[hoop, undefined, DRUMS.length * 2]} castShadow>
-        <meshStandardMaterial color={GOLD} metalness={0.45} roughness={0.3} />
+        <meshStandardMaterial vertexColors metalness={0.42} roughness={0.32} />
       </instancedMesh>
-      <instancedMesh ref={rods} args={[undefined, undefined, DRUMS.length * RODS]}>
-        <cylinderGeometry args={[0.018, 0.018, 1, 5]} />
+      <instancedMesh ref={rods} args={[bolt, undefined, DRUMS.length * RODS]}>
         <meshStandardMaterial color="#d9d2c2" metalness={0.6} roughness={0.3} />
       </instancedMesh>
       <instancedMesh ref={lugs} args={[lug, undefined, DRUMS.length * RODS]}>
-        <meshStandardMaterial color="#efe6d0" metalness={0.55} roughness={0.28} />
+        <meshStandardMaterial color="#bd915e" metalness={0.55} roughness={0.28} />
       </instancedMesh>
     </group>
   );
