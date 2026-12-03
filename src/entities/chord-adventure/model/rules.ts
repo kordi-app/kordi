@@ -152,8 +152,18 @@ const WARM_UP_BOSS_PROGRESSIONS: readonly string[][] = WHITE_MAJORS.flatMap((roo
  * the opening bosses ask for something that sounds like music rather than
  * three unrelated chords. `roll` is 0–1.
  */
-export function warmUpBossProgression(roll: number): string[] {
-  return WARM_UP_BOSS_PROGRESSIONS[Math.floor(roll * WARM_UP_BOSS_PROGRESSIONS.length) % WARM_UP_BOSS_PROGRESSIONS.length];
+export function warmUpBossProgression(
+  roll: number,
+  previousChord?: string,
+  previousProgression?: readonly string[],
+): string[] {
+  const differentStart = WARM_UP_BOSS_PROGRESSIONS.filter(([first]) => first !== previousChord);
+  const candidates = differentStart.length ? differentStart : WARM_UP_BOSS_PROGRESSIONS;
+  const differentProgression = candidates.filter(
+    (progression) => !progression.every((name, index) => name === previousProgression?.[index]),
+  );
+  const pool = differentProgression.length ? differentProgression : candidates;
+  return pool[Math.floor(roll * pool.length) % pool.length];
 }
 
 /**

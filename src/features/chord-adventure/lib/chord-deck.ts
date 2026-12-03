@@ -8,8 +8,8 @@ const REFILL_AT = 3;
 
 /**
  * Chords for the run, one pile per difficulty, drawn from the quiz server's
- * random sets and refilled in the background as they run low. Never deals
- * the same chord twice in a row.
+ * random sets and refilled in the background as they run low. Prefers
+ * a different chord while one is available.
  */
 export class ChordDeck {
   private piles = new Map<ChordDifficulty, QuizChordItem[]>();
@@ -30,15 +30,19 @@ export class ChordDeck {
     await Promise.all(DIFFICULTIES.map((d) => this.refill(d)));
   }
 
-  draw(difficulty: ChordDifficulty): QuizChordItem | null {
+  draw(
+    difficulty: ChordDifficulty,
+    { previous = this.last, avoid }: { previous?: string | null; avoid?: string } = {},
+  ): QuizChordItem | null {
     // fall back to any pile that has cards, so a slow refill never stalls the run
     const order = [difficulty, ...DIFFICULTIES.filter((d) => d !== difficulty)];
-    // first pass avoids repeating the last chord; the second takes anything, so a pile
-    // that happens to hold only that chord can never stall the run
-    for (const avoidRepeat of [true, false]) {
+    // Prefer avoiding both repeats, then avoid just the preceding chord, then
+    // use any available card so a thin pool cannot stall the run.
+    const exclusions = avoid ? [[previous, avoid], [previous], []] : [[previous], []];
+    for (const excluded of exclusions) {
       for (const d of order) {
         const pile = this.piles.get(d) ?? [];
-        const index = avoidRepeat ? pile.findIndex((c) => c.name !== this.last) : pile.length > 0 ? 0 : -1;
+        const index = pile.findIndex((card) => !excluded.includes(card.name));
         if (index === -1) continue;
         const [card] = pile.splice(index, 1);
         if (pile.length < REFILL_AT) void this.refill(d);
@@ -59,11 +63,12 @@ export class ChordDeck {
    */
   drawFrom(names: readonly string[]): QuizChordItem {
     const key = names.join(",");
-    if (this.bagKey !== key || this.bag.length === 0) {
+    const next = this.bagKey === key ? this.bag.findLastIndex((name) => name !== this.last) : -1;
+    if (next === -1) {
       this.bagKey = key;
       this.bag = shuffle(names.filter((n) => n !== this.last || names.length === 1));
     }
-    const name = this.bag.pop()!;
+    const [name] = this.bag.splice(next, 1);
     this.last = name;
     return made(name, -1 - names.indexOf(name));
   }

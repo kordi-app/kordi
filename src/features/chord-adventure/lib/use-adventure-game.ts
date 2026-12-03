@@ -136,34 +136,38 @@ export function useAdventureGame({
   /** A new chord is up: check again once its cooldown ends, so one already held still counts. */
   const revalidateAfterCooldown = useCallback(() => schedule(() => setCheckTick((n) => n + 1), CHECK_COOLDOWN_MS + 20), [schedule]);
 
-  /** One chord for the nth monster: the warm-up's, or the server's at a difficulty that fits the stage. */
-  const drawChord = useCallback((stage: number): QuizChordItem | null => {
-    const warmUp = warmUpChordsFor(stage);
-    return warmUp ? (deck.current?.drawFrom(warmUp) ?? null) : (deck.current?.draw(pickDifficulty(stage, Math.random())) ?? null);
-  }, []);
+  /** Draw one chord for an ordinary fight, or a full progression for a boss. */
+  const drawChords = useCallback((stage: number): QuizChordItem[] | null => {
+    const cards = deck.current;
+    if (!cards) return null;
 
-  /**
-   * The nth monster's chords: one, or a boss's whole progression (a common one
-   * in a white key during the warm-up, otherwise drawn like any chords). Null
-   * while the deck is refilling.
-   */
-  const drawChords = useCallback(
-    (stage: number): QuizChordItem[] | null => {
-      if (!isBossStage(stage)) {
-        const chord = drawChord(stage);
-        return chord && [chord];
-      }
-      if (warmUpChordsFor(stage)) return deck.current?.named(warmUpBossProgression(Math.random())) ?? null;
-      const chords: QuizChordItem[] = [];
-      for (let i = 0; i < BOSS_CHORDS; i++) {
-        const chord = drawChord(stage);
-        if (!chord) return null;
-        chords.push(chord);
-      }
-      return chords;
-    },
-    [drawChord],
-  );
+    const previous = viewRef.current;
+    const boss = isBossStage(stage);
+    const warmUp = warmUpChordsFor(stage);
+    const previousProgression =
+      previous.stage === stage ? previous.boss?.chords.map(({ name }) => name) : undefined;
+    if (warmUp) {
+      if (!boss) return [cards.drawFrom(warmUp)];
+      return cards.named(warmUpBossProgression(Math.random(), previous.chord?.name, previousProgression));
+    }
+
+    const chords: QuizChordItem[] = [];
+    const count = boss ? BOSS_CHORDS : 1;
+    for (let index = 0; index < count; index++) {
+      // If the retry so far matches the old progression, prefer a different final chord.
+      const avoid =
+        index === count - 1 && chords.every(({ name }, step) => name === previousProgression?.[step])
+          ? previousProgression?.[index]
+          : undefined;
+      const chord = cards.draw(pickDifficulty(stage, Math.random()), {
+        previous: index === 0 ? previous.chord?.name : chords[index - 1].name,
+        avoid,
+      });
+      if (!chord) return null;
+      chords.push(chord);
+    }
+    return chords;
+  }, []);
 
   /**
    * The nth monster (again, after a life is lost): draw its chord — a boss's

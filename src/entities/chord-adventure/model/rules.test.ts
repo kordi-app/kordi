@@ -32,4 +32,15 @@ describe("bosses", () => {
     expect(all).toContain("F-C-Dm");
     expect(all).not.toContain("E-C#m-A");
   });
+
+  it("starts the warm-up boss on a different chord from the last visible chord", () => {
+    expect(warmUpBossProgression(0, "C")[0]).not.toBe("C");
+  });
+
+  it("deals a different warm-up boss progression after losing a life", () => {
+    const previous = ["C", "F", "G"];
+    const next = warmUpBossProgression(0, "F", previous);
+    expect(next[0]).not.toBe("F");
+    expect(next).not.toEqual(previous);
+  });
 });
