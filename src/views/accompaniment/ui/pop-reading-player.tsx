@@ -39,8 +39,7 @@ export function PopReadingPlayer({ take, piano, onFinish }: {
         <h2 className="text-headline-md">{t(`reading.${take.stage}`)}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm tabular-nums">{lesson.bpm} BPM</span>
-          <MidiStatus inline status={piano.midi.status} midiName={piano.midi.selectedDevice?.name} fallback={t("noMidiDevice")}
-            devices={piano.midi.devices} selectedDeviceId={piano.midi.selectedDeviceId} onSelectDevice={piano.midi.selectDevice} />
+          <MidiStatus inline midi={piano.midi} fallback={t("noMidiDevice")} />
         </div>
       </header>
       <div className="flex flex-1 flex-col items-center justify-center gap-3">

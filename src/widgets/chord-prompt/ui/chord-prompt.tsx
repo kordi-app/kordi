@@ -33,14 +33,14 @@ export function ChordPrompt({
   const isInvert = feedbackState === "correct";
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-1.5 sm:gap-3">
       {caption ? (
         // not uppercased: the numeral's case is its meaning (ii7 is minor, II7 is not)
         <div className="text-xs font-semibold tracking-widest opacity-60">{caption}</div>
       ) : null}
       <div
         className={cn(
-          "flex h-28 min-w-48 items-center justify-center rounded-lg border border-border px-8 transition-all duration-200",
+          "flex h-16 min-w-36 sm:h-28 sm:min-w-48 items-center justify-center rounded-lg border border-border px-8 transition-all duration-200",
           isInvert ? "bg-primary text-primary-foreground" : "bg-card text-foreground",
           feedbackState === "incorrect" && "ring-2 ring-ring ring-offset-2",
           feedbackState === "timeout" && "opacity-60",

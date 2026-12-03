@@ -84,8 +84,7 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
       <div className={styles.instrument}>
         <div className={styles.statusBar}>
           <span>{practiceTempo(lesson.bpm, range)} BPM</span>
-          <MidiStatus inline midiName={piano.midi.selectedDevice?.name} fallback={t("noMidiDevice")} status={piano.midi.status}
-            devices={piano.midi.devices} selectedDeviceId={piano.midi.selectedDeviceId} onSelectDevice={piano.midi.selectDevice} />
+          <MidiStatus inline midi={piano.midi} fallback={t("noMidiDevice")} />
         </div>
         <div className={styles.stage}>
           {completedMode ? (

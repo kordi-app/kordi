@@ -17,7 +17,7 @@ type PlayerProps = { piano: Piano; onFinish: (results: readonly PopResult[]) => 
 function CourseKeyboard({ piano, voicing }: { piano: Piano; voicing?: readonly number[] }) {
   const start = offsetToMidi(0, piano.keyboard.octave);
   const shift = start - offsetToMidi(0, DEFAULT_OCTAVE);
-  return <PracticeKeyboard input={piano} startMidi={start} endMidi={start + 16}
+  return <PracticeKeyboard input={piano} fillWidth centerMidi={start + 8} startMidi={start} endMidi={Math.min(127, start + 36)}
     hintNotes={voicing?.map(note => note + shift)} />;
 }
 
@@ -63,7 +63,7 @@ function ChartDrill({ lesson, guided, piano, onFinish }: PlayerProps & { lesson:
   const { bar, beat } = run.position;
   const lastBar = guided && bar > 0 ? run.results[bar - 1] : undefined;
   return <>
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex flex-col items-center gap-2 sm:gap-4">
       <p role="status" className="text-sm text-muted-foreground">
         {bar < 0 ? t(beat < 0 ? "starting" : "countIn") : t(guided ? "guided" : "play")} · {lesson.bpm} BPM
       </p>
@@ -85,12 +85,11 @@ export function PopRoadmapPlayer({ step, lesson, piano, onFinish, onExit }: Play
   const t = useTranslations("popRoadmap");
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => { title.current?.focus(); }, []);
-  return <section className="mx-auto w-full max-w-3xl space-y-8 px-4 py-6 sm:px-8 max-sm:[&_kbd]:hidden">
+  return <section className="practice-surface mx-auto w-full max-w-3xl space-y-3 px-3 py-2 sm:space-y-8 sm:px-8 sm:py-6">
     <header className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" onClick={onExit}>{t("back")}</Button>
-        <MidiStatus inline midiName={piano.midi.selectedDevice?.name} fallback={t("noMidi")}
-          status={piano.midi.status} devices={piano.midi.devices} selectedDeviceId={piano.midi.selectedDeviceId} onSelectDevice={piano.midi.selectDevice} />
+        <MidiStatus inline midi={piano.midi} fallback={t("noMidi")} />
       </div>
       <h1 ref={title} tabIndex={-1} className="text-headline-md outline-none">{t(step + ".title")}</h1>
       <p className="text-sm text-muted-foreground">{t(step + ".instruction")}</p>

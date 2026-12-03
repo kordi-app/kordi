@@ -4,10 +4,10 @@ import type { PopStep } from "@kordi/practice/pop-roadmap";
 import { usePianoInput } from "@/features/piano-player";
 import { PopRoadmap } from "./pop-roadmap";
 
-function example(done: PopStep[]) {
+function example(done: PopStep[], resume = false) {
   const store = { read: async () => done, complete: async () => {} };
   return function Example() {
-    return <PopRoadmap piano={usePianoInput()} store={store} quickAction={null} libraryAction={null} />;
+    return <PopRoadmap resume={resume} piano={usePianoInput()} store={store} quickAction={null} libraryAction={null} />;
   };
 }
 
@@ -24,4 +24,5 @@ export const FirstVisit: StoryObj = {
   },
 };
 export const Returning: StoryObj = { render: example(["popshape"]) };
-export const Complete: StoryObj = { render: example(["popshape", "poppulse", "popchart"]) };
+export const FourChordPreparation: StoryObj = { render: example(["popshape", "poppulse", "popchart"], true) };
+export const Complete: StoryObj = { render: example(["popshape", "poppulse", "popchart", "popfg"]) };

@@ -16,6 +16,7 @@ const PUBLIC_API = {
     "!@/entities/*/server",
     "!@/entities/*/three",
     "@/features/*/**",
+    "!@/features/chord-practice/drill",
     "@/widgets/*/**",
     "@/views/*/**",
     "!@/views/accompaniment/screen",

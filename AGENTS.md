@@ -39,7 +39,7 @@ src/
 1. **Unidirectional imports only**: Higher layers import from lower layers. NEVER import upward.
    - `app → views → widgets → features → entities → shared`
 2. **Slices cannot reference each other**: Within the same layer, different slices (domains) CANNOT import from each other. (High cohesion, low coupling)
-3. **Public API contract**: Import slices through `index.ts` or an explicitly documented entry point. Never import from slice internals. The desktop renderer uses `@/views/accompaniment/screen` and `@/views/chord-practice/screen` to load the shared browser-safe screens without the Next.js navigation and account adapter.
+3. **Public API contract**: Import slices through `index.ts` or an explicitly documented entry point. Never import from slice internals. The desktop renderer uses `@/views/accompaniment/screen` and `@/views/chord-practice/screen` to load the shared browser-safe screens without the Next.js navigation and account adapter. The shared quick-practice screen uses the offline entry point `@/features/chord-practice/drill`.
 4. **Thin app/ routes**: `app/` route files only compose and re-export from `src/views/`. No business logic.
 5. **Features = CUD + user interaction**: Mutations (Create/Update/Delete) with user events belong in features.
 6. **Entities = interfaces + Read**: Type definitions and data fetching (Get/Read) belong in entities.

@@ -21,12 +21,13 @@ interface MidiDeviceOption {
 }
 
 interface MidiStatusProps {
-  midiName: string | undefined;
+  midi: {
+    status: ReturnType<typeof usePianoInput>["midi"]["status"];
+    devices: readonly MidiDeviceOption[];
+    selectedDeviceId: string | null;
+    selectDevice: (id: string) => void;
+  };
   fallback: string;
-  status?: ReturnType<typeof usePianoInput>["midi"]["status"];
-  devices?: MidiDeviceOption[];
-  selectedDeviceId?: string | null;
-  onSelectDevice?: (id: string) => void;
   /**
    * Inline renders just the pill, for callers that place it in their own
    * toolbar. The default wraps it in a right-aligned row.
@@ -39,23 +40,19 @@ const PILL =
 
 /** Connection indicator. Green only when a device is live — the one place the success colour means "online". */
 export function MidiStatus({
-  midiName,
+  midi: { status, devices, selectedDeviceId, selectDevice },
   fallback,
-  status,
-  devices,
-  selectedDeviceId,
-  onSelectDevice,
   inline = false,
 }: MidiStatusProps) {
   const t = useTranslations();
   // "no device" would send people hunting for a cable when the browser is the problem
   const supportsMidi = useSyncExternalStore(subscribeToMidiSupport, midiSupported, assumeMidiSupported);
   const idleLabel = !supportsMidi ? t("midi.unsupported")
-    : status && status !== "ready" ? t(`midi.${status}`)
+    : status !== "ready" ? t(`midi.${status}`)
     : fallback;
-  const showSelector =
-    devices && devices.length > 1 && onSelectDevice !== undefined;
-  const connected = Boolean(midiName) || Boolean(showSelector);
+  const showSelector = devices.length > 1;
+  const selectedDevice = devices.find(device => device.id === selectedDeviceId) ?? devices[0];
+  const connected = Boolean(selectedDevice);
 
   const dot = (
     <span
@@ -67,14 +64,13 @@ export function MidiStatus({
     />
   );
 
-  const selectedDevice = showSelector ? devices.find(device => device.id === selectedDeviceId) ?? devices[0] : undefined;
-  const label = selectedDevice?.name ?? midiName ?? idleLabel;
+  const label = selectedDevice?.name ?? idleLabel;
   const pill = (
     <div className="min-w-0">
       <div role="status" className={cn(showSelector ? "sr-only" : PILL, !connected && "text-muted-foreground")}>
         {showSelector ? null : dot}
         <span key={label} data-motion="status-text" className={cn("inline-block", connected && "font-medium")}>
-          {selectedDevice ? t("midi.connected", { name: label }) : label}
+          {showSelector ? t("midi.connected", { name: label }) : label}
         </span>
       </div>
       {showSelector ? (
@@ -86,7 +82,7 @@ export function MidiStatus({
             <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={t("a11y.midiDevice")}>
-            <DropdownMenuRadioGroup value={selectedDevice?.id} onValueChange={(id: string) => onSelectDevice(id)}>
+            <DropdownMenuRadioGroup value={selectedDevice?.id} onValueChange={selectDevice}>
               {devices.map(device => (
                 <DropdownMenuRadioItem key={device.id} value={device.id} className="min-h-9 pointer-coarse:min-h-11">
                   {device.name}

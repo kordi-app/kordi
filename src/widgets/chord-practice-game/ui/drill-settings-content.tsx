@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChoiceField } from "@/shared/ui/choice-field";
 import { useTranslations } from "next-intl";
 import {
   CHORD_TEMPLATES,
@@ -10,7 +10,6 @@ import {
   displaySuffix,
   majorKeyName,
   type ChordType,
-  type ProgressionKey,
 } from "@/shared/lib/music";
 import {
   DIFFICULTY_CHORD_TYPES,
@@ -21,13 +20,6 @@ import {
   type ChordSource,
 } from "@/entities/chord-practice";
 import { MonoPill } from "@/shared/ui/mono-button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/shared/ui/dropdown-menu";
 import { PillGroup, SettingsSection, Toggle } from "./settings-controls";
 
 const GAME_MODES: readonly GameMode[] = ["practice", "timeattack"];
@@ -38,8 +30,6 @@ const ALL_CHORD_TYPES = Object.keys(CHORD_TEMPLATES) as ChordType[];
 const ANY_KEY = "any";
 const CHORD_SOURCES: readonly ChordSource[] = ["random", "progression"];
 const ROTATE = "rotate";
-
-type TFn = (key: string) => string;
 
 interface DrillSettingsContentProps {
   ns: string;
@@ -99,13 +89,10 @@ export function DrillSettingsContent({
             />
           </SettingsSection>
 
-          <SettingsSection label={t("key")}>
-            <ProgressionKeySelect
-              t={t}
-              value={settings.progressionKey}
-              onChange={(progressionKey) => update({ progressionKey })}
-            />
-          </SettingsSection>
+          <ChoiceField label={t("key")} value={settings.progressionKey}
+            options={[{ value: ROTATE, label: t("rotateKeys") }, ...KEY_CYCLE.map(tonic => ({ value: tonic, label: majorKeyName(tonic) }))]}
+            onChange={progressionKey => update({ progressionKey })}
+          />
         </>
       ) : (
         <>
@@ -128,13 +115,10 @@ export function DrillSettingsContent({
             </SettingsSection>
           ) : null}
 
-          <SettingsSection label={t("key")}>
-            <KeySelect
-              t={t}
-              value={settings.keyFilter ?? ANY_KEY}
-              onChange={(key) => update({ keyFilter: key === ANY_KEY ? null : key })}
-            />
-          </SettingsSection>
+          <ChoiceField label={t("key")} value={settings.keyFilter ?? ANY_KEY}
+            options={[{ value: ANY_KEY, label: t("anyKey") }, ...ALL_KEYS.map(key => ({ value: key.name, label: key.name }))]}
+            onChange={key => update({ keyFilter: key === ANY_KEY ? null : key })}
+          />
         </>
       )}
 
@@ -243,68 +227,5 @@ function CustomChordTypes({
         );
       })}
     </div>
-  );
-}
-
-function KeySelect({
-  t,
-  value,
-  onChange,
-}: {
-  t: TFn;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-muted data-[popup-open]:bg-primary data-[popup-open]:text-primary-foreground">
-        <span>{value === ANY_KEY ? t("anyKey") : value}</span>
-        <ChevronDown className="size-4 shrink-0" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-72 w-(--anchor-width) overflow-y-auto">
-        <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
-          <DropdownMenuRadioItem value={ANY_KEY}>{t("anyKey")}</DropdownMenuRadioItem>
-          {ALL_KEYS.map((k) => (
-            <DropdownMenuRadioItem key={k.name} value={k.name}>
-              {k.name}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** A major key for the progression (round the cycle of fourths), or all twelve in turn. */
-function ProgressionKeySelect({
-  t,
-  value,
-  onChange,
-}: {
-  t: TFn;
-  value: ProgressionKey;
-  onChange: (value: ProgressionKey) => void;
-}) {
-  const label = (key: ProgressionKey) => (key === ROTATE ? t("rotateKeys") : majorKeyName(key));
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-muted data-[popup-open]:bg-primary data-[popup-open]:text-primary-foreground">
-        <span>{label(value)}</span>
-        <ChevronDown className="size-4 shrink-0" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-72 w-(--anchor-width) overflow-y-auto">
-        <DropdownMenuRadioGroup
-          value={String(value)}
-          onValueChange={(key: string) => onChange(key === ROTATE ? ROTATE : Number(key))}
-        >
-          <DropdownMenuRadioItem value={ROTATE}>{t("rotateKeys")}</DropdownMenuRadioItem>
-          {KEY_CYCLE.map((tonic) => (
-            <DropdownMenuRadioItem key={tonic} value={String(tonic)}>
-              {majorKeyName(tonic)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

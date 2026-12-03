@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import type { ActiveNote } from "@/entities/note";
 import { PianoKeyboard } from "./piano-keyboard";
 
@@ -42,4 +42,18 @@ export const NoShortcuts: Story = {
 /** A single octave, as on narrow screens. */
 export const OneOctave: Story = {
   args: { startMidi: 60, endMidi: 72, activeNotes: notes([60, 63, 67]) },
+};
+
+export const KeyboardPlaying: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    const middleC = canvas.getByRole("button", { name: "C4" });
+    middleC.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const sharp = canvas.getByRole("button", { name: /C[#♯]4/ });
+    await expect(sharp).toHaveFocus();
+    await userEvent.keyboard("[Space>]");
+    await expect(args.onNoteOn).toHaveBeenCalledWith(61);
+    await userEvent.keyboard("[/Space]");
+    await expect(args.onNoteOff).toHaveBeenCalledWith(61);
+  },
 };

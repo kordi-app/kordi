@@ -19,3 +19,15 @@ export const ReturningPlayer: Story = {
     await expect(canvas.getByRole("link", { name: "재즈 ii–V–I 이어하기" })).toHaveAttribute("href", "/ko/chord-practice/accompaniment?lesson=jazz");
   },
 };
+
+export const ReturningCoursePlayer: Story = {
+  args: { userId: 42 },
+  parameters: { queries: [[["accompaniment", "progress", 42], [
+    { lesson: "jazz", mode: "play", lastPracticedAt: "2026-12-01T00:00:00Z" },
+    { lesson: "popshape", mode: "guided", bestMatched: 2, bestOnTime: 0, lastPracticedAt: "2026-12-02T00:00:00Z" },
+  ]]] },
+  play: async ({ canvas }) => {
+    const resume = await canvas.findByRole("link", { name: "네 박마다 코드 바꾸기 이어하기" });
+    await expect(resume).toHaveAttribute("href", "/ko/chord-practice?resume=1");
+  },
+};

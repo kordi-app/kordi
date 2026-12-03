@@ -3,10 +3,12 @@ import { expect, test } from "@playwright/test";
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
 test("open accompaniment from home and replay without scrolling on a phone", async ({ page }) => {
-  await page.goto("/ko");
+  await page.goto("/ko?quality=minimal", { waitUntil: "domcontentloaded" });
   const shortcuts = page.getByRole("navigation", { name: "연습 바로가기" });
   await expect(shortcuts.getByRole("link", { name: "자유 연주" })).toHaveAttribute("href", /\/piano$/);
-  await shortcuts.getByRole("link", { name: "반주 시작" }).click();
+  await shortcuts.getByRole("link", { name: "첫 레슨 시작" }).click();
+  await page.getByRole("button", { name: "로드맵으로" }).click();
+  await page.getByRole("link", { name: "장르별 반주 연습" }).click();
 
   await page.getByRole("button", { name: /^반주 과제/ }).click();
   await page.getByRole("menuitemradio", { name: "재즈 ii–V–I", exact: true }).click();
@@ -119,6 +121,37 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 1440, height: 900 
     await expect(keyMenu).toHaveText("C");
     await keyMenu.click();
     await page.getByRole("menuitemradio", { name: "F", exact: true }).click();
+    await expect(page).toHaveURL(/lesson=jb1/);
+    await page.reload();
+    await expect(keyMenu).toHaveText("F");
     for (const midi of [64, 74]) await expectInKeyboard(midi);
   });
 }
+
+test("the playing surface fits a short phone in free play, quick practice and the first lesson", async ({ page }) => {
+  const keyboard = page.getByRole("group", { name: "피아노 건반" });
+  const expectKeysInView = async () => {
+    const bounds = (await keyboard.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(640);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  };
+  await page.goto("/ko/piano");
+  await page.getByRole("button", { name: /소리 켜고 시작하기/ }).click();
+  await expectKeysInView();
+  await expect(keyboard.locator('[tabindex="0"]')).toHaveCount(1);
+  await keyboard.getByRole("button", { name: "C4", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  const sharp = keyboard.locator('[data-midi="61"]');
+  await expect(sharp).toBeFocused();
+  await page.keyboard.down("Space");
+  await expect(sharp).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.up("Space");
+  await expect(sharp).toHaveAttribute("aria-pressed", "false");
+  await page.goto("/ko/chord-practice?mode=quick");
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await expectKeysInView();
+  await page.goto("/ko/chord-practice");
+  await page.getByRole("button", { name: "첫 레슨 시작" }).click();
+  await expectKeysInView();
+});

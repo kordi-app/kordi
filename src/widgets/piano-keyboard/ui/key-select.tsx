@@ -1,15 +1,7 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChoiceField } from "@/shared/ui/choice-field";
 import { ALL_KEYS, type KeySignature } from "@/shared/lib/music";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/shared/ui/dropdown-menu";
-
 const AUTO = "auto";
 
 interface KeySelectProps {
@@ -21,29 +13,10 @@ interface KeySelectProps {
 
 export function KeySelect({ value, onChange, label, autoLabel }: KeySelectProps) {
   return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="font-semibold opacity-60">{label}</span>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className="flex min-w-32 cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted data-[popup-open]:bg-primary data-[popup-open]:text-primary-foreground"
-        >
-          <span>{value?.name ?? autoLabel}</span>
-          <ChevronDown className="size-4 shrink-0" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-h-72 w-(--anchor-width) overflow-y-auto">
-          <DropdownMenuRadioGroup
-            value={value?.name ?? AUTO}
-            onValueChange={(name) => onChange(ALL_KEYS.find((k) => k.name === name) ?? null)}
-          >
-            <DropdownMenuRadioItem value={AUTO}>{autoLabel}</DropdownMenuRadioItem>
-            {ALL_KEYS.map((k) => (
-              <DropdownMenuRadioItem key={k.name} value={k.name}>
-                {k.name}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    <ChoiceField label={label} className="flex min-w-36 items-center gap-2"
+      value={value?.name ?? AUTO}
+      options={[{ value: AUTO, label: autoLabel }, ...ALL_KEYS.map(key => ({ value: key.name, label: key.name }))]}
+      onChange={name => onChange(ALL_KEYS.find(key => key.name === name) ?? null)}
+    />
   );
 }

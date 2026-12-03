@@ -13,6 +13,9 @@ test("A-form lesson explains the other valid form, allows correction and remembe
   const form = page.getByRole("button", { name: /^보이싱 과제/ });
   await form.click();
   await page.getByRole("menuitemradio", { name: "A폼 연결" }).click();
+  await expect(page).toHaveURL(/lesson=ja0/);
+  await page.reload();
+  await expect(form).toHaveText("A폼 연결");
   await page.getByRole("button", { name: "건반 안내로 연습" }).click();
   await expect(form).toBeDisabled();
   const chart = page.getByRole("figure");

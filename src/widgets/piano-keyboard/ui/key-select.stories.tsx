@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn } from "storybook/test";
+import { expect, fn, screen } from "storybook/test";
 import { ALL_KEYS } from "@/shared/lib/music";
 import { KeySelect } from "./key-select";
 
@@ -14,7 +14,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** No key chosen — chords use chart-default spellings. */
-export const Auto: Story = {};
+export const Auto: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: "조성 자동" });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(screen.getByRole("menuitemradio", { name: "자동" })).toBeChecked();
+    await userEvent.keyboard("{Escape}");
+    await expect(trigger).toHaveFocus();
+  },
+};
 
 export const KeySelected: Story = {
   args: { value: ALL_KEYS.find((k) => k.root === 2 && k.mode === "minor") ?? null },

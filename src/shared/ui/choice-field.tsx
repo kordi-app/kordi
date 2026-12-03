@@ -1,3 +1,5 @@
+"use client";
+
 import { useId } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/shared/ui/button";
@@ -6,9 +8,8 @@ import {
   DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
-import styles from "./accompaniment-screen.module.css";
 
-export function LessonSetting<Value extends string | number>({ label, value, options, onChange, className }: {
+export function ChoiceField<Value extends string | number>({ label, value, options, onChange, className }: {
   label: string;
   value: Value;
   options: readonly { value: Value; label: string; detail?: string }[];
@@ -17,7 +18,7 @@ export function LessonSetting<Value extends string | number>({ label, value, opt
 }) {
   const id = useId();
   return (
-    <div className={cn(styles.setting, className)}>
+    <div className={cn("grid min-w-0 gap-1 text-xs text-muted-foreground", className)}>
       <label id={id + "-label"} htmlFor={id}>{label}</label>
       <DropdownMenu>
         <DropdownMenuTrigger id={id} aria-labelledby={id + "-label " + id + "-value"}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PianoKey } from "@/shared/ui/piano-key";
 import { cn } from "@/shared/lib/utils";
@@ -97,7 +97,10 @@ export function PianoKeyboard({
   }, [startMidi, endMidi]);
 
   const t = useTranslations("a11y");
-  const pointerInput = useKeyGlide(onNoteOn, onNoteOff);
+  const helpId = useId();
+  const [focusMidi, setFocusMidi] = useState(centerMidi ?? 60);
+  const tabMidi = Math.max(startMidi, Math.min(endMidi, focusMidi));
+  const input = useKeyInput(onNoteOn, onNoteOff, startMidi, endMidi);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -129,6 +132,7 @@ export function PianoKeyboard({
         className,
       )}
     >
+      <span className="sr-only" id={helpId}>{t("playPianoKey")}</span>
       <div className="mx-auto" style={{ width: whiteKeyCount * WHITE_KEY_PX, minWidth: fillWidth ? "100%" : undefined }}>
         {/* keys don't pan (a touch plays them), so touch screens get this strip to swipe the keyboard along */}
         <div
@@ -151,7 +155,12 @@ export function PianoKeyboard({
           role="group"
           aria-label={t("pianoKeyboard")}
           className="relative flex w-full touch-none select-none"
-          {...pointerInput}
+          aria-describedby={helpId}
+          onFocus={event => {
+            const midi = (event.target as HTMLElement).dataset.midi;
+            if (midi !== undefined) setFocusMidi(Number(midi));
+          }}
+          {...input}
           style={{ height: `var(--piano-key-height, ${WHITE_KEY_PX * KEY_LENGTH_RATIO}px)` }}
         >
           {/* White keys */}
@@ -159,6 +168,7 @@ export function PianoKeyboard({
             <PianoKey
               key={midi}
               midi={midi}
+              tabIndex={midi === tabMidi ? 0 : -1}
               isBlack={false}
               isActive={activeMidiSet.has(midi)}
               isRinging={!activeMidiSet.has(midi) && ringingMidiSet.has(midi)}
@@ -188,6 +198,7 @@ export function PianoKeyboard({
               >
                 <PianoKey
                   midi={midi}
+                  tabIndex={midi === tabMidi ? 0 : -1}
                   isBlack={true}
                   isActive={activeMidiSet.has(midi)}
                   isRinging={
@@ -222,14 +233,16 @@ function keyAt(x: number, y: number): number | null {
  * The keyboard captures the pointer and hit-tests the keys itself, since a key that
  * captured it would keep the note to itself.
  */
-function useKeyGlide(onNoteOn: (midi: number) => void, onNoteOff: (midi: number) => void) {
-  const held = useRef(new Map<number, number | null>());
+function useKeyInput(onNoteOn: (midi: number) => void, onNoteOff: (midi: number) => void, start: number, end: number) {
+  const activationTimer = useRef<number | undefined>(undefined);
+  const held = useRef(new Map<number | string, number | null>());
 
   const moveTo = useCallback(
-    (pointerId: number, midi: number | null) => {
+    (pointerId: number | string, midi: number | null) => {
       const previous = held.current.get(pointerId) ?? null;
       if (previous === midi) return;
-      held.current.set(pointerId, midi);
+      if (midi === null && typeof pointerId === "string") held.current.delete(pointerId);
+      else held.current.set(pointerId, midi);
       // another finger may still be holding the key this one left
       const stillHeld = (m: number) => [...held.current.values()].includes(m);
       if (previous !== null && !stillHeld(previous)) onNoteOff(previous);
@@ -250,13 +263,53 @@ function useKeyGlide(onNoteOn: (midi: number) => void, onNoteOff: (midi: number)
   // leaving the page mid-press: let every note go
   useEffect(() => {
     const pointers = held.current;
-    return () => {
+    const releaseAll = () => {
+      window.clearTimeout(activationTimer.current);
       for (const midi of new Set(pointers.values())) if (midi !== null) onNoteOff(midi);
       pointers.clear();
+    };
+    window.addEventListener("blur", releaseAll);
+    return () => {
+      window.removeEventListener("blur", releaseAll);
+      releaseAll();
     };
   }, [onNoteOff]);
 
   return {
+    onKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+      const value = (event.target as HTMLElement).dataset.midi;
+      if (value === undefined || event.metaKey || event.ctrlKey || event.altKey) return;
+      const midi = Number(value);
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        if (!event.repeat) moveTo(event.key, midi);
+        return;
+      }
+      const directions: Record<string, number> = { ArrowLeft: midi - 1, ArrowRight: midi + 1, Home: start, End: end };
+      const next = directions[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = Math.max(start, Math.min(end, next));
+      event.currentTarget.querySelector<HTMLButtonElement>(`[data-midi="${target}"]`)?.focus();
+    },
+    onKeyUp(event: React.KeyboardEvent) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      moveTo(event.key, null);
+    },
+    onBlur() {
+      moveTo("Enter", null);
+      moveTo(" ", null);
+    },
+    onClick(event: React.MouseEvent) {
+      // Assistive technology can activate a button without a keyboard or pointer event.
+      if (event.detail !== 0) return;
+      const value = (event.target as HTMLElement).closest<HTMLElement>("[data-midi]")?.dataset.midi;
+      if (value === undefined) return;
+      window.clearTimeout(activationTimer.current);
+      moveTo("activate", Number(value));
+      activationTimer.current = window.setTimeout(() => moveTo("activate", null), 120);
+    },
     onPointerDown: useCallback(
       (e: React.PointerEvent<HTMLElement>) => {
         if (e.button !== 0) return;

@@ -1,7 +1,7 @@
 "use client";
 
 import { parseJazzId, jazzLessonId } from "@kordi/practice/jazz-voicings";
-import { popSteps, type PopResult, type PopRoadmapStore } from "@kordi/practice/pop-roadmap";
+import { completedPopSteps, popStepMode, type PopResult, type PopRoadmapStore } from "@kordi/practice/pop-roadmap";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { accompanimentProgressQuery, getAccompanimentProgress, saveDeviceJazzLesson, type AccompanimentProgress } from "@/entities/accompaniment";
 import { bffClient, type ApiSchema } from "@/shared/api";
@@ -23,13 +23,10 @@ function saveProgress({ lesson, mode, results }: PracticeAttempt) {
 
 export const accountRoadmapStore: PopRoadmapStore = {
   async read() {
-    const rows = await getAccompanimentProgress();
-    return popSteps.filter(step => rows.some(row => row.lesson === step &&
-      row.mode === (step === "popchart" ? "play" : "guided") &&
-      (step === "popshape" ? row.bestMatched === 2 : row.bestMatched === 4 && row.bestOnTime >= 3)));
+    return completedPopSteps(await getAccompanimentProgress());
   },
   async complete(lesson, results) {
-    await saveProgress({ lesson, mode: lesson === "popchart" ? "play" : "guided", results });
+    await saveProgress({ lesson, mode: popStepMode(lesson), results });
   },
 };
 

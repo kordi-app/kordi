@@ -49,7 +49,7 @@ export function ChordAdventurePage() {
           but short enough that the keyboard stays visible below (~24rem for keyboard + chrome) */}
       <div className="mx-auto w-full max-w-[min(80rem,max(26rem,calc((100svh-24rem)*2)))] space-y-3">
         <div className="flex justify-end">
-          <MidiStatus inline midiName={midi.selectedDevice?.name} fallback={t("noMidiDevice")} />
+          <MidiStatus inline midi={midi} fallback={t("noMidiDevice")} />
         </div>
 
         <div className="relative w-full">

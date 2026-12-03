@@ -43,7 +43,7 @@ export function ChordReviewPage() {
           >
             ← {t("backToPractice")}
           </Link>
-          <MidiStatus inline midiName={midi.selectedDevice?.name} fallback={t("noMidiDevice")} />
+          <MidiStatus inline midi={midi} fallback={t("noMidiDevice")} />
         </div>
 
         {drill.state === null ? (

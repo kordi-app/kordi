@@ -53,7 +53,8 @@
     "left": "Left",
     "right": "Right",
     "jump": "Jump",
-    "loginRequired": "Sign-in required"
+    "loginRequired": "Sign-in required",
+    "playPianoKey": "Choose a note with the arrow keys. Hold Space or Enter to play."
   },
   "midi": {
     "unsupported": "MIDI works in Chrome or Edge",
@@ -393,11 +394,11 @@
   "popRoadmap": {
     "page": "Chord practice",
     "title": "First steps in pop accompaniment",
-    "goal": "Learn C and Am, then play from a four-bar chord chart.",
+    "goal": "Learn C, Am, F and G, then accompany a four-bar chord chart.",
     "quick": "Quick practice",
     "library": "Practice by genre",
     "back": "Back to roadmap",
-    "count": "{count}/3 lessons complete",
+    "count": "{count}/{total} lessons complete",
     "start": "Start first lesson",
     "continue": "Continue practice",
     "repeat": "Play again",
@@ -436,6 +437,11 @@
       "title": "Read a new four-bar chart",
       "summary": "Play a different order of the same chords without key hints.",
       "instruction": "Follow the chart after the four-beat count-in. Strike the downbeat even when the chord repeats. Match all four bars and play at least three on the downbeat."
+    },
+    "popfg": {
+      "title": "Add F and G to your accompaniment",
+      "summary": "Combine C and Am with F and G in a four-chord progression.",
+      "instruction": "Play F with F–A–C and G with G–B–D. Listen to the four-beat count-in and change chords on each downbeat."
     }
   },
   "chordPractice": {

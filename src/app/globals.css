@@ -772,3 +772,11 @@
     transform: translateX(4px);
   }
 }
+
+@media (max-width: 639px) {
+  .practice-surface {
+    --piano-key-height: clamp(7rem, 19svh, 11rem);
+    --piano-bar-gap: 0.25rem;
+  }
+  .practice-surface kbd { display: none; }
+}

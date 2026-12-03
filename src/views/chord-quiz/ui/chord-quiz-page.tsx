@@ -107,7 +107,7 @@ export function ChordQuizPage() {
         <div className="w-full px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
           <div className="mx-auto w-full max-w-[44rem] space-y-10">
             <div className="flex justify-end">
-              <MidiStatus inline midiName={midi.selectedDevice?.name} fallback={t("noMidiDevice")} />
+              <MidiStatus inline midi={midi} fallback={t("noMidiDevice")} />
             </div>
 
             <LiveQuizProgress

@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { jazzLesson, jazzLessonId, jazzKeys, jazzStages, parseJazzId, type JazzExercise } from "@kordi/practice/jazz-voicings";
 import { findAccompanimentLesson, type AccompanimentLesson } from "@kordi/practice/accompaniment";
-import { LessonSetting } from "./lesson-setting";
+import { ChoiceField } from "@/shared/ui/choice-field";
 import styles from "./accompaniment-screen.module.css";
 import { Button } from "@/shared/ui/button";
 
@@ -19,11 +19,11 @@ export function JazzVoicingControls({ exercise, onSelect, learned }: {
     !!item && (item.stage === "a" || item.stage === "b") &&
     (item.stage !== exercise.stage || item.key !== exercise.key));
   return <>
-    <LessonSetting label={t("exercise")} value={exercise.stage}
+    <ChoiceField className={styles.setting} label={t("exercise")} value={exercise.stage}
       options={["shell" as const, ...jazzStages].map(stage => ({ value: stage, label: t(stage) }))}
       onChange={stage => onSelect(stage === "shell" ? findAccompanimentLesson("jazz")! : jazzLesson(stage, exercise.key))}
     />
-    <LessonSetting label={t("key")} value={exercise.key}
+    <ChoiceField className={styles.setting} label={t("key")} value={exercise.key}
       options={jazzKeys.map((name, key) => ({
         value: key, label: name,
         detail: learned.includes(jazzLessonId(exercise.stage, key)) ? t("learned") : undefined,

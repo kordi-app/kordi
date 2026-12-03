@@ -3,8 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 const pagePath = "/ko/chord-practice";
 const next = (page: Page) => page.getByRole("button", { name: /^다음 레슨/ });
 
+const chordKeys: Record<string, string[]> = { C: ["a", "d", "g"], Am: ["h", "k", ";"], F: ["f", "h", "k"], G: ["g", "j", "l"] };
+
 async function playChord(page: Page, symbol: string) {
-  const keys = symbol === "C" ? ["a", "d", "g"] : ["h", "k", ";"];
+  const keys = chordKeys[symbol];
   for (const key of keys) await page.keyboard.down(key);
   for (const key of [...keys].reverse()) await page.keyboard.up(key);
 }
@@ -14,7 +16,7 @@ async function playFourBars(page: Page) {
   for (let bar = 0; bar < 4; bar++) {
     const measure = bars.nth(bar);
     const symbol = await measure.locator("strong").evaluate(el => el.lastChild?.textContent);
-    expect(["C", "Am"]).toContain(symbol);
+    expect(["C", "Am", "F", "G"]).toContain(symbol);
     await page.waitForFunction(index =>
       Boolean(document.querySelectorAll("figure li")[index]?.querySelector('[data-current-beat="1"]')),
       bar, { polling: "raf" });
@@ -30,8 +32,9 @@ test("a guest learns both shapes, resumes after reload and reads a different cha
   await expect(page.getByText("라 · 도 · 미")).toBeVisible();
   await playChord(page, "Am");
   await expect(next(page)).toContainText("네 박마다 코드 바꾸기");
-  await page.reload();
-  await expect(page.locator('[aria-current="step"]')).toContainText("네 박마다 코드 바꾸기");
+  await page.goto("/ko?quality=minimal", { waitUntil: "domcontentloaded" });
+  await page.getByRole("link", { name: "네 박마다 코드 바꾸기 이어하기" }).click();
+  await expect(page.getByRole("heading", { name: "네 박마다 코드 바꾸기" })).toBeVisible();
   await page.getByRole("button", { name: "이어서 연습" }).click();
   await playFourBars(page);
   await next(page).click();
@@ -41,10 +44,15 @@ test("a guest learns both shapes, resumes after reload and reads a different cha
   await expect(page.locator('[data-hint="true"]')).toHaveCount(0);
   await playFourBars(page);
   await expect(page.getByRole("heading", { name: "레슨을 마쳤어요" })).toBeVisible();
+  await next(page).click();
+  const chords = await page.getByRole("figure").locator("strong").evaluateAll(nodes => nodes.map(n => n.lastChild?.textContent).sort());
+  expect(chords).toEqual(["Am", "C", "F", "G"]);
+  await playFourBars(page);
+  await expect(page.getByRole("heading", { name: "레슨을 마쳤어요" })).toBeVisible();
   await page.getByRole("button", { name: "로드맵으로" }).click();
-  await expect(page.getByText("레슨 3/3 완료")).toBeVisible();
+  await expect(page.getByText("레슨 4/4 완료")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("레슨 3/3 완료")).toBeVisible();
+  await expect(page.getByText("레슨 4/4 완료")).toBeVisible();
 });
 
 test.describe("mobile", () => {
@@ -67,7 +75,8 @@ test.describe("mobile", () => {
     await page.getByRole("button", { name: "첫 레슨 시작" }).click();
     for (const midi of [48, 52, 55, 57, 60, 64]) {
       const key = page.locator('[data-midi="' + midi + '"]');
-      await key.tap({ position: { x: 14, y: 160 } });
+      const bounds = (await key.boundingBox())!;
+      await key.tap({ position: { x: 14, y: Math.floor(bounds.height * 0.85) } });
     }
     await expect(page.getByRole("alert").filter({ hasText: "저장하지 못했어요" })).toBeVisible();
     await page.getByRole("button", { name: "다시 저장" }).click();

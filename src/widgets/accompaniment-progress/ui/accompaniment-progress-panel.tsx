@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
+import { completedPopSteps, nextPopStep, popSteps } from "@kordi/practice/pop-roadmap";
 import { accompanimentTitle } from "@kordi/practice/jazz-voicings";
 import { findAccompanimentLesson } from "@kordi/practice/accompaniment";
 import { accompanimentProgressQuery } from "@/entities/accompaniment";
@@ -15,9 +16,12 @@ import { SectionHeader } from "@/shared/ui/section-header";
 
 export function AccompanimentProgressPanel({ userId }: { userId: number }) {
   const t = useTranslations("accompaniment");
+  const course = useTranslations("popRoadmap");
   const format = useFormatter();
   const progress = useQuery(accompanimentProgressQuery(userId));
 
+  const done = completedPopSteps(progress.data ?? []);
+  const next = nextPopStep(done);
   const practicedJazz = [...new Set(progress.data?.map(record => record.lesson))]
     .flatMap(id => {
       const lesson = findAccompanimentLesson(id);
@@ -36,6 +40,16 @@ export function AccompanimentProgressPanel({ userId }: { userId: number }) {
         </div>
       ) : (
         <ul className="divide-y divide-border">
+          <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="space-y-1">
+              <h3 className="text-t4 font-semibold">{course("title")}</h3>
+              <p className="text-t3 text-muted-foreground">{course("count", { count: done.length, total: popSteps.length })}</p>
+            </div>
+            <Link href={next ? { pathname: ROUTES.CHORD_PRACTICE, query: { resume: "1" } } : ROUTES.ACCOMPANIMENT}
+              className={buttonVariants({ size: "sm", variant: "outline" })}>
+              {next ? course("next", { title: course(next + ".title") }) : course("library")}
+            </Link>
+          </li>
           {[...ACCOMPANIMENT_LESSONS, ...practicedJazz].map((lesson) => {
             const records = progress.data?.filter((record) => record.lesson === lesson.id) ?? [];
             const total = lesson.bars.length;

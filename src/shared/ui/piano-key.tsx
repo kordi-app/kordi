@@ -5,6 +5,7 @@ import { cn } from "@/shared/lib/utils";
 
 interface PianoKeyProps {
   midi: number;
+  tabIndex?: number;
   isBlack: boolean;
   isActive: boolean;
   /** Released but still ringing under the sustain pedal — lighter highlight */
@@ -23,6 +24,7 @@ interface PianoKeyProps {
  */
 export const PianoKey = memo(function PianoKey({
   midi,
+  tabIndex,
   isBlack,
   isActive,
   isRinging = false,
@@ -34,7 +36,9 @@ export const PianoKey = memo(function PianoKey({
   if (isBlack) {
     return (
       <button
-        role="button"
+        type="button"
+        tabIndex={tabIndex}
+        aria-pressed={isActive}
         aria-label={noteName}
         data-common={isCommon || undefined}
         data-midi={midi}
@@ -52,7 +56,7 @@ export const PianoKey = memo(function PianoKey({
           "data-[hint]:bg-[oklch(0.55_0.12_70)] dark:data-[hint]:bg-[oklch(0.5_0.11_70)]",
           "data-[active]:bg-[oklch(0.35_0.08_150)] dark:data-[active]:bg-[oklch(0.3_0.06_150)]",
           "data-[active]:shadow-[0_0_12px_var(--neon-glow)]",
-          "touch-none select-none cursor-pointer"
+          "touch-none select-none cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
         )}
       >
         {isCommon ? <span aria-hidden className="mb-1.5 h-1 w-3 rounded-full bg-primary-foreground" /> : isHinted ? <HintDot /> : null}
@@ -67,7 +71,9 @@ export const PianoKey = memo(function PianoKey({
 
   return (
     <button
-      role="button"
+      type="button"
+      tabIndex={tabIndex}
+      aria-pressed={isActive}
       aria-label={noteName}
       data-common={isCommon || undefined}
       data-midi={midi}
@@ -85,7 +91,7 @@ export const PianoKey = memo(function PianoKey({
         "data-[hint]:bg-[oklch(0.88_0.09_80)] dark:data-[hint]:bg-[oklch(0.82_0.09_80)]",
         "data-[active]:bg-[oklch(0.88_0.05_150)] dark:data-[active]:bg-[oklch(0.82_0.04_150)]",
         "data-[active]:shadow-[0_0_16px_var(--neon-glow)]",
-        "touch-none select-none cursor-pointer"
+        "touch-none select-none cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-black"
       )}
     >
       {isCommon ? <span aria-hidden className="mb-1.5 h-1 w-3 rounded-full bg-current" /> : isHinted ? <HintDot /> : null}

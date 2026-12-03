@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { completedJazzLessons } from "@kordi/practice/jazz-voicings";
 import { findAccompanimentLesson } from "@kordi/practice/accompaniment";
 import { accompanimentProgressQuery, readDeviceJazzLessons } from "@/entities/accompaniment";
-import { useState } from "react";
+import { useState, useEffect, useEffectEvent } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { accountReadingStore, useSaveAccompanimentProgress } from "@/features/chord-practice";
@@ -24,9 +24,7 @@ interface AccompanimentPageProps {
 
 export function AccompanimentPage({ userId, initialLesson }: AccompanimentPageProps) {
   const t = useTranslations("accompaniment");
-  const [lesson, setLesson] = useState(() =>
-    findAccompanimentLesson(initialLesson) ?? ACCOMPANIMENT_LESSONS[0],
-  );
+  const [lesson, setLesson] = useState(() => findAccompanimentLesson(initialLesson) ?? ACCOMPANIMENT_LESSONS[0]);
   const piano = usePianoInput(!!lesson.jazz);
   const account = useQuery({ ...accompanimentProgressQuery(userId ?? 0), select: completedJazzLessons,
     enabled: userId !== undefined && lesson.style === "jazz" });
@@ -38,6 +36,18 @@ export function AccompanimentPage({ userId, initialLesson }: AccompanimentPagePr
     if (userId === undefined && (!lesson.jazz || results.includes("tryAgain"))) return;
     save.mutate({ lesson: lesson.id, mode, results }, { onSuccess: notifySaved });
   });
+  const restoreLesson = useEffectEvent(() => {
+    const restored = findAccompanimentLesson(new URL(window.location.href).searchParams.get("lesson") ?? undefined) ?? ACCOMPANIMENT_LESSONS[0];
+    if (restored.id !== lesson.id) {
+      training.selectLesson();
+      setLesson(restored);
+    }
+  });
+  useEffect(() => {
+    const restore = () => restoreLesson();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const showSave = !training.mode && training.results.length === lesson.bars.length &&
     save.variables?.lesson === lesson.id;
   return (
@@ -49,6 +59,9 @@ export function AccompanimentPage({ userId, initialLesson }: AccompanimentPagePr
       onSelectLesson={(item) => {
         training.selectLesson();
         setLesson(item);
+        const url = new URL(window.location.href);
+        url.searchParams.set("lesson", item.id);
+        window.history.replaceState(null, "", url);
       }}
       piano={piano}
       training={training}

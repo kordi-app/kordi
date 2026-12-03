@@ -53,7 +53,8 @@
     "left": "왼쪽으로",
     "right": "오른쪽으로",
     "jump": "점프",
-    "loginRequired": "로그인 필요"
+    "loginRequired": "로그인 필요",
+    "playPianoKey": "좌우 방향키로 음을 고르고 스페이스나 Enter를 누르는 동안 연주해요."
   },
   "midi": {
     "unsupported": "MIDI는 Chrome/Edge에서 지원돼요",
@@ -393,11 +394,11 @@
   "popRoadmap": {
     "page": "코드 연습",
     "title": "팝 반주 첫걸음",
-    "goal": "C와 Am을 익히고, 네 마디 코드표를 보며 반주해요.",
+    "goal": "C와 Am부터 F와 G까지 익히고, 네 마디 코드표를 보며 반주해요.",
     "quick": "바로 연습",
     "library": "장르별 반주 연습",
     "back": "로드맵으로",
-    "count": "레슨 {count}/3 완료",
+    "count": "레슨 {count}/{total} 완료",
     "start": "첫 레슨 시작",
     "continue": "이어서 연습",
     "repeat": "다시 연주",
@@ -436,6 +437,11 @@
       "title": "새로운 네 마디 읽기",
       "summary": "익힌 두 코드가 다른 순서로 나와요. 건반 힌트 없이 연주해요.",
       "instruction": "준비 박자 넷을 듣고 코드표를 따라가요. 같은 코드가 연이어 나와도 첫 박에 다시 쳐요. 네 마디를 모두 맞히고 세 마디 이상을 첫 박에 쳐 보세요."
+    },
+    "popfg": {
+      "title": "F와 G를 더해 반주하기",
+      "summary": "익숙한 C와 Am에 F와 G를 더해 네 코드로 반주해요.",
+      "instruction": "F는 파·라·도, G는 솔·시·레예요. 준비 박자 넷을 듣고 각 마디 첫 박에 코드를 바꿔요."
     }
   },
   "chordPractice": {

@@ -145,7 +145,7 @@ export function ScorePracticePage() {
             </Button>
           ) : null}
           <div className="ml-auto">
-            <MidiStatus inline midiName={midi.selectedDevice?.name} fallback={t("noMidiDevice")} />
+            <MidiStatus inline midi={midi} fallback={t("noMidiDevice")} />
           </div>
         </div>
         {problem ? <p className="text-t3 text-fg-critical">{t(problem === "file" ? "notAScore" : "loadFailed")}</p> : null}

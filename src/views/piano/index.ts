@@ -1,1 +1,1 @@
-export { PianoPage } from "./ui/piano-page";
+export { PianoPage, FreePianoScreen } from "./ui/piano-page";

@@ -4,14 +4,13 @@ import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import messages from "@/shared/config/messages/ko.json";
 import { completedJazzLessons, jazzLesson } from "@kordi/practice/jazz-voicings";
-import { PopRoadmap } from "@/views/chord-practice/screen";
+import { PopRoadmap, QuickPractice } from "@/views/chord-practice/screen";
 import { deviceRoadmapStore, useAccompaniment } from "@/features/accompaniment-playback";
 import { usePianoInput } from "@/features/piano-player";
 import { AccompanimentScreen } from "@/views/accompaniment/screen";
-import { PracticeKeyboard } from "@/widgets/piano-keyboard";
+import { FreePianoScreen } from "@/views/piano";
 import { Button } from "@/shared/ui/button";
 import { Toaster } from "@/shared/ui/sonner";
-import { validateChord } from "@kordi/music/chord-validator";
 import { ACCOMPANIMENT_LESSONS, type AccompanimentResult } from "@kordi/practice/accompaniment";
 import "./style.css";
 
@@ -28,8 +27,6 @@ declare global {
   }
 }
 
-const chordTargets = ["C", "F", "G", "Am"];
-
 function App() {
   const t = useTranslations("accompaniment.progress");
   const jazz = useTranslations("accompaniment.jazzCourse");
@@ -39,7 +36,6 @@ function App() {
   const [progress, setProgress] = useState<Progress[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [failedSave, setFailedSave] = useState<Attempt | null>(null);
-  const [chordIndex, setChordIndex] = useState(0);
   const piano = usePianoInput(page === "accompaniment" && !!lesson.jazz);
 
   function save(attempt: Attempt) {
@@ -55,7 +51,6 @@ function App() {
   }, []);
 
   const run = useAccompaniment(lesson, piano.activeNotes, (mode, results) => save({ lesson: lesson.id, mode, results }));
-  const active = piano.activeNotes.map(({ midi }) => midi);
   const best = progress.filter((row) => row.lesson === lesson.id);
 
   function navigate(next: Page) {
@@ -96,19 +91,9 @@ function App() {
           quickAction={<Button variant="outline" onClick={() => navigate("quick")}>{course("quick")}</Button>}
           libraryAction={<><Button variant="ghost" onClick={() => navigate("accompaniment")}>{course("library")}</Button>
             <Button variant="ghost" onClick={() => { run.selectLesson(); setLesson(jazzLesson("intro", 0)); navigate("accompaniment"); }}>{jazz("enter")}</Button></>} />
-      ) : (
-        <section aria-label={page === "piano" ? "자유 연주" : "코드 연습"} className="mx-auto max-w-3xl space-y-4 p-4">
-          {page === "quick" ? (
-            <>
-              <Button size="sm" variant="ghost" onClick={() => navigate("practice")}>{course("back")}</Button>
-              <h2 className="text-t6 font-bold">{chordTargets[chordIndex]}</h2>
-              {validateChord(chordTargets[chordIndex], active) ? <p role="status">맞았어요</p> : null}
-              <Button onClick={() => setChordIndex((index) => (index + 1) % chordTargets.length)}>다음 코드</Button>
-            </>
-          ) : <h2 className="text-t6 font-bold">자유 연주</h2>}
-          <PracticeKeyboard input={piano} showDynamics />
-        </section>
-      )}
+      ) : page === "quick" ? (
+        <QuickPractice piano={piano} navigation={<Button size="sm" variant="outline" onClick={() => navigate("practice")}>{course("back")}</Button>} />
+      ) : <FreePianoScreen piano={piano} />}
     </main>
   );
 }

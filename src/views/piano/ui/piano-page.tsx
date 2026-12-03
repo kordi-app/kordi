@@ -18,6 +18,11 @@ const KEYBOARD_START_MIDI = 21;
 const KEYBOARD_END_MIDI = 108;
 
 export function PianoPage() {
+  const piano = usePianoInput();
+  return <FreePianoScreen piano={piano} />;
+}
+
+export function FreePianoScreen({ piano }: { piano: ReturnType<typeof usePianoInput> }) {
   const t = useTranslations("piano");
 
   const {
@@ -30,11 +35,11 @@ export function PianoPage() {
     midi,
     mouse,
     sound,
-  } = usePianoInput();
+  } = piano;
 
   const [musicKey, setMusicKey] = useState<KeySignature | null>(null);
   return (
-    <main className="flex flex-1 flex-col px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
+    <section aria-label={t("title")} className="practice-surface flex min-w-0 flex-1 flex-col px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
         <InstrumentSelector />
         <div className="flex flex-wrap items-center gap-3">
@@ -44,19 +49,11 @@ export function PianoPage() {
             label={t("key")}
             autoLabel={t("autoKey")}
           />
-          <MidiStatus
-            inline
-            midiName={midi.selectedDevice?.name}
-            fallback={t("noMidiDevice")}
-            status={midi.status}
-            devices={midi.devices}
-            selectedDeviceId={midi.selectedDeviceId}
-            onSelectDevice={midi.selectDevice}
-          />
+          <MidiStatus inline midi={midi} fallback={t("noMidiDevice")} />
         </div>
       </div>
 
-      <div className="flex min-h-48 flex-1 flex-col items-center justify-center">
+      <div className="flex min-h-24 flex-1 sm:min-h-48 flex-col items-center justify-center">
         <ChordDisplay
           activeNotes={activeNotes}
           ringingNotes={ringingNotes}
@@ -85,23 +82,25 @@ export function PianoPage() {
             />
           ) : null}
           {/* all 88 keys: the keyboard scrolls itself, starting around middle C */}
-          <PianoKeyboard
-            startMidi={KEYBOARD_START_MIDI}
-            endMidi={KEYBOARD_END_MIDI}
-            activeNotes={activeNotes}
-            ringingNotes={ringingNotes}
-            onNoteOn={mouse.onNoteOn}
-            onNoteOff={mouse.onNoteOff}
-            showShortcuts
-            octave={keyboard.octave}
-            className="pb-2"
-          />
+          <div inert={!isAudioStarted}>
+            <PianoKeyboard
+              startMidi={KEYBOARD_START_MIDI}
+              endMidi={KEYBOARD_END_MIDI}
+              activeNotes={activeNotes}
+              ringingNotes={ringingNotes}
+              onNoteOn={mouse.onNoteOn}
+              onNoteOff={mouse.onNoteOff}
+              showShortcuts
+              octave={keyboard.octave}
+              className="pb-2"
+            />
+          </div>
         </div>
 
         <p className="mt-4 text-center text-xs text-muted-foreground">
           {t("instructions")}
         </p>
       </div>
-    </main>
+    </section>
   );
 }

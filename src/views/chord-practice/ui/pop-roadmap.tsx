@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Music2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { nextPopChart, passedPopStep, popRoadmapLesson, popSteps, type PopResult, type PopStep, type PopRoadmapStore } from "@kordi/practice/pop-roadmap";
+import { nextPopChart, nextPopStep, passedPopStep, popRoadmapLesson, popSteps, type PopResult, type PopStep, type PopRoadmapStore } from "@kordi/practice/pop-roadmap";
 import type { AccompanimentLesson } from "@kordi/practice/accompaniment";
 import type { usePianoInput } from "@/features/piano-player";
 import { Button } from "@/shared/ui/button";
@@ -11,11 +11,12 @@ import { PopRoadmapPlayer } from "./pop-roadmap-player";
 type Take = { step: PopStep; lesson: AccompanimentLesson | null };
 type Result = { step: PopStep; results: readonly PopResult[] };
 
-export function PopRoadmap({ store, piano, quickAction, libraryAction, reviewAction }: {
-  store: PopRoadmapStore; piano: ReturnType<typeof usePianoInput>;
+export function PopRoadmap({ store, piano, resume = false, quickAction, libraryAction, reviewAction }: {
+  store: PopRoadmapStore; resume?: boolean; piano: ReturnType<typeof usePianoInput>;
   quickAction: ReactNode; libraryAction: ReactNode; reviewAction?: ReactNode;
 }) {
   const t = useTranslations("popRoadmap");
+  const [showPrep, setShowPrep] = useState(resume);
   const [done, setDone] = useState<PopStep[] | null>(null);
   const [readError, setReadError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -31,13 +32,14 @@ export function PopRoadmap({ store, piano, quickAction, libraryAction, reviewAct
       .catch(() => { if (mounted) setReadError(true); });
     return () => { mounted = false; };
   }, [store, reload]);
-  useEffect(() => { if (opened.current && !take) heading.current?.focus(); }, [take, result]);
+  useEffect(() => { if (opened.current && !take) heading.current?.focus(); }, [take, result, showPrep]);
 
-  const current = popSteps.find(step => !done?.includes(step));
+  const current = nextPopStep(done ?? []);
   function start(step: PopStep) {
     opened.current = true;
+    setShowPrep(false);
     void piano.startAudio();
-    if (step === "popchart") previousChart.current = nextPopChart(previousChart.current);
+    if (step === "popchart" || step === "popfg") previousChart.current = nextPopChart(previousChart.current);
     setResult(null);
     setSave("idle");
     setTake({ step, lesson: step === "popshape" ? null : popRoadmapLesson(step, previousChart.current ?? 0) });
@@ -60,6 +62,16 @@ export function PopRoadmap({ store, piano, quickAction, libraryAction, reviewAct
 
   if (take) return <PopRoadmapPlayer step={take.step} lesson={take.lesson} piano={piano}
     onFinish={finish} onExit={() => setTake(null)} />;
+
+  if (showPrep && done && current) return <section className="mx-auto w-full max-w-xl space-y-4 px-5 py-8">
+    <p className="text-sm text-muted-foreground">{t("title")} · {t("count", { count: done.length, total: popSteps.length })}</p>
+    <h1 className="text-headline-md">{t(current + ".title")}</h1>
+    <p>{t(current + ".instruction")}</p>
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => start(current)}>{t(done.length ? "continue" : "start")}</Button>
+      <Button variant="outline" onClick={() => { opened.current = true; setShowPrep(false); }}>{t("back")}</Button>
+    </div>
+  </section>;
 
   if (result) {
     const passed = passedPopStep(result.step, result.results);
@@ -91,7 +103,7 @@ export function PopRoadmap({ store, piano, quickAction, libraryAction, reviewAct
         <p className="text-sm text-muted-foreground">{t("goal")}</p>
         {done && <div className="flex items-center gap-3">
           <progress max={popSteps.length} value={done.length} aria-label={t("title")} className="h-1.5 w-24 appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-primary" />
-          <span className="text-xs tabular-nums">{t("count", { count: done.length })}</span>
+          <span className="text-xs tabular-nums">{t("count", { count: done.length, total: popSteps.length })}</span>
         </div>}
       </div>
       {done ? <ol className="px-4 py-2 sm:px-6">
