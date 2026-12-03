@@ -89,41 +89,111 @@ function foliageLobe(seed: number, x: number, y: number, z: number, width: numbe
   return geometry;
 }
 
+/** The first and last samples are poles. Each intermediate ring shares normals around its seam. */
+function ringSurface(
+  sides: number, rings: number,
+  point: (row: number, angle: number) => [x: number, y: number, z: number, light: number],
+) {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  let previous = 0;
+  for (let row = 0; row < rings; row++) {
+    const start = positions.length / 3;
+    const count = row === 0 || row === rings - 1 ? 1 : sides;
+    for (let side = 0; side < count; side++) {
+      const [x, y, z, light] = point(row, side * Math.PI * 2 / sides);
+      positions.push(x, y, z);
+      colors.push(light, light, light);
+    }
+    if (row > 0) {
+      for (let side = 0; side < sides; side++) {
+        const next = (side + 1) % sides;
+        if (row === 1) indices.push(previous, start + side, start + next);
+        else if (row === rings - 1) indices.push(start, previous + next, previous + side);
+        else indices.push(previous + side, start + side, previous + next, previous + next, start + side, start + next);
+      }
+    }
+    previous = start;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function oakCanopy() {
-  return merge([
-    foliageLobe(1, -0.12, 4.03, 0, 1.48, 1.4, 1.25),
-    foliageLobe(2, 0.98, 3.63, 0.35, 1.05, 1.02, 0.88),
-    foliageLobe(3, -0.9, 3.48, -0.3, 0.94, 0.97, 0.81),
-    foliageLobe(4, 0.24, 4.78, -0.3, 0.99, 0.94, 0.94),
-    foliageLobe(5, 0.05, 3.34, 0.75, 0.91, 0.75, 0.87),
-  ]);
+  // A broad spreading crown, with scalloped lower edges and a higher, off-centre leader.
+  const crown = [
+    [-0.18, 4.06, 0.00, 1.22, 1.05, 1.12],
+    [0.94, 3.61, 0.25, 1.08, 0.80, 0.89],
+    [-0.90, 3.52, -0.32, 1.00, 0.77, 0.87],
+    [0.21, 4.72, -0.28, 1.10, 0.85, 0.97],
+    [-0.36, 3.61, 0.77, 0.89, 0.65, 0.80],
+    [0.51, 3.89, -0.83, 0.81, 0.72, 0.69],
+  ];
+  // Local height, radius, amount of scalloping.
+  const tufts = quality.tier === "high" ? 5 : 4;
+  const profile = [[-0.92, 0, 0], [-0.57, 0.74, 1], [-0.04, 0.97, 0.94],
+    [0.50, 0.82, 0.63], [0.86, 0.49, 0.32], [1, 0, 0]];
+  return merge(crown.map(([x, y, z, width, height, depth], lobe) =>
+    ringSurface(tufts * 3, profile.length, (row, angle) => {
+      const [h, radius, relief] = profile[row];
+      const tuft = 0.65 * Math.cos(tufts * angle + lobe + h * 0.8) + 0.35 * Math.sin(3 * angle - lobe);
+      const r = radius * (1 + 0.19 * tuft * relief);
+      const light = 0.92 + 0.12 * h + 0.085 * tuft * relief + 0.035 * Math.sin(lobe * 2);
+      return [x + width * (r * Math.cos(angle) + h * 0.09),
+        y + height * (h - tuft * relief * 0.16), z + depth * r * Math.sin(angle), light];
+    })));
 }
 
 function pineFoliage() {
-  return merge([
-    [1.62, 1.25], [1.29, 2.53], [0.92, 3.72], [0.57, 4.72],
-  ].map(([width, y], layer) =>
-    new THREE.LatheGeometry([
-      [0, 0], [width * 0.88, 0.03], [width, 0.12],
-      [width * 0.68, 0.48], [width * 0.31, 1.02], [0, 1.9 - layer * 0.17],
-    ].map(([r, h]) => new THREE.Vector2(r, h)), 12)
-      .rotateZ(layer % 2 ? 0.05 : -0.04).translate(layer * 0.045, y, 0)));
+  const tiers = [[1.62, 1.51, 1.92], [1.34, 2.67, 1.67], [1.01, 3.66, 1.44], [0.70, 4.56, 1.52]];
+  // Successive skirts wrap past the bark. The tips of each bough reach out and down.
+  const boughs = quality.tier === "high" ? 7 : 5;
+  const profile = [[0, -0.07, 0], [0.72, -0.03, 0.9], [0.95, 0.09, 1],
+    [0.65, 0.34, 0.74], [0.30, 0.66, 0.26], [0, 1, 0]];
+  return merge(tiers.map(([width, base, height], tier) =>
+    ringSurface(boughs * 3, profile.length, (row, angle) => {
+      const [radius, h, relief] = profile[row];
+      const bough = 0.74 * Math.cos(boughs * angle + tier * 2.3) + 0.26 * Math.sin(3 * angle + tier);
+      const r = width * radius * (1 + relief * (bough * 0.22 + Math.cos(angle + tier) * 0.07));
+      return [r * Math.cos(angle) + tier * 0.035 + h * 0.09,
+        base + height * h - width * relief * (0.20 * bough + 0.06 * Math.sin(angle)),
+        r * Math.sin(angle), (row < 2 ? 0.70 : 0.96) + 0.09 * bough * relief + 0.08 * h];
+    })));
+}
+
+type BarkRing = [x: number, y: number, z: number, radius: number];
+
+function limb(path: BarkRing[], sides: number) {
+  return ringSurface(sides, path.length + 2, (row, angle) => {
+    const [x, y, z, radius] = path[Math.max(0, Math.min(row - 1, path.length - 1))];
+    if (row === 0 || row === path.length + 1) return [x, y, z, 0.92];
+    const flute = 0.58 * Math.cos(3 * angle + y * 0.32) + 0.42 * Math.sin(5 * angle - y * 0.28);
+    const r = radius * (1 + flute * (y < 0.4 ? 0.21 : 0.10));
+    return [x + r * Math.cos(angle), y, z + r * Math.sin(angle), 0.92 + flute * 0.09];
+  });
 }
 
 function oakBark() {
-  const branch = (to: THREE.Vector3, fromHeight: number, radius: number) => {
-    const from = new THREE.Vector3(0, fromHeight, 0);
-    const vector = to.clone().sub(from);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), vector.clone().normalize());
-    return new THREE.CylinderGeometry(radius * 0.48, radius, vector.length(), 8)
-      .applyQuaternion(q).translate(...from.addScaledVector(vector, 0.5).toArray());
-  };
   return merge([
-    new THREE.LatheGeometry([[0.4, 0], [0.38, 0.15], [0.29, 0.42], [0.25, 1.35], [0.215, 2.25], [0.15, 3.25], [0.08, 3.65]]
-      .map(([r, y]) => new THREE.Vector2(r, y)), 10),
-    branch(new THREE.Vector3(0.93, 3.65, 0.32), 1.9, 0.18),
-    branch(new THREE.Vector3(-0.83, 3.48, -0.3), 2.04, 0.15),
+    limb([[0, -0.05, 0, 0.40], [0, 0.18, 0, 0.34], [0.04, 0.63, -0.02, 0.26],
+      [0.10, 1.35, 0.04, 0.23], [-0.07, 2.05, 0.08, 0.20], [-0.15, 2.82, 0, 0.15],
+      [0.13, 3.46, -0.08, 0.12], [0.23, 4.23, -0.19, 0.07]], 12),
+    limb([[0.01, 1.72, 0.06, 0.16], [0.29, 2.16, 0.10, 0.15], [0.73, 2.52, 0.19, 0.12],
+      [0.93, 2.95, 0.28, 0.09], [1.10, 3.5, 0.31, 0.05]], 8),
+    limb([[-0.13, 2.25, 0.05, 0.15], [-0.47, 2.56, -0.08, 0.13],
+      [-0.86, 2.79, -0.17, 0.10], [-1.06, 3.45, -0.32, 0.05]], 8),
+    limb([[-0.15, 2.65, 0.04, 0.12], [-0.26, 2.95, 0.49, 0.10], [-0.41, 3.56, 0.89, 0.04]], 7),
   ]);
+}
+
+function pineBark() {
+  return limb([[0, -0.04, 0, 0.30], [0, 0.19, 0, 0.27], [-0.04, 0.62, 0, 0.22],
+    [0.04, 1.54, -0.02, 0.17], [0.07, 2.62, 0, 0.11], [0.11, 4.74, 0, 0.04]], 10);
 }
 
 function bushShape() {
@@ -282,11 +352,11 @@ function Trees() {
     () => ({
       oakTrunk: oakBark(),
       oakCanopy: oakCanopy(),
-      pineTrunk: new THREE.CylinderGeometry(0.18, 0.3, 1.8, 7).translate(0, 0.9, 0),
+      pineTrunk: pineBark(),
       pineFoliage: pineFoliage(),
-      bark: swaying({ roughness: 0.9 }, 0, [0, 2.4, 0.72, 1]),
-      leaves: swaying({ roughness: 0.82 }, 0.012, [2.4, 5.4, 0.78, 1.1]),
-      needles: swaying({ roughness: 0.87 }, 0.008, [1.2, 6, 0.75, 1.1]),
+      bark: swaying({ roughness: 0.9, vertexColors: true }, 0, [0, 2.4, 0.72, 1]),
+      leaves: swaying({ roughness: 0.82, vertexColors: true }, 0.012, [2.4, 5.4, 0.78, 1.1]),
+      needles: swaying({ roughness: 0.87, vertexColors: true }, 0.008, [1.2, 6, 0.75, 1.1]),
     }),
     [],
   );
