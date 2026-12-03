@@ -22,14 +22,7 @@ const FLOWERS = [...thin(WILD_FLOWERS), ...BED_FLOWERS.filter((_, i) => i % Math
 
 /** Shared uniforms (module-level so every nature material reads the same values). */
 const wind = { value: 0 };
-/** Kordi's position: trees standing between the camera and Kordi turn see-through */
-const kordi = { value: new THREE.Vector3() };
 
-/**
- * A standard material whose vertices lean with the breeze (more the higher up
- * they are). With `seeThrough`, the parts that stand between the camera and
- * Kordi are dithered away, so the woods never hide you.
- */
 /**
  * Height shading: `[y0, y1, low, high]` darkens the colour toward `low` at
  * local height y0 and lifts it toward `high` at y1 — fake occlusion that
@@ -37,11 +30,10 @@ const kordi = { value: new THREE.Vector3() };
  */
 type Shade = readonly [y0: number, y1: number, low: number, high: number];
 
-function swaying(params: THREE.MeshStandardMaterialParameters, strength: number, seeThrough = false, shade?: Shade) {
+function swaying(params: THREE.MeshStandardMaterialParameters, strength: number, shade?: Shade) {
   const material = new THREE.MeshStandardMaterial(params);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = wind;
-    shader.uniforms.uKordi = kordi;
     if (shade) {
       const [y0, y1, low, high] = shade.map((v) => v.toFixed(3));
       shader.vertexShader = `varying float vNatureShade;\n${shader.vertexShader}`.replace(
@@ -55,47 +47,21 @@ function swaying(params: THREE.MeshStandardMaterialParameters, strength: number,
         diffuseColor.rgb *= vNatureShade;`,
       );
     }
-    shader.vertexShader = `uniform float uWind;\nvarying vec3 vNatureWorld;\n${shader.vertexShader}`.replace(
+    shader.vertexShader = `uniform float uWind;\n${shader.vertexShader}`.replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec2 root = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
-        mat4 placed = modelMatrix * instanceMatrix;
       #else
         vec2 root = vec2(0.0);
-        mat4 placed = modelMatrix;
       #endif
       float gust = sin(uWind * 1.6 + root.x * 0.31 + root.y * 0.23) * 0.6 + sin(uWind * 2.7 + root.x * 0.9) * 0.25;
       float lean = max(position.y, 0.0) * ${strength.toFixed(3)};
       transformed.x += gust * lean;
-      transformed.z += gust * lean * 0.45;
-      vNatureWorld = (placed * vec4(transformed, 1.0)).xyz;`,
+      transformed.z += gust * lean * 0.45;`,
     );
-    if (seeThrough) {
-      shader.fragmentShader = `uniform vec3 uKordi;\nvarying vec3 vNatureWorld;\n${shader.fragmentShader}`.replace(
-        "void main() {",
-        `void main() {
-        // Only clear what falls immediately between the camera and Kordi.
-        // The old world-axis column faded much of the foreground, even when
-        // its leaves didn't actually overlap the player in the image.
-        vec3 head = uKordi + vec3(0.0, 0.78, 0.0);
-        vec3 toCamera = cameraPosition - head;
-        vec3 toLeaf = vNatureWorld - head;
-        float along = dot(toLeaf, toCamera) / max(dot(toCamera, toCamera), 0.001);
-        if (along > 0.0 && along < 1.0) {
-          float side = length(toLeaf - toCamera * along);
-          float core = mix(1.02, 0.62, along);
-          float edge = 1.0 - smoothstep(core, core + 0.45, side);
-          float depth = smoothstep(0.0, 0.032, along) * (1.0 - smoothstep(0.73, 0.94, along));
-          float clear = edge * depth;
-          // A less visible edge pattern than a repeating 2x4 checkerboard.
-          float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-          if (dither < clear) discard;
-        }`,
-      );
-    }
   };
-  material.customProgramCacheKey = () => `sway-${strength}-${seeThrough}-${shade?.join(",") ?? ""}`;
+  material.customProgramCacheKey = () => `sway-${strength}-${shade?.join(",") ?? ""}`;
   return material;
 }
 
@@ -318,9 +284,9 @@ function Trees() {
       oakCanopy: oakCanopy(),
       pineTrunk: new THREE.CylinderGeometry(0.18, 0.3, 1.8, 7).translate(0, 0.9, 0),
       pineFoliage: pineFoliage(),
-      bark: swaying({ roughness: 0.9 }, 0, true, [0, 2.4, 0.72, 1]),
-      leaves: swaying({ roughness: 0.82 }, 0.012, true, [2.4, 5.4, 0.78, 1.1]),
-      needles: swaying({ roughness: 0.87 }, 0.008, true, [1.2, 6, 0.75, 1.1]),
+      bark: swaying({ roughness: 0.9 }, 0, [0, 2.4, 0.72, 1]),
+      leaves: swaying({ roughness: 0.82 }, 0.012, [2.4, 5.4, 0.78, 1.1]),
+      needles: swaying({ roughness: 0.87 }, 0.008, [1.2, 6, 0.75, 1.1]),
     }),
     [],
   );
@@ -352,11 +318,11 @@ function Undergrowth() {
       tuft: grassTuft(),
       stem: new THREE.CylinderGeometry(0.018, 0.022, 0.55, 4).translate(0, 0.275, 0),
       bloom: new THREE.IcosahedronGeometry(0.11, 0).scale(1, 0.6, 1).translate(0, 0.57, 0),
-      bushMaterial: swaying({ roughness: 0.87 }, 0.03, false, [0, 1, 0.74, 1.08]),
-      rockMaterial: swaying({ roughness: 0.95, flatShading: true }, 0, false, [0, 0.9, 0.8, 1.05]),
+      bushMaterial: swaying({ roughness: 0.87 }, 0.03, [0, 1, 0.74, 1.08]),
+      rockMaterial: swaying({ roughness: 0.95, flatShading: true }, 0, [0, 0.9, 0.8, 1.05]),
       // roots only a little darker than the painted ground they grow from, so a tuft reads as
       // part of the lawn rather than a dark weed on it
-      grassMaterial: swaying({ roughness: 0.9 }, 0.22, false, [0, 0.55, 0.8, 1.12]),
+      grassMaterial: swaying({ roughness: 0.9 }, 0.22, [0, 0.55, 0.8, 1.12]),
       stemMaterial: swaying({ color: "#6f9f52", roughness: 0.9 }, 0.2),
       petalMaterial: swaying({ roughness: 0.6, emissive: "#222222" }, 0.2),
     }),
@@ -379,10 +345,9 @@ function Undergrowth() {
   );
 }
 
-export const NatureScene = memo(function NatureScene({ player }: { player: THREE.Vector3 }) {
+export const NatureScene = memo(function NatureScene() {
   useFrame(({ clock }) => {
     wind.value = clock.getElapsedTime();
-    kordi.value.copy(player);
   });
   return (
     <group>

@@ -13,6 +13,7 @@ import { skyAt } from "../engine/day-night";
 import { islandHits } from "../engine/island";
 import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from "../audio/island-ambience";
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
+import { clearTowerCamera } from "./island/bell-tower";
 import { quality } from "./quality";
 import { SKY_DRIFT, SKY_OPEN_SECONDS, openSky, skyNow, tickSky } from "../engine/sky-island";
 import { TERRAINS } from "../engine/terrains";
@@ -432,7 +433,9 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
     // …except a long drift down from the sky, which it rides along
     const cameraY = course || s.drifting ? s.pos.y : terrain ? s.restY : 0;
     const { camera: wantCamera, look } = scratch.current;
-    camera.position.lerp(wantCamera.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset), follow);
+    wantCamera.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
+    if (island) clearTowerCamera(wantCamera, s.pos, cameraY);
+    camera.position.lerp(wantCamera, follow);
     lookTarget.current.lerp(look.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2), follow);
     camera.lookAt(lookTarget.current);
   });

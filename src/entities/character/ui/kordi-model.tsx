@@ -11,7 +11,7 @@ import { MoonWhale } from "./moon-whale";
 export interface KordiMotion {
   /** Walk-cycle phase; advances while moving. */
   phase: number;
-  /** 0 when standing, 1 at full walking speed. */
+  /** Speed relative to walking: 0 at rest, 1 walking, above 1 running. */
   amount: number;
   /** Emote being performed, if any */
   emote: KordiEmote | null;
@@ -94,6 +94,7 @@ export const KordiModel = forwardRef<
     const m = motion.current;
     const { phase, amount } = m;
     const swing = Math.sin(phase) * amount;
+    const run = m.emote ? 0 : Math.max(0, amount - 1);
     // emote clock is local: restart whenever the emote changes
     const clock = emoteClock.current;
     if (clock.emote !== m.emote) {
@@ -136,8 +137,10 @@ export const KordiModel = forwardRef<
         break;
     }
 
-    if (leftFoot.current) leftFoot.current.position.z = 0.04 + swing * 0.12 + feetForward;
-    if (rightFoot.current) rightFoot.current.position.z = 0.04 - swing * 0.12 + feetForward;
+    const stepLength = 0.12 + run * 0.16;
+    const lift = Math.cos(phase) * run * 0.22;
+    if (leftFoot.current) leftFoot.current.position.set(-0.2, 0.06 + Math.max(0, lift), 0.04 + swing * stepLength + feetForward);
+    if (rightFoot.current) rightFoot.current.position.set(0.2, 0.06 + Math.max(0, -lift), 0.04 - swing * stepLength + feetForward);
     // arms sweep back when you speed up and swing forward when you brake,
     // overshooting a little and settling — follow-through
     const trail = armTrail.current;
@@ -154,7 +157,7 @@ export const KordiModel = forwardRef<
     if (body.current) {
       body.current.position.y = bodyY;
       // lean into acceleration and bank into turns (emotes keep their own posture)
-      const lean = m.emote ? 0 : m.lean * 0.22;
+      const lean = m.emote ? 0 : m.lean * 0.22 + run * 0.42;
       const bank = m.emote ? 0 : -m.bank * 0.18;
       body.current.rotation.set(lean, bodyRotY, bodyRotZ + bank);
     }

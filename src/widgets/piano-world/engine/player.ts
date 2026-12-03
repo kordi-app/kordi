@@ -18,6 +18,7 @@ import {
   JUMP_CUT_GRAVITY,
   JUMP_SPEED,
   SPEED,
+  RUN_SPEED,
   approach,
   lerpAngle,
   resolveCircles,
@@ -134,9 +135,12 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
     ix /= length;
     iz /= length;
   }
+  const running = (keys.runDirection === "left" && ix < 0) || (keys.runDirection === "right" && ix > 0)
+    || (keys.runDirection === "up" && iz < 0) || (keys.runDirection === "down" && iz > 0);
+  const targetSpeed = running ? RUN_SPEED : SPEED;
   const accel = (s.airborne ? AIR_ACCEL : steering ? GROUND_ACCEL : GROUND_FRICTION) * dt;
-  s.vx = approach(s.vx, ix * SPEED, accel);
-  s.vz = approach(s.vz, iz * SPEED, accel);
+  s.vx = approach(s.vx, ix * targetSpeed, accel);
+  s.vz = approach(s.vz, iz * targetSpeed, accel);
 
   const { course, island, bounds } = env;
   const speed = Math.hypot(s.vx, s.vz);
@@ -232,7 +236,12 @@ export function bodyLanguage(s: PlayerSim, m: KordiMotion, dt: number, speed: nu
   const ease = 1 - Math.exp(-dt * 8);
   m.lean = lerp(m.lean, clamp(forwardAccel / 20, -1, 1), ease);
   m.bank = lerp(m.bank, clamp((turnRate * speed) / 25, -1, 1), ease);
-  m.amount = lerp(m.amount, Math.min(speed / SPEED, 1), 1 - Math.exp(-dt * 10));
+  stepGait(m, dt, speed);
+}
+
+/** Actual ground speed drives the same stride for the player and network visitors. */
+export function stepGait(m: KordiMotion, dt: number, speed: number) {
+  m.amount = Math.min(RUN_SPEED / SPEED, lerp(m.amount, speed / SPEED, 1 - Math.exp(-dt * 10)));
   m.phase += dt * 11 * m.amount;
 }
 

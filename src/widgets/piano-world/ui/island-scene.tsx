@@ -11,6 +11,7 @@ import { HarpFalls } from "./island/harp-falls";
 import { IslandDressing } from "./island/island-dressing";
 import { IslandLife } from "./island/island-life";
 import { NatureScene } from "./island/nature-scene";
+import { PlayerMarker } from "./island/player-marker";
 import { NightLights } from "./island/night-lights";
 import { PipeForest } from "./island/pipe-forest";
 import { SkyIsland } from "./island/sky-island";
@@ -44,7 +45,8 @@ export const IslandScene = memo(function IslandScene({
       {/* the water's soft mirror draws the scene a second time: only where there is power to spare */}
       {quality.tier === "high" ? <WaterReflection /> : null}
       <Ground />
-      <NatureScene player={player} />
+      <NatureScene />
+      <PlayerMarker player={player} />
       <IslandDressing />
       <IslandLife />
       <NightLights />

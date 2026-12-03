@@ -69,6 +69,17 @@ const TOP_BOX = { ...BODY_BOX, y0: TOWER.top, y1: TOWER.top + BELFRY.height + BE
 type Box = typeof BODY_BOX;
 const scratchHead = new THREE.Vector3();
 
+/** Keep the follow camera on the player's side of the north wall as they pass behind the tower. */
+export function clearTowerCamera(camera: THREE.Vector3, player: THREE.Vector3Like, groundY: number) {
+  const behind = TOWER.z - player.z;
+  const across = Math.abs(player.x - TOWER.x);
+  const nearWall = THREE.MathUtils.smoothstep(behind, TOWER.half - 1, TOWER.half)
+    * (1 - THREE.MathUtils.smoothstep(across, TOWER.half + 0.7, TOWER.half + 3.5))
+    * (1 - THREE.MathUtils.smoothstep(groundY, TOWER.top - 3, TOWER.top));
+  const clearZ = Math.max(player.z, TOWER.z - TOWER.half - STAIR_SIZE - 0.8);
+  camera.z -= Math.max(0, camera.z - clearZ) * nearWall;
+}
+
 /** Does the segment a→b pass through the box? (slab test) */
 function segmentHitsBox(a: THREE.Vector3, b: THREE.Vector3, box: Box) {
   let t0 = 0;
@@ -93,7 +104,7 @@ function segmentHitsBox(a: THREE.Vector3, b: THREE.Vector3, box: Box) {
   return true;
 }
 
-/** Every material under the groups, made fadeable (transparent, still fully opaque until faded). */
+/** Materials on the sections that can cover the winding staircase. */
 function collectFading(body: THREE.Group | null, tops: (THREE.Group | null)[]) {
   if (!body || tops.some((g) => !g)) return null;
   const gather = (groups: (THREE.Group | null)[]) => {
@@ -103,8 +114,6 @@ function collectFading(body: THREE.Group | null, tops: (THREE.Group | null)[]) {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-          m.transparent = true;
-          m.needsUpdate = true;
           found.add(m);
         }
       });
@@ -402,14 +411,15 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
       const t = sinceHit("bell", now);
       bell.current.rotation.z = t < 6 ? Math.sin(t * 5) * 0.45 * Math.exp(-t * 0.7) : 0;
     }
-    // see-through whenever the tower stands between the camera and Kordi: the body
-    // (ground to roof) and the top (belfry, spire, bell) each fade as a whole
+    // Open the view of the next foothold only during the climb.
     fading.current ??= collectFading(body.current, [top.current, bell.current]);
     if (fading.current) {
       const head = scratchHead.set(player.x, player.y + 0.8, player.z);
       const onRoof = player.y > TOWER.top - 1 && Math.abs(player.x - TOWER.x) < TOWER.half + 0.4 && Math.abs(player.z - TOWER.z) < TOWER.half + 0.4;
-      const fadeBody = !onRoof && segmentHitsBox(camera.position, head, BODY_BOX);
-      const fadeTop = onRoof || segmentHitsBox(camera.position, head, TOP_BOX);
+      const onStairs = player.y >= STAIRS[0].top - 0.05
+        && Math.max(Math.abs(player.x - TOWER.x), Math.abs(player.z - TOWER.z)) < TOWER.half + STAIR_SIZE;
+      const fadeBody = onStairs && !onRoof && segmentHitsBox(camera.position, head, BODY_BOX);
+      const fadeTop = onRoof || (onStairs && segmentHitsBox(camera.position, head, TOP_BOX));
       const ease = 1 - Math.exp(-delta * 6);
       for (const [materials, fade] of [
         [fading.current.body, fadeBody],
@@ -417,7 +427,13 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
       ] as const) {
         for (const material of materials) {
           material.opacity += ((fade ? 0.22 : 1) - material.opacity) * ease;
-          material.depthWrite = material.opacity > 0.95;
+          if (!fade && material.opacity > 0.995) material.opacity = 1;
+          const translucent = material.opacity < 1;
+          if (translucent !== material.transparent) {
+            material.transparent = translucent;
+            material.depthWrite = !translucent;
+            material.needsUpdate = true;
+          }
         }
       }
     }

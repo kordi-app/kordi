@@ -6,6 +6,7 @@ import type { RegionDef } from "./regions";
 
 /** Walking speed, units per second. */
 export const SPEED = 4.2;
+export const RUN_SPEED = 5.8;
 export const JUMP_SPEED = 7.5;
 export const GRAVITY = 22;
 /** Neon's black-key springs launch this much harder than a normal jump. */
@@ -34,6 +35,7 @@ export const BODY_RADIUS = 0.42;
 
 export type Direction = "up" | "down" | "left" | "right";
 export type InputState = Record<Direction, boolean> & {
+  runDirection: Direction | null;
   /** set on Space / jump button press; consumed by the next frame */
   jump: boolean;
   /** Space / jump button currently held (variable jump height) */
@@ -45,6 +47,7 @@ export const idleInput = (): InputState => ({
   down: false,
   left: false,
   right: false,
+  runDirection: null,
   jump: false,
   jumpHeld: false,
 });

@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { RemotePlayer } from "../net/protocol";
 import { CASE_H, PRESS_DEPTH, keyAt, type KeyRange } from "../engine/layout";
+import { stepGait } from "../engine/player";
 import { lerpAngle } from "../engine/physics";
 import { DEFAULT_APPEARANCE, type Appearance, type KordiMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
@@ -79,8 +80,7 @@ export function RemoteKordi({
 
     const speed = Math.hypot(pos.current.x - beforeX, pos.current.z - beforeZ) / Math.max(dt, 1e-3);
     const m = motion.current;
-    m.amount = THREE.MathUtils.lerp(m.amount, Math.min(speed / 3, 1), 1 - Math.exp(-dt * 10));
-    m.phase += dt * 11 * m.amount;
+    stepGait(m, dt, speed);
     // rising fast reads as a jump (their pet spouts stars, like mine)
     m.stretch = THREE.MathUtils.clamp((pos.current.y - beforeY) / Math.max(dt, 1e-3) / 7.5, -0.4, 1);
 

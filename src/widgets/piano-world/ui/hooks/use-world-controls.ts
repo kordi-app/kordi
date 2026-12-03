@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
-import { KEY_TO_DIRECTION, idleInput, type Direction, type InputState } from "../../engine/physics";
+import { KEY_TO_DIRECTION, type Direction } from "../../engine/physics";
+import { DirectionInput } from "../../engine/direction-input";
 
 const EMOTE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4"];
 
@@ -24,7 +25,8 @@ interface ControlHandlers {
  * or link has focus.
  */
 export function useWorldControls(handlers: ControlHandlers) {
-  const input = useRef<InputState>(idleInput());
+  const [directions] = useState(() => new DirectionInput());
+  const input = useRef(directions.input);
   const containerRef = useRef<HTMLDivElement>(null);
   // Assume visible until the observer reports otherwise, so the first frame always draws
   const visibleRef = useRef(true);
@@ -36,13 +38,14 @@ export function useWorldControls(handlers: ControlHandlers) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         visibleRef.current = entry.intersectionRatio > 0.4;
+        if (!visibleRef.current) directions.reset();
         setVisible(entry.isIntersecting);
       },
       { threshold: [0, 0.4] },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [directions]);
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.code === "Escape" && handlers.onEscape()) return;
@@ -68,7 +71,8 @@ export function useWorldControls(handlers: ControlHandlers) {
     const direction = KEY_TO_DIRECTION[e.code];
     if (!direction) return;
     e.preventDefault(); // arrows would otherwise scroll the page
-    input.current[direction] = true;
+    if (e.repeat) return;
+    directions.press(e.code, direction, performance.now());
     handlers.onGesture();
   });
 
@@ -76,12 +80,13 @@ export function useWorldControls(handlers: ControlHandlers) {
     const down = (e: KeyboardEvent) => onKeyDown(e);
     const up = (e: KeyboardEvent) => {
       if (e.code === "Space") input.current.jumpHeld = false;
-      const direction = KEY_TO_DIRECTION[e.code];
-      if (direction) input.current[direction] = false;
+      directions.release(e.code);
     };
-    const releaseAll = () => {
-      input.current = idleInput();
+    const releaseAll = () => directions.reset();
+    const onVisibility = () => {
+      if (document.hidden) releaseAll();
     };
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", releaseAll);
@@ -89,8 +94,9 @@ export function useWorldControls(handlers: ControlHandlers) {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", releaseAll);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [directions]);
 
   // A button clicked with the mouse or a finger lets go of focus straight after: otherwise
   // it keeps it, and Space (which a focused button takes for itself) would press it again
@@ -116,11 +122,16 @@ export function useWorldControls(handlers: ControlHandlers) {
 
   const { onGesture } = handlers;
   const pressDirection = useCallback(
-    (direction: Direction, pressed: boolean) => {
-      input.current[direction] = pressed;
-      if (pressed) onGesture();
+    (direction: Direction, pressed: boolean, cancelled = false) => {
+      const key = `pad-${direction}`;
+      if (pressed) {
+        directions.press(key, direction, performance.now());
+        onGesture();
+      } else {
+        directions.release(key, cancelled);
+      }
     },
-    [onGesture],
+    [directions, onGesture],
   );
   /** Touch jump button: press starts the jump, holding makes it higher. */
   const pressJump = useCallback(

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsUp } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
@@ -24,20 +24,29 @@ function DirectionButton({
   children,
 }: {
   direction: Direction;
-  onPress: (direction: Direction, pressed: boolean) => void;
+  onPress: (direction: Direction, pressed: boolean, cancelled?: boolean) => void;
   children: ReactNode;
 }) {
   const t = useTranslations("a11y");
+  const pointer = useRef<number | null>(null);
+  const release = (pointerId: number, cancelled = false) => {
+    if (pointer.current !== pointerId) return;
+    pointer.current = null;
+    onPress(direction, false, cancelled);
+  };
   return (
     <button
       type="button"
       aria-label={t(direction)}
       onPointerDown={(e) => {
+        if (pointer.current !== null) return;
+        pointer.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
         onPress(direction, true);
       }}
-      onPointerUp={() => onPress(direction, false)}
-      onPointerCancel={() => onPress(direction, false)}
+      onPointerUp={(e) => release(e.pointerId)}
+      onPointerCancel={(e) => release(e.pointerId, true)}
+      onLostPointerCapture={(e) => release(e.pointerId, true)}
       onContextMenu={(e) => e.preventDefault()}
       className={PAD_BUTTON}
     >
@@ -51,7 +60,7 @@ export function TouchControls({
   onDirection,
   onJump,
 }: {
-  onDirection: (direction: Direction, pressed: boolean) => void;
+  onDirection: (direction: Direction, pressed: boolean, cancelled?: boolean) => void;
   onJump: (pressed: boolean) => void;
 }) {
   const t = useTranslations("a11y");

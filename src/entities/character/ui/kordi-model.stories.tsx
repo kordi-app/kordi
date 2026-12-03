@@ -60,3 +60,7 @@ export const MoonWhalePet: Story = {
 export const Waving: Story = {
   args: { motion: { current: { ...STILL, emote: "wave" } } },
 };
+
+export const Running: Story = {
+  args: { motion: { current: { ...STILL, phase: Math.PI / 3, amount: 1.38 } } },
+};
