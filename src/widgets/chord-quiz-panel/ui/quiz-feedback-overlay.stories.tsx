@@ -10,7 +10,7 @@ const meta = {
     feedback: { control: "inline-radio", options: [null, "correct", "incorrect", "timeout"] },
   },
   parameters: { layout: "fullscreen" },
-  decorators: [(Story) => <div className="h-96">{Story()}</div>],
+  decorators: [(Story) => <div className="relative min-h-svh">{Story()}</div>],
 } satisfies Meta<typeof QuizFeedbackOverlay>;
 
 export default meta;

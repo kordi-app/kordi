@@ -15,8 +15,9 @@ export function QuizFeedbackOverlay({ feedback }: QuizFeedbackOverlayProps) {
   return (
     <>
       <span role="status" className="sr-only">{feedback ? t(feedback) : ""}</span>
+      {/* SidebarInset is the positioning container, outside the quiz scroll area. */}
       {feedback && (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 grid place-items-center">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-50 grid place-items-center">
           <span
             key={feedback}
             className={cn(
