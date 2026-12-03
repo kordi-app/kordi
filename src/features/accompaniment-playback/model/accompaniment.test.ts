@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOMPANIMENT_LESSONS, matchesAccompaniment } from "./accompaniment";
+import { ACCOMPANIMENT_LESSONS, matchesAccompaniment } from "@kordi/practice/accompaniment";
 
 describe("accompaniment voicing targets", () => {
   it("accepts the demonstrated voicing for every bar", () => {

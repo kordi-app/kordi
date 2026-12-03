@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
 import { accompanimentProgressQuery } from "@/entities/accompaniment";
-import { ACCOMPANIMENT_LESSONS } from "@/features/chord-practice";
+import { ACCOMPANIMENT_LESSONS } from "@/features/accompaniment-playback";
 import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";

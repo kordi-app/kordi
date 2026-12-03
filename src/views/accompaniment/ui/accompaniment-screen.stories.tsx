@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { ACCOMPANIMENT_LESSONS, type AccompanimentLesson } from "@kordi/practice/accompaniment";
-import { expect } from "storybook/test";
-import { useAccompaniment } from "@/features/chord-practice";
+import { expect, within } from "storybook/test";
+import { useAccompaniment } from "@/features/accompaniment-playback";
 import { usePianoInput } from "@/features/piano-player";
 import { AccompanimentScreen } from "./accompaniment-screen";
 
@@ -38,9 +38,43 @@ export const ModeTransition: StoryObj = {
     );
   },
   play: async ({ canvas, userEvent }) => {
+    const pop = canvas.getByRole("button", { name: "팝 발라드" });
+    const jazz = canvas.getByRole("button", { name: "재즈 ii–V–I" });
+    await expect(pop).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(jazz);
+    await expect(jazz).toHaveAttribute("aria-pressed", "true");
+    await expect(pop).toHaveAttribute("aria-pressed", "false");
+    await expect(canvas.getByText("Dm7")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "건반 안내로 연습" }));
     await expect(canvas.getByText("건반 안내로 연습", { exact: true })).toHaveAttribute("data-motion", "status-text");
     await userEvent.click(canvas.getByRole("button", { name: "정지" }));
     await expect(canvas.getByRole("button", { name: "건반 안내로 연습" })).toBeVisible();
+  },
+};
+
+export const CompletedResult: StoryObj = {
+  render: function CompletedResult() {
+    const lesson = ACCOMPANIMENT_LESSONS[1];
+    const [finished, setFinished] = useState(true);
+    const piano = usePianoInput();
+    const training = useAccompaniment(lesson, piano.activeNotes);
+    return (
+      <AccompanimentScreen
+        lesson={lesson}
+        onSelectLesson={() => {}}
+        piano={{ ...piano, startAudio: async () => {} }}
+        training={{
+          ...training,
+          results: finished ? ["onTime", "late", "tryAgain"] : [],
+          start: async () => setFinished(false),
+        }}
+      />
+    );
+  },
+  play: async ({ canvas }) => {
+    const result = within(canvas.getByRole("region", { name: "연습 결과" }));
+    await expect(result.getByText("1/3", { exact: true })).toBeVisible();
+    await expect(result.getByText("코드 성공 2/3마디")).toBeVisible();
+    await expect(result.getAllByRole("listitem")).toHaveLength(3);
   },
 };

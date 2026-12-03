@@ -18,6 +18,7 @@ const PUBLIC_API = {
     "@/features/*/**",
     "@/widgets/*/**",
     "@/views/*/**",
+    "!@/views/accompaniment/screen",
   ],
   message:
     'FSD: import a slice through its public API ("@/entities/user"), not its internals. Server-only entities APIs ("@/entities/user/server") and three.js models ("@/entities/character/three") are the exceptions.',
@@ -140,10 +141,8 @@ const eslintConfig = defineConfig([
   // Layers inside widgets/piano-world (after the widgets block, so they win).
   ...Object.entries(PIANO_WORLD_DEPS).map(pianoWorldBoundary),
 
-  // Electron's sandboxed preload is CommonJS, and its renderer imports browser-only
-  // entry points without pulling Next.js navigation or server adapters into Vite.
+  // Electron's sandboxed preload is CommonJS. Its renderer uses the same slice import rules.
   { files: ["apps/desktop/src/main/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
-  { files: ["apps/desktop/src/renderer/**/*.{ts,tsx}"], rules: { "no-restricted-imports": "off" } },
 
   // Override default ignores of eslint-config-next.
   globalIgnores([

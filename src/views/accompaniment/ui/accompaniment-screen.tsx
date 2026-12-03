@@ -1,15 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ACCOMPANIMENT_LESSONS } from "@kordi/practice/accompaniment";
-import type { useAccompaniment } from "@kordi/practice/use-accompaniment";
+import { ACCOMPANIMENT_LESSONS, type useAccompaniment } from "@/features/accompaniment-playback";
 import type { usePianoInput } from "@/features/piano-player";
 import { MetronomeDisplay } from "@/widgets/chord-practice-game";
 import { MidiStatus, PracticeKeyboard } from "@/widgets/piano-keyboard";
 import { displaySuffix } from "@/shared/lib/music";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import styles from "./accompaniment-screen.module.css";
 
 type Lesson = (typeof ACCOMPANIMENT_LESSONS)[number];
 
@@ -22,8 +22,13 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
   saveStatus?: ReactNode;
 }) {
   const t = useTranslations("accompaniment");
+  const lessonIndex = ACCOMPANIMENT_LESSONS.findIndex((item) => item.id === lesson.id);
   const { bar, beat } = training.position;
   const current = lesson.bars[bar];
+  const completed = !training.mode && training.results.length === lesson.bars.length;
+  const onTime = completed ? training.results.filter((result) => result === "onTime").length : 0;
+  const matched = completed ? training.results.filter((result) => result !== "tryAgain").length : 0;
+  const summary = completed ? t("sessionResult.summary", { onTime, matched, total: lesson.bars.length }) : "";
   const modeLabel = training.mode && (beat < 0 ? t("starting") : current ? t(training.mode) : t("countIn"));
 
   function start(mode: "listen" | "guided" | "play") {
@@ -39,13 +44,20 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
         <p className="text-t3 text-muted-foreground">{t("description")}</p>
       </header>
 
-      <div role="group" aria-label={t("choose")} className="grid gap-2 sm:grid-cols-3">
+      <div
+        role="group"
+        aria-label={t("choose")}
+        className="relative isolate grid auto-rows-fr gap-2 sm:grid-cols-3"
+        style={{ "--lesson-index": lessonIndex, "--lesson-count": ACCOMPANIMENT_LESSONS.length } as CSSProperties}
+      >
+        <span aria-hidden="true" data-lesson-indicator="vertical" className={cn(styles.indicator, styles.vertical, "pointer-events-none absolute rounded-control bg-accent sm:hidden")} />
+        <span aria-hidden="true" data-lesson-indicator="horizontal" className={cn(styles.indicator, styles.horizontal, "pointer-events-none absolute hidden rounded-control bg-accent sm:block")} />
         {ACCOMPANIMENT_LESSONS.map((item) => (
           <Button
             key={item.id}
             aria-pressed={lesson.id === item.id}
-            variant={lesson.id === item.id ? "default" : "outline"}
-            className="h-auto min-h-10 whitespace-normal"
+            variant="outline"
+            className="relative h-auto min-h-10 bg-transparent whitespace-normal hover:bg-transparent aria-pressed:border-primary aria-pressed:font-semibold motion-reduce:transition-none"
             onClick={() => {
               if (lesson.id === item.id) return;
               onSelectLesson(item);
@@ -61,20 +73,52 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
           <p className="max-w-md text-t3 text-muted-foreground">{t(`lessons.${lesson.id}.tip`)}</p>
           <span className="text-t3 tabular-nums text-muted-foreground">{lesson.bpm} BPM</span>
         </div>
-        <ol className="flex flex-wrap gap-2">
+        <ol key={lesson.id} className="flex flex-wrap gap-2">
           {lesson.bars.map((item, index) => {
             const result = training.results[index];
             return (
-              <li key={item.chord} aria-current={bar === index ? "step" : undefined} className={cn(
+              <li key={index} data-motion="progression-chord" style={{ "--motion-step": index } as CSSProperties} aria-current={bar === index ? "step" : undefined} className={cn(
+                styles.progressionChord,
                 "min-w-16 flex-1 rounded-control border border-border px-3 py-2 text-center",
                 bar === index && "border-primary bg-primary text-primary-foreground",
               )}>
                 <span className="font-heading text-t6 font-semibold">{displaySuffix(item.chord)}</span>
-                {result ? <p className="text-t1">{t(`result.${result}`)}</p> : null}
+                {!completed && result ? <p className="text-t1">{t(`result.${result}`)}</p> : null}
               </li>
             );
           })}
         </ol>
+        <p role="status" className="sr-only">{summary}</p>
+        {completed ? (
+          <section aria-label={t("sessionResult.title")} className="overflow-hidden rounded-control border border-border bg-muted/40">
+            <div className="space-y-2 border-b border-border p-4">
+              <h2 className="text-t4 font-semibold">{t("sessionResult.title")}</h2>
+              <p className="flex flex-wrap items-baseline gap-x-2 text-t3 text-muted-foreground">
+                <strong className="font-mono text-t8 font-semibold tabular-nums text-foreground">{onTime}/{lesson.bars.length}</strong>
+                {t("sessionResult.onTime")}
+              </p>
+              <p className="text-t3 text-muted-foreground">{t("sessionResult.matched", { matched, total: lesson.bars.length })}</p>
+              <div aria-hidden="true" className="flex gap-1">
+                {training.results.map((result, index) => (
+                  <span key={index} data-motion="result-beat" style={{ "--motion-step": index } as CSSProperties}
+                    className={cn(styles.resultBeat, "h-1.5 flex-1 rounded-full", result === "onTime" ? "bg-success" : result === "late" ? "bg-foreground/50" : "bg-border")} />
+                ))}
+              </div>
+            </div>
+            <ol className="divide-y divide-border">
+              {training.results.map((result, index) => (
+                <li key={index} data-motion="result-line" style={{ "--motion-step": index } as CSSProperties} className={cn(styles.resultLine, "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 text-t3")}>
+                  <span className="flex items-center gap-3 font-mono">
+                    <span aria-hidden="true" className="text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="sr-only">{t("sessionResult.bar", { number: index + 1 })}</span>
+                    {displaySuffix(lesson.bars[index].chord)}
+                  </span>
+                  <span className="text-muted-foreground">{t(`result.${result}`)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
         {training.mode ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">

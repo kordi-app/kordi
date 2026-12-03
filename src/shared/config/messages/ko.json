@@ -437,6 +437,13 @@
     "reviewEntryDue": "오늘의 복습 {count}"
   },
   "accompaniment": {
+    "sessionResult": {
+      "title": "연습 결과",
+      "onTime": "마디를 박자에 맞췄어요",
+      "matched": "코드 성공 {matched}/{total}마디",
+      "summary": "{onTime}/{total}마디를 박자에 맞췄어요. 코드 성공 {matched}/{total}마디.",
+      "bar": "{number}마디"
+    },
     "title": "코드 반주",
     "back": "코드 연습으로",
     "description": "반주를 먼저 들어보고, 드럼과 베이스에 맞춰 코드를 이어 쳐 보세요.",
@@ -469,6 +476,7 @@
       "start": "연습 시작",
       "continue": "이어하기",
       "saving": "진척도를 저장하는 중…",
+      "savedOnDevice": "이 기기에 진척도를 저장했어요.",
       "saved": "내 계정에 진척도를 저장했어요.",
       "saveFailed": "진척도를 저장하지 못했어요.",
       "retrySave": "다시 저장"

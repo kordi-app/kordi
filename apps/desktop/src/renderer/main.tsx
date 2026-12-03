@@ -1,18 +1,21 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { NextIntlClientProvider } from "next-intl";
+import { NextIntlClientProvider, useTranslations } from "next-intl";
+import { toast } from "sonner";
 import messages from "@/shared/config/messages/ko.json";
-import { useAccompaniment } from "@/features/chord-practice/lib/use-accompaniment";
-import { usePianoInput } from "@/features/piano-player/lib/use-piano-input";
-import { AccompanimentScreen } from "@/views/accompaniment/ui/accompaniment-screen";
-import { PracticeKeyboard } from "@/widgets/piano-keyboard/ui/practice-keyboard";
+import { useAccompaniment } from "@/features/accompaniment-playback";
+import { usePianoInput } from "@/features/piano-player";
+import { AccompanimentScreen } from "@/views/accompaniment/screen";
+import { PracticeKeyboard } from "@/widgets/piano-keyboard";
 import { Button } from "@/shared/ui/button";
+import { Toaster } from "@/shared/ui/sonner";
 import { validateChord } from "@kordi/music/chord-validator";
 import { ACCOMPANIMENT_LESSONS, type AccompanimentResult } from "@kordi/practice/accompaniment";
 import "./style.css";
 
 type Progress = { lesson: string; mode: string; matched: number; onTime: number };
 type Mode = "guided" | "play";
+type Attempt = { lesson: string; mode: Mode; results: readonly AccompanimentResult[] };
 type Page = "accompaniment" | "practice" | "piano";
 declare global {
   interface Window {
@@ -26,22 +29,28 @@ declare global {
 const chordTargets = ["C", "F", "G", "Am"];
 
 function App() {
+  const t = useTranslations("accompaniment.progress");
   const [page, setPage] = useState<Page>("accompaniment");
   const [lesson, setLesson] = useState(ACCOMPANIMENT_LESSONS[0]);
   const [progress, setProgress] = useState<Progress[]>([]);
-  const [saveError, setSaveError] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [failedSave, setFailedSave] = useState<Attempt | null>(null);
   const [chordIndex, setChordIndex] = useState(0);
   const piano = usePianoInput();
 
-  function save(mode: Mode, results: readonly AccompanimentResult[]) {
-    void window.kordi.saveProgress(lesson.id, mode, results).then(setProgress).catch(() => setSaveError(true));
+  function save(attempt: Attempt) {
+    setFailedSave(null);
+    void window.kordi.saveProgress(attempt.lesson, attempt.mode, attempt.results).then((records) => {
+      setProgress(records);
+      toast.success(t("savedOnDevice"), { id: "accompaniment-progress-saved" });
+    }).catch(() => setFailedSave(attempt));
   }
 
   useEffect(() => {
-    void window.kordi.listProgress().then(setProgress).catch(() => setSaveError(true));
+    void window.kordi.listProgress().then(setProgress).catch(() => setLoadError(true));
   }, []);
 
-  const run = useAccompaniment(lesson, piano.activeNotes, save);
+  const run = useAccompaniment(lesson, piano.activeNotes, (mode, results) => save({ lesson: lesson.id, mode, results }));
   const active = piano.activeNotes.map(({ midi }) => midi);
   const best = progress.filter((row) => row.lesson === lesson.id);
 
@@ -63,13 +72,18 @@ function App() {
           onSelectLesson={(item) => {
             run.selectLesson();
             setLesson(item);
-            setSaveError(false);
           }}
           training={run}
           piano={piano}
           saveStatus={<>
             {best.length > 0 ? <p className="text-t3 text-muted-foreground">이 기기 기록 · 최고 {Math.max(...best.map(({ onTime }) => onTime))}/{lesson.bars.length}마디 박자에 맞음</p> : null}
-            {saveError ? <p role="alert" className="text-t3 text-destructive">이 기기에 기록을 저장하거나 불러오지 못했어요.</p> : null}
+            {loadError ? <p role="alert" className="text-t3 text-destructive">{t("loadFailed")}</p> : null}
+            {failedSave?.lesson === lesson.id ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p role="alert" className="text-t3 text-destructive">{t("saveFailed")}</p>
+                <Button variant="outline" size="sm" onClick={() => save(failedSave)}>{t("retrySave")}</Button>
+              </div>
+            ) : null}
           </>}
         />
       ) : (
@@ -91,5 +105,6 @@ function App() {
 createRoot(document.getElementById("root")!).render(
   <NextIntlClientProvider locale="ko" messages={messages} timeZone="Asia/Seoul">
     <App />
+    <Toaster />
   </NextIntlClientProvider>,
 );

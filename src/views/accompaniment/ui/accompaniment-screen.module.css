@@ -1,0 +1,50 @@
+/* Equal-sized tracks keep the indicator aligned without measuring the DOM.
+   Separate axes avoid a diagonal transition when crossing the responsive breakpoint. */
+.indicator {
+  --lesson-gap: calc(var(--spacing) * 2);
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+
+.vertical {
+  inline-size: 100%;
+  block-size: calc((100% - (var(--lesson-count) - 1) * var(--lesson-gap)) / var(--lesson-count));
+  translate: 0 calc(var(--lesson-index) * (100% + var(--lesson-gap)));
+}
+
+.horizontal {
+  inline-size: calc((100% - (var(--lesson-count) - 1) * var(--lesson-gap)) / var(--lesson-count));
+  block-size: 100%;
+  translate: calc(var(--lesson-index) * (100% + var(--lesson-gap))) 0;
+}
+
+.horizontal:dir(rtl) {
+  translate: calc(-1 * var(--lesson-index) * (100% + var(--lesson-gap))) 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .indicator {
+    transition: translate var(--kordi-motion-fast) var(--kordi-motion-smooth-out);
+  }
+
+  .progressionChord,
+  .resultLine {
+    animation: lineEnter var(--kordi-motion-quick) var(--kordi-motion-smooth-out) both;
+    animation-delay: calc(var(--motion-step) * 40ms);
+  }
+
+  .resultBeat {
+    animation: resultBeatEnter var(--kordi-motion-fast) var(--kordi-motion-smooth-out) both;
+    animation-delay: calc(var(--motion-step) * 40ms);
+  }
+
+  @keyframes lineEnter {
+    from { opacity: 0.6; translate: 0 4px; }
+    to { opacity: 1; translate: 0; }
+  }
+
+  @keyframes resultBeatEnter {
+    from { opacity: 0.45; scale: 1 0.45; }
+    to { opacity: 1; scale: 1; }
+  }
+}

@@ -437,6 +437,13 @@
     "reviewEntryDue": "Today's review {count}"
   },
   "accompaniment": {
+    "sessionResult": {
+      "title": "Practice result",
+      "onTime": "bars on time",
+      "matched": "Chords matched in {matched}/{total} bars",
+      "summary": "{onTime} of {total} bars on time. Chords matched in {matched} of {total} bars.",
+      "bar": "Bar {number}"
+    },
     "title": "Chord accompaniment",
     "back": "Back to chord practice",
     "description": "Hear the example, then connect the chords over a drum and bass backing track.",
@@ -469,6 +476,7 @@
       "start": "Start practice",
       "continue": "Continue",
       "saving": "Saving progress…",
+      "savedOnDevice": "Progress saved on this device.",
       "saved": "Progress saved to your account.",
       "saveFailed": "Couldn’t save your progress.",
       "retrySave": "Save again"

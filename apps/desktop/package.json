@@ -15,7 +15,8 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "tone": "^15.1.22",
-    "next-intl": "^4.8.3"
+    "next-intl": "^4.8.3",
+    "sonner": "^2.0.7"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",
