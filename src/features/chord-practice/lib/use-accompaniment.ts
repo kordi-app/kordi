@@ -10,7 +10,8 @@ import {
   type AccompanimentResult,
 } from "../model/accompaniment";
 
-type Mode = "listen" | "guided" | "play";
+type PracticeMode = "guided" | "play";
+type Mode = "listen" | PracticeMode;
 const EIGHTHS_PER_BAR = 8;
 const ON_TIME_MS = 300;
 
@@ -74,7 +75,11 @@ function playBarTick(
   }
 }
 
-export function useAccompaniment(lesson: AccompanimentLesson, activeNotes: ActiveNote[]) {
+export function useAccompaniment(
+  lesson: AccompanimentLesson,
+  activeNotes: ActiveNote[],
+  onComplete?: (mode: PracticeMode, results: readonly AccompanimentResult[]) => void,
+) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [position, setPosition] = useState({ bar: -1, beat: -1 });
   const [results, setResults] = useState<AccompanimentResult[]>([]);
@@ -144,6 +149,7 @@ export function useAccompaniment(lesson: AccompanimentLesson, activeNotes: Activ
       };
       lease.set({ bpm: lesson.bpm, swing: lesson.id === "jazz" ? 0.6 : 0, swingSubdivision: "8n" });
       let tick = 0;
+      const runResults: AccompanimentResult[] = [];
       lease.repeat((time) => {
         const bar = Math.floor(tick / EIGHTHS_PER_BAR) - 1;
         const eighth = tick++ % EIGHTHS_PER_BAR;
@@ -156,12 +162,14 @@ export function useAccompaniment(lesson: AccompanimentLesson, activeNotes: Activ
             const previous = attempt.current;
             if (previous.bar >= 0 && nextMode !== "listen") {
               const result = previous.result ?? "tryAgain";
-              setResults((values) => [...values, result]);
+              runResults.push(result);
+              setResults([...runResults]);
             }
             attempt.current = { bar, downbeat: performance.now(), played: new Set(), firstNote: 0, result: null };
           }
           if (bar === lesson.bars.length) {
             stop();
+            if (nextMode !== "listen") onComplete?.(nextMode, runResults);
           } else {
             setPosition({ bar, beat: eighth / 2 });
           }

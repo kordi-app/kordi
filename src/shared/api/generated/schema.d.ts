@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/accompaniment/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAccompanimentProgress"];
+        put: operations["saveAccompanimentProgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/adventure/rankings": {
         parameters: {
             query?: never;
@@ -472,6 +488,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccompanimentProgressRequest: {
+            lesson: string;
+            mode: string;
+            results: components["schemas"]["BarResult"][];
+        };
+        AccompanimentProgressResponse: {
+            /** Format: int32 */
+            bestMatched: number;
+            /** Format: int32 */
+            bestOnTime: number;
+            /** Format: date-time */
+            lastPracticedAt: string;
+            lesson: string;
+            mode: string;
+        };
         AdventureRankingResponse: {
             /** Format: int32 */
             defeated: number;
@@ -509,6 +540,9 @@ export interface components {
             message: string;
             path: string;
         };
+        ApiResponseAccompanimentProgressResponse: {
+            data: components["schemas"]["AccompanimentProgressResponse"];
+        };
         ApiResponseAdventureResult: {
             data: components["schemas"]["AdventureResult"];
         };
@@ -523,6 +557,9 @@ export interface components {
         };
         ApiResponseFriendshipResponse: {
             data: components["schemas"]["FriendshipResponse"];
+        };
+        ApiResponseListAccompanimentProgressResponse: {
+            data: components["schemas"]["AccompanimentProgressResponse"][];
         };
         ApiResponseListAdventureRankingResponse: {
             data: components["schemas"]["AdventureRankingResponse"][];
@@ -577,6 +614,8 @@ export interface components {
             hat: string | null;
             pet: string | null;
         };
+        /** @enum {string} */
+        BarResult: "ON_TIME" | "LATE" | "MISSED";
         CharacterResponse: {
             appearance: components["schemas"]["AppearanceDto"];
             unlocked: string[];
@@ -768,6 +807,68 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getAccompanimentProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListAccompanimentProgressResponse"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    saveAccompanimentProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccompanimentProgressRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAccompanimentProgressResponse"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     ranking_1: {
         parameters: {
             query?: never;

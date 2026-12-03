@@ -1,12 +1,13 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/lib/utils";
 
-/** Web MIDI exists only in Chromium browsers (Safari and Firefox on most setups lack it). */
-function midiSupported(): boolean {
-  return typeof navigator === "undefined" || "requestMIDIAccess" in navigator;
-}
+// Browser capability is stable for the lifetime of a page.
+const subscribeToMidiSupport = () => () => {};
+const midiSupported = () => "requestMIDIAccess" in navigator;
+const assumeMidiSupported = () => true;
 
 interface MidiDeviceOption {
   id: string;
@@ -40,7 +41,8 @@ export function MidiStatus({
 }: MidiStatusProps) {
   const t = useTranslations();
   // "no device" would send people hunting for a cable when the browser is the problem
-  const idleLabel = midiSupported() ? fallback : t("midi.unsupported");
+  const supportsMidi = useSyncExternalStore(subscribeToMidiSupport, midiSupported, assumeMidiSupported);
+  const idleLabel = supportsMidi ? fallback : t("midi.unsupported");
   const showSelector =
     devices && devices.length > 1 && onSelectDevice !== undefined;
   const connected = Boolean(midiName) || Boolean(showSelector);

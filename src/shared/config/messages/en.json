@@ -449,6 +449,24 @@
       "late": "A bit late",
       "tryAgain": "Try again"
     },
+    "progress": {
+      "title": "Accompaniment progress",
+      "loading": "Loading progress…",
+      "loadFailed": "Couldn’t load your progress.",
+      "retryLoad": "Try again",
+      "notStarted": "Not started",
+      "practicing": "Practicing",
+      "guided": "All bars matched with hints",
+      "finished": "All bars matched without hints",
+      "bestOnTime": "Best: {best}/{total} bars on time",
+      "lastPracticed": "Last practiced {date}",
+      "start": "Start practice",
+      "continue": "Continue",
+      "saving": "Saving progress…",
+      "saved": "Progress saved to your account.",
+      "saveFailed": "Couldn’t save your progress.",
+      "retrySave": "Save again"
+    },
     "lessons": {
       "pop": {
         "title": "Pop ballad",

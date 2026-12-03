@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { accompanimentProgressQuery, saveAccompanimentProgress, type AccompanimentProgressSubmission } from "@/entities/accompaniment";
 import { ACCOMPANIMENT_LESSONS, useAccompaniment } from "@/features/chord-practice";
 import { usePianoInput } from "@/features/piano-player";
 import { MetronomeDisplay } from "@/widgets/chord-practice-game";
@@ -13,11 +15,43 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { buttonVariants } from "@/shared/ui/button-variants";
 
-export function AccompanimentPage() {
+const BAR_RESULT = {
+  onTime: "ON_TIME",
+  late: "LATE",
+  tryAgain: "MISSED",
+} as const;
+
+interface AccompanimentPageProps {
+  userId?: number;
+  initialLesson?: string;
+}
+
+export function AccompanimentPage({ userId, initialLesson }: AccompanimentPageProps) {
   const t = useTranslations("accompaniment");
   const piano = usePianoInput();
-  const [lesson, setLesson] = useState(ACCOMPANIMENT_LESSONS[0]);
-  const training = useAccompaniment(lesson, piano.activeNotes);
+  const [lesson, setLesson] = useState(() =>
+    ACCOMPANIMENT_LESSONS.find(({ id }) => id === initialLesson) ?? ACCOMPANIMENT_LESSONS[0],
+  );
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: saveAccompanimentProgress,
+    onSuccess: () => {
+      if (userId !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: accompanimentProgressQuery(userId).queryKey });
+      }
+    },
+  });
+  const training = useAccompaniment(lesson, piano.activeNotes, (mode, results) => {
+    if (userId === undefined) return;
+    const submission: AccompanimentProgressSubmission = {
+      lesson: lesson.id,
+      mode,
+      results: results.map((result) => BAR_RESULT[result]),
+    };
+    save.mutate(submission);
+  });
+  const showSave = !training.mode && training.results.length === lesson.bars.length &&
+    save.variables?.lesson === lesson.id;
   const { bar, beat } = training.position;
   const current = lesson.bars[bar];
 
@@ -90,6 +124,16 @@ export function AccompanimentPage() {
             <Button variant="outline" onClick={() => start("play")}>{t("play")}</Button>
           </div>
         )}
+        {showSave && save.isPending ? <p role="status" className="text-t3 text-muted-foreground">{t("progress.saving")}</p> : null}
+        {showSave && save.isSuccess ? <p role="status" className="text-t3 text-muted-foreground">{t("progress.saved")}</p> : null}
+        {showSave && save.isError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2">
+            <p className="text-t3 text-destructive">{t("progress.saveFailed")}</p>
+            <Button size="sm" variant="outline" onClick={() => save.variables && save.mutate(save.variables)}>
+              {t("progress.retrySave")}
+            </Button>
+          </div>
+        ) : null}
         {training.audioError ? <p role="alert" className="text-t3 text-destructive">{t("audioError")}</p> : null}
       </section>
 

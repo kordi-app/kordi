@@ -449,6 +449,24 @@
       "late": "조금 늦었어요",
       "tryAgain": "다시 연습해 봐요"
     },
+    "progress": {
+      "title": "반주 진척도",
+      "loading": "진척도를 불러오는 중…",
+      "loadFailed": "진척도를 불러오지 못했어요.",
+      "retryLoad": "다시 불러오기",
+      "notStarted": "아직 시작하지 않았어요",
+      "practicing": "연습 중",
+      "guided": "안내로 모든 마디 성공",
+      "finished": "안내 없이 모든 마디 성공",
+      "bestOnTime": "최고 {best}/{total}마디 박자에 맞음",
+      "lastPracticed": "최근 연습 {date}",
+      "start": "연습 시작",
+      "continue": "이어하기",
+      "saving": "진척도를 저장하는 중…",
+      "saved": "내 계정에 진척도를 저장했어요.",
+      "saveFailed": "진척도를 저장하지 못했어요.",
+      "retrySave": "다시 저장"
+    },
     "lessons": {
       "pop": {
         "title": "팝 발라드",

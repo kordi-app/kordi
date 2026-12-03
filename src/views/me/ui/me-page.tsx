@@ -4,6 +4,7 @@ import type { User } from "@/entities/user";
 import type { ScoreRecord } from "@/entities/chord-quiz";
 import { ProfileForm } from "@/features/profile";
 import { LogoutButton } from "@/features/auth";
+import { AccompanimentProgressPanel } from "@/widgets/accompaniment-progress";
 import { MyScoresPanel } from "@/widgets/my-scores";
 import { Avatar, AvatarImage, AvatarFallback } from "@/shared/ui/avatar";
 import { Separator } from "@/shared/ui/separator";
@@ -25,6 +26,10 @@ export function MePage({ user, scores }: MePageProps) {
         <SectionHeader as="h1" size="lg" className="mb-6">
           {t("title")}
         </SectionHeader>
+
+        <div className="mb-6">
+          <AccompanimentProgressPanel userId={user.id} />
+        </div>
 
         {/* two columns only from lg: at md the sidebar is open and takes the room the second one needs */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
