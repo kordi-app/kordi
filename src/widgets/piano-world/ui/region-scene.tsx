@@ -64,6 +64,8 @@ function RegionGround({ region, player, pressed, rewards, caveLight, hasNecklace
     case "musicbox":
       return <MusicBoxScene />;
     default:
-      return <PianoFloor pressed={pressed} theme={region.theme} ground={!region.island} keys={region.keys} />;
+      return <PianoFloor pressed={pressed} theme={region.theme} ground={!region.island} keys={region.keys}
+        floorStyle={region.id === "neon" ? "tile" : region.id === "lounge" ? "wood" : region.id === "cathedral" ? "stone" : undefined}
+      />;
   }
 }

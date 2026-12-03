@@ -254,8 +254,8 @@ function UpsideDownTree() {
         [0.1, 0.35, -0.7, 0.65],
       ].map(([x, y, z, r], k) => (
         <mesh key={k} position={[x, y, z]}>
-          <icosahedronGeometry args={[r, 1]} />
-          <meshStandardMaterial color="#5a7fd8" emissive="#3a54b8" emissiveIntensity={0.35} roughness={0.8} flatShading />
+          <sphereGeometry args={[r, 14, 10]} />
+          <meshStandardMaterial color={k % 2 ? "#6179b7" : "#7695ce"} emissive="#3a54b8" emissiveIntensity={0.23} roughness={0.83} />
         </mesh>
       ))}
       <mesh position={[0, 2.2, 0]}>

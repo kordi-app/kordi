@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { CASE_H, PRESS_DEPTH, WHITE_L, keySpan, keysIn, type KeyDef, type KeyRange } from "../engine/layout";
 
 import type { RegionTheme } from "../engine/regions";
+import { RoomFloor, type RoomFloorStyle } from "./room-floor";
 
 /** the back edge of the keyboard case (the white keys end 0.6 in front of it) */
 const BACK = -0.15 - (WHITE_L + 0.9) / 2;
@@ -167,6 +168,7 @@ export const PianoFloor = memo(function PianoFloor({
   pressed,
   theme,
   ground = true,
+  floorStyle,
   keys: range,
 }: {
   /** keys held down right now (by you and everyone in the channel); read every frame */
@@ -174,6 +176,7 @@ export const PianoFloor = memo(function PianoFloor({
   theme: RegionTheme;
   /** the plain floor around the keyboard (the island draws its own) */
   ground?: boolean;
+  floorStyle?: RoomFloorStyle;
   /** build only this stretch of the keyboard (default all 88) */
   keys?: KeyRange;
 }) {
@@ -196,12 +199,7 @@ export const PianoFloor = memo(function PianoFloor({
   }, [shell, fallboard]);
   return (
     <group>
-      {ground ? (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[400, 300]} />
-          <meshStandardMaterial color={theme.floor} roughness={1} />
-        </mesh>
-      ) : null}
+      {ground ? <RoomFloor color={theme.floor} style={floorStyle} /> : null}
 
       {/* keyboard case */}
       <mesh geometry={shell} position={[caseX, CASE_H / 2, -0.15]} receiveShadow castShadow>

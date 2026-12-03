@@ -1,5 +1,6 @@
 "use client";
 
+import { POOL_PROFILE_GLSL } from "./pool-shore";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -141,7 +142,10 @@ const FRAGMENT = /* glsl */ `
     } else if (uMode < 1.5) {
       shore = uShore.y - abs(p.x - uShore.x);
     } else {
-      shore = uShore.z - length(p - uShore.xy);
+      vec2 fromCentre = p - uShore.xy;
+      float radial = length(fromCentre);
+      float angle = radial > 0.001 ? atan(fromCentre.y, fromCentre.x) : 0.0;
+      shore = max(0.0, uShore.z * (1.0 ${POOL_PROFILE_GLSL}) - radial);
     }
     // depth falls off exponentially: a clear shallow shelf, then the blue deepens steadily
     float reach = uMode < 0.5 ? 7.0 : 1.1;
@@ -231,7 +235,7 @@ const FRAGMENT = /* glsl */ `
 #endif
     } else {
       float d = abs(p.y - uShore.w);
-      foam = max(foam, smoothstep(1.6, 0.0, d + (churn - 0.5)) * step(abs(p.x - uShore.x), 2.4));
+      foam = max(foam * 0.42, (1.0 - smoothstep(0.1, 1.25, d + (churn - 0.5))) * (1.0 - smoothstep(1.4, 2.4, abs(p.x - uShore.x))));
       // rings pushed out across the pool from where the falls land
       float fromFalls = length(vec2(max(abs(p.x - uShore.x) - 1.8, 0.0), p.y - uShore.w - 0.3));
       foam = max(foam, smoothstep(0.7, 1.0, sin(fromFalls * 6.5 - uTime * 4.5)) * smoothstep(3.4, 0.6, fromFalls) * 0.22);
@@ -268,7 +272,7 @@ const FRAGMENT = /* glsl */ `
 const PALETTE: Record<WaterKind, { shallow: string; deep: string; waves: number }> = {
   sea: { shallow: "#5fcfc9", deep: "#1c6a9e", waves: 1 },
   stream: { shallow: "#86dcd6", deep: "#2f8fb5", waves: 0 },
-  pool: { shallow: "#9be5df", deep: "#3a98bb", waves: 0 },
+  pool: { shallow: "#83c9bc", deep: "#297a88", waves: 0 },
 };
 const NIGHT_WATER = new THREE.Color("#0b1836");
 /** The sand and silt under the shallows */

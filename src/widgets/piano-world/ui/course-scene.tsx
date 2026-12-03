@@ -578,7 +578,7 @@ export const CourseScene = memo(function CourseScene({
                 color={p.behavior ? BEHAVIOR_COLORS[p.behavior] : (temple ? STONE_COLORS : COLORS)[p.kind]}
                 emissive={restGlow[i].colour}
                 emissiveIntensity={restGlow[i].intensity}
-                roughness={temple ? 0.9 : 0.45}
+                roughness={temple ? 0.82 : p.kind === "black" ? 0.33 : 0.46}
                 metalness={p.kind === "goal" ? 0.3 : p.behavior === "bell" ? 0.5 : 0}
                 transparent={fading}
                 opacity={fading && night ? 0 : 1}

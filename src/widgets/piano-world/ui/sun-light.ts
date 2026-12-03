@@ -5,7 +5,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 /** Scratch vectors for aiming the shadow-casting light (one per scene). */
 export const createSunAim = () => ({
-  dir: new THREE.Vector3(0.4, 0.8, 0.45).normalize(),
+  dir: new THREE.Vector3(0.55, 0.84, 0.36).normalize(),
   right: new THREE.Vector3(),
   up: new THREE.Vector3(),
   target: new THREE.Vector3(),
@@ -51,6 +51,6 @@ export function applySky(
   if (ambient) {
     ambient.color.set(sky.hemiSky);
     ambient.groundColor.set(sky.hemiGround);
-    ambient.intensity = sky.ambient;
+    ambient.intensity = sky.ambient * THREE.MathUtils.lerp(0.85, 0.96, sky.night);
   }
 }

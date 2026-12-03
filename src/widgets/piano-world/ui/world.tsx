@@ -420,7 +420,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
       applySky(scene, light.current, hemi.current, sky);
       sunAim.current.dir.set(...sky.lightDir);
     } else if (!island) {
-      sunAim.current.dir.set(0.4, 0.8, 0.45).normalize();
+      sunAim.current.dir.set(0.55, 0.84, 0.36).normalize();
       petGlow.current = region.theme.petGlow ?? (region.theme.dark ? 0.6 : 0);
     }
     if (light.current) {
@@ -456,7 +456,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
         shadow-normalBias={0.04}
         shadow-radius={3}
       />
-      <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient]} />
+      <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
 
       <RegionScene
         region={region}

@@ -9,6 +9,7 @@ import { POOL } from "../../engine/water";
 import { FallsSpray } from "./falls-spray";
 import { buildHarpWood, buildHarpBrass, HARP_STRING_BASE, harpStringLength } from "./harp-model";
 import { ROCK, GOLD, mergeParts, paint, sinceHit, useBuilt } from "./shared";
+import { poolRadius } from "./pool-shore";
 import { Water } from "./water";
 
 const POOL_SHORE: [number, number, number, number] = [POOL.x, POOL.z, POOL.r, CLIFF.front];
@@ -21,9 +22,11 @@ function makeFallTexture(seed: number) {
   const ctx = canvas.getContext("2d")!;
   const sheet = ctx.createLinearGradient(0, 0, 128, 0);
   sheet.addColorStop(0, "rgba(150,205,235,0.15)");
-  sheet.addColorStop(0.15, "rgba(170,220,245,0.75)");
-  sheet.addColorStop(0.5, "rgba(190,230,250,0.85)");
-  sheet.addColorStop(0.85, "rgba(170,220,245,0.75)");
+  sheet.addColorStop(0.13, "rgba(153,213,223,0.86)");
+  sheet.addColorStop(0.29, "rgba(82,145,155,0.70)");
+  sheet.addColorStop(0.50, "rgba(71,125,138,0.74)");
+  sheet.addColorStop(0.71, "rgba(94,158,170,0.75)");
+  sheet.addColorStop(0.87, "rgba(166,222,231,0.88)");
   sheet.addColorStop(1, "rgba(150,205,235,0.15)");
   ctx.fillStyle = sheet;
   ctx.fillRect(0, 0, 128, 512);
@@ -31,7 +34,7 @@ function makeFallTexture(seed: number) {
     const x = 6 + hash(i, seed) * 116;
     const y = hash(i, seed + 1) * 512;
     ctx.fillStyle = `rgba(255,255,255,${0.25 + hash(i, seed + 2) * 0.6})`;
-    ctx.fillRect(x, y, 1 + hash(i, seed + 3) * 3, 30 + hash(i, seed + 4) * 120);
+    ctx.fillRect(x, y, 1 + hash(i, seed + 3) * 3, 24 + hash(i, seed + 4) * 96);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -42,29 +45,13 @@ function makeFallTexture(seed: number) {
 const HARP_Z = (HARP.zMin + HARP.zMax) / 2;
 const MOSS = "#8fb36a";
 const MOSS_DARK = "#7a9f58";
-const STRATA = ["#968c80", "#b6ad9f", "#9f9588"];
-/** a crack in the face: the rock's own colour, in shadow */
-const CRACK = "#7f766a";
+const CLIFF_SHADE = new THREE.Color("#555f5e");
+const CLIFF_SURFACE = new THREE.Color("#828779");
 /** The two cliff faces either side of the cave mouth */
 const CLIFF_PARTS = [
   { x0: CLIFF.x0, x1: CLIFF.caveX0 },
   { x0: CLIFF.caveX1, x1: CLIFF.x1 },
 ];
-
-/** A hairline crack down the cliff's face from y1 to y0, wandering a little */
-function crack(x: number, y0: number, y1: number, seed: number) {
-  const parts: THREE.BufferGeometry[] = [];
-  const stretches = Math.max(2, Math.round((y1 - y0) / 0.7));
-  const tall = (y1 - y0) / stretches;
-  for (let k = 0; k < stretches; k++) {
-    const lean = (hash(seed + k, 82) - 0.5) * 0.5;
-    const wide = k === 0 ? 0.06 : 0.035 + hash(seed + k, 83) * 0.035;
-    parts.push(paint(new THREE.BoxGeometry(wide, tall + 0.06, 0.04).rotateZ(lean).translate(x, y0 + (k + 0.5) * tall, CLIFF.front + 0.01), CRACK));
-    // the next stretch starts where this one's top leaned to
-    x -= Math.sin(lean) * tall;
-  }
-  return parts;
-}
 
 /** The cave's way in (cave.ts ILLUSORY_WALL): the dark of the mouth, its deeper dark, and the rock round it */
 const MOUTH = { width: ILLUSORY_WALL.width + 0.5, height: 3.2 };
@@ -147,44 +134,41 @@ function caveMouth(x: number) {
   return parts;
 }
 
-/**
- * Dressing for the plain cliff boxes, one vertex-coloured mesh: rock strata
- * running along the face in broken ledges, hairline cracks, a mossy cap over
- * the top with tufts spilling down the front, and a stone lip the water pours
- * over.
- */
+/** A weathered face inside the original collision envelope. Keep the outer edges
+ * and the cave opening straight so the mesh joins the rest of the cliff. */
+function cliffFace(part: (typeof CLIFF_PARTS)[number]) {
+  const width = part.x1 - part.x0;
+  const depth = CLIFF.front - CLIFF.back;
+  const geometry = new THREE.BoxGeometry(width, CLIFF.top, depth, Math.ceil(width / 1.4), 12, 1);
+  const position = geometry.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  const color = new THREE.Color();
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const worldX = part.x0 + width / 2 + x;
+    const height = y + CLIFF.top / 2;
+    const seam = Math.sin(height * 1.85 + Math.sin(worldX * 0.43) * 0.9);
+    const mass = Math.sin(worldX * 1.08 + height * 0.19) * Math.cos(height * 0.72);
+    const edge = Math.min(1, (width / 2 - Math.abs(x)) / 1.4, height, CLIFF.top - height);
+    if (z > 0) position.setZ(i, z - Math.max(0, edge) * (0.56 + seam * 0.23 + mass * 0.24));
+    color.copy(CLIFF_SHADE).lerp(CLIFF_SURFACE, THREE.MathUtils.clamp(0.56 + seam * 0.26 + mass * 0.17, 0, 1));
+    color.toArray(colors, i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry.translate((part.x0 + part.x1) / 2, CLIFF.top / 2, (CLIFF.front + CLIFF.back) / 2);
+}
+
+function cliffGeometry() {
+  return mergeParts(CLIFF_PARTS.map(cliffFace));
+}
+
+/** Moss, weathering and cave details around the cliff face. */
 function cliffDressingGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  let n = 0;
   for (const part of CLIFF_PARTS) {
-    for (const [layer, y] of [2.6, 5.9, 9.1].entries()) {
-      // each ledge broken into a few runs of different length and height
-      let x = part.x0 + 0.3;
-      while (x < part.x1 - 0.6) {
-        n++;
-        const run = Math.min(part.x1 - 0.3 - x, 2.5 + hash(n, 61) * 5);
-        const h = 0.3 + hash(n, 62) * 0.35;
-        const out = 0.14 + hash(n, 63) * 0.18;
-        // a ledge low enough to cross the cave's mouth breaks off where the rock opens
-        const reach = MOUTH.width / 2 + 0.7;
-        const overMouth = y < MOUTH.height + 0.6 && x < ILLUSORY_WALL.x + reach && x + run > ILLUSORY_WALL.x - reach;
-        if (!overMouth) {
-          parts.push(
-            paint(
-              new THREE.BoxGeometry(run, h, 0.4 + out).translate(x + run / 2, y + (hash(n, 64) - 0.5) * 0.5, CLIFF.front - 0.2 + out / 2 + 0.1),
-              STRATA[(layer + n) % STRATA.length],
-            ),
-          );
-        }
-        x += run + 0.15 + hash(n, 65) * 0.8;
-      }
-    }
-    // cracks down the face, here and there, none of them reaching the ground
-    for (let x = part.x0 + 2.5 + hash(n, 78) * 3; x < part.x1 - 1.5; x += 5 + hash(Math.round(x * 10), 79) * 5) {
-      if (Math.abs(x - ILLUSORY_WALL.x) < 3.5) continue;
-      const y0 = 0.5 + hash(Math.round(x * 10), 80) * 3.5;
-      parts.push(...crack(x, y0, y0 + 1.6 + hash(Math.round(x * 10), 81) * 2.2, Math.round(x * 10)));
-    }
     // the mossy cap, a hair proud of the cliff all round
     const w = part.x1 - part.x0;
     parts.push(
@@ -222,11 +206,16 @@ const ROCKS: { x: number; y: number; z: number; s: number; flat: number; turn: n
       out.push({ x, y: s * 0.3, z: CLIFF.front + s * 0.1, s, flat: 0.6 + hash(n, 73) * 0.3, turn: hash(n, 74) * 6 });
     }
   }
-  // the pool's front rim (the cliff side is the falls)
-  for (let k = 0; k < 11; k++) {
-    const a = 0.4 + (k / 10) * (Math.PI - 0.8) + (hash(k, 75) - 0.5) * 0.15;
-    const s = 0.16 + hash(k, 76) * 0.18;
-    out.push({ x: POOL.x + Math.cos(a) * (POOL.r + 0.15), y: s * 0.15, z: POOL.z + Math.sin(a) * (POOL.r + 0.15), s, flat: 0.55, turn: hash(k, 77) * 6 });
+  // Leave the approach open. Weathered stone collects in two uneven clusters,
+  // with smaller half-buried pieces around the larger anchors.
+  for (const [cluster, angle] of [0.47, 2.55].entries()) {
+    for (let k = 0; k < 5; k++) {
+      const seed = cluster * 13 + k;
+      const a = angle + (k - 2) * 0.115 + hash(seed, 75) * 0.055;
+      const r = poolRadius(POOL.r, a) + (k === 2 ? 0.25 : (hash(seed, 70) - 0.35) * 0.5);
+      const s = k === 2 ? 0.53 + cluster * 0.12 : 0.12 + hash(seed, 76) * 0.22;
+      out.push({ x: POOL.x + Math.cos(a) * r, y: s * 0.18, z: POOL.z + Math.sin(a) * r, s, flat: 0.48 + hash(seed, 73) * 0.22, turn: hash(seed, 77) * 6 });
+    }
   }
   CRYSTALS.forEach((crystal, i) => out.push({ x: crystal.x, y: 0.05, z: crystal.z, s: 0.55, flat: 0.45, turn: i }));
   return out;
@@ -277,11 +266,22 @@ export function HarpFalls() {
     [texture, spray],
   );
   const sprayMaterial = useRef<THREE.MeshStandardMaterial>(null);
-  const poolGeometry = useMemo(() => new THREE.CircleGeometry(POOL.r, 48).rotateX(-Math.PI / 2), []);
+  const poolGeometry = useMemo(() => {
+    const geometry = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2);
+    const position = geometry.getAttribute("position");
+    for (let i = 1; i < position.count; i++) {
+      const x = position.getX(i);
+      const z = position.getZ(i);
+      const radius = poolRadius(POOL.r, Math.atan2(z, x));
+      position.setXYZ(i, x * radius, 0, z * radius);
+    }
+    return geometry;
+  }, []);
   useEffect(() => () => poolGeometry.dispose(), [poolGeometry]);
   const strings = useRef<(THREE.Mesh | null)[]>([]);
   const crystals = useRef<(THREE.Mesh | null)[]>([]);
   const fall = useRef<THREE.MeshStandardMaterial>(null);
+  const cliff = useBuilt(cliffGeometry);
   const dressing = useBuilt(cliffDressingGeometry);
   const harpWood = useBuilt(buildHarpWood);
   const harpBrass = useBuilt(buildHarpBrass);
@@ -300,7 +300,7 @@ export function HarpFalls() {
     ROCKS.forEach((rock, i) => {
       q.setFromEuler(e.set(rock.turn * 0.3, rock.turn, rock.turn * 0.2));
       mesh.setMatrixAt(i, m.compose(p.set(rock.x, rock.y, rock.z), q, sc.set(rock.s * 1.15, rock.s * rock.flat, rock.s)));
-      mesh.setColorAt(i, c.set(ROCK).offsetHSL(0, (hash(i, 78) - 0.5) * 0.06, (hash(i, 79) - 0.6) * 0.14));
+      mesh.setColorAt(i, c.set(rock.z > CLIFF.front ? "#858777" : ROCK).offsetHSL(0, (hash(i, 78) - 0.5) * 0.06, (hash(i, 79) - 0.6) * 0.18));
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -316,8 +316,10 @@ export function HarpFalls() {
       if (!mesh) return;
       const t = sinceHit(`harp:${i}`, now);
       const shimmer = t < 1.5 ? Math.exp(-t * 2.5) : 0;
-      mesh.position.x = string.x + Math.sin(t * 60) * 0.04 * shimmer;
-      (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 + shimmer * 2;
+      // An unplayed string has an infinite age. Skip the sine at rest so its
+      // transform stays finite on the very first approach, before any pluck.
+      mesh.position.x = string.x + (shimmer > 0 ? Math.sin(t * 60) * 0.04 * shimmer : 0);
+      (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.16 + shimmer * 2;
     });
     CRYSTALS.forEach((_, i) => {
       const mesh = crystals.current[i];
@@ -329,19 +331,11 @@ export function HarpFalls() {
   });
 
   const caveWidth = CAVE.x1 - CAVE.x0;
-  const cliffDepth = CLIFF.front - CLIFF.back;
   return (
     <group>
-      {/* the cliff, either side of the cave mouth */}
-      {[
-        { x0: CLIFF.x0, x1: CLIFF.caveX0 },
-        { x0: CLIFF.caveX1, x1: CLIFF.x1 },
-      ].map((part) => (
-        <mesh key={part.x0} position={[(part.x0 + part.x1) / 2, CLIFF.top / 2, (CLIFF.front + CLIFF.back) / 2]} castShadow receiveShadow>
-          <boxGeometry args={[part.x1 - part.x0, CLIFF.top, cliffDepth]} />
-          <meshStandardMaterial color={ROCK} roughness={0.95} />
-        </mesh>
-      ))}
+      <mesh geometry={cliff} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.95} />
+      </mesh>
       {/* cave walls and floor */}
       {[CAVE.x0 - 2, CAVE.x1 + 2].map((x) => (
         <mesh key={x} position={[x, CLIFF.top / 2, (CLIFF.back + CAVE.back) / 2 - 1]} castShadow>
@@ -364,10 +358,10 @@ export function HarpFalls() {
           ref={fall}
           map={texture}
           transparent
-          opacity={0.92}
+          opacity={0.84}
           depthWrite={false}
           emissive="#cfe9ff"
-          emissiveIntensity={0.25}
+          emissiveIntensity={0.12}
         />
       </mesh>
       <mesh position={[(CAVE.x0 + CAVE.x1) / 2, CLIFF.top / 2, CLIFF.front + 0.35]}>
@@ -376,10 +370,10 @@ export function HarpFalls() {
           ref={sprayMaterial}
           map={spray}
           transparent
-          opacity={0.45}
+          opacity={0.24}
           depthWrite={false}
           emissive="#e6f4ff"
-          emissiveIntensity={0.35}
+          emissiveIntensity={0.13}
         />
       </mesh>
       <Water kind="pool" geometry={poolGeometry} shore={POOL_SHORE} position={[POOL.x, POOL.level, POOL.z]} />
@@ -395,8 +389,8 @@ export function HarpFalls() {
             }}
             position={[string.x, HARP_STRING_BASE + harpStringLength(string.x) / 2, 0]}
           >
-            <cylinderGeometry args={[0.03, 0.03, harpStringLength(string.x), 8]} />
-            <meshStandardMaterial color="#fff6d8" emissive="#ffe9a8" emissiveIntensity={0.35} />
+            <cylinderGeometry args={[0.038, 0.038, harpStringLength(string.x), 8]} />
+            <meshStandardMaterial color="#f7cf77" emissive="#ffb35c" emissiveIntensity={0.16} />
           </mesh>
         ))}
         <mesh geometry={harpWood} castShadow receiveShadow>

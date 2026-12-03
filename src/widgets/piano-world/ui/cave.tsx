@@ -194,7 +194,10 @@ function boulder(
   base: THREE.Color,
   { rough = 0.2, lit = [0, 4] as [from: number, to: number] } = {},
 ) {
-  const g = kind === "rock" ? new THREE.DodecahedronGeometry(1, 0) : new THREE.OctahedronGeometry(1, 0);
+  // Give the large silhouettes more planes, without spending them on rubble.
+  const g = kind === "rock"
+    ? new THREE.IcosahedronGeometry(1, Math.max(...size) >= 1.3 ? 1 : 0)
+    : new THREE.OctahedronGeometry(1, 0);
   const position = g.attributes.position;
   for (let v = 0; v < position.count; v++) {
     const x = position.getX(v);

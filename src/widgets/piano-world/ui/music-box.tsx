@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
   BALLERINA,
   COMB_BASE,
@@ -462,10 +463,10 @@ function woodGeometry() {
 
   // walls: the back one whole, the side ones running out past the camera
   const wall = (x: number, z: number, w: number, d: number) => {
-    parts.push(paint(new THREE.BoxGeometry(w, MUSICBOX_WALL_TOP, d).translate(x, MUSICBOX_WALL_TOP / 2, z), WOOD));
+    parts.push(paint(new RoundedBoxGeometry(w, MUSICBOX_WALL_TOP, d, 2, 0.09).translate(x, MUSICBOX_WALL_TOP / 2, z), WOOD));
     // a paler rail capping the top edge (standing a little proud of the wall, so the two tops don't fight), and a skirting board
-    parts.push(paint(new THREE.BoxGeometry(w + 0.12, 0.28, d + 0.12).translate(x, MUSICBOX_WALL_TOP - 0.1, z), WOOD_PALE));
-    parts.push(paint(new THREE.BoxGeometry(w + 0.16, 0.5, d + 0.16).translate(x, 0.25, z), WOOD_DARK));
+    parts.push(paint(new RoundedBoxGeometry(w + 0.12, 0.28, d + 0.12, 2, 0.075).translate(x, MUSICBOX_WALL_TOP - 0.1, z), WOOD_PALE));
+    parts.push(paint(new RoundedBoxGeometry(w + 0.16, 0.5, d + 0.16, 2, 0.08).translate(x, 0.25, z), WOOD_DARK));
     parts.push(paint(new THREE.BoxGeometry(w + 0.22, 0.1, d + 0.22).translate(x, 0.55, z), WOOD_PALE));
   };
   wall(0, WALL_BACK - WALL_THICK / 2, width, WALL_THICK);
