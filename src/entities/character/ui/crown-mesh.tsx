@@ -4,6 +4,10 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
+// Every variant supplies its points through the mesh's geometry prop. Mixing
+// that prop with an attached geometry child loses the child when leaving star.
+const GOLD_POINT = new THREE.ConeGeometry(0.06, 0.18, 6);
+const FLAME_POINT = new THREE.ConeGeometry(0.055, 0.2, 8);
 
 const STYLE = {
   gold: { color: "#f2c14e", emissive: "#a06a00", glow: 0.25, tip: "#f2c14e" },
@@ -45,13 +49,11 @@ export function CrownMesh({ kind = "gold" }: { kind?: keyof typeof STYLE }) {
           </mesh>
         ) : kind === "flame" ? (
           // tongues of fire instead of spikes, still burning from the dragon's breath
-          <mesh key={i} position={[x, 0.2, z]} scale={[1, 1.3, 1]}>
-            <coneGeometry args={[0.055, 0.2, 8]} />
+          <mesh key={i} position={[x, 0.2, z]} scale={[1, 1.3, 1]} geometry={FLAME_POINT}>
             <meshStandardMaterial color={style.tip} emissive="#ff6a1f" emissiveIntensity={1.4} toneMapped={false} />
           </mesh>
         ) : (
-          <mesh key={i} position={[x, 0.17, z]}>
-            <coneGeometry args={[0.06, 0.18, 6]} />
+          <mesh key={i} position={[x, 0.17, z]} geometry={GOLD_POINT}>
             <meshStandardMaterial color={style.tip} metalness={0.6} roughness={0.25} />
           </mesh>
         );

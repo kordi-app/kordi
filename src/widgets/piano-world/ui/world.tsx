@@ -31,7 +31,7 @@ import {
   type InputState,
 } from "../engine/physics";
 import { PORTAL_RADIUS, isDrawn, isWalkThrough, type RegionDef } from "../engine/regions";
-import { EmoteBubble } from "./emote-bubble";
+import { crownLabelLift, EmoteBubble } from "./emote-bubble";
 import { debugSeam } from "../lib/debug-seam";
 import type { KordiMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
@@ -541,7 +541,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
           <pointLight color="#ffd9a0" intensity={14} distance={7} decay={2} />
         </group>
       ) : null}
-      <group ref={bubble}>{emote ? <EmoteBubble emote={emote} /> : null}</group>
+      <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat)} /> : null}</group>
       {others.map((other) => (
         <RemoteKordi key={other.id} id={other.id} name={other.name} remotes={remotes} course={course !== null} keys={region.keys} glow={nightGlow} />
       ))}

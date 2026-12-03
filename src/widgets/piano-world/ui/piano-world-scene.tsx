@@ -200,7 +200,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
     [setPanel, silence, warp, warpEffect],
   );
 
-  const { input, containerRef, visible, takeJump, pressDirection, pressJump, inventoryOpen, changeInventory } = useWorldControls({
+  const { input, containerRef, visible, takeJump, pressDirection, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus } = useWorldControls({
     panelOpen: interactions.panel !== null,
     onGesture: startAudio,
     onInteract: () => {
@@ -412,9 +412,11 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
   const { panel } = interactions;
 
   return (
-    <div
+    <section
       ref={containerRef}
-      className="relative h-full w-full touch-none select-none overscroll-none [-webkit-touch-callout:none]"
+      tabIndex={0}
+      aria-label={copy.regions[region.id]}
+      className="relative h-full w-full touch-none select-none overscroll-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [-webkit-touch-callout:none]"
       // a touch pointerdown is not a user activation on iOS: unlock on the release/click too
       onPointerDown={startAudio}
       onPointerUp={startAudio}
@@ -474,7 +476,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
       <NameChip name={name} isGuest={isGuest} onReroll={rerollName} copy={copy} />
       <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy}>
         <WorldInventory
-          open={inventoryOpen} onOpenChange={changeInventory} disabled={panel !== null} closeLabel={copy.close}
+          open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
           guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
         />
       </EmoteBar>
@@ -506,6 +508,6 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
       ) : null}
 
       <TouchControls onDirection={pressDirection} onJump={pressJump} />
-    </div>
+    </section>
   );
 }

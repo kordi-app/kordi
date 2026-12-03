@@ -3,9 +3,15 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
+import type { HatId } from "@/entities/character";
 import type { EmoteId } from "../engine/interactables";
 import { EMOTE_ICON } from "../engine/interactables";
 import { useLabelTexture } from "./label-texture";
+
+/** Extra headroom for labels viewed over the raised, rear points of a course crown. */
+export function crownLabelLift(hat: HatId | null) {
+  return hat === "crown" || hat === "star-crown" || hat === "flame-crown" ? 0.85 : 0;
+}
 
 const SIZE = 0.55;
 /** seconds for the pop-in */

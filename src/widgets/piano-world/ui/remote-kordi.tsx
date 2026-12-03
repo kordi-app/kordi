@@ -10,7 +10,7 @@ import { lerpAngle } from "../engine/physics";
 import { DEFAULT_APPEARANCE, type Appearance, type KordiMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { useLabelTexture } from "./label-texture";
-import { EmoteBubble } from "./emote-bubble";
+import { crownLabelLift, EmoteBubble } from "./emote-bubble";
 import type { EmoteId } from "../engine/interactables";
 
 const SCALE = 1.6;
@@ -104,15 +104,16 @@ export function RemoteKordi({
     }
   });
 
+  const labelLift = crownLabelLift(look.hat);
   return (
     <group ref={group}>
       <KordiModel motion={motion} scale={SCALE} appearance={look} glow={glow} />
       {/* name tag floats above the head and always faces the camera */}
-      <sprite position={[0, 2.55, 0]} scale={[0.42 * aspect, 0.42, 1]}>
+      <sprite position={[0, 2.55 + labelLift, 0]} scale={[0.42 * aspect, 0.42, 1]}>
         <spriteMaterial ref={tag} map={texture} transparent depthWrite={false} />
       </sprite>
       {/* keyed by emote so each new one pops in */}
-      {emote ? <EmoteBubble key={emote} emote={emote} offsetY={3.15} /> : null}
+      {emote ? <EmoteBubble key={emote} emote={emote} offsetY={3.15 + labelLift} /> : null}
     </group>
   );
 }

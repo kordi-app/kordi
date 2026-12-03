@@ -29,11 +29,13 @@ export function useWorldControls(handlers: ControlHandlers) {
   const [directions] = useState(() => new DirectionInput());
   const input = useRef(directions.input);
   const [inventoryOpen, setInventoryOpen] = useState(false);
-  const changeInventory = useCallback((open: boolean) => {
+  const containerRef = useRef<HTMLElement>(null);
+  const inventoryReturnFocus = useRef<HTMLElement | null>(null);
+  const changeInventory = useCallback((open: boolean, keyboardTrigger?: HTMLElement | null) => {
+    if (open) inventoryReturnFocus.current = keyboardTrigger ?? containerRef.current;
     directions.reset();
     setInventoryOpen(open);
   }, [directions]);
-  const containerRef = useRef<HTMLDivElement>(null);
   // Assume visible until the observer reports otherwise, so the first frame always draws
   const visibleRef = useRef(true);
   const [visible, setVisible] = useState(true);
@@ -86,6 +88,11 @@ export function useWorldControls(handlers: ControlHandlers) {
     if (!direction) return;
     e.preventDefault(); // arrows would otherwise scroll the page
     if (e.repeat) return;
+    // Walking from a focused HUD button resumes play, including Space on the next jump.
+    const world = containerRef.current;
+    if (e.target instanceof HTMLElement && world?.contains(e.target) && e.target !== world) {
+      world.focus({ preventScroll: true });
+    }
     directions.press(e.code, direction, performance.now());
     handlers.onGesture();
   });
@@ -161,5 +168,5 @@ export function useWorldControls(handlers: ControlHandlers) {
     [onGesture, inventoryOpen],
   );
 
-  return { input, containerRef, visible, takeJump, pressDirection, pressJump, inventoryOpen, changeInventory };
+  return { input, containerRef, visible, takeJump, pressDirection, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus };
 }

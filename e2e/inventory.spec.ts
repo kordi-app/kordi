@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { openWorld, waitForRegion, walkUntilMoved, where } from "./world";
+import { jumpUntilUp, openWorld, waitForRegion, walkUntilMoved, where } from "./world";
 
 test("the inventory takes keyboard focus and releases movement when closed", async ({ page }) => {
   await openWorld(page, "neon");
@@ -24,6 +24,8 @@ test("the inventory takes keyboard focus and releases movement when closed", asy
   }
   expect((await where(page)).x).toBeCloseTo(position.x, 3);
   await page.keyboard.press("KeyI");
+  // A jump immediately after closing also works during the dialog's exit transition.
+  await jumpUntilUp(page);
   await expect(dialog).toBeHidden();
   await walkUntilMoved(page, "ArrowRight");
 });
@@ -38,6 +40,22 @@ test("the bag button opens and closes the inventory in portrait", async ({ page 
   await dialog.getByRole("button", { name: "펫", exact: true }).click();
   await expect(dialog.getByRole("button", { name: /^아기 달고래/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await jumpUntilUp(page);
+  await expect(dialog).toBeHidden();
+});
+
+test("tabbing to the inventory button keeps it keyboard-operable, then movement resumes play", async ({ page }) => {
+  await openWorld(page, "neon");
+  const trigger = page.getByRole("button", { name: "인벤토리", exact: true });
+  const dialog = page.getByRole("dialog");
+  await trigger.focus();
+  await page.keyboard.press("Space");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await walkUntilMoved(page, "ArrowLeft");
+  await jumpUntilUp(page);
   await expect(dialog).toBeHidden();
 });
 
@@ -102,6 +120,6 @@ for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 
       expect(await inventoryAnchors(dialog)).toEqual(anchors);
     }
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "인벤토리", exact: true })).toBeFocused();
+    await expect(page.getByRole("region", { name: "네온 거리", exact: true })).toBeFocused();
   });
 }
