@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { DEFAULT_DRILL_SETTINGS, type DrillSettings } from "@/entities/chord-practice";
 import { usePianoInput } from "@/features/piano-player";
-import { useDrillGame } from "@/features/chord-practice";
+import { deviceRoadmapStore } from "@/features/accompaniment-playback";
+import { PopRoadmap } from "./pop-roadmap";
+import { accountRoadmapStore, useDrillGame } from "@/features/chord-practice";
 import {
   MidiStatus,
   PracticeKeyboard,
@@ -28,7 +30,22 @@ import { ReviewEntryLink } from "./review-entry-link";
  */
 const practiceChordLabel = (name: string | undefined) => (name ? displaySuffix(name) : null);
 
-export function ChordPracticePage({ signedIn = true }: { signedIn?: boolean }) {
+export function ChordPracticePage({ signedIn, quick }: { signedIn: boolean; quick: boolean }) {
+  if (quick) return <QuickPractice signedIn={signedIn} />;
+  return <RoadmapPage key={String(signedIn)} signedIn={signedIn} />;
+}
+
+function RoadmapPage({ signedIn }: { signedIn: boolean }) {
+  const t = useTranslations("popRoadmap");
+  const piano = usePianoInput();
+  return <PopRoadmap store={signedIn ? accountRoadmapStore : deviceRoadmapStore} piano={piano}
+    quickAction={<Link href={{ pathname: ROUTES.CHORD_PRACTICE, query: { mode: "quick" } }} className={buttonVariants({ variant: "outline" })}>{t("quick")}</Link>}
+    libraryAction={<Link href={ROUTES.ACCOMPANIMENT} className={buttonVariants({ variant: "ghost", size: "sm" })}>{t("library")}</Link>}
+    reviewAction={<ReviewEntryLink signedIn={signedIn} />} />;
+}
+
+function QuickPractice({ signedIn }: { signedIn: boolean }) {
+  const roadmap = useTranslations("popRoadmap");
   const t = useTranslations("chordPractice");
   const [settings, setSettings] = useState<DrillSettings>(DEFAULT_DRILL_SETTINGS);
 
@@ -64,20 +81,21 @@ export function ChordPracticePage({ signedIn = true }: { signedIn?: boolean }) {
         <div className="flex flex-wrap items-center justify-end gap-3">
           {isIdle ? (
             <>
-              <Link href={ROUTES.ACCOMPANIMENT} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                {t("accompaniment")}
+              <Link href={ROUTES.CHORD_PRACTICE} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                {roadmap("back")}
               </Link>
               <ReviewEntryLink signedIn={signedIn} />
             </>
           ) : null}
-          <MidiStatus inline midiName={midi.selectedDevice?.name} fallback={t("noMidiDevice")} />
+          <MidiStatus inline midiName={midi.selectedDevice?.name} fallback={t("noMidiDevice")} status={midi.status}
+            devices={midi.devices} selectedDeviceId={midi.selectedDeviceId} onSelectDevice={midi.selectDevice} />
         </div>
 
         {isIdle ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h1 className="text-t9 font-bold text-foreground">{t("title")}</h1>
+                <h1 className="text-t9 font-bold text-foreground">{roadmap("quick")}</h1>
                 <p className="mt-1 text-t3 text-muted-foreground">
                   {t(`mode_${settings.gameMode}`)} · {settings.chordSource === "progression"
                     ? t("source_progression")

@@ -20,7 +20,7 @@
     "pianoDescription": "Play piano with your keyboard or MIDI device",
     "chordPractice": "Chord Practice",
     "accompaniment": "Chord accompaniment",
-    "chordPracticeDescription": "Practice chords with random chord flash cards",
+    "chordPracticeDescription": "Follow a pop accompaniment roadmap or jump into chord drills",
     "chordQuiz": "Chord Quiz",
     "chordQuizDescription": "Name the chords before the time runs out",
     "chordAdventure": "Chord Adventure",
@@ -389,6 +389,54 @@
     "sustain": "Sustain",
     "soundOn": "Mute",
     "soundOff": "Unmute"
+  },
+  "popRoadmap": {
+    "page": "Chord practice",
+    "title": "First steps in pop accompaniment",
+    "goal": "Learn C and Am, then play from a four-bar chord chart.",
+    "quick": "Quick practice",
+    "library": "Practice by genre",
+    "back": "Back to roadmap",
+    "count": "{count}/3 lessons complete",
+    "start": "Start first lesson",
+    "continue": "Continue practice",
+    "repeat": "Play again",
+    "repeatNamed": "Play {title} again",
+    "completed": "Complete",
+    "current": "Current lesson",
+    "upcoming": "Upcoming",
+    "finished": "You finished the course. Explore another style in practice by genre.",
+    "passed": "Lesson complete",
+    "tryAgain": "Ready for another take?",
+    "shapeResult": "You played all the notes in C and Am.",
+    "chartResult": "You matched {matched} of four bars and played {onTime} on the downbeat.",
+    "timingGoal": "Match all four chords and play at least three on the downbeat to pass.",
+    "saving": "Saving progress…",
+    "saveError": "Your progress could not be saved. You can retry with this take.",
+    "retrySave": "Retry save",
+    "next": "Next lesson · {title}",
+    "retryLesson": "Try again",
+    "loading": "Loading your practice record…",
+    "loadError": "Your practice record could not be loaded.",
+    "retryLoad": "Try loading again",
+    "noMidi": "No MIDI device",
+    "shapeC": "C · E · G",
+    "shapeAm": "A · C · E",
+    "popshape": {
+      "title": "Play C and Am",
+      "summary": "Find the notes of both chords at your own pace.",
+      "instruction": "Play the three indicated notes together. On the screen piano, you can also tap them one at a time."
+    },
+    "poppulse": {
+      "title": "Change chords every four beats",
+      "summary": "Alternate C and Am on the first beat of each bar.",
+      "instruction": "Listen to the four-beat count-in and follow the highlighted keys. Match all four bars and play at least three on the downbeat."
+    },
+    "popchart": {
+      "title": "Read a new four-bar chart",
+      "summary": "Play a different order of the same chords without key hints.",
+      "instruction": "Follow the chart after the four-beat count-in. Strike the downbeat even when the chord repeats. Match all four bars and play at least three on the downbeat."
+    }
   },
   "chordPractice": {
     "accompaniment": "Chord accompaniment",

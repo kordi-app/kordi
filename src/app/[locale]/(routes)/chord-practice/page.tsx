@@ -5,9 +5,8 @@ import { ChordPracticeView } from "../client-only-views";
 
 export const generateMetadata = localizedMetadata("chordPractice", "chordPracticeDescription");
 
-export default async function Page() {
-  // guests can practise here; only members have a review deck to count
-  const cookieStore = await cookies();
+export default async function Page({ searchParams }: { searchParams: Promise<{ mode?: string | string[] }> }) {
+  const [cookieStore, { mode }] = await Promise.all([cookies(), searchParams]);
   const signedIn = cookieStore.has(AUTH_COOKIES.ACCESS_TOKEN) || cookieStore.has(AUTH_COOKIES.REFRESH_TOKEN);
-  return <ChordPracticeView signedIn={signedIn} />;
+  return <ChordPracticeView signedIn={signedIn} quick={mode === "quick"} />;
 }

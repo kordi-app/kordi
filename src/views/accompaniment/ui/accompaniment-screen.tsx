@@ -10,7 +10,7 @@ import { ACCOMPANIMENT_LESSONS, chordAtBeat, practiceTempo, type BarRange } from
 import { deviceReadingStore } from "@/features/accompaniment-playback";
 import type { ReadingStore } from "@kordi/practice/pop-reading";
 import { PopReadingCourse } from "./pop-reading-course";
-import { ChordChart } from "./chord-chart";
+import { ChordChart } from "@/widgets/chord-chart";
 import { Button } from "@/shared/ui/button";
 import { LessonPicker } from "./lesson-picker";
 import { SessionResult } from "./session-result";

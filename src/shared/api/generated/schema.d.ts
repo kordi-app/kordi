@@ -634,7 +634,7 @@ export interface components {
             pet: string | null;
         };
         /** @enum {string} */
-        BarResult: "ON_TIME" | "LATE" | "MISSED";
+        BarResult: "MATCHED" | "ON_TIME" | "LATE" | "MISSED";
         CharacterResponse: {
             appearance: components["schemas"]["AppearanceDto"];
             unlocked: string[];

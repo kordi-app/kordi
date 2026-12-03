@@ -105,6 +105,7 @@ test("piano releases held keys and sustain when MIDI disconnects and resumes on 
 
 test("MIDI notes answer the chord shown in practice", async ({ page }) => {
   await page.goto("/ko/chord-practice", { waitUntil: "domcontentloaded" });
+  await page.getByRole("link", { name: "바로 연습" }).click();
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await expect(page.getByText("Test MIDI keyboard", { exact: true })).toBeVisible();
 

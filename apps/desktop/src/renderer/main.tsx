@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import messages from "@/shared/config/messages/ko.json";
-import { useAccompaniment } from "@/features/accompaniment-playback";
+import { PopRoadmap } from "@/views/chord-practice/screen";
+import { deviceRoadmapStore, useAccompaniment } from "@/features/accompaniment-playback";
 import { usePianoInput } from "@/features/piano-player";
 import { AccompanimentScreen } from "@/views/accompaniment/screen";
 import { PracticeKeyboard } from "@/widgets/piano-keyboard";
@@ -16,7 +17,7 @@ import "./style.css";
 type Progress = { lesson: string; mode: string; matched: number; onTime: number };
 type Mode = "guided" | "play";
 type Attempt = { lesson: string; mode: Mode; results: readonly AccompanimentResult[] };
-type Page = "accompaniment" | "practice" | "piano";
+type Page = "accompaniment" | "practice" | "quick" | "piano";
 declare global {
   interface Window {
     kordi: {
@@ -30,6 +31,7 @@ const chordTargets = ["C", "F", "G", "Am"];
 
 function App() {
   const t = useTranslations("accompaniment.progress");
+  const course = useTranslations("popRoadmap");
   const [page, setPage] = useState<Page>("accompaniment");
   const [lesson, setLesson] = useState(ACCOMPANIMENT_LESSONS[0]);
   const [progress, setProgress] = useState<Progress[]>([]);
@@ -63,7 +65,7 @@ function App() {
     <main className="flex min-h-svh flex-col">
       <nav aria-label="연습 메뉴" className="mx-auto flex max-w-3xl flex-wrap gap-2 px-4 pt-4">
         {([["accompaniment", "코드 반주"], ["practice", "코드 연습"], ["piano", "자유 연주"]] as const).map(([id, title]) =>
-          <Button key={id} variant={page === id ? "default" : "ghost"} aria-pressed={page === id} onClick={() => navigate(id)}>{title}</Button>,
+          <Button key={id} variant={(page === id || (page === "quick" && id === "practice")) ? "default" : "ghost"} aria-pressed={page === id || (page === "quick" && id === "practice")} onClick={() => navigate(id)}>{title}</Button>,
         )}
       </nav>
       {page === "accompaniment" ? (
@@ -86,10 +88,15 @@ function App() {
             ) : null}
           </>}
         />
+      ) : page === "practice" ? (
+        <PopRoadmap piano={piano} store={deviceRoadmapStore}
+          quickAction={<Button variant="outline" onClick={() => navigate("quick")}>{course("quick")}</Button>}
+          libraryAction={<Button variant="ghost" onClick={() => navigate("accompaniment")}>{course("library")}</Button>} />
       ) : (
         <section aria-label={page === "piano" ? "자유 연주" : "코드 연습"} className="mx-auto max-w-3xl space-y-4 p-4">
-          {page === "practice" ? (
+          {page === "quick" ? (
             <>
+              <Button size="sm" variant="ghost" onClick={() => navigate("practice")}>{course("back")}</Button>
               <h2 className="text-t6 font-bold">{chordTargets[chordIndex]}</h2>
               {validateChord(chordTargets[chordIndex], active) ? <p role="status">맞았어요</p> : null}
               <Button onClick={() => setChordIndex((index) => (index + 1) % chordTargets.length)}>다음 코드</Button>

@@ -20,7 +20,7 @@
     "pianoDescription": "키보드나 MIDI 피아노로 연주해 보세요",
     "chordPractice": "코드 연습",
     "accompaniment": "코드 반주",
-    "chordPracticeDescription": "무작위 코드 카드로 코드를 연습해요",
+    "chordPracticeDescription": "팝 반주 로드맵을 따라가거나 원하는 코드로 바로 연습해요",
     "chordQuiz": "코드 퀴즈",
     "chordQuizDescription": "제한 시간 안에 코드를 맞혀 보세요",
     "chordAdventure": "코드 어드벤처",
@@ -389,6 +389,54 @@
     "sustain": "서스테인",
     "soundOn": "소리 끄기",
     "soundOff": "소리 켜기"
+  },
+  "popRoadmap": {
+    "page": "코드 연습",
+    "title": "팝 반주 첫걸음",
+    "goal": "C와 Am을 익히고, 네 마디 코드표를 보며 반주해요.",
+    "quick": "바로 연습",
+    "library": "장르별 반주 연습",
+    "back": "로드맵으로",
+    "count": "레슨 {count}/3 완료",
+    "start": "첫 레슨 시작",
+    "continue": "이어서 연습",
+    "repeat": "다시 연주",
+    "repeatNamed": "{title} 다시 연주",
+    "completed": "완료",
+    "current": "현재 레슨",
+    "upcoming": "예정",
+    "finished": "팝 반주 첫걸음을 마쳤어요. 다음에는 장르별 반주에 도전해 보세요.",
+    "passed": "레슨을 마쳤어요",
+    "tryAgain": "한 번 더 연주해 볼까요?",
+    "shapeResult": "C와 Am의 구성음을 모두 짚었어요.",
+    "chartResult": "네 마디 중 {matched}마디의 코드를 맞혔고, {onTime}마디를 첫 박에 연주했어요.",
+    "timingGoal": "네 마디의 코드를 모두 맞히고, 그중 세 마디 이상을 첫 박에 연주하면 통과해요.",
+    "saving": "진척도 저장 중…",
+    "saveError": "완료 기록을 저장하지 못했어요. 연주 결과를 다시 저장할 수 있어요.",
+    "retrySave": "다시 저장",
+    "next": "다음 레슨 · {title}",
+    "retryLesson": "다시 도전",
+    "loading": "연습 기록을 불러오는 중…",
+    "loadError": "연습 기록을 불러오지 못했어요.",
+    "retryLoad": "다시 불러오기",
+    "noMidi": "MIDI 장치 없음",
+    "shapeC": "도 · 미 · 솔",
+    "shapeAm": "라 · 도 · 미",
+    "popshape": {
+      "title": "C와 Am 짚기",
+      "summary": "박자에 쫓기지 않고 두 코드의 구성음을 익혀요.",
+      "instruction": "표시된 세 음을 함께 눌러요. 화면 건반은 한 음씩 눌러도 돼요."
+    },
+    "poppulse": {
+      "title": "네 박마다 코드 바꾸기",
+      "summary": "C와 Am을 번갈아 치며 첫 박에 코드를 바꿔요.",
+      "instruction": "준비 박자 넷을 듣고 표시된 건반을 짚어요. 네 마디를 모두 맞히고 세 마디 이상을 첫 박에 쳐 보세요."
+    },
+    "popchart": {
+      "title": "새로운 네 마디 읽기",
+      "summary": "익힌 두 코드가 다른 순서로 나와요. 건반 힌트 없이 연주해요.",
+      "instruction": "준비 박자 넷을 듣고 코드표를 따라가요. 같은 코드가 연이어 나와도 첫 박에 다시 쳐요. 네 마디를 모두 맞히고 세 마디 이상을 첫 박에 쳐 보세요."
+    }
   },
   "chordPractice": {
     "accompaniment": "코드 반주",

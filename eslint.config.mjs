@@ -19,6 +19,7 @@ const PUBLIC_API = {
     "@/widgets/*/**",
     "@/views/*/**",
     "!@/views/accompaniment/screen",
+    "!@/views/chord-practice/screen",
   ],
   message:
     'FSD: import a slice through its public API ("@/entities/user"), not its internals. Server-only entities APIs ("@/entities/user/server") and three.js models ("@/entities/character/three") are the exceptions.',

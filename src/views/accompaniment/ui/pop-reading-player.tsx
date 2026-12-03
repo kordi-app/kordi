@@ -7,7 +7,7 @@ import type { usePianoInput } from "@/features/piano-player";
 import { MidiStatus, PracticeKeyboard } from "@/widgets/piano-keyboard";
 import { MetronomeDisplay } from "@/widgets/chord-practice-game";
 import { Button } from "@/shared/ui/button";
-import { ChordChart } from "./chord-chart";
+import { ChordChart } from "@/widgets/chord-chart";
 
 export type ReadingTake = {
   stage: ReadingAttempt["stage"];
