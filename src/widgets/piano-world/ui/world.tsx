@@ -173,32 +173,33 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
     [events],
   );
 
+  function enterRegion(clock: THREE.Clock) {
+    placedFor.current = arrival;
+    const s = sim.current;
+    placePlayer(s, arrival.x, groundAt(region, arrival.x, arrival.z, 0).height, arrival.z);
+    resetAmbience(ambience.current, s.pos.x, ambienceEvents);
+    if (island) {
+      // a shimmer where you land (portal arrivals and warps alike)
+      fx.current?.ripple(s.pos.x, s.pos.y, s.pos.z, "#7fd8ff");
+      fx.current?.notes(s.pos.x, s.pos.y, s.pos.z, "#7fd8ff");
+    }
+    portalArmed.current = false;
+    if (regionFrames.current.region !== region) {
+      regionFrames.current = { region, frames: framesFor(region, { caveLight }) };
+    }
+    for (const frame of regionFrames.current.frames) frame.enter?.(clock.getElapsedTime());
+    camera.position.copy(s.pos).add(cameraOffset);
+    lookTarget.current.set(s.pos.x, s.pos.y + 0.6, s.pos.z - 1.2);
+    enterBalls(frames.current.balls, region.id, spawns);
+  }
+
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const s = sim.current;
     const keys = input.current;
 
-    // --- arrival: cut (don't glide) to the new spot while the screen is faded.
-    // Runs first: everything below may index the new region's course with
-    // `s.platform`, which must not still point into the previous course.
-    if (placedFor.current !== arrival) {
-      placedFor.current = arrival;
-      placePlayer(s, arrival.x, groundAt(region, arrival.x, arrival.z, 0).height, arrival.z);
-      resetAmbience(ambience.current, s.pos.x, ambienceEvents);
-      if (island) {
-        // a shimmer where you land (portal arrivals and warps alike)
-        fx.current?.ripple(s.pos.x, s.pos.y, s.pos.z, "#7fd8ff");
-        fx.current?.notes(s.pos.x, s.pos.y, s.pos.z, "#7fd8ff");
-      }
-      portalArmed.current = false;
-      if (regionFrames.current.region !== region) {
-        regionFrames.current = { region, frames: framesFor(region, { caveLight }) };
-      }
-      for (const frame of regionFrames.current.frames) frame.enter?.(state.clock.getElapsedTime());
-      camera.position.copy(s.pos).add(cameraOffset);
-      lookTarget.current.set(s.pos.x, s.pos.y + 0.6, s.pos.z - 1.2);
-      enterBalls(frames.current.balls, region.id, spawns);
-    }
+    // Place the player before anything can use the previous region's platform.
+    if (placedFor.current !== arrival) enterRegion(state.clock);
 
     // playtests (development only): jump straight to a spot
     if (debugSeam?.teleport) {

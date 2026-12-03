@@ -2,6 +2,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./fonts.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,7 +20,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
-  --font-mono: var(--font-geist-mono);
+  --font-mono: "Geist Mono", "Geist Mono Fallback", monospace;
   --font-heading: "Pretendard Variable", "Pretendard", -apple-system, system-ui, sans-serif;
 
   --color-sidebar-ring: var(--sidebar-ring);

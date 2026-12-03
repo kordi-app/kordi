@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { ThemeProvider } from "@/shared/lib/react/theme-provider";
@@ -7,11 +6,6 @@ import { routing } from "@/shared/config/i18n/routing";
 import { QueryProvider } from "@/shared/lib/react/query-provider";
 import { Toaster } from "@/shared/ui/sonner";
 import "../globals.css";
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export async function generateMetadata({
   params,
@@ -41,7 +35,7 @@ export default async function LocaleLayout({
   return (
     <html
       lang={locale}
-      className={`${geistMono.variable} h-full overflow-hidden antialiased`}
+      className="h-full overflow-hidden antialiased"
       suppressHydrationWarning
     >
       <body

@@ -1,15 +1,10 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import type { MidiDeviceInfo } from "../model/types";
 
 const CC_SUSTAIN_PEDAL = 64;
+const NO_MIDI_INPUTS: MIDIInput[] = [];
 
 interface UseMidiInputOptions {
   onNoteOn: (midi: number, velocity: number) => void;
@@ -24,9 +19,8 @@ export function useMidiInput({
   onSustainChange,
   enabled = true,
 }: UseMidiInputOptions) {
-  const [devices, setDevices] = useState<MidiDeviceInfo[]>([]);
+  const [inputs, setInputs] = useState<MIDIInput[]>(NO_MIDI_INPUTS);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
-  const midiAccessRef = useRef<MIDIAccess | null>(null);
   const reportNoteOn = useEffectEvent((midi: number, velocity: number) =>
     onNoteOn(midi, velocity),
   );
@@ -35,67 +29,61 @@ export function useMidiInput({
     onSustainChange?.(on),
   );
 
-  const updateDevices = useCallback((access: MIDIAccess) => {
-    const infos: MidiDeviceInfo[] = [];
-    access.inputs.forEach((input) => {
-      infos.push({
-        id: input.id,
-        name: input.name ?? "Unknown Device",
-        manufacturer: input.manufacturer ?? "Unknown",
-        state: input.state,
-      });
-    });
-    setDevices(infos);
-
-    // Auto-select first connected device
-    if (infos.length > 0) {
-      setSelectedDeviceId((prev) => {
-        if (prev && infos.some((d) => d.id === prev)) return prev;
-        return infos[0].id;
-      });
-    }
-  }, []);
+  const availableInputs = enabled ? inputs : NO_MIDI_INPUTS;
+  const input = availableInputs.find(({ id }) => id === selectedDeviceId) ?? availableInputs[0];
+  const devices: MidiDeviceInfo[] = availableInputs.map(({ id, name, manufacturer, state }) => ({
+    id,
+    name: name ?? "Unknown Device",
+    manufacturer: manufacturer ?? "Unknown",
+    state,
+  }));
 
   useEffect(() => {
-    if (!enabled) return;
-    if (typeof navigator === "undefined" || !navigator.requestMIDIAccess) return;
+    if (!enabled || !navigator.requestMIDIAccess) return;
 
-    let cancelled = false;
-
+    const subscription = new AbortController();
     navigator.requestMIDIAccess().then((access) => {
-      if (cancelled) return;
-      midiAccessRef.current = access;
-      updateDevices(access);
+      if (subscription.signal.aborted) return;
 
-      access.onstatechange = () => {
-        updateDevices(access);
+      const updateInputs = () => {
+        const connected = Array.from(access.inputs.values()).filter((port) => port.state === "connected");
+        setInputs(connected);
+        setSelectedDeviceId((previous) =>
+          connected.some(({ id }) => id === previous) ? previous : (connected[0]?.id ?? null),
+        );
       };
+      access.addEventListener("statechange", updateInputs, { signal: subscription.signal });
+      updateInputs();
     }).catch(() => {
-      // MIDI not available
+      // MIDI may be unavailable or permission denied.
     });
 
     return () => {
-      cancelled = true;
+      subscription.abort();
+      setInputs(NO_MIDI_INPUTS);
     };
-  }, [enabled, updateDevices]);
+  }, [enabled]);
 
-  // Attach MIDI message handler to selected device
   useEffect(() => {
-    if (!selectedDeviceId || !midiAccessRef.current) return;
-
-    const input = midiAccessRef.current.inputs.get(selectedDeviceId);
     if (!input) return;
 
+    const heldNotes = new Set<number>();
+    let pedalHeld = false;
+
     function handleMessage(e: MIDIMessageEvent) {
-      const [status, data1, data2] = e.data!;
+      if (!e.data || e.data.length < 3) return;
+      const [status, data1, data2] = e.data;
       const command = status & 0xf0;
 
       if (command === 0x90 && data2 > 0) {
+        heldNotes.add(data1);
         reportNoteOn(data1, data2 / 127);
       } else if (command === 0x80 || (command === 0x90 && data2 === 0)) {
+        heldNotes.delete(data1);
         reportNoteOff(data1);
       } else if (command === 0xb0 && data1 === CC_SUSTAIN_PEDAL) {
-        reportSustainChange(data2 >= 64);
+        pedalHeld = data2 >= 64;
+        reportSustainChange(pedalHeld);
       }
     }
 
@@ -103,12 +91,15 @@ export function useMidiInput({
 
     return () => {
       input.onmidimessage = null;
+      // A disconnected keyboard cannot send its final note-off or pedal-up.
+      if (pedalHeld) reportSustainChange(false);
+      for (const note of heldNotes) reportNoteOff(note);
     };
-  }, [selectedDeviceId]);
+  }, [input]);
 
   return {
     devices,
-    selectedDeviceId,
+    selectedDeviceId: input?.id ?? null,
     selectDevice: setSelectedDeviceId,
   };
 }

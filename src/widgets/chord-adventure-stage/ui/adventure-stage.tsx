@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Press_Start_2P } from "next/font/google";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   ADVENTURE_LIVES,
@@ -18,7 +17,7 @@ import { renderStage } from "../lib/render";
 import { H, W } from "../lib/scenes";
 import { createStageFx, stepBits } from "../lib/stage-fx";
 
-const pixelFont = Press_Start_2P({ weight: "400", subsets: ["latin"], display: "swap" });
+const PIXEL_FONT_FAMILY = '"Press Start 2P", "Press Start 2P Fallback"';
 
 /**
  * The game screen: Kordi on the left, the monster on the right, both acting
@@ -49,7 +48,6 @@ export function AdventureStage({ view, clock }: { view: AdventureView; clock: Re
     light.width = W;
     light.height = H;
     const lightCtx = light.getContext("2d")!;
-    const fontFamily = pixelFont.style.fontFamily;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let last = performance.now();
@@ -71,7 +69,7 @@ export function AdventureStage({ view, clock }: { view: AdventureView; clock: Re
         now,
         dt,
         elapsed: now - clock.current.phaseStartedAt,
-        fontFamily,
+        fontFamily: PIXEL_FONT_FAMILY,
         reducedMotion,
       });
     };
@@ -91,10 +89,8 @@ export function AdventureStage({ view, clock }: { view: AdventureView; clock: Re
     // a card like the rest of the page (soft shadow, hairline edge); the canvas is
     // rounded itself too — a pixelated canvas can escape its parent's rounded clip
     <div
-      className={cn(
-        "relative isolate w-full overflow-hidden rounded-card bg-palette-gray-1000 shadow-raised ring-1 ring-palette-gray-1000/15",
-        pixelFont.className,
-      )}
+      className="relative isolate w-full overflow-hidden rounded-card bg-palette-gray-1000 shadow-raised ring-1 ring-palette-gray-1000/15"
+      style={{ fontFamily: PIXEL_FONT_FAMILY }}
     >
       <canvas
         ref={canvas}
