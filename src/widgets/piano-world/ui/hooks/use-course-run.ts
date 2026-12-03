@@ -34,6 +34,7 @@ export function useCourseRun(onFinish: () => void, initialCourse: CourseId = "cl
   const [localRewards, setLocalRewards] = useState<HatId[]>(() => (signedIn ? [] : readLocalRewards()));
   const [run, setRun] = useState<CourseRun>(() => freshRun(initialCourse, signedIn));
   const runRef = useRef(run);
+  const needsFloor = useRef(false);
 
   const commit = useCallback((next: CourseRun) => {
     runRef.current = next;
@@ -41,7 +42,10 @@ export function useCourseRun(onFinish: () => void, initialCourse: CourseId = "cl
   }, []);
 
   /** Entering a course region: show that course's card from scratch. */
-  const enter = useCallback((course: CourseDef) => commit(freshRun(course.id, signedIn)), [commit, signedIn]);
+  const enter = useCallback((course: CourseDef) => {
+    needsFloor.current = false;
+    commit(freshRun(course.id, signedIn));
+  }, [commit, signedIn]);
 
   /** The platform under you changed (null = the floor). */
   const handlePlatform = useCallback(
@@ -49,8 +53,11 @@ export function useCourseRun(onFinish: () => void, initialCourse: CourseId = "cl
       const current = runRef.current.course === course.id ? runRef.current : freshRun(course.id, signedIn);
       let next = current;
       if (index === null) {
+        needsFloor.current = false;
         if (current.startedAt !== null) next = { ...current, startedAt: null, reached: 0 };
       } else if (index === course.goalIndex) {
+        // Returning through a portal can place you here. A new attempt starts from the floor.
+        needsFloor.current = true;
         if (current.startedAt !== null) {
           const finishedMs = performance.now() - current.startedAt;
           const best = current.best === null ? finishedMs : Math.min(current.best, finishedMs);
@@ -61,7 +68,7 @@ export function useCourseRun(onFinish: () => void, initialCourse: CourseId = "cl
           onFinish();
           next = { ...current, startedAt: null, reached: course.goalIndex, finishedMs, best };
         }
-      } else {
+      } else if (!needsFloor.current) {
         next = {
           ...current,
           startedAt: current.startedAt ?? performance.now(),

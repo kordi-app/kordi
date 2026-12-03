@@ -164,5 +164,7 @@ export function lerpAngle(from: number, to: number, t: number) {
 /** Where to put the player on entering a region. A fresh object per entry. */
 export interface Arrival {
   x: number;
+  /** Surface height to resolve from when landing on a raised platform. */
+  y?: number;
   z: number;
 }

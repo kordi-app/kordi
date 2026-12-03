@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeParts, paint, useBuilt } from "./island/shared";
+import { dragonBody, dragonEyes, dragonJaw, dragonWing } from "./storm-dragon-geometry";
 import { FIRE_REACH, courseRuntime, fireX, type CourseDef } from "../engine/course";
 
 /**
@@ -282,103 +283,71 @@ function Lightning({ flashRef }: { flashRef: { current: number } }) {
   );
 }
 
-const DRAGON_HIDE = new THREE.MeshStandardMaterial({ color: "#2a1f22", roughness: 0.7, metalness: 0.1 });
-const DRAGON_WING = new THREE.MeshStandardMaterial({ color: "#3b2a2e", roughness: 0.9, side: THREE.DoubleSide });
-const DRAGON_EYE = new THREE.MeshBasicMaterial({ color: "#ffb347", toneMapped: false });
+const DRAKE_MATERIAL = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.77, emissive: "#312739", emissiveIntensity: 0.46, side: THREE.DoubleSide,
+});
+const EYE_MATERIAL = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
-/** One wing as a membrane between long finger bones: a fan shape, root at the origin, reaching +x. */
-const WING_SHAPE = (() => {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.lineTo(1.2, 0.9);
-  shape.lineTo(3.6, 1.1);
-  shape.lineTo(3.1, 0.2);
-  shape.lineTo(3.8, -0.4);
-  shape.lineTo(2.4, -0.5);
-  shape.lineTo(2.6, -1.2);
-  shape.lineTo(1.1, -0.8);
-  shape.lineTo(0, -0.4);
-  return shape;
-})();
-
-/**
- * The temple's dragon — a long, lean drake with ragged wings. It circles far
- * out in the storm; when it attacks it comes in level with the band it's
- * about to burn, facing across the climb.
- */
-function Dragon() {
+/** Each wing pivots around its shoulder and the jaw opens on the course's warning and sweep. */
+function Dragon({ course }: { course: CourseDef }) {
   const body = useRef<THREE.Group>(null);
-  const wings = useRef<(THREE.Group | null)[]>([]);
-  const wingGeometry = useMemo(() => new THREE.ShapeGeometry(WING_SHAPE), []);
-  useEffect(() => () => wingGeometry.dispose(), [wingGeometry]);
+  const jaw = useRef<THREE.Mesh>(null);
+  const wings = useRef<(THREE.Mesh | null)[]>([]);
+  const beatPhase = useRef(0);
+  const hull = useBuilt(dragonBody);
+  const wing = useBuilt(dragonWing);
+  const mandible = useBuilt(dragonJaw);
+  const eyes = useBuilt(dragonEyes);
   const target = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame(({ clock }, rawDt) => {
+  useFrame(({ clock, camera, size }, rawDt) => {
     const g = body.current;
     if (!g) return;
     const t = clock.getElapsedTime();
-    const dt = Math.min(rawDt, 0.05);
+    const dt = Math.min(rawDt, 0.1);
     const breath = courseRuntime.breath;
+    const aspect = size.width / size.height;
     let heading: number;
     if (breath) {
-      // in behind the climb, just upwind of where the fire starts, level with the band — in view
-      target.set(breath.x - breath.dir * (FIRE_REACH + 1), breath.y + 1.6, -7);
-      heading = breath.dir > 0 ? 0 : Math.PI;
+      // Hover behind the upwind side. Keep both shoulders in the portrait camera's field of view.
+      const offset = Math.min(FIRE_REACH - 2, aspect * Math.min(aspect, 1) * 4.5);
+      target.set(breath.x - breath.dir * offset, breath.y + 0.52, -15);
+      heading = breath.dir > 0 ? -0.32 : Math.PI + 0.32;
     } else {
-      // a slow circle out in the storm
-      const a = t * 0.12;
-      target.set(Math.cos(a) * 34, 16 + Math.sin(t * 0.3) * 4, -34 + Math.sin(a) * 12);
-      heading = -a - Math.PI / 2;
+      const a = t * 0.15;
+      const patrolHeight = THREE.MathUtils.clamp(camera.position.y - 3.4, 11, 25.5);
+      target.set(-3 + Math.cos(a) * 17, patrolHeight + Math.sin(t * 0.32) * 1.5, -25 + Math.sin(a) * 7);
+      heading = Math.atan2(-7 * Math.cos(a), -17 * Math.sin(a));
     }
-    g.position.lerp(target, 1 - Math.exp(-dt * (breath ? 2.2 : 0.8)));
-    const turn = ((heading - g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    g.rotation.y += turn * (1 - Math.exp(-dt * 3));
-    // wingbeats: slow and heavy, faster while it hangs in the air to breathe
-    const beat = Math.sin(t * (breath ? 5 : 2.6));
+    g.position.lerp(target, 1 - Math.exp(-dt * (breath ? 3.1 : 0.85)));
+    const turn = Math.atan2(Math.sin(heading - g.rotation.y), Math.cos(heading - g.rotation.y));
+    g.rotation.y += turn * (1 - Math.exp(-dt * 3.4));
+    g.rotation.x = THREE.MathUtils.damp(g.rotation.x, breath ? 0 : -0.13, 3, dt);
+    const sweep = fireX(course, courseRuntime.time) !== null;
+    g.rotation.z = THREE.MathUtils.damp(g.rotation.z, breath ? (sweep ? -0.17 : 0.04) : 0, 5, dt);
+    if (jaw.current) jaw.current.rotation.z = THREE.MathUtils.damp(jaw.current.rotation.z, sweep ? -0.48 : breath ? -0.23 : -0.045, 7, dt);
+
+    beatPhase.current += dt * (breath ? 4.5 : 2.8);
+    const stroke = 0.28 + Math.sin(beatPhase.current) * 0.52;
     wings.current.forEach((w, i) => {
-      if (w) w.rotation.x = (i === 0 ? 1 : -1) * (0.25 + beat * 0.55);
+      if (w) w.rotation.x = (i === 0 ? -1 : 1) * stroke;
     });
   });
 
   return (
-    <group ref={body} position={[30, 18, -40]} scale={1.3}>
-      {/* the body runs along +x: tail at −x, head at +x */}
-      <mesh material={DRAGON_HIDE} scale={[1.6, 0.55, 0.6]}>
-        <sphereGeometry args={[1, 14, 10]} />
-      </mesh>
-      <mesh material={DRAGON_HIDE} position={[1.9, 0.35, 0]} rotation={[0, 0, -1.1]}>
-        <coneGeometry args={[0.3, 1.6, 8]} />
-      </mesh>
-      {/* head and jaw, with two swept horns */}
-      <group position={[2.7, 0.7, 0]}>
-        <mesh material={DRAGON_HIDE} rotation={[0, 0, -Math.PI / 2]} scale={[1, 1, 0.8]}>
-          <coneGeometry args={[0.32, 1.1, 8]} />
-        </mesh>
-        {[-1, 1].map((s) => (
-          <mesh key={s} material={DRAGON_HIDE} position={[-0.3, 0.25, s * 0.18]} rotation={[s * 0.3, 0, 0.9]}>
-            <coneGeometry args={[0.06, 0.7, 6]} />
-          </mesh>
-        ))}
-        {[-1, 1].map((s) => (
-          <mesh key={`eye${s}`} material={DRAGON_EYE} position={[0.05, 0.1, s * 0.2]}>
-            <sphereGeometry args={[0.06, 8, 6]} />
-          </mesh>
-        ))}
-      </group>
-      <mesh material={DRAGON_HIDE} position={[-2.3, -0.1, 0]} rotation={[0, 0, Math.PI / 2 + 0.15]}>
-        <coneGeometry args={[0.32, 2.6, 8]} />
-      </mesh>
-      {/* wings from the shoulders, folding up and down about the spine */}
+    <group name="Storm dragon" ref={body} position={[14, 13, -25]} scale={1.3}>
+      <mesh geometry={hull} material={DRAKE_MATERIAL} />
+      <mesh geometry={eyes} material={EYE_MATERIAL} />
+      <mesh ref={jaw} geometry={mandible} material={DRAKE_MATERIAL} position={[2.19, 0.92, 0]} />
       {[1, -1].map((side, i) => (
-        <group
+        <mesh
           key={side}
-          ref={(el) => {
-            wings.current[i] = el;
-          }}
-          position={[0.4, 0.35, side * 0.4]}
-        >
-          <mesh geometry={wingGeometry} material={DRAGON_WING} rotation={[side * Math.PI / 2, 0, 0]} scale={[1, side, 1]} />
-        </group>
+          ref={(el) => { wings.current[i] = el; }}
+          geometry={wing}
+          material={DRAKE_MATERIAL}
+          position={[0.51, 0.47, side * 0.43]}
+          scale={[1, 1, side]}
+        />
       ))}
     </group>
   );
@@ -501,7 +470,7 @@ export function StormTemple({ course }: { course: CourseDef }) {
         <circleGeometry args={[400, 48]} />
         <meshStandardMaterial color="#3a2722" roughness={1} emissive="#3a1408" emissiveIntensity={0.3} />
       </mesh>
-      <Dragon />
+      <Dragon course={course} />
       <FireBreath course={course} />
     </>
   );

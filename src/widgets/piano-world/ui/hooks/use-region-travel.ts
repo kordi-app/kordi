@@ -1,51 +1,75 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RewardId } from "@/entities/character";
+import { storageKey } from "@/shared/lib/storage";
 import type { Arrival } from "../../engine/physics";
 import { REGIONS, arrivalPoint, isRegionId, type RegionDef, type RegionId } from "../../engine/regions";
+import { REWARD_OF } from "./use-course-run";
 import { readCourseBest } from "./course-record";
 import { foundBefore, isSecretPlace } from "./secret-places";
 
 const FADE_MS = 260;
+const VISIT_KEY = storageKey("world.course-visit");
 
-/**
- * Which region you're in, and the portal hop between regions: fade out, swap
- * (with the caller's cleanup run while the screen is covered), fade in.
- * The region lives in ?region= so a place can be linked to directly — except
- * the later courses, each reached from the top of the one before: a link to
- * the night before you've cleared the clouds (or to the storm temple before
- * the night) starts you at the first course you haven't cleared.
- */
-function initialRegion(): RegionId {
-  const param = new URLSearchParams(window.location.search).get("region");
-  if (!isRegionId(param)) return "hall";
-  // each later course opens once the one before it is cleared: fall back to the first that isn't
-  if (param === "ruins" && readCourseBest("night") === null) return readCourseBest("clouds") === null ? "clouds" : "night";
-  if (param === "night" && readCourseBest("clouds") === null) return "clouds";
-  // the hidden places (the dream sea, the cave, the music box) can't be linked to until you've found the way in yourself
-  if (isSecretPlace(param) && !foundBefore(param)) return "hall";
-  return param;
+interface RegionEntry {
+  region: RegionId;
+  from: RegionId | null;
 }
 
-export function useRegionTravel() {
-  const [regionId, setRegionId] = useState<RegionId>(initialRegion);
+/** History state belongs to this tab's exact entry: it survives reload, while a copied URL starts fresh. */
+export function readRegionLink() {
+  const param = new URLSearchParams(window.location.search).get("region");
+  const region = isRegionId(param) ? param : "hall";
+  const saved = window.history.state?.[VISIT_KEY];
+  const from = saved?.from;
+  const validSource = from === null || (isRegionId(from) && REGIONS[from].portals.some((portal) => portal.to === region));
+  const visit: RegionEntry | null = REGIONS[region].course && saved?.region === region && validSource ? { region, from } : null;
+  return { region, visit };
+}
+
+/** Members' course clears live on their character; guests' clears live in this browser. */
+export function resolveRegionLink(link: ReturnType<typeof readRegionLink>, memberRewards: readonly RewardId[] | null): RegionEntry {
+  if (link.visit) return link.visit;
+  const cleared = (course: "clouds" | "night") => memberRewards === null
+    ? readCourseBest(course) !== null
+    : memberRewards.includes(REWARD_OF[course]);
+  let region = link.region;
+  if (region === "ruins" && !cleared("night")) region = "night";
+  if (region === "night" && !cleared("clouds")) region = "clouds";
+  if (isSecretPlace(region) && !foundBefore(region)) region = "hall";
+  return { region, from: null };
+}
+
+function replaceRegionEntry(entry: RegionEntry) {
+  const url = new URL(window.location.href);
+  if (entry.region === "hall") url.searchParams.delete("region");
+  else url.searchParams.set("region", entry.region);
+  const state = { ...window.history.state };
+  if (REGIONS[entry.region].course) state[VISIT_KEY] = entry;
+  else delete state[VISIT_KEY];
+  window.history.replaceState(state, "", url);
+}
+
+export function useRegionTravel(initialEntry: RegionEntry) {
+  const [regionId, setRegionId] = useState(initialEntry.region);
   const region = REGIONS[regionId];
   /** For callbacks that must see the region without re-subscribing */
   const regionRef = useRef<RegionDef>(region);
-  const [arrival, setArrival] = useState<Arrival>(() => arrivalPoint(regionId, null));
+  const [arrival, setArrival] = useState<Arrival>(() => arrivalPoint(regionId, initialEntry.from));
   const [fading, setFading] = useState(false);
   const transitioning = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // a link we didn't follow (the night before the clouds are cleared): show where you really are
+  const firstEntry = useRef(initialEntry);
   useEffect(() => {
-    const url = new URL(window.location.href);
-    const linked = url.searchParams.get("region");
-    if (linked === null || linked === regionRef.current.id || !isRegionId(linked)) return;
-    url.searchParams.set("region", regionRef.current.id);
-    window.history.replaceState(window.history.state, "", url);
+    const entry = firstEntry.current;
+    const linked = new URLSearchParams(window.location.search).get("region");
+    if (REGIONS[entry.region].course || (isRegionId(linked) && linked !== entry.region)) {
+      replaceRegionEntry(entry);
+    }
   }, []);
 
   const travel = useCallback((to: RegionId, onSwap: (next: RegionDef) => void) => {
@@ -61,10 +85,7 @@ export function useRegionTravel() {
         onSwap(next);
         setRegionId(to);
         setArrival(arrivalPoint(to, from));
-        const url = new URL(window.location.href);
-        if (to === "hall") url.searchParams.delete("region");
-        else url.searchParams.set("region", to);
-        window.history.replaceState(window.history.state, "", url);
+        replaceRegionEntry({ region: to, from });
         setFading(false);
         transitioning.current = false;
       },

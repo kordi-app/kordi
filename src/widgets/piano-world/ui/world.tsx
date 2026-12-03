@@ -177,7 +177,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
   function enterRegion(clock: THREE.Clock) {
     placedFor.current = arrival;
     const s = sim.current;
-    placePlayer(s, arrival.x, groundAt(region, arrival.x, arrival.z, 0).height, arrival.z);
+    placePlayer(s, arrival.x, groundAt(region, arrival.x, arrival.z, arrival.y ?? 0).height, arrival.z);
     resetAmbience(ambience.current, s.pos.x, ambienceEvents);
     if (island) {
       // a shimmer where you land (portal arrivals and warps alike)

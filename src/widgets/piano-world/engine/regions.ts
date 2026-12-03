@@ -1,3 +1,4 @@
+import type { Arrival } from "./physics";
 import type { InstrumentId } from "@/shared/lib/audio";
 import { BOUNDS, SPAWN, WHITE_L, keySpan, type KeyRange } from "./layout";
 import { COURSES, goalSpots, type CourseDef } from "./course";
@@ -58,7 +59,7 @@ export interface PortalDef {
   /** Small and faint — a secret to stumble on, not a signposted exit */
   hidden?: boolean;
   /** Where you appear coming back through it (default: beside it) */
-  arrive?: { x: number; z: number };
+  arrive?: Arrival;
   /**
    * Walked through like any portal, but never drawn as a gate: the cave's
    * illusory wall (cave.ts; only the cosmic crown's light gives it away), the
@@ -177,11 +178,14 @@ const RUINS = COURSES.ruins;
  */
 const backPortal = (course: CourseDef) => ({ x: course.start.x - 4.5, z: course.start.z + 0.6 });
 /** The one way off a course's summit: a portal at its back, behind the treasure. */
-const goalPortal = (course: CourseDef, to: RegionId, color: string): PortalDef => ({
-  to,
-  ...goalSpots(course).portal,
-  color,
-});
+function goalPortal(course: CourseDef, to: RegionId, color: string): PortalDef {
+  const summit = course.platforms[course.goalIndex];
+  return {
+    to, ...goalSpots(course).portal, color,
+    // Returning from the next course puts you beside the gate, clear of the chest and exit.
+    arrive: { x: summit.x - Math.sign(summit.x) * 1.5, y: summit.y, z: summit.z },
+  };
+}
 
 export const REGIONS: Record<RegionId, RegionDef> = {
   hall: {
@@ -488,10 +492,13 @@ export const REGIONS: Record<RegionId, RegionDef> = {
 /** How close (in floor units) you must step to a portal to go through it. */
 export const PORTAL_RADIUS = 0.95;
 
-/** Where you appear in `to` after coming from `from`: just in front of the portal home, facing the keys. */
-export function arrivalPoint(to: RegionId, from: RegionId | null): { x: number; z: number } {
-  const course = REGIONS[to].course;
-  if (course) return { ...course.start };
+/** Where you appear after a portal hop or a direct link. */
+export function arrivalPoint(to: RegionId, from: RegionId | null): Arrival {
+  const region = REGIONS[to];
+  if (region.course) {
+    const returnGate = from && REGIONS[from].course ? region.portals.find((p) => p.to === from) : undefined;
+    return { ...(returnGate?.arrive ?? region.course.start) };
+  }
   // a direct link: the keyboard's spawn, or (no keyboard there) the dream sea's landing spot
   if (from === null) {
     const entry = REGIONS[to].entry;

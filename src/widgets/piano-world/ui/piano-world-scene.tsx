@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_APPEARANCE, characterQueries, type Appearance, type RewardId } from "@/entities/character";
+import { DEFAULT_APPEARANCE, characterQueries, type Appearance, type MyCharacter, type RewardId } from "@/entities/character";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "./copy";
 import { EMOTES } from "../engine/interactables";
@@ -14,7 +14,7 @@ import { useCourseRun } from "./hooks/use-course-run";
 import { useEmote } from "./hooks/use-emote";
 import { useInteractions } from "./hooks/use-interactions";
 import { useMelodyGame } from "./hooks/use-melody-game";
-import { useRegionTravel } from "./hooks/use-region-travel";
+import { readRegionLink, resolveRegionLink, useRegionTravel } from "./hooks/use-region-travel";
 import { useWorldAudio } from "../audio/use-world-audio";
 import { useWorldControls } from "./hooks/use-world-controls";
 import type { CaveReplyMessage, CourseRecordMessage } from "../net/protocol";
@@ -42,21 +42,30 @@ import { rememberGuestName, saveGuestName } from "./hooks/guest-name";
 /** stable while a member's character loads, so the memoized display doesn't churn */
 const NO_REWARDS: readonly RewardId[] = [];
 
+interface PianoWorldProps {
+  copy: PianoWorldCopy;
+  playerName: string;
+  isGuest: boolean;
+}
+
+export default function PianoWorldScene(props: PianoWorldProps) {
+  const [link] = useState(readRegionLink);
+  const { data: character, isLoading } = useQuery({ ...characterQueries.me(), enabled: !props.isGuest });
+  const needsCourseClear = !link.visit && (link.region === "night" || link.region === "ruins");
+  if (!props.isGuest && needsCourseClear && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
+  const initialEntry = resolveRegionLink(link, props.isGuest ? null : character?.unlocked ?? NO_REWARDS);
+  return <WorldScene {...props} character={character} initialEntry={initialEntry} />;
+}
+
 /**
  * Kordi's piano world: walk the keys, hop between regions through portals,
  * play with what's around and see who else is here. This component only
  * composes — state lives in the ui/hooks/ hooks, the simulation in <World>, the
  * overlay in hud/.
  */
-export default function PianoWorldScene({
-  copy,
-  playerName,
-  isGuest,
-}: {
-  copy: PianoWorldCopy;
-  playerName: string;
-  /** guests get a random musical name they can re-roll */
-  isGuest: boolean;
+function WorldScene({ copy, playerName, isGuest, character, initialEntry }: PianoWorldProps & {
+  character?: MyCharacter;
+  initialEntry: ReturnType<typeof resolveRegionLink>;
 }) {
   // the world renders on the client only (ssr: false), so storage is there on first render
   const [name, setName] = useState(() => (isGuest ? rememberGuestName(playerName) : playerName));
@@ -64,7 +73,7 @@ export default function PianoWorldScene({
   const [celebrate, setCelebrate] = useState(0);
   const bumpCelebrate = useCallback(() => setCelebrate((n) => n + 1), []);
 
-  const { region, regionRef, arrival, fading, travel, warp } = useRegionTravel();
+  const { region, regionRef, arrival, fading, travel, warp } = useRegionTravel(initialEntry);
   const { awake, wake } = useWarpStones(!isGuest);
   const { banner, show: showBanner } = usePlaceBanner();
   /** the warp stone in reach, if any (the island only) */
@@ -204,7 +213,6 @@ export default function PianoWorldScene({
   const { handlePlatform: handleCoursePlatform, enter: enterCourse } = course;
   // Members wear what they chose (and earned) on the server; guests wear the best crown
   // they've earned in this browser, put on automatically
-  const { data: character } = useQuery({ ...characterQueries.me(), enabled: !isGuest });
   const rewards = isGuest ? course.localRewards : (character?.unlocked ?? NO_REWARDS);
   const memberAppearance = character?.appearance;
   const inCave = region.feature === "cave";
