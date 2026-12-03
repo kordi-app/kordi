@@ -21,12 +21,26 @@ export function ChordAdventurePage() {
   const { view, clock, start, result, problem, saving } = useAdventureGame({ activeNotes, isAudioStarted, startAudio });
   const action = useRef<HTMLButtonElement>(null);
 
-  const showMenu = view.phase === "ready" || view.phase === "over";
-
   // when the run ends, put focus on "try again" (keyboard players needn't hunt for it)
   useEffect(() => {
     if (view.phase === "over") action.current?.focus();
   }, [view.phase]);
+
+  if (view.phase === "ready") {
+    return (
+      <div className="grid w-full flex-1 place-items-center px-page-x py-10 md:px-page-x-wide">
+        <section className="w-full max-w-lg space-y-6 rounded-container border border-stroke-neutral-subtle bg-bg-layer-floating px-6 py-10 text-center shadow-raised sm:px-10">
+          <h1 className="text-t9 font-bold text-fg-neutral sm:text-t11">{t("title")}</h1>
+          <p className="mx-auto max-w-sm text-t3 leading-relaxed text-fg-neutral-muted">{t("intro")}</p>
+          {problem === "chords" ? <p role="alert" className="text-t3 text-fg-critical">{t("chordsFailed")}</p> : null}
+          <Button className="w-full max-w-64" size="lg" onClick={() => void start()}>
+            {t("start")}
+          </Button>
+          <TopRuns />
+        </section>
+      </div>
+    );
+  }
 
   return (
     // sits high on the page: the game screen and the keyboard should fit in one view
@@ -43,42 +57,32 @@ export function ChordAdventurePage() {
 
           {/* over the screen where it fits: from lg. Narrower (phones, and tablets with the sidebar open) the
               screen is shorter than the card, so it sits below */}
-          {showMenu ? (
+          {view.phase === "over" ? (
             <div className="mt-3 flex justify-center lg:absolute lg:rounded-card lg:inset-0 lg:mt-0 lg:items-center lg:bg-palette-gray-1000/35 lg:p-4">
               <div role="status" aria-live="polite" className="w-full max-w-sm rounded-container bg-bg-layer-floating p-5 shadow-raised">
-                {view.phase === "ready" ? (
-                  <>
-                    <h1 className="text-t7 font-bold text-fg-neutral">{t("title")}</h1>
-                    <p className="mt-between-text text-t3 text-fg-neutral-muted">{t("intro")}</p>
-                    {problem === "chords" ? <p className="mt-2 text-t3 text-fg-critical">{t("chordsFailed")}</p> : null}
-                  </>
-                ) : (
-                  <>
-                    <p className="text-t3 text-fg-neutral-muted">{t("gameOver")}</p>
-                    <p className="mt-1 text-t9 font-bold tabular-nums text-fg-neutral">{t("score", { score: view.score })}</p>
-                    <p className="text-t3 text-fg-neutral-muted">{t("defeated", { count: view.defeated })}</p>
-                    <p className="mt-between-text h-5 text-t3 text-fg-neutral-muted">
-                      {saving
-                        ? t("saving")
-                        : problem === "save"
-                          ? t("saveFailed")
-                          : result
-                            ? result.saved
-                            ? t("newBest", { rank: result.rank })
-                            : t("best", { score: result.bestScore, rank: result.rank })
-                          : null}
-                    </p>
-                  </>
-                )}
+                <p className="text-t3 text-fg-neutral-muted">{t("gameOver")}</p>
+                <p className="mt-1 text-t9 font-bold tabular-nums text-fg-neutral">{t("score", { score: view.score })}</p>
+                <p className="text-t3 text-fg-neutral-muted">{t("defeated", { count: view.defeated })}</p>
+                <p className="mt-between-text h-5 text-t3 text-fg-neutral-muted">
+                  {saving
+                    ? t("saving")
+                    : problem === "save"
+                      ? t("saveFailed")
+                      : result
+                        ? result.saved
+                        ? t("newBest", { rank: result.rank })
+                        : t("best", { score: result.bestScore, rank: result.rank })
+                      : null}
+                </p>
                 <Button ref={action} className="mt-4 w-full" size="lg" onClick={() => void start()}>
-                  {view.phase === "ready" ? t("start") : t("retry")}
+                  {t("retry")}
                 </Button>
                 <TopRuns />
               </div>
             </div>
           ) : null}
           {view.phase === "loading" ? (
-            <div className="absolute inset-0 flex items-center justify-center text-t4 text-fg-neutral-inverted">
+            <div role="status" className="absolute inset-0 flex items-center justify-center text-t4 text-fg-neutral-inverted">
               {t("loading")}
             </div>
           ) : null}
@@ -96,7 +100,7 @@ function TopRuns() {
   const { data } = useQuery(adventureQueries.rankings());
   if (!data || data.length === 0) return null;
   return (
-    <div className="mt-5 border-t border-stroke-neutral-subtle pt-3">
+    <div className="mt-5 border-t border-stroke-neutral-subtle pt-3 text-left">
       <p className="text-t1 font-medium text-fg-neutral-subtle">{t("ranking")}</p>
       <ol className="mt-1.5 space-y-1">
         {data.slice(0, 5).map((entry) => (
