@@ -11,9 +11,9 @@ const meta = {
   tags: ["autodocs"],
   args: { motion: { current: STILL }, appearance: DEFAULT_APPEARANCE },
   argTypes: { motion: { control: false } },
-  render: (args) => (
+  render: (args, { parameters }) => (
     <div className="aspect-square w-full max-w-[360px] rounded-2xl border border-border bg-muted/40">
-      <Canvas camera={{ position: [0, 1.05, 3.1], fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, 0.72, 0)}>
+      <Canvas camera={{ position: parameters.rearView ? [0, 2.3, -2.75] : [0, 1.05, 3.1], fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, 0.72, 0)}>
         <hemisphereLight args={["#ffffff", "#e8dfd0", 1.6]} />
         <directionalLight position={[2.5, 4, 3]} intensity={2} />
         <KordiModel {...args} />
@@ -63,4 +63,10 @@ export const Waving: Story = {
 
 export const Running: Story = {
   args: { motion: { current: { ...STILL, phase: Math.PI / 3, amount: 1.38 } } },
+};
+
+/** At full stride the trailing heel is closest to the world camera. */
+export const RunningFromBehind: Story = {
+  parameters: { rearView: true },
+  args: { motion: { current: { ...STILL, phase: Math.PI / 2, amount: 1.38, lean: 0.65 } } },
 };

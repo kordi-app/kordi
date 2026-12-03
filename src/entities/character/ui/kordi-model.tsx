@@ -7,6 +7,7 @@ import { BODY_COLORS, DEFAULT_APPEARANCE } from "../model/catalog";
 import type { Appearance, BodyColor, KordiEmote } from "../model/types";
 import { Accessory, Eyes, Hat } from "./character-parts";
 import { MoonWhale } from "./moon-whale";
+import { makeArm, makeBody, makeFoot } from "./kordi-geometry";
 
 export interface KordiMotion {
   /** Walk-cycle phase; advances while moving. */
@@ -30,25 +31,38 @@ const ARM_STIFFNESS = 90;
 const ARM_DAMPING = 9;
 
 const INK = "#221d19";
-const CHEEK = "#f2aaa2";
-const FOOT = "#b48c5c";
-/** Front-to-back squash of the body capsule; face parts are placed on this surface. */
-const BODY_DEPTH = 0.9;
+const UP = new THREE.Vector3(0, 1, 0);
+const hip = new THREE.Vector3();
+const heel = new THREE.Vector3();
+
+/** The heel moves along the ground while the hip follows the torso through its bob, lean and turns. */
+function poseFoot(foot: THREE.Mesh | null, ankle: THREE.Mesh | null, torso: THREE.Group, side: number, z: number, lift: number) {
+  if (!foot || !ankle) return;
+  foot.position.set(side * 0.189, 0.064 + lift, z);
+  hip.set(side * 0.177, 0.236, 0).applyQuaternion(torso.quaternion).add(torso.position);
+  heel.copy(foot.position);
+  heel.y += 0.058;
+  heel.z -= 0.045;
+  ankle.position.lerpVectors(heel, hip, 0.5);
+  const span = hip.sub(heel);
+  ankle.scale.set(0.083, span.length() / 2 + 0.04, 0.087);
+  ankle.quaternion.setFromUnitVectors(UP, span.normalize());
+}
 
 /**
  * Every Kordi in the world (you and everyone else) shares these: one set of
  * geometries and materials instead of a fresh copy per player.
  */
 const PARTS = {
-  foot: new THREE.SphereGeometry(1, 24, 16),
-  body: new THREE.CapsuleGeometry(0.5, 0.42, 12, 32),
-  arm: new THREE.SphereGeometry(1, 20, 16),
-  cheek: new THREE.SphereGeometry(1, 16, 12),
+  foot: makeFoot(),
+  ankle: new THREE.SphereGeometry(1, 16, 12),
+  body: makeBody(),
+  arm: makeArm(),
   smile: new THREE.TorusGeometry(0.05, 0.011, 8, 24, Math.PI),
 };
 const SKIN = {
-  foot: new THREE.MeshStandardMaterial({ color: FOOT, roughness: 0.6 }),
-  cheek: new THREE.MeshStandardMaterial({ color: CHEEK, roughness: 0.6 }),
+  foot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52 }),
+  ankle: new THREE.MeshStandardMaterial({ color: "#b58d66", roughness: 0.65 }),
   ink: new THREE.MeshStandardMaterial({ color: INK, roughness: 0.4 }),
 };
 
@@ -57,17 +71,28 @@ const BODY_SKINS = new Map<BodyColor, THREE.MeshStandardMaterial>();
 function bodySkin(color: BodyColor) {
   let skin = BODY_SKINS.get(color);
   if (!skin) {
-    skin = new THREE.MeshStandardMaterial({ color: BODY_COLORS[color], roughness: 0.42 });
+    skin = new THREE.MeshStandardMaterial({ color: BODY_COLORS[color], vertexColors: true, roughness: 0.54 });
+    // Paint the cheeks on the curved surface so the blush stays smooth even in the wardrobe close-up.
+    skin.onBeforeCompile = (shader) => {
+      shader.uniforms.kordiBlush = { value: new THREE.Color("#efa49d") };
+      shader.vertexShader = "varying vec3 vMascotPoint;\n" + shader.vertexShader.replace(
+        "#include <begin_vertex>", "#include <begin_vertex>\nvMascotPoint = position;",
+      );
+      shader.fragmentShader = "varying vec3 vMascotPoint; uniform vec3 kordiBlush;\n" + shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        vec2 cheek = (vec2(abs(vMascotPoint.x), vMascotPoint.y) - vec2(0.325, 0.856)) / vec2(0.081, 0.059);
+        float blush = (1.0 - smoothstep(0.78, 1.04, length(cheek))) * step(0.2, vMascotPoint.z);
+        diffuseColor.rgb = mix(diffuseColor.rgb, kordiBlush, 0.78 * blush);`,
+      );
+    };
     BODY_SKINS.set(color, skin);
   }
   return skin;
 }
 
 /**
- * Kordi built from primitives to match the 2D mascot: a soft bean body,
- * dot eyes with highlights, pink cheeks, a small smile, stubby arms, brown
- * feet.
- * feet — dressed in an {@link Appearance} (body colour, hat, face, accessory).
+ * The 3D mascot, dressed in an {@link Appearance}.
  * Faces +z; the parent group handles position and heading.
  */
 export const KordiModel = forwardRef<
@@ -83,6 +108,8 @@ export const KordiModel = forwardRef<
   const skin = bodySkin(appearance.body);
   const leftFoot = useRef<THREE.Mesh>(null);
   const rightFoot = useRef<THREE.Mesh>(null);
+  const leftAnkle = useRef<THREE.Mesh>(null);
+  const rightAnkle = useRef<THREE.Mesh>(null);
   const leftArm = useRef<THREE.Mesh>(null);
   const rightArm = useRef<THREE.Mesh>(null);
   const body = useRef<THREE.Group>(null);
@@ -109,7 +136,7 @@ export const KordiModel = forwardRef<
     let rightArmX = swing * 0.5;
     let leftArmZ = 0.5;
     let rightArmZ = -0.5;
-    let bodyY = Math.abs(Math.sin(phase)) * 0.07 * amount;
+    let bodyY = Math.abs(swing) * 0.045;
     let bodyRotY = 0;
     const bodyRotZ = Math.sin(phase) * 0.05 * amount;
     let feetForward = 0;
@@ -137,10 +164,6 @@ export const KordiModel = forwardRef<
         break;
     }
 
-    const stepLength = 0.12 + run * 0.16;
-    const lift = Math.cos(phase) * run * 0.22;
-    if (leftFoot.current) leftFoot.current.position.set(-0.2, 0.06 + Math.max(0, lift), 0.04 + swing * stepLength + feetForward);
-    if (rightFoot.current) rightFoot.current.position.set(0.2, 0.06 + Math.max(0, -lift), 0.04 - swing * stepLength + feetForward);
     // arms sweep back when you speed up and swing forward when you brake,
     // overshooting a little and settling — follow-through
     const trail = armTrail.current;
@@ -152,14 +175,18 @@ export const KordiModel = forwardRef<
       rightArmX += trail.angle;
     }
 
-    if (leftArm.current) leftArm.current.rotation.set(leftArmX, 0, leftArmZ);
-    if (rightArm.current) rightArm.current.rotation.set(rightArmX, 0, rightArmZ);
+    if (leftArm.current) leftArm.current.rotation.set(leftArmX, 0, -leftArmZ);
+    if (rightArm.current) rightArm.current.rotation.set(rightArmX, 0, -rightArmZ);
     if (body.current) {
       body.current.position.y = bodyY;
       // lean into acceleration and bank into turns (emotes keep their own posture)
       const lean = m.emote ? 0 : m.lean * 0.22 + run * 0.42;
       const bank = m.emote ? 0 : -m.bank * 0.18;
       body.current.rotation.set(lean, bodyRotY, bodyRotZ + bank);
+      const reach = swing * (0.12 + run * 0.11);
+      const lift = Math.cos(phase) * run * 0.22;
+      poseFoot(leftFoot.current, leftAnkle.current, body.current, -1, 0.04 + feetForward + reach, Math.max(0, lift));
+      poseFoot(rightFoot.current, rightAnkle.current, body.current, 1, 0.04 + feetForward - reach, Math.max(0, -lift));
     }
     // squash on landing, stretch on the way up — volume roughly preserved
     if (squash.current) {
@@ -171,24 +198,18 @@ export const KordiModel = forwardRef<
   return (
     <group ref={ref} scale={scale}>
       <group ref={squash}>
-      {/* feet stay on the ground while the body bobs */}
-      <mesh ref={leftFoot} position={[-0.2, 0.06, 0.04]} scale={[0.15, 0.08, 0.2]} castShadow geometry={PARTS.foot} material={SKIN.foot} />
-      <mesh ref={rightFoot} position={[0.2, 0.06, 0.04]} scale={[0.15, 0.08, 0.2]} castShadow geometry={PARTS.foot} material={SKIN.foot} />
+      <mesh ref={leftFoot} position={[-0.189, 0.064, 0.04]} castShadow geometry={PARTS.foot} material={SKIN.foot} />
+      <mesh ref={rightFoot} position={[0.189, 0.064, 0.04]} castShadow geometry={PARTS.foot} material={SKIN.foot} />
+      <mesh ref={leftAnkle} position={[-0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={PARTS.ankle} material={SKIN.ankle} />
+      <mesh ref={rightAnkle} position={[0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={PARTS.ankle} material={SKIN.ankle} />
 
       <group ref={body}>
-        {/* body: a capsule squashed front-to-back reads as the mascot's bean */}
-        <mesh position={[0, 0.72, 0]} scale={[1, 1, BODY_DEPTH]} castShadow geometry={PARTS.body} material={skin} />
-
-        {/* arms */}
-        <mesh ref={leftArm} position={[-0.53, 0.62, 0.02]} rotation={[0, 0, 0.5]} scale={[0.12, 0.2, 0.12]} castShadow geometry={PARTS.arm} material={skin} />
-        <mesh ref={rightArm} position={[0.53, 0.62, 0.02]} rotation={[0, 0, -0.5]} scale={[0.12, 0.2, 0.12]} castShadow geometry={PARTS.arm} material={skin} />
-
+        <mesh castShadow geometry={PARTS.body} material={skin} />
+        <mesh ref={leftArm} position={[-0.451, 0.754, 0.02]} rotation={[0, 0, -0.5]} castShadow geometry={PARTS.arm} material={skin} />
+        <mesh ref={rightArm} position={[0.451, 0.754, 0.02]} rotation={[0, 0, 0.5]} castShadow geometry={PARTS.arm} material={skin} />
         {/* face: big glossy eyes by default, set into the head's curve so they
             shine from the front without poking out in profile */}
         <Eyes face={appearance.face} />
-        {[-0.32, 0.32].map((x) => (
-          <mesh key={x} position={[x, 0.85, 0.345]} rotation={[0, x > 0 ? 0.6 : -0.6, 0]} scale={[0.09, 0.058, 0.02]} geometry={PARTS.cheek} material={SKIN.cheek} />
-        ))}
         <mesh position={[0, 0.9, 0.447]} rotation={[0, 0, Math.PI]} geometry={PARTS.smile} material={SKIN.ink} />
 
         {appearance.hat ? <Hat hat={appearance.hat} /> : null}

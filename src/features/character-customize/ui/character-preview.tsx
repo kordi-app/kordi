@@ -44,9 +44,12 @@ export function CharacterPreview({ appearance }: { appearance: Appearance }) {
         drag.current = null;
       }}
     >
-      <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 1.05, 3.1], fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, 0.72, 0)}>
-        <hemisphereLight args={["#ffffff", "#e8dfd0", 1.6]} />
-        <directionalLight position={[2.5, 4, 3]} intensity={2} castShadow />
+      <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 1.13, 3.45], fov: 33 }} onCreated={({ camera }) => camera.lookAt(0, 0.82, 0)}>
+        <hemisphereLight args={["#fffaf3", "#d9c9ba", 1.8]} />
+        <directionalLight position={[-2.2, 3.6, 3.1]} intensity={2.3} color="#fff7ec" castShadow
+          shadow-camera-left={-1.3} shadow-camera-right={1.3} shadow-camera-top={1.8} shadow-camera-bottom={-1.0}
+          shadow-normalBias={0.012} />
+        <directionalLight position={[2, 2.3, -2]} intensity={1.5} color="#e1eaff" />
         <Turntable appearance={appearance} spin={spin} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <circleGeometry args={[0.9, 48]} />

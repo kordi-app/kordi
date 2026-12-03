@@ -23,3 +23,7 @@ export const Dressed: Story = {
 export const CrownWinner: Story = {
   args: { appearance: { body: "lemon", hat: "crown", face: "sparkle", accessory: "bowtie", pet: null } },
 };
+
+export const GoldNecklace: Story = {
+  args: { appearance: { body: "mint", hat: "flower", face: "default", accessory: "gold-necklace", pet: null } },
+};

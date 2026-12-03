@@ -29,6 +29,9 @@ const GEO = {
   sphere: new THREE.SphereGeometry(1, 20, 14),
   cone: new THREE.ConeGeometry(1, 1, 16),
   cylinder: new THREE.CylinderGeometry(1, 1, 1, 24),
+  bowLoop: new THREE.LatheGeometry(new THREE.SplineCurve([
+    [0, 0], [0.023, 0.014], [0.042, 0.055], [0.066, 0.113], [0.059, 0.14], [0, 0.15],
+  ].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(18), 20).scale(1, 1, 0.58),
   ring: new THREE.TorusGeometry(0.11, 0.013, 8, 32),
   band: new THREE.TorusGeometry(0.55, 0.035, 8, 40, Math.PI),
   scarf: new THREE.TorusGeometry(0.5, 0.075, 12, 40),
@@ -65,7 +68,7 @@ const NECKLACE = {
   gem: new THREE.SphereGeometry(0.03, 16, 12),
 };
 /** tipped forward so the front hangs lower than the back */
-const NECKLACE_TILT = 0.32;
+const NECKLACE_TILT = 0.20;
 const NECKLACE_BEADS = Array.from({ length: 14 }, (_, i) => (i / 14) * Math.PI * 2);
 
 /** Eyes for each face style (they replace the default dome eyes). */
@@ -166,23 +169,23 @@ export function Accessory({ accessory }: { accessory: AccessoryId }) {
     case "scarf":
       return (
         <group>
-          <mesh position={[0, 0.52, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.9, 1]} geometry={GEO.scarf} material={MAT.scarf} />
+          <mesh position={[0, 0.674, 0]} rotation={[Math.PI / 2 - 0.025, 0.035, 0]} scale={[1, 0.9, 1]} geometry={GEO.scarf} material={MAT.scarf} />
           {/* the loose end hanging at the front */}
-          <mesh position={[0.2, 0.36, 0.42]} rotation={[0.15, 0, 0.1]} scale={[0.09, 0.2, 0.04]} geometry={GEO.sphere} material={MAT.scarf} />
+          <mesh position={[0.311, 0.53, 0.401]} rotation={[-0.035, 0.48, 0.19]} scale={[0.08, 0.181, 0.048]} geometry={GEO.sphere} material={MAT.scarf} />
         </group>
       );
     case "bowtie":
       return (
-        <group position={[0, 0.56, 0.455]}>
+        <group position={[0, 0.737, 0.465]}>
           {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * 0.07, 0, 0]} rotation={[0, 0, (s * Math.PI) / 2]} scale={[0.065, 0.12, 0.035]} geometry={GEO.cone} material={MAT.bowtie} />
+            <mesh key={s} rotation={[0, s * 0.14, -s * 1.45]} geometry={GEO.bowLoop} material={MAT.bowtie} />
           ))}
-          <mesh scale={0.035} geometry={GEO.sphere} material={MAT.bowtie} />
+          <mesh position={[0, 0, 0.018]} scale={[0.034, 0.043, 0.031]} geometry={GEO.sphere} material={MAT.bowtie} />
         </group>
       );
     case "gold-necklace":
       return (
-        <group position={[0, 0.64, 0]} rotation={[NECKLACE_TILT, 0, 0]}>
+        <group position={[0, 0.773, 0]} rotation={[NECKLACE_TILT, 0, 0]}>
           <group scale={[1, 1, 0.9]}>
             <mesh rotation={[Math.PI / 2, 0, 0]} geometry={NECKLACE.chain} material={MAT.gold} />
             {NECKLACE_BEADS.map((a) => (
@@ -190,7 +193,7 @@ export function Accessory({ accessory }: { accessory: AccessoryId }) {
             ))}
           </group>
           {/* the medallion hangs straight down from the front of the chain, a little sun */}
-          <group position={[0, -0.05, 0.47]} rotation={[-NECKLACE_TILT + Math.PI / 2, 0, 0]}>
+          <group position={[0, -0.05, 0.493]} rotation={[-NECKLACE_TILT + Math.PI / 2, 0, 0]}>
             <mesh geometry={NECKLACE.disc} material={MAT.gold} />
             {Array.from({ length: 8 }, (_, i) => {
               const a = (i / 8) * Math.PI * 2;
