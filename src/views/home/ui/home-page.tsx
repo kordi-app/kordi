@@ -4,10 +4,7 @@ import { PianoWorld, type PianoWorldCopy } from "@/widgets/piano-world";
 
 import { HomePracticeLinks } from "./home-practice-links";
 
-/**
- * Signed-in visitors walk under their nickname; guests get a random musical
- * name for the day ("Mellow Fermata"), which they can re-roll in the world.
- */
+/** The multiplayer channel shows account nicknames and gives guests a musical name. */
 async function resolvePlayer(adjectives: string[], nouns: string[]) {
   // no session cookie: no API call; API down: a guest after ~3s rather than a stalled page
   const me = await findMe();
@@ -32,10 +29,6 @@ export async function HomePage() {
           playerName={player.name}
           isGuest={player.isGuest}
           copy={{
-            nameLabel: t("nameLabel"),
-            nameReroll: t("nameReroll"),
-            nameAdjectives,
-            nameNouns,
             emotes: t.raw("emotes") as PianoWorldCopy["emotes"],
             interact: t.raw("interact") as PianoWorldCopy["interact"],
             catReactions: t.raw("catReactions") as string[],

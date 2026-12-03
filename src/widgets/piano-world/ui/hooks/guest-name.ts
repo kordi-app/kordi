@@ -11,7 +11,3 @@ export function rememberGuestName(fresh: string): string {
   writeStored(KEY, fresh);
   return fresh;
 }
-
-export function saveGuestName(name: string): void {
-  writeStored(KEY, name);
-}

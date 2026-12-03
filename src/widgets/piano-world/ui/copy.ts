@@ -7,11 +7,6 @@ import type { RegionId } from "../engine/regions";
 
 /** All user-facing text for the piano world, resolved by the page from i18n. */
 export interface PianoWorldCopy {
-  // identity
-  nameLabel: string;
-  nameReroll: string;
-  nameAdjectives: string[];
-  nameNouns: string[];
   // places
   regions: Record<RegionId, string>;
   /** the line under a place's name as you arrive (the cave and the music box write their own) */

@@ -34,13 +34,13 @@ import { LOST_NOTES } from "../engine/dream-sea";
 import { quality } from "./quality";
 import { CourseCard, DreamCard, MelodyCard } from "./hud/progress-cards";
 import { EmoteBar, InteractPrompt, SpeechBubble, WarpPrompt } from "./hud/interaction-hud";
-import { NameChip, NoteDisplay, RegionLabel, StatusStack } from "./hud/status";
+import { NoteDisplay, RegionLabel, StatusStack } from "./hud/status";
 import { TouchControls } from "./hud/touch-controls";
 import { WorldLoading } from "./hud/world-loading";
 import { FirstFrames } from "./first-frames";
 import { ChordCardPanel, WarpPanel, WishPanel } from "./interaction-panels";
 import { World, type WorldDisplay, type WorldEvents } from "./world";
-import { rememberGuestName, saveGuestName } from "./hooks/guest-name";
+import { rememberGuestName } from "./hooks/guest-name";
 
 /** stable while a member's character loads, so the memoized display doesn't churn */
 const NO_REWARDS: readonly RewardId[] = [];
@@ -71,7 +71,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
   initialEntry: ReturnType<typeof resolveRegionLink>;
 }) {
   // the world renders on the client only (ssr: false), so storage is there on first render
-  const [name, setName] = useState(() => (isGuest ? rememberGuestName(playerName) : playerName));
+  const [name] = useState(() => (isGuest ? rememberGuestName(playerName) : playerName));
   const adaptive = useAdaptiveQuality();
   const [celebrate, setCelebrate] = useState(0);
   const bumpCelebrate = useCallback(() => setCelebrate((n) => n + 1), []);
@@ -321,13 +321,6 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
     [handleCoursePlatform, regionRef],
   );
 
-  const rerollName = useCallback(() => {
-    const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
-    const next = `${pick(copy.nameAdjectives)} ${pick(copy.nameNouns)}`;
-    setName(next);
-    saveGuestName(next);
-  }, [copy]);
-
   const events: WorldEvents = useMemo(
     () => ({
       onStep: handleStep,
@@ -473,7 +466,6 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
       {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
       <PlaceBanner banner={banner} />
       <NoteDisplay store={audio.noteStore} />
-      <NameChip name={name} isGuest={isGuest} onReroll={rerollName} copy={copy} />
       <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy}>
         <WorldInventory
           open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}

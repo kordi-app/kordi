@@ -7,7 +7,7 @@ import type { PianoWorldCopy } from "../copy";
 import type { RegionDef } from "../../engine/regions";
 import type { PresenceInfo } from "../../net/use-world-presence";
 import type { AudioState } from "../../audio/use-world-audio";
-import { HUD_CARD, HUD_CHIP, HUD_PRESSABLE } from "./surface";
+import { HUD_CARD, HUD_CHIP } from "./surface";
 
 const MAX_LISTED = 8;
 
@@ -116,45 +116,6 @@ export function StatusStack({
         {/* a phone keeps just the icon; the words stay for screen readers */}
         <span className="hud-compact:sr-only">{audioLabel}</span>
       </div>
-    </div>
-  );
-}
-
-/** My name — guests can re-roll it. */
-export function NameChip({
-  name,
-  isGuest,
-  onReroll,
-  copy,
-}: {
-  name: string;
-  isGuest: boolean;
-  onReroll: () => void;
-  copy: PianoWorldCopy;
-}) {
-  return (
-    <div className="absolute right-4 top-20 md:right-6 md:top-[5.5rem]">
-      <button
-        type="button"
-        disabled={!isGuest}
-        onClick={onReroll}
-        title={isGuest ? copy.nameReroll : undefined}
-        className={cn(
-          HUD_CHIP,
-          HUD_PRESSABLE,
-          "group relative flex h-7 items-center gap-1 px-3 text-xs text-foreground",
-          // the chip stays small, but a finger gets a 44px-tall target
-          "after:absolute after:-inset-x-1 after:-inset-y-2",
-        )}
-      >
-        <span className="text-muted-foreground hud-compact:hidden">{copy.nameLabel}</span>{" "}
-        <span className="font-medium">{name}</span>
-        {isGuest ? (
-          <span className="ml-0.5 text-muted-foreground transition-transform duration-300 group-hover:rotate-90 motion-reduce:transition-none">
-            ↻
-          </span>
-        ) : null}
-      </button>
     </div>
   );
 }
