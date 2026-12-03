@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import type { DrillSettings } from "@/entities/chord-practice";
 import { DrillSettingsContent } from "./drill-settings-content";
 
@@ -28,15 +28,15 @@ export function DrillSettingsPanel({
 
   if (inline) {
     return (
-      <div
-        className="rounded-lg border border-border bg-card p-6"
-        style={{ width: "100%", display: "block" }}
-      >
-        <h2 className="mb-4 font-heading text-lg font-semibold uppercase text-foreground">
+      <details className="group rounded-lg border border-border bg-card">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 text-t4 font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
           {t("settings")}
-        </h2>
-        <DrillSettingsContent ns={ns} settings={settings} onChange={onChange} />
-      </div>
+          <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-border p-4 sm:p-6">
+          <DrillSettingsContent ns={ns} settings={settings} onChange={onChange} />
+        </div>
+      </details>
     );
   }
 

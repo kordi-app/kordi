@@ -44,6 +44,17 @@ export function ChordPracticePage({ signedIn = true }: { signedIn?: boolean }) {
 
   const isIdle = state.status === "idle";
 
+  const controls = (
+    <DrillControls
+      ns="chordPractice"
+      status={state.status}
+      onStart={startWithSound}
+      onStop={stop}
+      onPause={pause}
+      onResume={resume}
+    />
+  );
+
   return (
     <div className="w-full px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
       <div className="mx-auto w-full max-w-[44rem] space-y-10">
@@ -53,7 +64,18 @@ export function ChordPracticePage({ signedIn = true }: { signedIn?: boolean }) {
         </div>
 
         {isIdle ? (
-          <div className="mx-auto w-full max-w-2xl">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-t9 font-bold text-foreground">{t("title")}</h1>
+                <p className="mt-1 text-t3 text-muted-foreground">
+                  {t(`mode_${settings.gameMode}`)} · {settings.chordSource === "progression"
+                    ? t("source_progression")
+                    : t(`difficulty_${settings.difficulty}`)}
+                </p>
+              </div>
+              {controls}
+            </div>
             <DrillSettingsPanel
               ns="chordPractice"
               settings={settings}
@@ -87,16 +109,7 @@ export function ChordPracticePage({ signedIn = true }: { signedIn?: boolean }) {
           </div>
         )}
 
-        <div className="flex justify-center">
-          <DrillControls
-            ns="chordPractice"
-            status={state.status}
-            onStart={startWithSound}
-            onStop={stop}
-            onPause={pause}
-            onResume={resume}
-          />
-        </div>
+        {isIdle ? null : <div className="flex justify-center">{controls}</div>}
 
         <PracticeKeyboard input={piano} feedback={feedbackState} hintNotes={isIdle ? undefined : hint?.midi} />
       </div>

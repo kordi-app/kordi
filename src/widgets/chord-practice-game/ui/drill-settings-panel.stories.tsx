@@ -1,6 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn } from "storybook/test";
+import { fn, userEvent } from "storybook/test";
 import { DEFAULT_DRILL_SETTINGS, type DrillSettings } from "@/entities/chord-practice";
 import { DrillSettingsPanel } from "./drill-settings-panel";
 
@@ -38,10 +38,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Practice mode hides tempo, bars and metronome options. */
 export const PracticeInline: Story = {};
 
+const expand: Story["play"] = async ({ canvasElement }) => {
+  await userEvent.click(canvasElement.querySelector("summary")!);
+};
+
+/** Practice mode hides tempo, bars and metronome options. */
+export const PracticeExpanded: Story = { play: expand };
+
 export const TimeAttackInline: Story = {
+  play: expand,
   args: {
     settings: {
       ...DEFAULT_DRILL_SETTINGS,
@@ -57,6 +64,7 @@ export const TimeAttackInline: Story = {
 
 /** Custom difficulty reveals the chord-type multi-select. */
 export const CustomChordTypes: Story = {
+  play: expand,
   args: {
     settings: { ...DEFAULT_DRILL_SETTINGS, difficulty: "custom", customChordTypes: ["", "m", "maj7", "m7", "7"] },
   },
