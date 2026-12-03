@@ -104,3 +104,18 @@ test("the island: the statue's music box, then through the illusory wall to the 
 
   expect(errors).toEqual([]);
 });
+
+test("the face marker needs substantial cover", async ({ page }) => {
+  await openWorld(page, "hall");
+  const marker = () => page.evaluate(() => window.__kordi?.markerVisible);
+  const teacher = { x: 4, z: 3.85 };
+  const lamp = { x: 30, z: 2.8 };
+  for (const partial of [teacher, lamp]) {
+    // Start hidden behind the crown to verify that the marker also switches off again.
+    await teleport(page, { x: -4.66, y: 0, z: -23.4 });
+    await expect.poll(marker).toBe(true);
+    await teleport(page, { ...partial, y: 0 });
+    await page.waitForTimeout(1500); // allow the follow camera to settle behind Kordi
+    await expect.poll(marker).toBe(false);
+  }
+});

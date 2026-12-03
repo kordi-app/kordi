@@ -10,7 +10,7 @@ import type { VoiceId } from "@/shared/lib/audio";
 export type Footprint =
   | { shape: "box"; x: number; z: number; w: number; d: number }
   | { shape: "strip"; x: number; z: number; w: number; d: number; sectionAt: (z: number) => { x: number; halfWidth: number } }
-  | { shape: "circle"; x: number; z: number; r: number };
+  | { shape: "circle"; x: number; z: number; r: number; sidePadding?: number };
 
 /** Instrument voices the island's terrain plays (see shared/lib/audio/voices). */
 export type TerrainVoice = VoiceId;
@@ -75,8 +75,14 @@ export interface Terrain {
 const CELL = 6;
 const cellKey = (cx: number, cz: number) => (cx + 4096) * 8192 + (cz + 4096);
 
+/** Thin obstacles can allow for the character mesh extending past its movement capsule.
+ * Keep their standing surfaces at the physical radius. */
+const sidePadding = (foot: Footprint) => foot.shape === "circle" ? foot.sidePadding ?? 0 : 0;
+
 function extent(foot: Footprint) {
-  return foot.shape === "circle" ? { hx: foot.r, hz: foot.r } : { hx: foot.w / 2, hz: foot.d / 2 };
+  if (foot.shape !== "circle") return { hx: foot.w / 2, hz: foot.d / 2 };
+  const outer = foot.r + sidePadding(foot);
+  return { hx: outer, hz: outer };
 }
 
 export function buildTerrain(solids: readonly Solid[], cell = CELL): Terrain {
@@ -142,7 +148,7 @@ const blocks = (s: Solid, y: number) => !absent(s) && s.top > y + STEP_UP && y +
 export function terrainBlocked(t: Terrain, x: number, z: number, y: number) {
   for (const i of nearby(t, x, z, BODY_RADIUS)) {
     const s = t.solids[i];
-    if (blocks(s, y) && overlaps(s.foot, x, z, BODY_RADIUS)) return true;
+    if (blocks(s, y) && overlaps(s.foot, x, z, BODY_RADIUS + sidePadding(s.foot))) return true;
   }
   return false;
 }
@@ -152,7 +158,7 @@ export function terrainCeiling(t: Terrain, x: number, z: number, fromY: number, 
   let limit: number | null = null;
   for (const i of nearby(t, x, z, BODY_RADIUS)) {
     const s = t.solids[i];
-    if (absent(s) || !overlaps(s.foot, x, z, BODY_RADIUS * 0.8)) continue;
+    if (absent(s) || !overlaps(s.foot, x, z, BODY_RADIUS * 0.8 + sidePadding(s.foot))) continue;
     const headroom = s.bottom - BODY_HEIGHT;
     if (headroom >= fromY - 1e-3 && headroom < toY && (limit === null || headroom < limit)) limit = headroom;
   }
@@ -184,7 +190,7 @@ export function terrainDepenetrate(t: Terrain, x: number, z: number, y: number) 
         else z += (dz >= 0 ? 1 : -1) * (oz + SKIN);
       } else {
         const distance = Math.hypot(dx, dz);
-        const min = f.r + BODY_RADIUS;
+        const min = f.r + BODY_RADIUS + sidePadding(f);
         if (distance >= min) continue;
         const nx = distance > 1e-4 ? dx / distance : 0;
         const nz = distance > 1e-4 ? dz / distance : 1;

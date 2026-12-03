@@ -343,9 +343,16 @@ function streamBarrier(start: number, end: number): Solid {
   };
 }
 
+// Kordi's torso is 0.51 × 1.6 wide on either side of its centre; the terrain capsule uses 0.42.
+const lampSidePadding = 0.4;
+
 export const ISLAND_SOLIDS: readonly Solid[] = [
   streamBarrier(STREAM.zMin, -BRIDGE_DEPTH / 2),
   streamBarrier(BRIDGE_DEPTH / 2, STREAM.zMax),
+  ...LAMPS.flatMap(({ x, z }): Solid[] => [
+    { foot: { shape: "circle", x, z, r: 0.075, sidePadding: lampSidePadding }, bottom: 0, top: 2.5 },
+    { foot: { shape: "circle", x, z, r: 0.29, sidePadding: lampSidePadding }, bottom: 2.5, top: 3.35 },
+  ]),
   ...XYLO_BARS.map(
     (bar, i): Solid => ({
       foot: { shape: "box", x: bar.x, z: 0, w: XYLO_BAR_WIDTH, d: BRIDGE_DEPTH },
