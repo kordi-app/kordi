@@ -106,7 +106,9 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 1440, height: 900 
     await page.getByRole("menuitemradio", { name: "B폼 연결" }).click();
 
     const keyMenu = page.getByRole("button", { name: /^조성/ });
-    await keyMenu.focus();
+    await expect(form).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(keyMenu).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.down("f");
     await expect(page.locator("[data-midi][data-active]")).toHaveCount(0);
