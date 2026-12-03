@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
-import { FileMusic, KeyboardMusic, Piano } from "lucide-react";
+import { KeyboardMusic, Piano } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
@@ -29,7 +29,6 @@ export class WorldErrorBoundary extends Component<{ children: ReactNode }, { fai
 const LINKS = [
   { href: ROUTES.PIANO, icon: Piano, labelKey: "piano" },
   { href: ROUTES.CHORD_PRACTICE, icon: KeyboardMusic, labelKey: "practice" },
-  { href: ROUTES.SCORE, icon: FileMusic, labelKey: "score" },
 ] as const;
 
 function WorldFallback() {
