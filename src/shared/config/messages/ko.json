@@ -19,6 +19,7 @@
     "piano": "자유 연주",
     "pianoDescription": "키보드나 MIDI 피아노로 연주해 보세요",
     "chordPractice": "코드 연습",
+    "accompaniment": "코드 반주",
     "chordPracticeDescription": "무작위 코드 카드로 코드를 연습해요",
     "chordQuiz": "코드 퀴즈",
     "chordQuizDescription": "제한 시간 안에 코드를 맞혀 보세요",
@@ -379,6 +380,7 @@
     "soundOff": "소리 켜기"
   },
   "chordPractice": {
+    "accompaniment": "코드 반주",
     "title": "코드 연습",
     "clickToStart": "소리 켜고 시작하기",
     "audioDescription": "브라우저 정책상 한 번 눌러야 소리가 나요",
@@ -427,6 +429,40 @@
     "waitForMe": "기다려 주기 (칠 때까지 다음 코드로 넘어가지 않아요)",
     "reviewEntry": "오늘의 복습",
     "reviewEntryDue": "오늘의 복습 {count}"
+  },
+  "accompaniment": {
+    "title": "코드 반주",
+    "back": "코드 연습으로",
+    "description": "반주를 먼저 들어보고, 드럼과 베이스에 맞춰 코드를 이어 쳐 보세요.",
+    "choose": "반주 과제",
+    "progression": "코드 진행",
+    "listen": "예시 듣기",
+    "guided": "건반 안내로 연습",
+    "play": "안내 없이 연주",
+    "starting": "소리를 준비하는 중…",
+    "countIn": "한 마디 뒤에 시작해요",
+    "stop": "정지",
+    "audioError": "소리를 시작하지 못했어요. 다시 시도해 주세요.",
+    "noMidiDevice": "MIDI 장치 없음",
+    "result": {
+      "onTime": "박자에 맞았어요",
+      "late": "조금 늦었어요",
+      "tryAgain": "다시 연습해 봐요"
+    },
+    "lessons": {
+      "pop": {
+        "title": "팝 발라드",
+        "tip": "한 마디에 한 코드씩 이어 쳐 보세요. 익숙해지면 예시처럼 오른손으로 화음을 나눠 쳐 보세요."
+      },
+      "jazz": {
+        "title": "재즈 ii–V–I",
+        "tip": "베이스가 근음을 치는 동안, 오른손은 3도와 7도만으로도 반주할 수 있어요."
+      },
+      "rnb": {
+        "title": "R&B 하행 진행",
+        "tip": "낮아지는 베이스를 들으며 7화음을 이어 쳐 보세요. 익숙해지면 9음을 더해도 돼요."
+      }
+    }
   },
   "chordQuiz": {
     "title": "코드 퀴즈",

@@ -16,6 +16,9 @@ import {
   DrillControls,
   DrillSettingsPanel,
 } from "@/widgets/chord-practice-game";
+import { Link } from "@/shared/config/i18n/navigation";
+import { ROUTES } from "@/shared/config/routes";
+import { buttonVariants } from "@/shared/ui/button-variants";
 import { displaySuffix } from "@/shared/lib/music";
 import { ReviewEntryLink } from "./review-entry-link";
 
@@ -58,8 +61,15 @@ export function ChordPracticePage({ signedIn = true }: { signedIn?: boolean }) {
   return (
     <div className="w-full px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
       <div className="mx-auto w-full max-w-[44rem] space-y-10">
-        <div className="flex items-center justify-end gap-3">
-          {isIdle ? <ReviewEntryLink signedIn={signedIn} /> : null}
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {isIdle ? (
+            <>
+              <Link href={ROUTES.ACCOMPANIMENT} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                {t("accompaniment")}
+              </Link>
+              <ReviewEntryLink signedIn={signedIn} />
+            </>
+          ) : null}
           <MidiStatus inline midiName={midi.selectedDevice?.name} fallback={t("noMidiDevice")} />
         </div>
 

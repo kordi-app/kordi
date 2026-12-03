@@ -19,6 +19,7 @@
     "piano": "Free Play",
     "pianoDescription": "Play piano with your keyboard or MIDI device",
     "chordPractice": "Chord Practice",
+    "accompaniment": "Chord accompaniment",
     "chordPracticeDescription": "Practice chords with random chord flash cards",
     "chordQuiz": "Chord Quiz",
     "chordQuizDescription": "Name the chords before the time runs out",
@@ -379,6 +380,7 @@
     "soundOff": "Unmute"
   },
   "chordPractice": {
+    "accompaniment": "Chord accompaniment",
     "title": "Chord Practice",
     "clickToStart": "Turn on sound to start",
     "audioDescription": "Browsers need one click before they can play audio",
@@ -427,6 +429,40 @@
     "waitForMe": "Wait for Me (next chord only once you play this one)",
     "reviewEntry": "Today's review",
     "reviewEntryDue": "Today's review {count}"
+  },
+  "accompaniment": {
+    "title": "Chord accompaniment",
+    "back": "Back to chord practice",
+    "description": "Hear the example, then connect the chords over a drum and bass backing track.",
+    "choose": "Accompaniment lessons",
+    "progression": "Chord progression",
+    "listen": "Hear the example",
+    "guided": "Play with key hints",
+    "play": "Play without hints",
+    "starting": "Getting audio ready…",
+    "countIn": "One bar before you start",
+    "stop": "Stop",
+    "audioError": "Audio could not start. Try again.",
+    "noMidiDevice": "No MIDI device",
+    "result": {
+      "onTime": "On time",
+      "late": "A bit late",
+      "tryAgain": "Try again"
+    },
+    "lessons": {
+      "pop": {
+        "title": "Pop ballad",
+        "tip": "Play one chord per bar. Once you can connect them, try breaking up the right-hand chords like the example."
+      },
+      "jazz": {
+        "title": "Jazz ii–V–I",
+        "tip": "The bass plays the root, so you can accompany it with just the third and seventh in your right hand."
+      },
+      "rnb": {
+        "title": "R&B walkdown",
+        "tip": "Follow the descending bass and connect the seventh chords. Add ninths when you’re ready."
+      }
+    }
   },
   "chordQuiz": {
     "title": "Chord Quiz",
