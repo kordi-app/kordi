@@ -56,9 +56,12 @@ export const MoonWhalePet: Story = {
   args: { appearance: { body: "sky", hat: null, face: "smile", accessory: null, pet: "moon-whale" }, glow: 1 },
 };
 
-/** Walking pose is driven by `motion`; this one is frozen mid-wave. */
 export const Waving: Story = {
   args: { motion: { current: { ...STILL, emote: "wave" } } },
+};
+
+export const Clapping: Story = {
+  args: { motion: { current: { ...STILL, emote: "clap" } } },
 };
 
 export const Running: Story = {

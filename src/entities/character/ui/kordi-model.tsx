@@ -35,6 +35,31 @@ const UP = new THREE.Vector3(0, 1, 0);
 const hip = new THREE.Vector3();
 const heel = new THREE.Vector3();
 
+const DOWN = new THREE.Vector3(0, -1, 0);
+const armDirection = new THREE.Vector3();
+const shoulder = new THREE.Vector3();
+const armRotation = new THREE.Quaternion();
+
+function poseArm(arm: THREE.Mesh | null, side: number, x: number, z: number, wave: number, clap: number, time: number) {
+  if (!arm) return;
+  arm.position.set(side * 0.451, 0.754, 0.02);
+  arm.rotation.set(x, 0, z);
+  if (wave > 0.001) {
+    const sweep = Math.sin(time * 11);
+    arm.position.lerp(shoulder.set(0.475, 0.795, 0.065), wave);
+    armDirection.set(0.60 + 0.30 * sweep, 0.80 - 0.25 * sweep, 0.25).normalize();
+    arm.quaternion.slerp(armRotation.setFromUnitVectors(DOWN, armDirection), wave);
+  }
+  if (clap > 0.001) {
+    // The shoulders roll around the belly as the palms turn inward. Each pivot
+    // stays inside the torso and the original rounded mitten keeps its length.
+    const close = THREE.MathUtils.smoothstep(0.5 - 0.5 * Math.cos(time * 13), 0.12, 0.85);
+    arm.position.lerp(shoulder.set(side * (0.38 - 0.163 * close), 0.50 - 0.052 * close, 0.24 + 0.112 * close), clap);
+    armDirection.set(side * (0.23 - 0.79 * close), 0.38 + 0.20 * close, 0.84 - 0.24 * close).normalize();
+    arm.quaternion.slerp(armRotation.setFromUnitVectors(DOWN, armDirection), clap);
+  }
+}
+
 /** The heel moves along the ground while the hip follows the torso through its bob, lean and turns. */
 function poseFoot(foot: THREE.Mesh | null, ankle: THREE.Mesh | null, torso: THREE.Group, side: number, z: number, lift: number) {
   if (!foot || !ankle) return;
@@ -115,6 +140,7 @@ export const KordiModel = forwardRef<
   const body = useRef<THREE.Group>(null);
   const squash = useRef<THREE.Group>(null);
   const emoteClock = useRef<{ emote: KordiEmote | null; time: number }>({ emote: null, time: 0 });
+  const gesture = useRef({ wave: 0, clap: 0 });
   const armTrail = useRef({ angle: 0, velocity: 0 });
 
   useFrame((_, dt) => {
@@ -142,16 +168,6 @@ export const KordiModel = forwardRef<
     let feetForward = 0;
 
     switch (m.emote) {
-      case "wave":
-        rightArmZ = -2.4 + Math.sin(t * 12) * 0.35; // arm up, waving
-        break;
-      case "clap": {
-        const clap = Math.abs(Math.sin(t * 9));
-        leftArmZ = 1.2 - clap * 0.6;
-        rightArmZ = -1.2 + clap * 0.6;
-        leftArmX = rightArmX = -0.9;
-        break;
-      }
       case "dance":
         bodyRotY = Math.sin(t * 4) * 0.6;
         bodyY = Math.abs(Math.sin(t * 8)) * 0.14;
@@ -175,8 +191,12 @@ export const KordiModel = forwardRef<
       rightArmX += trail.angle;
     }
 
-    if (leftArm.current) leftArm.current.rotation.set(leftArmX, 0, -leftArmZ);
-    if (rightArm.current) rightArm.current.rotation.set(rightArmX, 0, -rightArmZ);
+    const weights = gesture.current;
+    const blend = -Math.expm1(-28 * dt);
+    weights.wave += (Number(m.emote === "wave") - weights.wave) * blend;
+    weights.clap += (Number(m.emote === "clap") - weights.clap) * blend;
+    poseArm(leftArm.current, -1, leftArmX, -leftArmZ, 0, weights.clap, t);
+    poseArm(rightArm.current, 1, rightArmX, -rightArmZ, weights.wave, weights.clap, t);
     if (body.current) {
       body.current.position.y = bodyY;
       // lean into acceleration and bank into turns (emotes keep their own posture)
