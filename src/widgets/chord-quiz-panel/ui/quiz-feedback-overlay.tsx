@@ -1,34 +1,36 @@
 "use client";
 
-import { KordiMascot } from "@/shared/ui/illustrations/kordi-mascot";
+import { useTranslations } from "next-intl";
 import { cn } from "@/shared/lib/utils";
 import type { AnswerFeedback } from "@/shared/lib/music";
-
 
 interface QuizFeedbackOverlayProps {
   feedback: AnswerFeedback;
 }
 
-// useQuizFeedback already clears feedback on its own timer (300ms for a correct
-// answer, 500ms otherwise), so this stays a pure render of the current value.
 export function QuizFeedbackOverlay({ feedback }: QuizFeedbackOverlayProps) {
-  if (!feedback) return null;
+  const t = useTranslations("chordQuiz");
+  const correct = feedback === "correct";
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
-      <div
-        className={cn(
-          "flex flex-col items-center justify-center gap-2",
-          "animate-[feedback-pop_0.3s_ease-out]",
-          feedback === "incorrect" && "animate-[feedback-shake_0.3s_ease-out]",
-        )}
-      >
-        <KordiMascot
-          mood={feedback === "correct" ? "correct" : "wrong"}
-          size="lg"
-          className="drop-shadow-lg"
-        />
-      </div>
-    </div>
+    <>
+      <span role="status" className="sr-only">{feedback ? t(feedback) : ""}</span>
+      {feedback && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 grid place-items-center">
+          <span
+            key={feedback}
+            className={cn(
+              "select-none text-[clamp(7rem,22vmin,13rem)] font-black leading-none",
+              "[-webkit-text-stroke:2px_var(--background)] drop-shadow-lg",
+              correct
+                ? "text-success motion-safe:animate-[feedback-pop_0.3s_ease-out]"
+                : "text-destructive motion-safe:animate-[feedback-shake_0.3s_ease-out]",
+            )}
+          >
+            {correct ? "O" : "X"}
+          </span>
+        </div>
+      )}
+    </>
   );
 }

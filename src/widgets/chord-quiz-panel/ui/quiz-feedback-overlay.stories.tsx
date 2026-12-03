@@ -22,5 +22,5 @@ export const Incorrect: Story = { args: { feedback: "incorrect" } };
 
 export const Timeout: Story = { args: { feedback: "timeout" } };
 
-/** Renders nothing between answers. */
+/** The visual feedback is hidden between answers. */
 export const Hidden: Story = { args: { feedback: null } };
