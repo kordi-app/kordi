@@ -33,6 +33,7 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
   const t = useTranslations("accompaniment");
   const jazz = lesson.jazz;
   const { mode, completedMode, position: { bar, beat } } = training;
+  const jazzCourseEntry = useRef<HTMLButtonElement>(null);
   const stopButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (mode) stopButton.current?.focus({ preventScroll: true }); }, [mode]);
   const range = mode || completedMode ? training.range : null;
@@ -54,6 +55,12 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
     void training.start(nextMode, selection);
   }
 
+  function selectVoicing(next: AccompanimentLesson) {
+    onSelectLesson(next);
+    // Choosing basic shells removes the voicing menu and reveals the course entry.
+    if (next.id === "jazz") requestAnimationFrame(() => jazzCourseEntry.current?.focus({ preventScroll: true }));
+  }
+
   if (checking) return <PopReadingCourse key={readingKey} store={readingStore} storageKey={readingKey} piano={piano} onExit={() => setChecking(false)} />;
 
   return (
@@ -63,14 +70,14 @@ export function AccompanimentScreen({ lesson, onSelectLesson, piano, training, b
           <h1 className="text-headline-md">{t("title")}</h1>
           <div className="flex flex-wrap gap-1">
             {lesson.style === "pop" && <Button disabled={!!mode} size="sm" variant="outline" onClick={() => setChecking(true)}>{t("reading.title")}</Button>}
-            {lesson.id === "jazz" && <Button disabled={!!mode} size="sm" variant="outline" onClick={() => onSelectLesson(jazzLesson("intro", 0))}>{t("jazzCourse.enter")}</Button>}
+            {lesson.id === "jazz" && <Button ref={jazzCourseEntry} disabled={!!mode} size="sm" variant="outline" onClick={() => onSelectLesson(jazzLesson("intro", 0))}>{t("jazzCourse.enter")}</Button>}
             {back}
           </div>
         </div>
         <fieldset className={styles.settings} disabled={!!mode}>
           <legend className="sr-only">{t("choose")}</legend>
           <LessonPicker lesson={lesson} onSelect={onSelectLesson} />
-          {jazz && <JazzVoicingControls exercise={jazz} onSelect={onSelectLesson} learned={learnedJazz} />}
+          {jazz && <JazzVoicingControls exercise={jazz} onSelect={selectVoicing} learned={learnedJazz} />}
         </fieldset>
       </header>
 

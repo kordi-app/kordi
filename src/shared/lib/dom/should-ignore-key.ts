@@ -22,6 +22,8 @@ function isActivatableTarget(target: EventTarget | null): boolean {
 export function shouldIgnoreKey(e: KeyboardEvent): boolean {
   if (e.metaKey || e.ctrlKey || e.altKey) return true;
   if (isTypingTarget(e.target)) return true;
+  // Open menus use letter keys for typeahead, including letters mapped to piano notes.
+  if (e.target instanceof Element && e.target.closest('[role="menu"], [aria-haspopup="menu"][aria-expanded="true"]')) return true;
   if ((e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter") && isActivatableTarget(e.target)) return true;
   return false;
 }

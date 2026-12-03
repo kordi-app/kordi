@@ -10,9 +10,11 @@ const cMajorB = [["k", ";", "1", "5"], ["j", ";", "1", "5"], ["j", "l", ";", "3"
 test("A-form lesson explains the other valid form, allows correction and remembers the take", async ({ page }) => {
   await page.goto("/ko/chord-practice");
   await page.getByRole("link", { name: "재즈 9·13과 A/B폼" }).click();
-  const form = page.getByRole("combobox", { name: "보이싱 과제" });
-  await form.selectOption("a");
+  const form = page.getByRole("button", { name: /^보이싱 과제/ });
+  await form.click();
+  await page.getByRole("menuitemradio", { name: "A폼 연결" }).click();
   await page.getByRole("button", { name: "건반 안내로 연습" }).click();
+  await expect(form).toBeDisabled();
   const chart = page.getByRole("figure");
   await expect(chart.locator("[data-current-chord]")).toContainText("Dm7");
   await chord(page, cMajorB[0]);
@@ -28,8 +30,8 @@ test("A-form lesson explains the other valid form, allows correction and remembe
   await expect(page.getByRole("region", { name: "연습 결과" })).toBeVisible();
   await page.goto("/ko/chord-practice/accompaniment?lesson=jb1");
   await page.getByRole("button", { name: "익힌 조·폼 섞기" }).click();
-  await expect(form).toHaveValue("a");
-  await expect(page.getByRole("combobox", { name: "조성" })).toHaveValue("0");
+  await expect(form).toHaveText("A폼 연결");
+  await expect(page.getByRole("button", { name: /^조성/ })).toHaveText("C");
 });
 
 test("the half-bar melody accepts B-form playing from the plain chord symbols", async ({ page }) => {

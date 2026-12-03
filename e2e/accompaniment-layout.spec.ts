@@ -8,7 +8,8 @@ test("open accompaniment from home and replay without scrolling on a phone", asy
   await expect(shortcuts.getByRole("link", { name: "자유 연주" })).toHaveAttribute("href", /\/piano$/);
   await shortcuts.getByRole("link", { name: "반주 시작" }).click();
 
-  await page.getByRole("combobox", { name: "반주 과제" }).selectOption("jazz");
+  await page.getByRole("button", { name: /^반주 과제/ }).click();
+  await page.getByRole("menuitemradio", { name: "재즈 ii–V–I", exact: true }).click();
   const keyboard = page.getByRole("group", { name: "피아노 건반" });
   const keyboardY = async () => (await keyboard.boundingBox())!.y;
   const restingY = await keyboardY();
@@ -99,8 +100,23 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 1440, height: 900 
       }).toBe(true);
     };
     for (const midi of [52, 64]) await expectInKeyboard(midi);
-    await page.getByRole("combobox", { name: "보이싱 과제" }).selectOption("b");
-    await page.getByRole("combobox", { name: "조성" }).selectOption("1");
+    const form = page.getByRole("button", { name: /^보이싱 과제/ });
+    await form.click();
+    await expect(page.getByRole("menuitemradio", { name: "셸에서 9·13으로" })).toBeChecked();
+    await page.getByRole("menuitemradio", { name: "B폼 연결" }).click();
+
+    const keyMenu = page.getByRole("button", { name: /^조성/ });
+    await keyMenu.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.down("f");
+    await expect(page.locator("[data-midi][data-active]")).toHaveCount(0);
+    await page.keyboard.up("f");
+    await expect(page.getByRole("menuitemradio", { name: "F", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(keyMenu).toBeFocused();
+    await expect(keyMenu).toHaveText("C");
+    await keyMenu.click();
+    await page.getByRole("menuitemradio", { name: "F", exact: true }).click();
     for (const midi of [64, 74]) await expectInKeyboard(midi);
   });
 }

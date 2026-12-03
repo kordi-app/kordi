@@ -491,6 +491,7 @@
   },
   "accompaniment": {
     "jazzCourse": {
+      "learned": "Completed",
       "formMatched": "Target voicing in {matched}/{total} bars",
       "otherForms": "Correct harmony in a different voicing in {count} {count, plural, one {bar} other {bars}}",
       "mastery": "Completed keys · A {a}/12 · B {b}/12",

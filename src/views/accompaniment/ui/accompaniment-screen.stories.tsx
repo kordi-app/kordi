@@ -39,7 +39,8 @@ export const ModeTransition: StoryObj = {
     );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "반주 과제" }), "jazz2");
+    await userEvent.click(canvas.getByRole("button", { name: /^반주 과제/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "재즈 두 박 전환" }));
     await expect(canvas.getByText("Dm7")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "건반 안내로 연습" }));
     const chart = canvas.getByRole("figure", { name: "코드 악보" });
@@ -96,11 +97,16 @@ export const JazzForms: StoryObj = {
       learnedJazz={["ja0", "jb1"]} onSelectLesson={setLesson} />;
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "보이싱 과제" }), "b");
-    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "조성" }), "1");
+    await userEvent.click(canvas.getByRole("button", { name: /^보이싱 과제/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "B폼 연결" }));
+    await userEvent.click(canvas.getByRole("button", { name: /^조성/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "F 완료" }));
     await expect(canvas.getByRole("figure")).toHaveTextContent("Gm7");
     await userEvent.click(canvas.getByRole("button", { name: "익힌 조·폼 섞기" }));
-    await expect(canvas.getByRole("combobox", { name: "보이싱 과제" })).toHaveValue("a");
-    await expect(canvas.getByRole("combobox", { name: "조성" })).toHaveValue("0");
+    await expect(canvas.getByRole("button", { name: /^보이싱 과제/ })).toHaveTextContent("A폼 연결");
+    await expect(canvas.getByRole("button", { name: /^조성/ })).toHaveTextContent("C");
+    await userEvent.click(canvas.getByRole("button", { name: /^보이싱 과제/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "기본 셸 보이싱" }));
+    await waitFor(() => expect(canvas.getByRole("button", { name: "재즈 9·13과 A/B폼" })).toHaveFocus());
   },
 };

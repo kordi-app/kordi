@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { ACCOMPANIMENT_LESSONS, type AccompanimentLesson } from "@/features/accompaniment-playback";
+import { LessonSetting } from "./lesson-setting";
 import styles from "./accompaniment-screen.module.css";
 
 export function LessonPicker({ lesson, onSelect }: {
@@ -8,14 +9,12 @@ export function LessonPicker({ lesson, onSelect }: {
 }) {
   const t = useTranslations("accompaniment");
   return (
-    <label className={styles.lessonField}>{t("choose")}
-      <select value={lesson.jazz ? "jazz" : lesson.id}
-        onChange={(event) => {
-          const selected = ACCOMPANIMENT_LESSONS.find(({ id }) => id === event.target.value);
-          if (selected) onSelect(selected);
-        }}>
-        {ACCOMPANIMENT_LESSONS.map(({ id }) => <option key={id} value={id}>{t(`lessons.${id}.title`)}</option>)}
-      </select>
-    </label>
+    <LessonSetting className={styles.lessonField} label={t("choose")} value={lesson.jazz ? "jazz" : lesson.id}
+      options={ACCOMPANIMENT_LESSONS.map(({ id }) => ({ value: id, label: t(`lessons.${id}.title`) }))}
+      onChange={id => {
+        const selected = ACCOMPANIMENT_LESSONS.find(item => item.id === id);
+        if (selected) onSelect(selected);
+      }}
+    />
   );
 }

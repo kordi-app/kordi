@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
-import { expect, fn } from "storybook/test";
+import { expect, fn, screen } from "storybook/test";
 import { Button } from "@/shared/ui/button";
 import { MidiStatus } from "./midi-status";
 
@@ -29,6 +29,12 @@ export const MultipleDevices: Story = {
     ],
     selectedDeviceId: "fp30x",
     onSelectDevice: fn(),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /MIDI 장치/ }));
+    await expect(screen.getByRole("menuitemradio", { name: "Roland FP-30X" })).toBeChecked();
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Arturia KeyStep 37" }));
+    await expect(args.onSelectDevice).toHaveBeenCalledWith("keystep");
   },
 };
 

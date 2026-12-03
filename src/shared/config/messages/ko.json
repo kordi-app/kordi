@@ -491,6 +491,7 @@
   },
   "accompaniment": {
     "jazzCourse": {
+      "learned": "완료",
       "formMatched": "지정 보이싱 {matched}/{total}마디",
       "otherForms": "화음은 맞고 배치가 다른 마디 {count}개",
       "mastery": "A폼 {a}/12조 · B폼 {b}/12조 완료",

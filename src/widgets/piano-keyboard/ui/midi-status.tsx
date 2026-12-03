@@ -3,6 +3,11 @@
 import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import type { usePianoInput } from "@/features/piano-player";
+import { ChevronDown } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
 
 // Browser capability is stable for the lifetime of a page.
@@ -62,29 +67,34 @@ export function MidiStatus({
     />
   );
 
-  const label = midiName ?? idleLabel;
+  const selectedDevice = showSelector ? devices.find(device => device.id === selectedDeviceId) ?? devices[0] : undefined;
+  const label = selectedDevice?.name ?? midiName ?? idleLabel;
   const pill = (
     <div className="min-w-0">
       <div role="status" className={cn(showSelector ? "sr-only" : PILL, !connected && "text-muted-foreground")}>
         {showSelector ? null : dot}
         <span key={label} data-motion="status-text" className={cn("inline-block", connected && "font-medium")}>
-          {showSelector && midiName ? t("midi.connected", { name: midiName }) : label}
+          {selectedDevice ? t("midi.connected", { name: label }) : label}
         </span>
       </div>
       {showSelector ? (
-        <label className={cn(PILL, "max-w-full")}>
-          {dot}
-          <select
-            value={selectedDeviceId ?? ""}
-            onChange={(e) => onSelectDevice(e.target.value)}
-            className="min-w-0 cursor-pointer rounded bg-transparent font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            aria-label={t("a11y.midiDevice")}
-          >
-            {devices.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </select>
-        </label>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={`${t("a11y.midiDevice")}, ${label}`}
+            className={cn(PILL, "max-w-full cursor-pointer hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}>
+            {dot}<span className="truncate font-medium">{label}</span>
+            <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent aria-label={t("a11y.midiDevice")}>
+            <DropdownMenuRadioGroup value={selectedDevice?.id} onValueChange={(id: string) => onSelectDevice(id)}>
+              {devices.map(device => (
+                <DropdownMenuRadioItem key={device.id} value={device.id} className="min-h-9 pointer-coarse:min-h-11">
+                  {device.name}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
     </div>
   );

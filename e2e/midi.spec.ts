@@ -134,16 +134,17 @@ test("piano MIDI device selection has visible keyboard focus and announces the s
   await page.goto("/ko/piano", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => window.testMidi.setSecondDevice());
   await page.getByRole("button", { name: "소리 켜고 시작하기" }).click();
-  const selector = page.getByRole("combobox", { name: "MIDI 장치" });
-  await expect(selector).toHaveValue("test-keyboard");
+  const selector = page.getByRole("button", { name: /^MIDI 장치/ });
+  await expect(selector).toHaveText("Test MIDI keyboard");
   await page.mouse.click(1, 1);
   for (let i = 0; i < 30 && !(await selector.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press("Tab");
   }
   await expect(selector).toBeFocused();
   await expect(selector).toHaveCSS("outline-width", "2px");
-  // Chromium headless does not reliably drive the OS-native select popup.
-  await selector.selectOption("second-keyboard");
-  await expect(selector).toHaveValue("second-keyboard");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "Test MIDI keyboard" })).toBeChecked();
+  await page.getByRole("menuitemradio", { name: "Second keyboard" }).click();
+  await expect(selector).toHaveText("Second keyboard");
   await expect(page.getByRole("status").filter({ hasText: "MIDI 연결됨" })).toHaveText("MIDI 연결됨: Second keyboard");
 });
