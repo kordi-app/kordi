@@ -28,7 +28,7 @@ const CHIP = "flex items-center gap-1.5 rounded-md border border-border bg-card 
 export function KeyboardBar({ loading, octave, velocity, sustain, isMuted, onToggleMute }: KeyboardBarProps) {
   const t = useTranslations("piano");
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="mb-[var(--piano-bar-gap,0.75rem)] flex flex-wrap items-center gap-2">
       <p aria-live="polite" className={cn("mr-auto text-xs text-muted-foreground transition-opacity", !loading && "opacity-0")}>
         {loading ? t("loadingSamples") : null}
       </p>

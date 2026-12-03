@@ -14,6 +14,10 @@ import type { ActiveNote } from "@/entities/note";
 interface PianoKeyboardProps {
   startMidi?: number;
   endMidi?: number;
+  /** Fill a practice surface, keeping keys at least their natural width on phones. */
+  fillWidth?: boolean;
+  /** MIDI note to centre on when the instrument overflows its viewport. */
+  centerMidi?: number;
   activeNotes: ActiveNote[];
   /** Pedal-sustained notes shown with a lighter highlight */
   ringingNotes?: number[];
@@ -28,12 +32,7 @@ interface PianoKeyboardProps {
   className?: string;
 }
 
-/**
- * Every keyboard in the app has keys of this one size (the height is shared
- * too), so the instrument feels the same in every mode. A mode picks its
- * range; a range wider than the screen scrolls sideways, a narrower one sits
- * centred. 32px: five octaves fit a laptop screen, and it's still a fair touch target.
- */
+/** The standard white-key width, also the minimum for a full-width instrument. */
 const WHITE_KEY_PX = 32;
 /** A real white key is about 6.5× as long as it is wide (23.5 × 150 mm). */
 const KEY_LENGTH_RATIO = 6.5;
@@ -50,6 +49,8 @@ const BLACK_KEY_OFFSETS: Record<number, number> = {
 export function PianoKeyboard({
   startMidi = 48,
   endMidi = 84,
+  fillWidth = false,
+  centerMidi,
   activeNotes,
   ringingNotes,
   hintNotes,
@@ -98,12 +99,27 @@ export function PianoKeyboard({
   const t = useTranslations("a11y");
   const pointerInput = useKeyGlide(onNoteOn, onNoteOff);
 
-  // wider than the screen: start centred (around middle C)
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-  }, [whiteKeyCount]);
+    const viewport = scrollRef.current;
+    if (!viewport) return;
+    const centerKeys = () => {
+      if (centerMidi === undefined) {
+        viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+        return;
+      }
+      // When scrolled, keys are at their natural width. Open on a whole white
+      // key so its octave label and touch target are both visible at the edge.
+      const center = whiteKeys.filter(key => key.midi < centerMidi).length + 0.5;
+      const firstWhite = Math.round(center - viewport.clientWidth / (2 * WHITE_KEY_PX));
+      viewport.scrollLeft = firstWhite * WHITE_KEY_PX;
+    };
+    centerKeys();
+    if (!fillWidth) return;
+    const observer = new ResizeObserver(centerKeys);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [whiteKeys, centerMidi, fillWidth]);
 
   return (
     <div
@@ -113,11 +129,11 @@ export function PianoKeyboard({
         className,
       )}
     >
-      <div className="mx-auto" style={{ width: whiteKeyCount * WHITE_KEY_PX }}>
+      <div className="mx-auto" style={{ width: whiteKeyCount * WHITE_KEY_PX, minWidth: fillWidth ? "100%" : undefined }}>
         {/* keys don't pan (a touch plays them), so touch screens get this strip to swipe the keyboard along */}
         <div
           aria-hidden
-          className="relative hidden h-6 touch-pan-x select-none pointer-coarse:block"
+          className={cn("relative h-6 touch-pan-x select-none", !fillWidth && "hidden pointer-coarse:block")}
         >
           {whiteKeys
             .filter(({ midi }) => midi % 12 === 0)

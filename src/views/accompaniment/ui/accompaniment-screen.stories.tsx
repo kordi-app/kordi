@@ -39,14 +39,7 @@ export const ModeTransition: StoryObj = {
     );
   },
   play: async ({ canvas, userEvent }) => {
-    const mobilePicker = canvas.queryByRole("combobox", { name: "반주 과제" });
-    if (mobilePicker) {
-      await userEvent.selectOptions(mobilePicker, "jazz2");
-    } else {
-      const jazz = canvas.getByRole("button", { name: "재즈 두 박 전환" });
-      await userEvent.click(jazz);
-      await expect(jazz).toHaveAttribute("aria-pressed", "true");
-    }
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "반주 과제" }), "jazz2");
     await expect(canvas.getByText("Dm7")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "건반 안내로 연습" }));
     const chart = canvas.getByRole("figure", { name: "코드 악보" });

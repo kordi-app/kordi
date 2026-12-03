@@ -15,6 +15,8 @@ interface PracticeKeyboardProps {
   feedback?: AnswerFeedback;
   /** show velocity and the sustain pedal in the bar (where playing is musical) */
   showDynamics?: boolean;
+  fillWidth?: boolean;
+  centerMidi?: number;
   startMidi?: number;
   endMidi?: number;
   /** notes to show as "should be ringing" (score practice) */
@@ -32,6 +34,8 @@ export function PracticeKeyboard({
   input,
   feedback = null,
   showDynamics = false,
+  fillWidth,
+  centerMidi,
   startMidi,
   endMidi,
   ringingNotes,
@@ -41,7 +45,7 @@ export function PracticeKeyboard({
   const { activeNotes, isAudioStarted, isLoaded, keyboard, mouse, sound } = input;
 
   return (
-    <div className="mx-auto w-fit max-w-full">
+    <div className={cn("mx-auto max-w-full", fillWidth ? "w-full" : "w-fit")}>
       <KeyboardBar
         loading={isAudioStarted && !isLoaded}
         octave={keyboard.octave}
@@ -58,6 +62,8 @@ export function PracticeKeyboard({
         )}
       >
         <PianoKeyboard
+          fillWidth={fillWidth}
+          centerMidi={centerMidi}
           startMidi={startMidi}
           endMidi={endMidi}
           activeNotes={activeNotes}

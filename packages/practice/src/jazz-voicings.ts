@@ -1,5 +1,4 @@
 import { validateChord } from "@kordi/music/chord-validator";
-import { isBlackKey } from "@kordi/music/note-utils";
 import { NOTE_INDEX } from "@kordi/music/note-names";
 import type { AccompanimentBar, AccompanimentChord, AccompanimentLesson, ChordChange } from "./accompaniment";
 
@@ -28,12 +27,11 @@ export function jazzVoicingLabels(key: number, change: AccompanimentChord) {
   return { chord: change.extension ?? change.chord, bottom: notes[0], notes: notes.join(" · ") };
 }
 
-export function jazzKeyboardRange(lesson: AccompanimentLesson) {
-  if (!lesson.jazz || lesson.jazz.stage === "long" || lesson.jazz.stage === "short") return {};
+/** On a phone, open the three-octave keyboard around the voicings for this key and form. */
+export function jazzKeyboardCenter(lesson: AccompanimentLesson) {
+  if (!lesson.jazz) return undefined;
   const notes = lesson.bars.flatMap(measure => measure.flatMap(change => change.voicing));
-  const low = Math.min(...notes);
-  const high = Math.max(...notes);
-  return { startMidi: low - Number(isBlackKey(low)), endMidi: high + Number(isBlackKey(high)) };
+  return Math.round((Math.min(...notes) + Math.max(...notes)) / 2);
 }
 
 export function parseJazzId(id: string | undefined): JazzExercise | undefined {

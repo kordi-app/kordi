@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { userEvent, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { AccompanimentPage } from "./accompaniment-page";
 
 const meta = {
@@ -16,8 +16,16 @@ export const PopBallad: Story = {};
 export const Jazz: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const picker = canvas.queryByRole("combobox", { name: "반주 과제" });
-    if (picker) await userEvent.selectOptions(picker, "jazz");
-    else await userEvent.click(canvas.getByRole("button", { name: "재즈 ii–V–I" }));
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "반주 과제" }), "jazz");
+  },
+};
+
+export const JazzIntro: Story = {
+  args: { initialLesson: "jintro0" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("combobox", { name: "보이싱 과제" })).toHaveValue("intro");
+    const keyboard = within(canvas.getByRole("group", { name: "피아노 건반" }));
+    await expect(keyboard.getByRole("button", { name: "C3" })).toBeInTheDocument();
+    await expect(keyboard.getByRole("button", { name: "C6" })).toBeInTheDocument();
   },
 };

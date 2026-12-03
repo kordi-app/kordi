@@ -69,3 +69,38 @@ test("read a mid-bar change and retry two bars at the marked place", async ({ pa
   await expect(measures.first()).toHaveAttribute("aria-current", "step");
   await page.getByRole("button", { name: "정지" }).click();
 });
+
+for (const viewport of [{ width: 360, height: 640 }, { width: 1440, height: 900 }]) {
+  test(`jazz keyboard uses the chart width and opens on the voicing at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/ko/chord-practice/accompaniment?lesson=jintro0");
+    const chart = page.getByRole("figure", { name: "코드 악보" });
+    const keyboard = page.getByRole("group", { name: "피아노 건반" });
+    const sheet = (await chart.boundingBox())!;
+    const keys = (await keyboard.boundingBox())!;
+    expect(keys.y + keys.height).toBeLessThanOrEqual(viewport.height);
+    expect(await keyboard.getByRole("button").count()).toBe(37);
+    const visibleKeys = await keyboard.evaluate(group => {
+      let viewport = group.parentElement!;
+      while (getComputedStyle(viewport).overflowX !== "auto") viewport = viewport.parentElement!;
+      const rect = viewport.getBoundingClientRect();
+      return { x: rect.x, width: rect.width };
+    });
+    expect(visibleKeys.x).toBeCloseTo(sheet.x, 0);
+    expect(visibleKeys.width).toBeCloseTo(sheet.width, 0);
+    if (viewport.width > 700) expect(keys.width).toBeCloseTo(sheet.width, 0);
+
+    // The extremes of each exercise must be reachable immediately on a phone,
+    // even when switching to a B form in a different register.
+    const expectInKeyboard = async (midi: number) => {
+      await expect.poll(async () => {
+        const key = (await keyboard.locator(`[data-midi="${midi}"]`).boundingBox())!;
+        return key.x >= sheet.x - 1 && key.x + key.width <= sheet.x + sheet.width + 1;
+      }).toBe(true);
+    };
+    for (const midi of [52, 64]) await expectInKeyboard(midi);
+    await page.getByRole("combobox", { name: "보이싱 과제" }).selectOption("b");
+    await page.getByRole("combobox", { name: "조성" }).selectOption("1");
+    for (const midi of [64, 74]) await expectInKeyboard(midi);
+  });
+}
