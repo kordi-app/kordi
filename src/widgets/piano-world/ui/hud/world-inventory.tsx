@@ -29,17 +29,18 @@ export function WorldInventory({ open, onOpenChange, disabled, guest, closeLabel
         <Backpack aria-hidden size={20} />
       </DialogTrigger>
       <DialogContent
+        data-world-inventory=""
         showCloseButton={false} initialFocus={close} finalFocus={trigger}
-        backdropClassName="bg-black/45 supports-backdrop-filter:backdrop-blur-[2px]"
-        className="grid max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] gap-3 p-3 sm:max-w-[min(56rem,94vw)] sm:p-5"
+        backdropClassName="bg-[#080a18]/65 supports-backdrop-filter:backdrop-blur-[2px]"
+        className="grid max-h-[92dvh] max-w-[calc(100%-1rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-xl border border-[#77748a] bg-[#1d2034] p-0 text-[#f6f0e6] shadow-[0_16px_56px_#07081299] ring-1 ring-[#111425] sm:max-w-[min(54rem,94vw)]"
       >
-        <div className="flex items-center justify-between gap-3">
-          <DialogTitle>{t("inventory")}</DialogTitle>
-          <DialogClose ref={close} render={<Button variant="ghost" size="icon-sm" aria-label={closeLabel} />}>
+        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-[#706981] bg-linear-to-r from-[#35354f] to-[#282a42] px-4 sm:min-h-14 sm:px-5">
+          <DialogTitle className="text-lg font-bold tracking-tight text-[#fff3d6]">{t("inventory")}</DialogTitle>
+          <DialogClose ref={close} render={<Button variant="ghost" size="icon-sm" aria-label={closeLabel} className="rounded-md border border-[#77738b] bg-[#23263c] text-[#e9e5f3] hover:bg-[#464760] hover:text-white focus-visible:ring-[#a6d5ff]" />}>
             <X aria-hidden />
           </DialogClose>
         </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain">
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-2.5 sm:p-4">
           <CharacterInventory guest={guest} />
         </div>
       </DialogContent>

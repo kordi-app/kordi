@@ -105,6 +105,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
   const light = useRef<THREE.DirectionalLight>(null);
   const bubble = useRef<THREE.Group>(null);
   const lantern = useRef<THREE.Group>(null);
+  const crownLight = useRef<THREE.PointLight>(null);
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   /** Kordi's live position: one Vector3, mutated in place, shared with the island renderer */
@@ -140,8 +141,8 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
     [items, region],
   );
   const course = region.course ?? null;
-  /** how dark it is here, for a pet's glow: the dream is always night; the island follows the clock (set per frame) */
-  const petGlow = useRef(0);
+  /** How strongly luminous gear and pets show here. The island follows its local clock. */
+  const nightGlow = useRef(0);
   const island = region.island === true;
   /** solid ground beyond the keys (the island's, the dream sea's, the cave's) */
   const terrain = region.terrain ? TERRAINS[region.terrain] : null;
@@ -417,12 +418,16 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
     if (island && now - view.current.skyAt > SKY_INTERVAL) {
       view.current.skyAt = now;
       const sky = skyAt(Date.now());
-      petGlow.current = sky.night;
+      nightGlow.current = sky.night;
       applySky(scene, light.current, hemi.current, sky);
       sunAim.current.dir.set(...sky.lightDir);
     } else if (!island) {
       sunAim.current.dir.set(0.55, 0.84, 0.36).normalize();
-      petGlow.current = region.theme.petGlow ?? (region.theme.dark ? 0.6 : 0);
+      nightGlow.current = region.theme.petGlow ?? (region.theme.dark ? 0.6 : 0);
+    }
+    if (crownLight.current) {
+      crownLight.current.position.set(s.pos.x, s.pos.y + 2.88, s.pos.z + 0.36);
+      crownLight.current.intensity = 0.20 + 0.8 * nightGlow.current;
     }
     if (light.current) {
       aimSunLight(light.current, sunAim.current, s.pos, { extent: SHADOW_EXTENT, mapSize: quality.shadowMap, distance: SHADOW_DISTANCE });
@@ -525,7 +530,10 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
       ))}
 
       {/* scaled up so the character reads at a glance against the giant keys */}
-      <KordiModel ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} glow={petGlow} />
+      <KordiModel ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} glow={nightGlow} />
+      {cosmicCrown && region.feature !== "cave" ? (
+        <pointLight ref={crownLight} name="Starlight from worn crown" color="#c8caff" intensity={0.2} distance={3.2} decay={2} />
+      ) : null}
       {course?.beams ? (
         // a small lantern Kordi carries through the dark
         <group ref={lantern}>
@@ -534,7 +542,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
       ) : null}
       <group ref={bubble}>{emote ? <EmoteBubble emote={emote} /> : null}</group>
       {others.map((other) => (
-        <RemoteKordi key={other.id} id={other.id} name={other.name} remotes={remotes} course={course !== null} keys={region.keys} glow={petGlow} />
+        <RemoteKordi key={other.id} id={other.id} name={other.name} remotes={remotes} course={course !== null} keys={region.keys} glow={nightGlow} />
       ))}
     </>
   );
