@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { ISLAND_BOUNDS, STREAM, hash } from "../../engine/island";
+import { ISLAND_BOUNDS, STREAM, hash, streamBankX } from "../../engine/island";
 import { TREES, woodland } from "../../engine/nature";
 import { STREAM_ROCKS } from "../../engine/water";
 import { quality } from "../quality";
@@ -55,7 +55,6 @@ function stone(x: number, y: number, z: number, size: number, n: number, colours
 }
 
 function streamBanks(parts: Parts) {
-  const half = STREAM.width / 2;
   let n = 0;
   // boulders standing in the current (the water's shader parts round these same spots)
   STREAM_ROCKS.forEach((rock, i) => {
@@ -72,14 +71,14 @@ function streamBanks(parts: Parts) {
       n++;
       if (Math.abs(z) < 2.8 || n % STRIDE !== 0) continue; // the bridge's footings stay clear
       const size = 0.16 + hash(n, 312) ** 2 * 0.36;
-      const x = STREAM.x + side * (half + (hash(n, 313) - 0.4) * 0.5);
+      const x = streamBankX(z, side) + side * (hash(n, 313) - 0.4) * 0.5;
       parts.push({ x, geometry: stone(x, 0, z, size, n, STONES) });
     }
     // reeds standing in the shallows, a cattail or two among them
     for (let z = STREAM.zMin + 6; z < STREAM.zMax - 4; z += 4 + hash(n, 314) * 7) {
       n++;
       if (Math.abs(z) < 4.2 || n % STRIDE !== 0) continue;
-      const cx = STREAM.x + side * (half - 0.35 - hash(n, 315) * 0.3);
+      const cx = streamBankX(z, side) - side * (0.35 + hash(n, 315) * 0.3);
       const blades = 5 + Math.floor(hash(n, 316) * 4);
       for (let b = 0; b < blades; b++) {
         const k = n * 16 + b;

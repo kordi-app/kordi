@@ -7,6 +7,7 @@ import {
   LAMPS,
   PATHS,
   STREAM,
+  streamSection,
   TOWER,
   WARP_STONES,
   hash,
@@ -66,7 +67,6 @@ export const FLOWER_BEDS: readonly { x: number; z: number; w: number; d: number 
 const GROUND_CLEAR: Area[] = [
   ...FLOWER_BEDS.map((b) => rect(b.x, b.z, b.w, b.d, 0.25)), // the beds have their own planting
   { x0: -36, x1: 36, z0: -9, z1: 15.5 }, // keyboard plaza
-  { x0: STREAM.x - STREAM.width / 2 - 0.6, x1: STREAM.x + STREAM.width / 2 + 0.6, z0: -200, z1: 200 },
   ...PATHS.map((p) => rect(p.x, p.z, p.w, p.d, 0.3)),
   ...DRUMS.map((d) => ({ x: d.x, z: d.z, r: d.r + 0.3 })),
   { x: TOWER.x, z: TOWER.z, r: TOWER.half + 2 },
@@ -99,8 +99,12 @@ const SOLID_CLEAR: Area[] = [
 const MARGIN = 2;
 const insideIsland = (x: number, z: number) =>
   Math.abs(x) < ISLAND_BOUNDS.x - MARGIN && z > ISLAND_BOUNDS.zMin + MARGIN && z < ISLAND_BOUNDS.zMax - MARGIN;
-const groundFree = (x: number, z: number) => insideIsland(x, z) && !GROUND_CLEAR.some((a) => inArea(a, x, z));
-const solidFree = (x: number, z: number) => insideIsland(x, z) && !SOLID_CLEAR.some((a) => inArea(a, x, z));
+function clearOfStream(x: number, z: number) {
+  const section = streamSection(z);
+  return Math.abs(x - section.x) > section.halfWidth + 0.6;
+}
+const groundFree = (x: number, z: number) => insideIsland(x, z) && clearOfStream(x, z) && !GROUND_CLEAR.some((a) => inArea(a, x, z));
+const solidFree = (x: number, z: number) => insideIsland(x, z) && clearOfStream(x, z) && !SOLID_CLEAR.some((a) => inArea(a, x, z));
 
 /** Smooth 0–1 field: where woods grow thick (and meadows bloom). */
 export function woodland(x: number, z: number) {

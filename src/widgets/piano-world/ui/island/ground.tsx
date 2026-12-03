@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { BLOSSOMS, BUSHES, FLOWER_BEDS, ROCKS, TREES, bloom, woodland } from "../../engine/nature";
-import { DRUMS, ISLAND_BOUNDS, LAMPS, PATHS, STREAM, TOWER, hash } from "../../engine/island";
+import { DRUMS, ISLAND_BOUNDS, LAMPS, PATHS, STREAM_SECTIONS, TOWER, hash, streamBankX } from "../../engine/island";
 import { WHITE_L, keySpan } from "../../engine/layout";
 import { BRIDGE_RAIL_Z, SEA, STREAM_LEVEL } from "../../engine/water";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
@@ -161,15 +161,15 @@ function paintGround() {
   };
 
   // the stream's banks: damp earth where the grass gives out, wandering in and out, then pebbles
-  const bank = STREAM.width / 2;
   const earth: (readonly [number, number, number])[] = [];
   const damp: (readonly [number, number, number])[] = [];
   let n = 0;
   for (const side of [-1, 1]) {
     for (let z = GROUND.z0; z < GROUND.z1; z += 0.55) {
       n++;
-      earth.push([STREAM.x + side * (bank + 0.15), z, 0.45 + hash(n, 421) * 0.95]);
-      damp.push([STREAM.x + side * bank, z, 0.2 + hash(n, 422) * 0.4]);
+      const bank = streamBankX(z, side);
+      earth.push([bank + side * 0.15, z, 0.45 + hash(n, 421) * 0.95]);
+      damp.push([bank, z, 0.2 + hash(n, 422) * 0.4]);
     }
   }
   ragged(earth, "#bfae86", 0.85, 5);
@@ -177,8 +177,8 @@ function paintGround() {
   const PEBBLES = ["#d8cfbd", "#b6ae9f", "#e6dece", "#a59d8e"];
   for (let i = 0; i < 2600; i++) {
     const side = i % 2 ? 1 : -1;
-    const x = STREAM.x + side * (bank + hash(i, 423) ** 2 * 1.5);
     const z = GROUND.z0 + hash(i, 424) * (GROUND.z1 - GROUND.z0);
+    const x = streamBankX(z, side) + side * hash(i, 423) ** 2 * 1.5;
     ctx.fillStyle = PEBBLES[i % PEBBLES.length];
     ctx.beginPath();
     ctx.ellipse(px(x), pz(z), (0.05 + hash(i, 425) * 0.1) * U, (0.04 + hash(i, 426) * 0.08) * U, hash(i, 427) * 3, 0, Math.PI * 2);
@@ -392,7 +392,23 @@ function paintGround() {
 
 /** Shore parameters for the water shaders (stable objects: they key the materials) */
 const SEA_SHORE: [number, number, number, number] = [SEA.halfX, SEA.zMin, SEA.zMax, SEA.radius];
-const STREAM_SHORE: [number, number, number, number] = [STREAM.x, STREAM.width / 2, BRIDGE_RAIL_Z, 0];
+const STREAM_SHORE: [number, number, number, number] = [0, 0, BRIDGE_RAIL_Z, 0];
+
+function streamSurface() {
+  const positions = [], uv = [], indices = [];
+  for (const [i, { x, z, halfWidth }] of STREAM_SECTIONS.entries()) {
+    positions.push(x - halfWidth, 0, z, x + halfWidth, 0, z);
+    // Signed distance across the channel and its local half-width, in world units.
+    uv.push(-halfWidth, halfWidth, halfWidth, halfWidth);
+    const left = i * 2;
+    if (i > 0) indices.push(left - 2, left, left - 1, left - 1, left, left + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setIndex(indices);
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return geometry;
+}
 
 /**
  * The beach: dry, pale sand up by the grass, darker wet sand along the
@@ -436,7 +452,7 @@ export function Ground() {
       beach: new THREE.PlaneGeometry(2 * (x + 9), zMax - zMin + 18).rotateX(-Math.PI / 2).translate(0, 0, (zMin + zMax) / 2),
       grass: roundedRect(GROUND.x0, GROUND.x1, GROUND.z0, GROUND.z1, GRASS_RADIUS),
       sea: new THREE.PlaneGeometry(700, 600, 175, 150).rotateX(-Math.PI / 2),
-      stream: new THREE.PlaneGeometry(STREAM.width, STREAM.zMax - STREAM.zMin + 18, 4, 64).rotateX(-Math.PI / 2),
+      stream: streamSurface(),
       painted: paintGround(),
       sand: beachMaterial(),
     };
@@ -451,7 +467,7 @@ export function Ground() {
         <meshStandardMaterial map={assets.painted} roughness={1} />
       </mesh>
       {/* the stream, banks to the sea */}
-      <Water kind="stream" geometry={assets.stream} shore={STREAM_SHORE} position={[STREAM.x, STREAM_LEVEL, (STREAM.zMin + STREAM.zMax) / 2]} />
+      <Water kind="stream" geometry={assets.stream} shore={STREAM_SHORE} position={[0, STREAM_LEVEL, 0]} />
     </group>
   );
 }

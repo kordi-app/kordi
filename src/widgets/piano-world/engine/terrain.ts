@@ -4,11 +4,12 @@ import type { VoiceId } from "@/shared/lib/audio";
  * Solid terrain for the open island: things you can stand on, walk up, bump
  * your head on and can't walk through — bridge bars, drums, tower stairs,
  * cliffs, invisible water edges. Same rules as the jump course's steps, but
- * footprints can be boxes or circles. Pure data + hit testing.
+ * footprints can be boxes, circles or strips with curved sides. Pure data + hit testing.
  */
 
 export type Footprint =
   | { shape: "box"; x: number; z: number; w: number; d: number }
+  | { shape: "strip"; x: number; z: number; w: number; d: number; sectionAt: (z: number) => { x: number; halfWidth: number } }
   | { shape: "circle"; x: number; z: number; r: number };
 
 /** Instrument voices the island's terrain plays (see shared/lib/audio/voices). */
@@ -49,11 +50,16 @@ const STEP_UP = 0.35;
 /** You can stand with part of your feet over an edge */
 const FOOT_RADIUS = BODY_RADIUS * 0.6;
 
+function stripSection(foot: Extract<Footprint, { shape: "strip" }>, z: number) {
+  return foot.sectionAt(Math.max(foot.z - foot.d / 2, Math.min(foot.z + foot.d / 2, z)));
+}
+
 function overlaps(foot: Footprint, x: number, z: number, radius: number) {
-  if (foot.shape === "box") {
-    return Math.abs(x - foot.x) < foot.w / 2 + radius && Math.abs(z - foot.z) < foot.d / 2 + radius;
-  }
-  return Math.hypot(x - foot.x, z - foot.z) < foot.r + radius;
+  if (foot.shape === "circle") return Math.hypot(x - foot.x, z - foot.z) < foot.r + radius;
+  if (Math.abs(z - foot.z) >= foot.d / 2 + radius) return false;
+  if (foot.shape === "box") return Math.abs(x - foot.x) < foot.w / 2 + radius;
+  const section = stripSection(foot, z);
+  return Math.abs(x - section.x) < section.halfWidth + radius;
 }
 
 /**
@@ -70,7 +76,7 @@ const CELL = 6;
 const cellKey = (cx: number, cz: number) => (cx + 4096) * 8192 + (cz + 4096);
 
 function extent(foot: Footprint) {
-  return foot.shape === "box" ? { hx: foot.w / 2, hz: foot.d / 2 } : { hx: foot.r, hz: foot.r };
+  return foot.shape === "circle" ? { hx: foot.r, hz: foot.r } : { hx: foot.w / 2, hz: foot.d / 2 };
 }
 
 export function buildTerrain(solids: readonly Solid[], cell = CELL): Terrain {
@@ -168,11 +174,13 @@ export function terrainDepenetrate(t: Terrain, x: number, z: number, y: number) 
       const f = s.foot;
       const dx = x - f.x;
       const dz = z - f.z;
-      if (f.shape === "box") {
-        const ox = f.w / 2 + BODY_RADIUS - Math.abs(dx);
+      if (f.shape !== "circle") {
+        const section = f.shape === "strip" ? stripSection(f, z) : null;
+        const across = x - (section?.x ?? f.x);
+        const ox = (section?.halfWidth ?? f.w / 2) + BODY_RADIUS - Math.abs(across);
         const oz = f.d / 2 + BODY_RADIUS - Math.abs(dz);
         if (ox <= 0 || oz <= 0) continue;
-        if (ox < oz) x += (dx >= 0 ? 1 : -1) * (ox + SKIN);
+        if (ox < oz) x += (across >= 0 ? 1 : -1) * (ox + SKIN);
         else z += (dz >= 0 ? 1 : -1) * (oz + SKIN);
       } else {
         const distance = Math.hypot(dx, dz);

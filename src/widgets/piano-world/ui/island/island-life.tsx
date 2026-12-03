@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { skyAt } from "../../engine/day-night";
-import { STREAM, hash } from "../../engine/island";
+import { STREAM, hash, streamBankX } from "../../engine/island";
 import { BLOSSOMS, BUSHES, FLOWERS } from "../../engine/nature";
 import { quality } from "../quality";
 
@@ -78,11 +78,12 @@ function creatures(): Creature[] {
   });
   for (let k = 0, z = STREAM.zMin + 8; z < STREAM.zMax - 6; k++, z += 2.6 * STRIDE) {
     const side = k % 2 === 0 ? 1 : -1;
+    const bankZ = z + hash(k, 225) * 2;
     out.push({
       kind: FIREFLY,
-      x: STREAM.x + side * (STREAM.width / 2 + hash(k, 223) * 2.5),
+      x: streamBankX(bankZ, side) + side * hash(k, 223) * 2.5,
       y: 0.5 + hash(k, 224) * 1.2,
-      z: z + hash(k, 225) * 2,
+      z: bankZ,
       size: 0.3,
       range: 1.6,
       colour: FIREFLY_GLOW,

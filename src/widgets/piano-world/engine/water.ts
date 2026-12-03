@@ -1,4 +1,4 @@
-import { BRIDGE_DEPTH, CAVE, CLIFF, ISLAND_BOUNDS, STREAM } from "./island";
+import { BRIDGE_DEPTH, CAVE, CLIFF, ISLAND_BOUNDS, STREAM_SECTIONS, streamSection } from "./island";
 
 /**
  * Where the island's water lies — the sea round the beach, the stream, the
@@ -25,13 +25,13 @@ export const BRIDGE_RAIL_Z = BRIDGE_DEPTH / 2 - 0.35;
  * reach them (the stream's banks are solid), so they are scenery, not solids.
  */
 export const STREAM_ROCKS: readonly { x: number; z: number; r: number }[] = [
-  { x: STREAM.x - 0.8, z: -9, r: 0.55 },
-  { x: STREAM.x + 1.1, z: -17.5, r: 0.42 },
-  { x: STREAM.x - 1.2, z: -28, r: 0.48 },
-  { x: STREAM.x + 1.2, z: 9.5, r: 0.5 },
-  { x: STREAM.x - 0.7, z: 18, r: 0.4 },
-  { x: STREAM.x + 0.6, z: 29, r: 0.52 },
-];
+  { offset: -0.8, z: -9, r: 0.55 },
+  { offset: 1.1, z: -17.5, r: 0.42 },
+  { offset: -1.2, z: -28, r: 0.48 },
+  { offset: 1.2, z: 9.5, r: 0.5 },
+  { offset: -0.7, z: 18, r: 0.4 },
+  { offset: 0.6, z: 29, r: 0.52 },
+].map(({ offset, z, r }) => ({ x: streamSection(z).x + offset, z, r }));
 
 /** Signed distance to the beach's outer edge: positive out at sea */
 export function seaDistance(x: number, z: number) {
@@ -43,8 +43,11 @@ export function seaDistance(x: number, z: number) {
 /** The height of the water's surface over (x, z), or null on dry land */
 export function waterLevelAt(x: number, z: number): number | null {
   if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r) return POOL.level;
-  if (Math.abs(x - STREAM.x) < STREAM.width / 2 && z > STREAM.zMin && z < STREAM.zMax) return STREAM_LEVEL;
   if (seaDistance(x, z) > 0) return SEA.level;
+  if (z >= STREAM_SECTIONS[0].z && z <= STREAM_SECTIONS[STREAM_SECTIONS.length - 1].z) {
+    const section = streamSection(z);
+    if (Math.abs(x - section.x) < section.halfWidth) return STREAM_LEVEL;
+  }
   return null;
 }
 

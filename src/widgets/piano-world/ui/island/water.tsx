@@ -1,5 +1,6 @@
 "use client";
 
+import { streamSection } from "../../engine/island";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { POOL_PROFILE_GLSL } from "./pool-shore";
 import { useEffect, useMemo, useRef } from "react";
@@ -34,6 +35,7 @@ const VERTEX = /* glsl */ `
   uniform float uTime;
   uniform float uWaves;
   varying vec3 vWorld;
+  varying vec2 vChannel;
   /** wave height, −1…1: crests catch a little more light */
   varying float vCrest;
 #ifdef REFLECT
@@ -49,6 +51,7 @@ const VERTEX = /* glsl */ `
     world.y += w * uWaves;
     vCrest = w / 0.26 * uWaves;
     vWorld = world.xyz;
+    vChannel = uv;
 #ifdef REFLECT
     vRefl = uReflMatrix * world;
 #endif
@@ -67,7 +70,7 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform float uDark;
-  /* sea: halfX, zMin, zMax, corner radius | stream: centreX, halfWidth, the bridge rails' z (±) | pool: centreX, centreZ, radius, fallsZ */
+  /* sea: halfX, zMin, zMax, corner radius | stream: unused x/y, the bridge rails' z (±) | pool: centreX, centreZ, radius, fallsZ */
   uniform vec4 uShore;
   uniform float uOpacity;
   uniform vec4 uSeaCoast;
@@ -76,8 +79,8 @@ const FRAGMENT = /* glsl */ `
   /** rings from someone wading: x, z, start time, strength */
   uniform vec4 uRipples[RIPPLES];
 #ifndef MINIMAL
-  /** boulders standing in the stream: x, z, radius */
-  uniform vec3 uRocks[ROCKS];
+  /** boulders standing in the stream: x, z, radius, cross-stream offset */
+  uniform vec4 uRocks[ROCKS];
 #endif
 #ifdef REFLECT
   uniform sampler2D uRefl;
@@ -86,6 +89,7 @@ const FRAGMENT = /* glsl */ `
   varying vec4 vRefl;
 #endif
   varying vec3 vWorld;
+  varying vec2 vChannel;
   varying float vCrest;
   #include <fog_pars_fragment>
 
@@ -137,7 +141,7 @@ const FRAGMENT = /* glsl */ `
     if (uMode < 0.5) {
       shore = max(beachShore(p, uShore), 0.0);
     } else if (uMode < 1.5) {
-      shore = uShore.y - abs(p.x - uShore.x);
+      shore = max(0.0, vChannel.y - abs(vChannel.x));
     } else {
       vec2 fromCentre = p - uShore.xy;
       float radial = length(fromCentre);
@@ -205,11 +209,12 @@ const FRAGMENT = /* glsl */ `
       foam = max(rim, streak * 0.65);
     } else if (uMode < 1.5) {
       // the current: long streaks running downstream (−z), quick ones midstream, lazy ones by the banks
-      float mid = clamp(shore / uShore.y, 0.0, 1.0);
-      float slow = smoothstep(0.66, 0.92, noise(vec2(p.x * 3.1, p.y * 0.24 + uTime * 1.5)));
-      float quick = smoothstep(0.68, 0.94, noise(vec2(p.x * 5.3 + 4.0, p.y * 0.17 + uTime * 2.9)));
-      foam = max(foam, slow * 0.34 + quick * 0.42 * mid);
-      float lace = smoothstep(0.3, 0.7, noise(vec2(p.x * 3.0, p.y * 1.3 + uTime * 3.2)));
+      float mid = clamp(shore / vChannel.y, 0.0, 1.0);
+      float drift = vChannel.x + 0.20 * sin(p.y * 0.83 + vChannel.x * 1.7 + uTime * 0.8);
+      float lace = smoothstep(0.32, 0.76, noise(vec2(drift * 1.4, p.y * 1.1 + uTime * 1.8)));
+      float slow = smoothstep(0.68, 0.90, noise(vec2(drift * 2.6, p.y * 0.70 + uTime * 1.3)));
+      float quick = smoothstep(0.74, 0.96, noise(vec2(drift * 4.5 + 4.0, p.y * 0.62 + uTime * 2.4)));
+      foam = max(foam * (0.38 + churn * 0.6), (slow * 0.22 + quick * 0.31 * mid) * lace);
       // white water spilling over the bridge's two rails: piled up a little above each, churning below
       for (int k = 0; k < 2; k++) {
         float past = (k == 0 ? uShore.z : -uShore.z) - p.y;
@@ -221,13 +226,14 @@ const FRAGMENT = /* glsl */ `
       for (int i = 0; i < ROCKS; i++) {
         vec2 rel = p - uRocks[i].xy;
         float r = uRocks[i].z;
-        if (abs(rel.x) > 2.6 || rel.y > 1.6 || rel.y < -6.5) continue;
+        if (rel.y > 1.6 || rel.y < -6.5) continue;
         float along = -rel.y;
+        float across = vChannel.x - uRocks[i].w;
         float collar = smoothstep(r + 0.42, r + 0.06, length(rel)) * (0.3 + 0.7 * smoothstep(-r, r, rel.y));
         float arm = r * 0.85 + along * 0.2;
         float behind = step(0.0, along);
-        float wake = smoothstep(0.14 + along * 0.06, 0.0, abs(abs(rel.x) - arm)) * smoothstep(5.5, 0.4, along) * behind * (0.45 + 0.55 * lace);
-        float eddy = smoothstep(arm, arm * 0.2, abs(rel.x)) * smoothstep(2.6, 0.2, along) * behind * lace * 0.55;
+        float wake = smoothstep(0.14 + along * 0.06, 0.0, abs(abs(across) - arm)) * smoothstep(5.5, 0.4, along) * behind * (0.45 + 0.55 * lace);
+        float eddy = smoothstep(arm, arm * 0.2, abs(across)) * smoothstep(2.6, 0.2, along) * behind * lace * 0.55;
         foam = max(foam, max(collar, max(wake, eddy)));
       }
 #endif
@@ -250,7 +256,7 @@ const FRAGMENT = /* glsl */ `
     float opacity = uOpacity;
     if (uMode > 0.5 && uMode < 1.5) {
       float ocean = beachShore(p, uSeaCoast);
-      opacity *= 1.0 - smoothstep(-0.2, 2.7, ocean);
+      opacity *= smoothstep(0.0, 0.22, shore) * (1.0 - smoothstep(-0.2, 2.7, ocean));
     }
     gl_FragColor = vec4(colour, opacity);
     #include <tonemapping_fragment>
@@ -280,8 +286,8 @@ const PALETTE: Record<WaterKind, { shallow: string; deep: string; waves: number 
 const NIGHT_WATER = new THREE.Color("#0b1836");
 /** The sand and silt under the shallows */
 const BED = "#eadfc2";
-/** uRocks: x, z, radius of each boulder in the stream (fixed, so one array for every water) */
-const ROCKS = new Float32Array(STREAM_ROCKS.flatMap((rock) => [rock.x, rock.z, rock.r]));
+/** uRocks: x, z, radius and cross-stream offset of each boulder (fixed, so one array for every water) */
+const ROCKS = new Float32Array(STREAM_ROCKS.flatMap((rock) => [rock.x, rock.z, rock.r, rock.x - streamSection(rock.z).x]));
 
 function tierDefines() {
   const defines: Record<string, string | number> = {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ISLAND_BOUNDS, STREAM } from "./island";
+import { BRIDGE_DEPTH, ISLAND_BOUNDS, ISLAND_SOLIDS, STREAM, XYLO_BARS, streamSection } from "./island";
 import { ISLAND_TERRAIN } from "./nature";
-import { terrainBlocked } from "./terrain";
+import { buildTerrain, terrainBlocked, terrainDepenetrate } from "./terrain";
 import {
   IDLE_STRENGTH,
   POOL,
@@ -25,10 +25,34 @@ beforeEach(clearWaterRipples);
 describe("where the island's water lies", () => {
   it("knows the pool, the stream and the sea from dry land", () => {
     expect(waterLevelAt(POOL.x, POOL.z)).toBe(POOL.level);
-    expect(waterLevelAt(STREAM.x, 20)).toBe(STREAM_LEVEL);
+    const section = streamSection(20);
+    expect(waterLevelAt(section.x, 20)).toBe(STREAM_LEVEL);
     expect(waterLevelAt(0, SEA.zMin - 5)).toBe(SEA.level);
     expect(waterLevelAt(0, 5)).toBeNull();
-    expect(waterLevelAt(STREAM.x + STREAM.width / 2 + 0.5, 20)).toBeNull();
+    expect(waterLevelAt(section.x + section.halfWidth + 0.5, 20)).toBeNull();
+  });
+
+  it("moves the two collision edges with the water and leaves the bridge open", () => {
+    const banks = buildTerrain(ISLAND_SOLIDS.filter(({ foot }) => foot.shape === "strip"));
+    expect(streamSection(-10).x).toBeLessThan(STREAM.x - STREAM.width / 2);
+    expect(streamSection(10).x).toBeGreaterThan(STREAM.x);
+    for (let z = ISLAND_BOUNDS.zMin; z <= ISLAND_BOUNDS.zMax; z += 0.75) {
+      if (Math.abs(z) < BRIDGE_DEPTH / 2 + 1) continue;
+      const { x, halfWidth } = streamSection(z);
+      for (const side of [-1, 1]) {
+        const bank = x + side * halfWidth;
+        expect(waterLevelAt(bank - side * 0.1, z)).toBe(STREAM_LEVEL);
+        expect(waterLevelAt(bank + side * 0.1, z)).toBeNull();
+        expect(terrainBlocked(banks, bank, z, 0)).toBe(true);
+        expect(terrainBlocked(banks, bank + side * 0.5, z, 0)).toBe(false);
+        const clear = terrainDepenetrate(banks, bank - side * 0.25, z, 0);
+        expect(terrainBlocked(banks, clear.x, clear.z, 0)).toBe(false);
+        expect((clear.x - bank) * side).toBeGreaterThan(0);
+      }
+    }
+    for (const bar of XYLO_BARS) {
+      expect(terrainBlocked(banks, bar.x, 0, 0)).toBe(false);
+    }
   });
 
   it("keeps the whole walkable island on the beach side of the sea", () => {
@@ -39,7 +63,8 @@ describe("where the island's water lies", () => {
 
   it("stands the stream's boulders in the water, clear of the bridge, where nobody walks", () => {
     for (const rock of STREAM_ROCKS) {
-      expect(Math.abs(rock.x - STREAM.x) + rock.r).toBeLessThan(STREAM.width / 2);
+      const section = streamSection(rock.z);
+      expect(Math.abs(rock.x - section.x) + rock.r).toBeLessThan(section.halfWidth);
       expect(Math.abs(rock.z)).toBeGreaterThan(5);
       expect(terrainBlocked(ISLAND_TERRAIN, rock.x, rock.z, 0)).toBe(true);
     }

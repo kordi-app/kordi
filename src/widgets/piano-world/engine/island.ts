@@ -30,6 +30,32 @@ export const STREAM = { x: 49, width: 6, zMin: ISLAND_BOUNDS.zMin - 4, zMax: ISL
 /** The bridge deck runs along z = 0, this deep */
 export const BRIDGE_DEPTH = 3.6;
 
+// Half-unit cross sections continue across the sand into the sea at both mouths.
+const STREAM_START = STREAM.zMin - 9;
+const STREAM_END = STREAM.zMax + 9;
+const STREAM_SPACING = 0.5;
+export const STREAM_SECTIONS = Array.from({ length: (STREAM_END - STREAM_START) / STREAM_SPACING + 1 }, (_, i) => {
+  const z = STREAM_START + i * STREAM_SPACING;
+  const x = STREAM.x + 4.1 * Math.sin(z * 0.12) + 1.7 * (Math.cos(z * 0.219) - 1) + 1.6 * Math.sin(z * 0.065);
+  const mouth = Math.max(0, 1 - Math.min(z - STREAM_START, STREAM_END - z) / 17);
+  const halfWidth = STREAM.width / 2 + 0.54 * Math.sin(z * 0.19) + 0.35 * (1 - Math.cos(z * 0.33))
+    + 0.18 * Math.sin(z * 0.61) + 2.1 * mouth * mouth;
+  return { z, x, halfWidth };
+});
+
+/** Interpolate the same two water mesh rows for a bank, a rock or a collision. */
+export function streamSection(z: number) {
+  const row = Math.max(0, Math.min(STREAM_SECTIONS.length - 1, (z - STREAM_START) / STREAM_SPACING));
+  const i = Math.min(Math.floor(row), STREAM_SECTIONS.length - 2);
+  const a = STREAM_SECTIONS[i], b = STREAM_SECTIONS[i + 1];
+  return { x: a.x + (b.x - a.x) * (row - i), halfWidth: a.halfWidth + (b.halfWidth - a.halfWidth) * (row - i) };
+}
+
+export function streamBankX(z: number, side: number) {
+  const section = streamSection(z);
+  return section.x + side * section.halfWidth;
+}
+
 export interface XyloBar {
   x: number;
   top: number;
@@ -306,18 +332,20 @@ export const PATHS: readonly { x: number; z: number; w: number; d: number }[] = 
 
 const UNCLIMBABLE = 60;
 
+function streamBarrier(start: number, end: number): Solid {
+  const rows = STREAM_SECTIONS.filter(({ z }) => z >= Math.floor(start) && z <= Math.ceil(end));
+  const left = Math.min(...rows.map(({ x, halfWidth }) => x - halfWidth));
+  const right = Math.max(...rows.map(({ x, halfWidth }) => x + halfWidth));
+  return {
+    foot: { shape: "strip", x: (left + right) / 2, w: right - left, z: (start + end) / 2, d: end - start, sectionAt: streamSection },
+    top: UNCLIMBABLE,
+    bottom: -5,
+  };
+}
+
 export const ISLAND_SOLIDS: readonly Solid[] = [
-  // the stream: an invisible edge on each bank, open only where the bridge crosses
-  {
-    foot: { shape: "box", x: STREAM.x, z: (STREAM.zMin - BRIDGE_DEPTH / 2) / 2, w: STREAM.width, d: -BRIDGE_DEPTH / 2 - STREAM.zMin },
-    top: UNCLIMBABLE,
-    bottom: -5,
-  },
-  {
-    foot: { shape: "box", x: STREAM.x, z: (STREAM.zMax + BRIDGE_DEPTH / 2) / 2, w: STREAM.width, d: STREAM.zMax - BRIDGE_DEPTH / 2 },
-    top: UNCLIMBABLE,
-    bottom: -5,
-  },
+  streamBarrier(STREAM.zMin, -BRIDGE_DEPTH / 2),
+  streamBarrier(BRIDGE_DEPTH / 2, STREAM.zMax),
   ...XYLO_BARS.map(
     (bar, i): Solid => ({
       foot: { shape: "box", x: bar.x, z: 0, w: XYLO_BAR_WIDTH, d: BRIDGE_DEPTH },
