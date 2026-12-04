@@ -1,3 +1,4 @@
+import { HALL_FRONT_PIER } from "./hall-pier";
 import type { Solid } from "./terrain";
 
 /**
@@ -329,6 +330,7 @@ export const PATHS: readonly { x: number; z: number; w: number; d: number }[] = 
   { x: -48, z: -20, w: 2.4, d: 30 }, // pipe forest → falls
   { x: 8.75, z: -30, w: 16.6, d: 2.1 }, // turn east off the tower path toward the north shore
   { x: 16, z: -48.8, w: 2.1, d: 39.7 }, // continue north to the fishing pier
+  { x: HALL_FRONT_PIER.x, z: (14.5 + HALL_FRONT_PIER.approachZ) / 2, w: 2.36, d: HALL_FRONT_PIER.approachZ - 14.5 }, // plaza → front beach
 ];
 
 // --- solids ----------------------------------------------------------------

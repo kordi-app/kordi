@@ -1,14 +1,68 @@
-export const FISH = {
-  smelt: { price: 6, color: "#b0dce3" },
-  wrasse: { price: 10, color: "#ec8b83" },
-  amberjack: { price: 16, color: "#f6bf68" },
+/** Each shore has its own catch table. Weights apply within that shore only. */
+const northFish = {
+  smelt: { price: 6 },
+  wrasse: { price: 10 },
+  amberjack: { price: 16 },
+  cod: { price: 9 },
+  halibut: { price: 17 },
+  wolffish: { price: 22 },
+  herring: { price: 5 },
+  rockfish: { price: 12 },
+  dogfish: { price: 23 },
+  monkfish: { price: 28 },
 } as const;
-export type Fish = keyof typeof FISH;
-export const SPECIES = Object.keys(FISH) as Fish[];
+const southFish = {
+  clownfish: { price: 7 },
+  butterflyfish: { price: 10 },
+  seahorse: { price: 17 },
+  lionfish: { price: 21 },
+  stingray: { price: 25 },
+  pufferfish: { price: 11 },
+  flyingfish: { price: 13 },
+  needlefish: { price: 8 },
+  parrotfish: { price: 16 },
+  blueTang: { price: 18 },
+} as const;
+
+export type NorthFish = keyof typeof northFish;
+export type SouthFish = keyof typeof southFish;
+export type Fish = NorthFish | SouthFish;
+export type FishingSite = "north" | "front";
+export const FISH = { ...northFish, ...southFish };
+export const FISH_BY_SITE = {
+  north: Object.keys(northFish) as NorthFish[],
+  front: Object.keys(southFish) as SouthFish[],
+};
+export const SPECIES: readonly Fish[] = [...FISH_BY_SITE.north, ...FISH_BY_SITE.front];
+
+/** Each additional credit of sale value reduces a species' relative chance by 10%.
+ * Normalize at each pier, since only its local species can take the bait. */
+function localChances(ids: readonly Fish[]) {
+  const weights = ids.map((id) => 0.9 ** FISH[id].price);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return ids.map((id, i) => [id, weights[i] / total] as const);
+}
+
+export const CATCH_CHANCE = Object.fromEntries([
+  ...localChances(FISH_BY_SITE.north),
+  ...localChances(FISH_BY_SITE.front),
+]) as Readonly<Record<Fish, number>>;
+
+export function fishAt(site: FishingSite, roll: number): Fish {
+  const choices = FISH_BY_SITE[site];
+  let ticket = roll;
+  for (const fish of choices) {
+    ticket -= CATCH_CHANCE[fish];
+    if (ticket < 0) return fish;
+  }
+  return choices[choices.length - 1];
+}
+
 export const REEL_PRICE = 18;
 export const REEL_WINDOW = { standard: 1800, upgraded: 3200 };
 
 export interface FishingCast {
+  site: FishingSite;
   id: string;
   fish: Fish;
   bite: number;
@@ -23,17 +77,32 @@ export interface FishingLedger {
 }
 export const emptyFishingLedger = (): FishingLedger => ({
   coins: 0,
-  basket: { smelt: 0, wrasse: 0, amberjack: 0 },
+  basket: Object.fromEntries(SPECIES.map((fish) => [fish, 0])) as Record<Fish, number>,
   upgraded: false,
   cast: null,
 });
+
+/** The first release stored only three basket keys and its casts all came from the northern pier. */
+type StoredLedger = Omit<FishingLedger, "basket" | "cast"> & {
+  basket: Partial<Record<Fish, number>>;
+  cast: (Omit<FishingCast, "site"> & { site?: FishingSite }) | null;
+};
+export function readFishingLedger(stored?: StoredLedger): FishingLedger {
+  const initial = emptyFishingLedger();
+  if (!stored) return initial;
+  return {
+    ...stored,
+    basket: { ...initial.basket, ...stored.basket },
+    cast: stored.cast ? { ...stored.cast, site: stored.cast.site ?? "north" } : null,
+  };
+}
 
 export const basketValue = (ledger: FishingLedger) =>
   SPECIES.reduce((sum, fish) => sum + ledger.basket[fish] * FISH[fish].price, 0);
 
 export type FishingAction =
-  | { type: "cast"; at: number; id: string; waitRoll: number; fishRoll: number }
-  | { type: "reel"; at: number; id: string }
+  | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number }
+  | { type: "reel"; site: FishingSite; at: number; id: string }
   | { type: "sell" | "upgrade" | "dispatchBonus" };
 
 export type FishingReceipt =
@@ -50,15 +119,15 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
   const result = (receipt: FishingReceipt, next = ledger): FishingChange => ({ ledger: next, receipt });
   switch (action.type) {
     case "cast": {
-      if (ledger.cast && action.at <= ledger.cast.end) return result({ type: "stale" });
+      if (ledger.cast?.site === action.site && action.at <= ledger.cast.end) return result({ type: "stale" });
       const bite = action.at + 1700 + Math.round(action.waitRoll * 2000);
-      const fish = action.fishRoll < 0.53 ? "smelt" : action.fishRoll < 0.86 ? "wrasse" : "amberjack";
+      const fish = fishAt(action.site, action.fishRoll);
       const end = bite + (ledger.upgraded ? REEL_WINDOW.upgraded : REEL_WINDOW.standard);
-      return result({ type: "cast" }, { ...ledger, cast: { id: action.id, fish, bite, end } });
+      return result({ type: "cast" }, { ...ledger, cast: { id: action.id, site: action.site, fish, bite, end } });
     }
     case "reel": {
       const cast = ledger.cast;
-      if (!cast || cast.id !== action.id) return result({ type: "stale" });
+      if (!cast || cast.id !== action.id || cast.site !== action.site) return result({ type: "stale" });
       const next = { ...ledger, cast: null };
       if (action.at < cast.bite) return result({ type: "early" }, next);
       if (action.at > cast.end) return result({ type: "late" }, next);
@@ -78,10 +147,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
     }
     case "dispatchBonus":
       if (ledger.dispatchPaid) return result({ type: "dispatchClaimed" });
-      return result(
-        { type: "dispatchPaid", coins: 6 },
-        { ...ledger, coins: ledger.coins + 6, dispatchPaid: true },
-      );
+      return result({ type: "dispatchPaid", coins: 6 }, { ...ledger, coins: ledger.coins + 6, dispatchPaid: true });
     case "upgrade":
       if (ledger.upgraded) return result({ type: "owned" });
       if (ledger.coins < REEL_PRICE) return result({ type: "poor" });

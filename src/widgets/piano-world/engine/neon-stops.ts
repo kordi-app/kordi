@@ -12,4 +12,4 @@ export const NEON_STOPS = {
 export type NeonStop = keyof typeof NEON_STOPS;
 export const DELIVERY_ROUTE = ["neonNoodles", "neonRecords", "neonPier"] as const;
 export type CourierStop = "neonDispatch" | (typeof DELIVERY_ROUTE)[number];
-export type MarketStop = "hallFishing" | "neonFishmonger" | "neonTackle";
+export type MarketStop = "hallFrontFishing" | "hallFishing" | "neonFishmonger" | "neonTackle";

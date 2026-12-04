@@ -1,9 +1,8 @@
 import {
   applyFishing,
-  emptyFishingLedger,
+  readFishingLedger,
   type FishingAction,
   type FishingChange,
-  type FishingLedger,
 } from "./neon-fishing";
 
 const DATABASE = "kordi-neon-fishing-v1";
@@ -22,7 +21,7 @@ export function fishingTransaction(owner: string, action?: FishingAction): Promi
       const get = store.get(owner);
       let change: FishingChange;
       get.onsuccess = () => {
-        const ledger: FishingLedger = get.result ?? emptyFishingLedger();
+        const ledger = readFishingLedger(get.result);
         change = action ? applyFishing(ledger, action) : { ledger, receipt: null };
         if (action && change.ledger !== ledger) store.put(change.ledger, owner);
       };

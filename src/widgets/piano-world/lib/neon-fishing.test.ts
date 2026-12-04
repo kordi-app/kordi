@@ -1,16 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { applyFishing, emptyFishingLedger, REEL_PRICE, REEL_WINDOW, type FishingLedger } from "./neon-fishing";
+import {
+  applyFishing,
+  emptyFishingLedger,
+  REEL_PRICE,
+  REEL_WINDOW,
+  FISH,
+  FISH_BY_SITE,
+  CATCH_CHANCE,
+  SPECIES,
+  fishAt,
+  readFishingLedger,
+  type FishingLedger,
+} from "./neon-fishing";
 
 const cast = (ledger = emptyFishingLedger(), fishRoll = 0) =>
-  applyFishing(ledger, { type: "cast", id: "cast-1", at: 10, waitRoll: 0, fishRoll }).ledger;
+  applyFishing(ledger, { type: "cast", site: "north", id: "cast-1", at: 10, waitRoll: 0, fishRoll }).ledger;
 const reel = (ledger: FishingLedger, at: number, id = "cast-1") =>
-  applyFishing(ledger, { type: "reel", at, id });
+  applyFishing(ledger, { type: "reel", site: "north", at, id });
 
 describe("neon fishing", () => {
   it.each([
     [0, "smelt"],
-    [0.7, "wrasse"],
-    [0.99, "amberjack"],
+    [0.24, "wrasse"],
+    [0.34, "amberjack"],
   ] as const)("roll %f can land %s once", (roll, fish) => {
     const waiting = cast(emptyFishingLedger(), roll);
     expect(reel(waiting, 1710, "old").ledger).toBe(waiting);
@@ -33,7 +45,7 @@ describe("neon fishing", () => {
     expect(next.ledger).toBe(first.ledger);
   });
   it("sells the actual basket, then buys a permanent longer reel window only once", () => {
-    const ledger = { ...emptyFishingLedger(), basket: { smelt: 2, wrasse: 1, amberjack: 0 } };
+    const ledger = readFishingLedger({ ...emptyFishingLedger(), basket: { smelt: 2, wrasse: 1, amberjack: 0 } });
     expect(applyFishing(ledger, { type: "upgrade" }).ledger).toBe(ledger);
     const sold = applyFishing(ledger, { type: "sell" }).ledger;
     expect(sold.coins).toBe(22);
@@ -45,4 +57,66 @@ describe("neon fishing", () => {
     expect(next.end - next.bite).toBe(REEL_WINDOW.upgraded);
     expect(next.end - next.bite).toBeGreaterThan(REEL_WINDOW.standard);
   });
+});
+
+describe("the two Grand Hall fishing grounds", () => {
+  it("offers ten disjoint and reachable species at each shore", () => {
+    expect(new Set(SPECIES).size).toBe(20);
+    for (const site of ["front", "north"] as const) {
+      const rolled = Array.from({ length: 100 }, (_, i) => fishAt(site, (i + 0.5) / 100));
+      expect(new Set(rolled)).toEqual(new Set(FISH_BY_SITE[site]));
+      expect(new Set(rolled).size).toBe(10);
+    }
+  });
+  it("restores three-species saves without losing currency, gear, or a live northern cast", () => {
+    const legacy = readFishingLedger({
+      coins: 22,
+      upgraded: true,
+      dispatchPaid: true,
+      basket: { smelt: 2, wrasse: 1, amberjack: 1 },
+      cast: { id: "v1", fish: "wrasse", bite: 30, end: 100 },
+    });
+    expect(legacy.basket.blueTang).toBe(0);
+    expect(legacy.cast?.site).toBe("north");
+    expect(legacy.dispatchPaid).toBe(true);
+    const caught = applyFishing(legacy, { type: "reel", id: "v1", site: "north", at: 50 });
+    const sale = applyFishing(caught.ledger, { type: "sell" });
+    expect(sale.ledger.coins).toBe(22 + 2 * 6 + 2 * 10 + 16);
+    expect(sale.ledger.upgraded).toBe(true);
+  });
+  it("supplies a rod on the first cast at either shore and never lands the other pier’s line", () => {
+    const north = cast();
+    expect(applyFishing(north, { type: "reel", site: "front", at: 1710, id: "cast-1" }).ledger).toBe(north);
+    const front = applyFishing(north, {
+      type: "cast",
+      site: "front",
+      at: 20,
+      id: "cast-2",
+      waitRoll: 0,
+      fishRoll: 0,
+    }).ledger;
+    expect(front.cast?.fish).toBe("clownfish");
+    expect(reel(front, 1720).receipt).toEqual({ type: "stale" });
+    const caught = applyFishing(front, { type: "reel", site: "front", id: "cast-2", at: 1720 }).ledger;
+    expect(applyFishing(caught, { type: "sell" }).ledger.coins).toBe(FISH.clownfish.price);
+  });
+});
+
+it("every more valuable fish has lower odds, and each pier's displayed odds match its draws", () => {
+  for (const cheaper of SPECIES) {
+    for (const dearer of SPECIES) {
+      if (FISH[cheaper].price < FISH[dearer].price) {
+        expect(CATCH_CHANCE[cheaper]).toBeGreaterThan(CATCH_CHANCE[dearer]);
+      }
+    }
+  }
+  for (const site of ["front", "north"] as const) {
+    let cumulative = 0;
+    for (const id of FISH_BY_SITE[site]) {
+      expect(fishAt(site, cumulative + 1e-9)).toBe(id);
+      cumulative += CATCH_CHANCE[id];
+      expect(fishAt(site, cumulative - 1e-9)).toBe(id);
+    }
+    expect(cumulative).toBeCloseTo(1, 10);
+  }
 });

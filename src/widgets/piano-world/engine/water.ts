@@ -1,3 +1,4 @@
+import { onHallPierDeck } from "./hall-pier-physics";
 import { CAVE, CLIFF, ISLAND_BOUNDS, STREAM_SECTIONS, streamSection } from "./island";
 
 /**
@@ -111,7 +112,8 @@ export function resetWade(wade: Wade) {
  */
 export function stepWade(wade: Wade, x: number, y: number, z: number, grounded: boolean, now: number) {
   const level = waterLevelAt(x, z);
-  const wet = grounded && level !== null && y <= Math.max(level, 0) + WADE_REACH && y >= level - WADE_DEPTH;
+  const wet = grounded && level !== null && y <= Math.max(level, 0) + WADE_REACH && y >= level - WADE_DEPTH
+    && !onHallPierDeck(x, z);
   const entered = wet && !wade.wet;
   wade.wet = wet;
   if (!wet) return 0;

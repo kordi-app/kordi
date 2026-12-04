@@ -14,7 +14,7 @@ import { NatureScene } from "./island/nature-scene";
 import { PlayerMarker } from "./island/player-marker";
 import { FishingTrailSigns } from "./island/fishing-trail";
 import { HallFishingPier } from "./neon-fishing/market";
-import { HALL_PIER } from "../engine/hall-pier";
+import { HALL_PIERS } from "../engine/hall-pier";
 import { NightLights } from "./island/night-lights";
 import { PipeForest } from "./island/pipe-forest";
 import { SkyIsland } from "./island/sky-island";
@@ -54,7 +54,9 @@ export const IslandScene = memo(function IslandScene({
       <IslandLife />
       <NightLights />
       <FishingTrailSigns />
-      <Zone x={HALL_PIER.x} z={HALL_PIER.z} player={player}><HallFishingPier /></Zone>
+      {HALL_PIERS.map(pier => (
+        <Zone key={pier.z} x={pier.x} z={pier.z} player={player}><HallFishingPier pier={pier} /></Zone>
+      ))}
       <Zone x={STREAM.x + 2} z={0} player={player}>
         <XyloBridge />
       </Zone>

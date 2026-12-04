@@ -10,14 +10,18 @@ import {
   REEL_PRICE,
   REEL_WINDOW,
   SPECIES,
+  type FishingSite,
   type FishingAction,
   type FishingLedger,
   type FishingReceipt,
 } from "../../lib/neon-fishing";
 import { fishingTransaction } from "../../lib/neon-fishing-store";
+import type { MarketStop } from "../../engine/neon-stops";
+import { FishGuide } from "./fish-guide";
+import { FishPlate, FishSpecimen } from "./specimen-view";
 import { FishingArt } from "./art";
 
-type PanelProps = { kind: "hallFishing" | "neonFishmonger" | "neonTackle"; owner: string; onClose: () => void };
+type PanelProps = { kind: MarketStop; owner: string; onClose: () => void };
 const primary =
   "min-h-11 w-full rounded-lg border border-[#e7ca8a] bg-[#f4d792] px-4 font-bold text-[#24313c] hover:bg-[#ffe7b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9be5df] disabled:cursor-default disabled:border-[#506169] disabled:bg-[#364850] disabled:text-[#ced8d3]";
 const plate = "rounded-lg border border-[#52696f] bg-[#20333c]";
@@ -29,6 +33,8 @@ export function NeonFishingPanel(props: PanelProps) {
 function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
   const t = useTranslations("neonFishing");
   const [ledger, setLedger] = useState<FishingLedger | null>(null);
+  const site: FishingSite | null = kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
+  const [guide, setGuide] = useState(false);
   const [receipt, setReceipt] = useState<FishingReceipt | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,7 +64,7 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
       window.removeEventListener("focus", refresh);
     };
   }, [owner]);
-  const cast = ledger?.cast;
+  const cast = ledger?.cast?.site === site ? ledger.cast : null;
   const phase = !cast ? "ready" : now < cast.bite ? "waiting" : now <= cast.end ? "bite" : "late";
   useEffect(() => {
     if (!cast || (phase !== "waiting" && phase !== "bite")) return;
@@ -86,16 +92,17 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
   }
 
   function fish() {
+    if (!site) return;
     const at = Date.now();
-    if (cast && phase !== "late") void run({ type: "reel", id: cast.id, at });
+    if (cast && phase !== "late") void run({ type: "reel", site, id: cast.id, at });
     else
-      void run({ type: "cast", id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random() });
+      void run({ type: "cast", site, id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random() });
   }
   const caught = receipt?.type === "caught" ? receipt.fish : null;
   const sold = receipt?.type === "sold" ? receipt.coins : null;
   const stock = ledger ? SPECIES.reduce((sum, id) => sum + ledger.basket[id], 0) : 0;
   const value = ledger ? basketValue(ledger) : 0;
-  const title = kind === "hallFishing" ? "pier" : kind === "neonFishmonger" ? "market" : "tackle";
+  const title = site ? (site === "front" ? "frontPier" : "pier") : kind === "neonFishmonger" ? "market" : "tackle";
   function fishingStatus() {
     if (phase === "waiting") return t("waiting");
     if (phase === "bite") return t("bite");
@@ -130,7 +137,7 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
         </div>
         <div className="grid gap-3 p-4">
           <DialogDescription className="text-sm leading-relaxed text-[#d8e0d8]">
-            {t(kind === "hallFishing" ? "pierHint" : kind === "neonFishmonger" ? "marketHint" : "tackleHint")}
+            {t(site ? "pierHint" : kind === "neonFishmonger" ? "marketHint" : "tackleHint")}
           </DialogDescription>
           {failed ? (
             <div className="grid gap-3">
@@ -143,44 +150,58 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
             <p role="status">{t("loading")}</p>
           ) : (
             <>
-              {kind === "hallFishing" ? (
+              {site ? (
                 <>
-                  <div className={plate + " overflow-hidden"}>
-                    <FishingArt wide scene={phase} />
-                    <div
-                      className="flex min-h-12 items-center gap-2 border-t border-[#516c72] px-3 py-2"
-                      role="status"
-                      aria-live="polite"
-                    >
-                      {caught && !cast ? <FishingArt scene={caught} /> : null}
-                      <strong className={phase === "bite" ? "text-[#ffe199]" : "text-[#f1efe3]"}>
-                        {fishingStatus()}
-                      </strong>
-                    </div>
-                  </div>
-                  <button type="button" className={primary} disabled={busy} onClick={fish}>
-                    {t(phase === "waiting" || phase === "bite" ? "reel" : "cast")}
+                  {guide ? (
+                    <FishGuide site={site} />
+                  ) : (
+                    <>
+                      <div className={plate + " overflow-hidden"}>
+                        {caught && !cast ? <FishSpecimen fish={caught} /> : <FishingArt wide scene={phase} />}
+                        <div className="flex min-h-11 items-center border-t border-[#516c72] px-3 py-2" role="status">
+                          <strong className={phase === "bite" ? "text-[#ffe199]" : "text-[#f1efe3]"}>
+                            {fishingStatus()}
+                          </strong>
+                        </div>
+                      </div>
+                      <button type="button" className={primary} disabled={busy} onClick={fish}>
+                        {t(phase === "waiting" || phase === "bite" ? "reel" : "cast")}
+                      </button>
+                      <div className="flex flex-wrap justify-between gap-2 text-xs text-[#d1ded8]">
+                        <span>{t("basket", { count: stock })}</span>
+                        <span>{t(ledger.upgraded ? "brassRig" : "standardRig")}</span>
+                      </div>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    aria-expanded={guide}
+                    disabled={busy || phase === "bite" || phase === "waiting"}
+                    onClick={() => setGuide((open) => !open)}
+                    className="min-h-11 rounded-lg border border-[#66808a] bg-[#20353f] px-3 text-sm font-semibold text-[#e1eae7] hover:bg-[#2d4752] focus-visible:outline-2 focus-visible:outline-[#a9e5d6] disabled:opacity-50"
+                  >
+                    {t(guide ? "backToFishing" : "guide")}
                   </button>
-                  <div className="flex flex-wrap justify-between gap-2 text-sm text-[#c0d3cf]">
-                    <span>{t("basket", { count: stock })}</span>
-                    <span>{t(ledger.upgraded ? "equipped" : "standard")}</span>
-                  </div>
                 </>
               ) : kind === "neonFishmonger" ? (
                 <>
-                  <ul className={plate + " divide-y divide-[#455e66] overflow-hidden"}>
-                    {SPECIES.map((id) => (
-                      <li key={id} className="flex min-h-12 items-center justify-between gap-2 px-2.5 text-sm">
-                        <span className="flex items-center gap-1 font-semibold">
-                          <FishingArt scene={id} />
-                          {t(id)}
-                        </span>
-                        <span className="text-right text-[#cfdbd5]">
-                          {t("stockPrice", { count: ledger.basket[id], price: FISH[id].price })}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  {stock ? (
+                    <ul className={plate + " max-h-[35dvh] divide-y divide-[#455e66] overflow-y-auto"}>
+                      {SPECIES.filter((id) => ledger.basket[id] > 0).map((id) => (
+                        <li key={id} className="flex min-h-12 items-center justify-between gap-2 px-2.5 text-sm">
+                          <span className="flex items-center gap-1 font-semibold">
+                            <FishPlate fish={id} className="block h-10 w-16 shrink-0" />
+                            {t(id)}
+                          </span>
+                          <span className="text-right text-[#cfdbd5]">
+                            {t("stockPrice", { count: ledger.basket[id], price: FISH[id].price })}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="py-2 text-sm text-[#d8e0d8]">{t("emptyCatch")}</p>
+                  )}
                   <button
                     type="button"
                     className={primary}

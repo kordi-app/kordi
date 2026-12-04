@@ -119,6 +119,7 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
         case "neonArcade":
           setPanel({ kind: "neonArcade" });
           break;
+        case "hallFrontFishing":
         case "hallFishing":
         case "neonFishmonger":
         case "neonTackle":

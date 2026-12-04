@@ -4,7 +4,8 @@ import { useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BOUNDS, SPAWN } from "../engine/layout";
-import { HALL_PIER_EDGES } from "../engine/hall-pier-physics";
+import { HALL_FRONT_PIER } from "../engine/hall-pier";
+import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES } from "../engine/hall-pier-physics";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
@@ -252,6 +253,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     walkEnv.bounds = course ? course.bounds : (region.bounds ?? BOUNDS);
     walkEnv.course = course;
     walkEnv.northPier = island ? HALL_PIER_EDGES : undefined;
+    walkEnv.southPier = island ? HALL_FRONT_PIER_EDGES : undefined;
     walkEnv.island = terrain;
     walkEnv.props = solids;
     walkEnv.players = remotes.current.values();
@@ -444,9 +446,21 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const cameraY = course || s.drifting ? s.pos.y : terrain ? s.restY : 0;
     const { camera: wantCamera, look } = scratch.current;
     wantCamera.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
-    if (island) clearTowerCamera(wantCamera, s.pos, cameraY);
+    look.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2);
+    if (island) {
+      clearTowerCamera(wantCamera, s.pos, cameraY);
+      // Frame the south-facing float while keeping the familiar screen direction for walking back.
+      if (s.pos.z > HALL_FRONT_PIER.approachZ) {
+        const depth = THREE.MathUtils.smoothstep(s.pos.z, HALL_FRONT_PIER.approachZ, HALL_FRONT_PIER.z - 1);
+        const offTrail = THREE.MathUtils.smoothstep(Math.abs(s.pos.x - HALL_FRONT_PIER.x), HALL_FRONT_PIER.width / 2, HALL_FRONT_PIER.width + 1);
+        const shoreView = depth * (1 - offTrail);
+        wantCamera.y += 2.5 * shoreView;
+        wantCamera.z -= 4.2 * shoreView;
+        look.z += 4.8 * shoreView;
+      }
+    }
     camera.position.lerp(wantCamera, follow);
-    lookTarget.current.lerp(look.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2), follow);
+    lookTarget.current.lerp(look, follow);
     camera.lookAt(lookTarget.current);
   });
 

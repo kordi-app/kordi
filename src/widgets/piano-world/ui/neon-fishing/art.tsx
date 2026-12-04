@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { FISH, type Fish } from "../../lib/neon-fishing";
 
-type Scene = "ready" | "waiting" | "bite" | "late" | Fish | "reel";
+type Scene = "ready" | "waiting" | "bite" | "late" | "reel";
 
 /** Tiny pixel illustrations drawn at native resolution, including the float's dipped position. */
 export function FishingArt({ scene, wide = false }: { scene: Scene; wide?: boolean }) {
@@ -39,63 +38,6 @@ export function FishingArt({ scene, wide = false }: { scene: Scene; wide?: boole
       ctx.fill();
     };
     ctx.clearRect(0, 0, width, height);
-    if (scene in FISH) {
-      const fish = scene as Fish,
-        c = FISH[fish].color,
-        stout = fish === "smelt" ? 3 : fish === "amberjack" ? 7 : 9;
-      poly(
-        [
-          [16, 21],
-          [5, 14],
-          [5, 28],
-          [16, 23],
-        ],
-        c,
-      );
-      poly(
-        [
-          [14, 22],
-          [21, 22 - stout],
-          [36, 19 - stout],
-          [47, 18],
-          [53, 21],
-          [51, 24],
-          [38, 26 + stout / 2],
-          [24, 26 + stout / 2],
-        ],
-        c,
-      );
-      poly(
-        [
-          [21, 21],
-          [32, 16],
-          [44, 18],
-          [35, 20],
-        ],
-        "#dfefdf",
-      );
-      poly(
-        [
-          [25, 20 - stout / 2],
-          [29, 12 - stout / 2],
-          [35, 17 - stout / 2],
-        ],
-        c,
-      );
-      poly(
-        [
-          [25, 25],
-          [30, 30],
-          [31, 24],
-        ],
-        "#678e94",
-      );
-      if (fish === "wrasse") for (let i = 0; i < 3; i++) line(24 + i * 6, 17, 21 + i * 6, 25, "#a35672");
-      if (fish === "amberjack") line(16, 22, 46, 20, "#a27839");
-      rect(44, 19, 3, 3, "#26353e");
-      rect(45, 19, 1, 1, "#fff5de");
-      return;
-    }
     if (scene === "reel") {
       poly(
         [

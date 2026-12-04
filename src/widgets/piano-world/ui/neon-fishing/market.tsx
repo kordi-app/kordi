@@ -1,9 +1,12 @@
 "use client";
 
+import { lazy, Suspense } from "react";
 import * as THREE from "three";
-import { HALL_PIER } from "../../engine/hall-pier";
+import { HALL_FRONT_PIER, HALL_PIER, type HallPier } from "../../engine/hall-pier";
 import { SEA } from "../../engine/water";
 import { mergeParts, paint, useBuilt } from "../island/shared";
+
+const MarketFish = lazy(() => import("./market-fish"));
 
 type Point = [number, number, number];
 const wood = "#865a49",
@@ -13,7 +16,7 @@ const wood = "#865a49",
   cream = "#f4dab1";
 
 /** Each location is baked into one vertex-coloured mesh. */
-function buildMarket(location: "pier" | "market") {
+function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
   const parts: THREE.BufferGeometry[] = [];
   let ox = 0,
     oz = 0;
@@ -32,11 +35,6 @@ function buildMarket(location: "pier" | "market") {
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
     place(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, color);
   }
-  function fish(x: number, y: number, z: number, size: number, color: string) {
-    oval(x, y, z, 0.44 * size, 0.17 * size, 0.12 * size, color);
-    beam([x - 0.33 * size, y, z], [x - 0.6 * size, y + 0.1 * size, z], 0.055 * size, 0.145 * size, color, 3);
-    oval(x + 0.29 * size, y + 0.04 * size, z + 0.095 * size, 0.03 * size, 0.03 * size, 0.018 * size, "#233947");
-  }
   function float(x: number, y: number, z: number, scale: number) {
     beam([x, y - 0.18 * scale, z], [x, y + 0.38 * scale, z], 0.026 * scale, 0.018 * scale, cream);
     oval(x, y, z, 0.105 * scale, 0.16 * scale, 0.105 * scale, cream);
@@ -44,18 +42,19 @@ function buildMarket(location: "pier" | "market") {
   }
 
   if (location === "pier") {
-    const land = HALL_PIER.z - HALL_PIER.approachZ;
+    const front = pier === HALL_FRONT_PIER;
+    const land = -Math.abs(pier.z - pier.approachZ);
     const tip = 2.35;
     const boards = Math.ceil((tip - land) / 0.31);
     const spacing = (tip - land) / boards;
-    const grain = ["#86604f", "#795745", "#926c54"];
+    const grain = front ? ["#b79262", "#c6a674", "#ac875b"] : ["#86604f", "#795745", "#926c54"];
     for (let i = 0; i < boards; i++)
-      box(land + (i + 0.5) * spacing, 0.017, 0, spacing - 0.011, 0.1, HALL_PIER.width, grain[i % 3]);
+      box(land + (i + 0.5) * spacing, 0.017, 0, spacing - 0.011, 0.1, pier.width, grain[i % 3]);
     for (const z of [-1.12, 1.12]) {
       box((land + tip) / 2, -0.11, z, tip - land, 0.21, 0.16, "#684f48");
       for (let x = land + 0.24; x < tip; x += 2.7) {
-        beam([x, -0.73, z], [x, 0.67, z], 0.087, 0.073, wood);
-        beam([x, 0.61, z], [x, 0.69, z], 0.105, 0.105, brass);
+        beam([x, -0.73, z], [x, 0.67, z], 0.087, 0.073, front ? "#528d89" : wood);
+        beam([x, 0.61, z], [x, 0.69, z], 0.105, 0.105, front ? "#fff0ca" : brass);
         if (x + 2.7 < tip && x < -0.6) {
           beam([x, 0.5, z], [x + 1.35, 0.39, z], 0.025, 0.025, "#bfa98b");
           beam([x + 1.35, 0.39, z], [x + 2.7, 0.5, z], 0.025, 0.025, "#bfa98b");
@@ -64,7 +63,19 @@ function buildMarket(location: "pier" | "market") {
       beam([2.15, -0.55, z], [2.15, 0.52, z], 0.115, 0.11, iron);
       beam([2.15, 0.46, z], [2.15, 0.54, z], 0.165, 0.165, brass);
     }
-    // A low rack along the east rail leaves the full length of the center aisle clear.
+    if (front) {
+      // Two rescue rings on the seaward rail mark the lighter, south-beach boardwalk.
+      for (const x of [land + 0.5, 0.7]) {
+        const z = -1.12;
+        box(x, 0.57, z, 0.10, 1.05, 0.35, "#44766e");
+        for (let i = 0; i < 8; i++) {
+          const arc = new THREE.TorusGeometry(0.29, 0.078, 8, 12, Math.PI / 4);
+          arc.rotateZ(i * Math.PI / 4).rotateY(Math.PI / 2);
+          place(arc, x + 0.085, 0.69, z, i % 2 ? "#fff1ca" : "#db6944");
+        }
+      }
+    }
+    // The rack rests against the rail so the center aisle always stays clear.
     box(0, 0.24, 1.02, 1.66, 0.19, 0.32, iron);
     box(0, 0.79, 1.02, 1.6, 0.09, 0.24, wood);
     for (const x of [-0.73, 0.73]) box(x, 0.46, 1.02, 0.12, 0.87, 0.16, wood);
@@ -96,7 +107,6 @@ function buildMarket(location: "pier" | "market") {
   for (let i = 0; i < 12; i++) box(-1.17 + i * 0.215, 0.51, 0.568, 0.026, 0.65, 0.033, "#55918a");
   box(0, 0.93, 0.15, 2.82, 0.14, 0.98, wood);
   box(0, 1.006, 0.21, 2.44, 0.045, 0.64, "#b9dfdf");
-  for (let i = 0; i < 3; i++) fish(-0.76 + i * 0.73, 1.095, 0.24, 0.64, ["#779ca5", "#cd8f81", "#c5a567"][i]);
   for (const x of [-1.26, 1.26]) box(x, 1.26, -0.34, 0.095, 2.46, 0.095, brass);
   for (let i = 0; i < 8; i++) {
     const c = i % 2 ? cream : "#428b89",
@@ -154,19 +164,22 @@ function buildMarket(location: "pier" | "market") {
 export function NeonFishingMarket() {
   const geometry = useBuilt(() => buildMarket("market"));
   return (
-    <mesh geometry={geometry} receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.78} metalness={0.08} />
-    </mesh>
+    <>
+      <mesh geometry={geometry} receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.78} metalness={0.08} />
+      </mesh>
+      <Suspense fallback={null}><MarketFish /></Suspense>
+    </>
   );
 }
 
 /** Local +X follows the boardwalk from the beach out into the sea. */
-export function HallFishingPier() {
-  const geometry = useBuilt(() => buildMarket("pier"));
+export function HallFishingPier({ pier }: { pier: HallPier }) {
+  const geometry = useBuilt(() => buildMarket("pier", pier));
   return (
     <mesh
-      position={[HALL_PIER.x, 0, HALL_PIER.z]}
-      rotation={[0, HALL_PIER.angle, 0]}
+      position={[pier.x, 0, pier.z]}
+      rotation={[0, pier.angle, 0]}
       geometry={geometry}
       receiveShadow
     >
