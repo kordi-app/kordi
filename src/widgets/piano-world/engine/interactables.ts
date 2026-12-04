@@ -1,3 +1,5 @@
+import { HALL_PIER } from "./hall-pier";
+import { NEON_STOPS, type NeonStop } from "./neon-stops";
 import type { RegionId } from "./regions";
 import { SPAWN, WHITE_L } from "./layout";
 
@@ -6,7 +8,7 @@ import { SPAWN, WHITE_L } from "./layout";
  * The cat wanders, so its position comes from the scene each frame;
  * everything else stands still.
  */
-export type InteractableId = "cat" | "chordCard" | "teacher" | "musicBox" | "jukebox" | "discoBall";
+export type InteractableId = NeonStop | "hallFishing" | "cat" | "chordCard" | "teacher" | "musicBox" | "jukebox" | "discoBall";
 
 export interface InteractableDef {
   id: InteractableId;
@@ -22,6 +24,8 @@ export interface InteractableDef {
 const FRONT = WHITE_L / 2 + 2.6;
 
 export const INTERACTABLES: readonly InteractableDef[] = [
+  ...Object.entries(NEON_STOPS).map(([id, stop]) => ({ id: id as NeonStop, region: "neon" as const, ...stop })),
+  { id: "hallFishing", region: "hall", x: HALL_PIER.x, z: HALL_PIER.z, radius: 2.15, solid: 0 },
   // prompt radius must exceed solid + body radius (0.42) so you can reach it
   { id: "cat", region: "hall", x: SPAWN.x, z: 1.2, radius: 1.6, solid: 0 },
   { id: "chordCard", region: "hall", x: SPAWN.x - 6, z: FRONT, radius: 1.5, solid: 0.55 },

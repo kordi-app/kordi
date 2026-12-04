@@ -9,10 +9,15 @@ import { MUSIC_BOX, playSequence } from "../../audio/sequencer";
 import { isLoungeBandPlaying, nextLoungeStyle } from "../../audio/lounge-band";
 import { PETS_TO_FOLLOW, catPlan } from "../../engine/cat-walk";
 
+import type { CourierStop, MarketStop } from "../../engine/neon-stops";
+
 /** Overlay panels opened by interactables */
 export type Panel =
   | { kind: "chordCard"; card: ChordCard }
-  | { kind: "wish" }
+  | { kind: "wish" | "neonArcade" }
+  | { kind: "neonMap"; x: number; z: number }
+  | { kind: "neonCourier"; stop: CourierStop }
+  | { kind: "neonMarket"; stop: MarketStop }
   /** choosing where to warp, from the stone you're at */
   | { kind: "warp"; from: WarpStoneId };
 
@@ -105,6 +110,20 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
     (id: InteractableId) => {
       audio.startAudio();
       switch (id) {
+        case "neonDispatch":
+        case "neonNoodles":
+        case "neonRecords":
+        case "neonPier":
+          setPanel({ kind: "neonCourier", stop: id });
+          break;
+        case "neonArcade":
+          setPanel({ kind: "neonArcade" });
+          break;
+        case "hallFishing":
+        case "neonFishmonger":
+        case "neonTackle":
+          setPanel({ kind: "neonMarket", stop: id });
+          break;
         case "cat": {
           // win it over (three pets while it's home) and it shows you the way to its spot
           const now = Date.now();

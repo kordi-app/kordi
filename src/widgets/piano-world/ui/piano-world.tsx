@@ -17,16 +17,18 @@ const PianoWorldScene = dynamic(() => import("./piano-world-scene"), {
 
 export function PianoWorld({
   copy,
+  owner,
   playerName,
   isGuest,
 }: {
   copy: PianoWorldCopy;
+  owner: string;
   playerName: string;
   isGuest: boolean;
 }) {
   return (
     <WorldErrorBoundary>
-      <PianoWorldScene copy={copy} playerName={playerName} isGuest={isGuest} />
+      <PianoWorldScene key={owner} owner={owner} copy={copy} playerName={playerName} isGuest={isGuest} />
     </WorldErrorBoundary>
   );
 }

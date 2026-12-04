@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState, type RefObject } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { BOUNDS, CASE_H, SPAWN } from "../engine/layout";
+import { BOUNDS, SPAWN } from "../engine/layout";
+import { HALL_PIER_EDGES } from "../engine/hall-pier-physics";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
@@ -36,7 +37,10 @@ import { debugSeam } from "../lib/debug-seam";
 import type { KordiMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { Portal } from "./portal";
+import { NeonStreetProps } from "./neon-street-props";
+import { NeonFishingMarket } from "./neon-fishing/market";
 import { RegionDecor } from "./region-decor";
+import { NeonRelay } from "./neon-relay";
 import { RemoteKordi } from "./remote-kordi";
 import { StepEffects, type StepEffectsApi } from "./step-effects";
 import { TargetBeam } from "./target-beam";
@@ -75,6 +79,7 @@ interface WorldProps {
   region: RegionDef;
   /** changes identity on every region entry; the player is placed here */
   arrival: Arrival;
+  playerPos: THREE.Vector3;
   input: RefObject<InputState>;
   /** true once per jump press (reads and clears it) */
   takeJump: () => boolean;
@@ -89,7 +94,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export function World({ region, arrival, input, takeJump, presence, display, events }: WorldProps) {
+export function World({ region, arrival, playerPos, input, takeJump, presence, display, events }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -108,8 +113,6 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
   const crownLight = useRef<THREE.PointLight>(null);
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
-  /** Kordi's live position: one Vector3, mutated in place, shared with the island renderer */
-  const [playerPos] = useState(() => new THREE.Vector3(SPAWN.x, CASE_H, SPAWN.z));
   const sim = useRef(createPlayerSim(playerPos));
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
@@ -248,6 +251,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
     const walkEnv = reused.walk;
     walkEnv.bounds = course ? course.bounds : (region.bounds ?? BOUNDS);
     walkEnv.course = course;
+    walkEnv.northPier = island ? HALL_PIER_EDGES : undefined;
     walkEnv.island = terrain;
     walkEnv.props = solids;
     walkEnv.players = remotes.current.values();
@@ -467,6 +471,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
       />
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
 
+      {region.id === "neon" ? <NeonRelay /> : null}
       <RegionScene
         region={region}
         player={playerPos}
@@ -481,6 +486,7 @@ export function World({ region, arrival, input, takeJump, presence, display, eve
         dreamFound={dreamFound}
       />
       <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />
+      {region.id === "neon" ? <><NeonStreetProps /><NeonFishingMarket /></> : null}
       {items.map((item) => {
         switch (item.id) {
           case "cat":

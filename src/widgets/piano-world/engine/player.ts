@@ -112,6 +112,8 @@ export function placePlayer(s: PlayerSim, x: number, y: number, z: number) {
 
 /** What the player walks among this frame. */
 export interface WalkEnv {
+  /** Board edges of a pier extending north beyond the main walkable rectangle. */
+  northPier?: { left: number; right: number; tipZ: number };
   bounds: { x: number; zMin: number; zMax: number };
   course: CourseDef | null;
   island: Terrain | null;
@@ -162,11 +164,13 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
     s.vz = approach(s.vz, iz * targetSpeed, accel);
   }
 
-  const { course, island, bounds } = env;
+  const { course, island, bounds, northPier } = env;
+  const previousZ = s.pos.z;
   const speed = Math.hypot(s.vx, s.vz);
   if (speed > 1e-3) {
     const nextX = clamp(s.pos.x + s.vx * dt, -bounds.x, bounds.x);
-    const nextZ = clamp(s.pos.z + s.vz * dt, bounds.zMin, bounds.zMax);
+    const northLimit = northPier ? northPier.tipZ + BODY_RADIUS : bounds.zMin;
+    const nextZ = clamp(s.pos.z + s.vz * dt, northLimit, bounds.zMax);
     // solid steps / terrain: resolve each axis separately so you slide along a side
     const blocked = course
       ? (x: number, z: number) => courseBlocked(course, x, z, s.pos.y)
@@ -190,6 +194,17 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
     s.pos.z = clamp(out.z, bounds.zMin, bounds.zMax);
   } else {
     pushAround(s, dt, env, m);
+  }
+  if (northPier && s.pos.z < bounds.zMin) {
+    const left = northPier.left + BODY_RADIUS;
+    const right = northPier.right - BODY_RADIUS;
+    if (previousZ >= bounds.zMin && (s.pos.x < left || s.pos.x > right)) {
+      s.pos.z = bounds.zMin;
+    } else {
+      // Rail limits also apply to jumps and to the soft push from nearby visitors.
+      s.pos.x = clamp(s.pos.x, left, right);
+      s.pos.z = Math.max(s.pos.z, northPier.tipZ + BODY_RADIUS);
+    }
   }
   return { speed, steering };
 }

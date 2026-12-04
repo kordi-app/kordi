@@ -228,7 +228,8 @@ function Fireflies() {
 
 /** Glowing rails framing the keyboard. */
 function NeonDecor({ party }: { party: boolean }) {
-  const length = BOUNDS.x * 2;
+  const length = WHITE_KEYS.length + 1;
+  const center = (WHITE_KEYS[0].x + WHITE_KEYS[WHITE_KEYS.length - 1].x) / 2;
   return (
     <group>
       <DiscoWave party={party} />
@@ -237,12 +238,12 @@ function NeonDecor({ party }: { party: boolean }) {
         { z: WHITE_L / 2 + 0.5, color: "#4fd8ff" },
       ].map(({ z, color }) => (
         <group key={z}>
-          <mesh position={[0, 0.04, z]}>
+          <mesh position={[center, 0.04, z]}>
             <boxGeometry args={[length, 0.06, 0.08]} />
             <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.3} />
           </mesh>
           {/* a soft wash under the tube so it seems to light the floor */}
-          <mesh position={[0, 0.012, z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh position={[center, 0.012, z]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[length, 0.5]} />
             <meshBasicMaterial color={color} transparent opacity={0.12} depthWrite={false} toneMapped={false} />
           </mesh>

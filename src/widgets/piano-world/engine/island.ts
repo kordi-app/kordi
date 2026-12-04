@@ -327,6 +327,8 @@ export const PATHS: readonly { x: number; z: number; w: number; d: number }[] = 
   { x: 1.5, z: -21, w: 2.4, d: 33 }, // keyboard → tower
   { x: -55, z: 3, w: 50, d: 2.4 }, // west through the pipe forest
   { x: -48, z: -20, w: 2.4, d: 30 }, // pipe forest → falls
+  { x: 8.75, z: -30, w: 16.6, d: 2.1 }, // turn east off the tower path toward the north shore
+  { x: 16, z: -48.8, w: 2.1, d: 39.7 }, // continue north to the fishing pier
 ];
 
 // --- solids ----------------------------------------------------------------

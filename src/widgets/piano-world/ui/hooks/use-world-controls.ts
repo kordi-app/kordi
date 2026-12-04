@@ -55,6 +55,10 @@ export function useWorldControls(handlers: ControlHandlers) {
     return () => observer.disconnect();
   }, [directions]);
 
+  useEffect(() => {
+    if (handlers.panelOpen) directions.reset();
+  }, [handlers.panelOpen, directions]);
+
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing) return;
     if (!inventoryOpen && e.code === "Escape" && handlers.onEscape()) return;
@@ -66,7 +70,7 @@ export function useWorldControls(handlers: ControlHandlers) {
       changeInventory(!inventoryOpen);
       return;
     }
-    if (inventoryOpen || inDialog) return;
+    if (inventoryOpen || handlers.panelOpen || inDialog) return;
 
     if (e.code === "KeyE" || e.code === "Enter") {
       if (handlers.onInteract()) e.preventDefault();

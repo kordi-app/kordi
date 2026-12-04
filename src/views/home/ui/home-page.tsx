@@ -26,6 +26,7 @@ export async function HomePage() {
       <HomePracticeLinks userId={player.userId} />
       <div className="min-h-0 flex-1">
         <PianoWorld
+          owner={player.userId === undefined ? "guest" : `member:${player.userId}`}
           playerName={player.name}
           isGuest={player.isGuest}
           copy={{

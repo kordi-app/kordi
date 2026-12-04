@@ -4,6 +4,7 @@ import type { Appearance, RewardId } from "@/entities/character";
 import type { CaveEvent } from "../engine/cave";
 import type { DreamEvent } from "../engine/dream-sea";
 import type { EmoteId, InteractableId } from "../engine/interactables";
+import type { NeonRelayEvent } from "../engine/neon-relay";
 import type { MusicBoxEvent } from "../engine/music-box";
 import type { WarpStoneId } from "../engine/island";
 import type { RegionId } from "../engine/regions";
@@ -62,6 +63,7 @@ export interface WorldEvents {
   onStatueWake: () => void;
   /** inside the music box: a step of its tune, or the whole tune remembered */
   onMusicBox: (event: MusicBoxEvent) => void;
+  onNeonRelay: (event: NeonRelayEvent) => void;
 }
 
 export interface WorldPresence {

@@ -1,6 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Vector3 } from "three";
+import { useTranslations } from "next-intl";
+import { CASE_H, SPAWN } from "../engine/layout";
+import type { NeonRelayEvent } from "../engine/neon-relay";
+import { NeonArcade } from "./neon-arcade";
+import { NeonCourier, NeonMap, NeonMapButton, type DeliveryRun } from "./neon-district";
+import { NeonFishingPanel } from "./neon-fishing/panel";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,6 +53,7 @@ import { rememberGuestName } from "./hooks/guest-name";
 const NO_REWARDS: readonly RewardId[] = [];
 
 interface PianoWorldProps {
+  owner: string;
   copy: PianoWorldCopy;
   playerName: string;
   isGuest: boolean;
@@ -66,12 +74,15 @@ export default function PianoWorldScene(props: PianoWorldProps) {
  * composes — state lives in the ui/hooks/ hooks, the simulation in <World>, the
  * overlay in hud/.
  */
-function WorldScene({ copy, playerName, isGuest, character, initialEntry }: PianoWorldProps & {
+function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry }: PianoWorldProps & {
   character?: MyCharacter;
   initialEntry: ReturnType<typeof resolveRegionLink>;
 }) {
   // the world renders on the client only (ssr: false), so storage is there on first render
   const [name] = useState(() => (isGuest ? rememberGuestName(playerName) : playerName));
+  const tNeon = useTranslations("neonDistrict");
+  const [playerPos] = useState(() => new Vector3(SPAWN.x, CASE_H, SPAWN.z));
+  const [delivery, setDelivery] = useState<DeliveryRun | null>(null);
   const adaptive = useAdaptiveQuality();
   const [celebrate, setCelebrate] = useState(0);
   const bumpCelebrate = useCallback(() => setCelebrate((n) => n + 1), []);
@@ -321,6 +332,14 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
     [handleCoursePlatform, regionRef],
   );
 
+  const handleRelay = useCallback((event: NeonRelayEvent) => {
+    if (event.kind === "tuned") say(tNeon("tuned", { n: event.station }));
+    else {
+      say("");
+      showBanner(tNeon("onAir"), tNeon("relayComplete"), "treasure");
+    }
+  }, [say, showBanner, tNeon]);
+  const playArcade = useCallback((midi: number) => voice("crystal", midi, 0.52), [voice]);
   const events: WorldEvents = useMemo(
     () => ({
       onStep: handleStep,
@@ -342,6 +361,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
       onCave: cave.handleCave,
       onStatueWake: musicBox.wake,
       onMusicBox: musicBox.handleMusicBox,
+      onNeonRelay: handleRelay,
     }),
     [
       handleStep,
@@ -362,6 +382,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
       cave.handleCave,
       musicBox.wake,
       musicBox.handleMusicBox,
+      handleRelay,
     ],
   );
 
@@ -438,6 +459,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
         <World
           region={region}
           arrival={arrival}
+          playerPos={playerPos}
           input={input}
           takeJump={takeJump}
           presence={{ remotes, others: presenceInfo.others, sendPosition, takeBallNews, sendBall }}
@@ -459,6 +481,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
       />
 
       <RegionLabel region={region} copy={copy} />
+      {region.id === "neon" ? <NeonMapButton run={delivery} onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
       {region.feature === "melody" && nearKeys ? (
         <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
       ) : null}
@@ -484,6 +507,10 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
       ) : warpNearby && region.island ? (
         <WarpPrompt onUse={openWarp} copy={copy} />
       ) : null}
+      {panel?.kind === "neonMap" ? <NeonMap run={delivery} position={panel} onClose={() => setPanel(null)} /> : null}
+      {panel?.kind === "neonCourier" ? <NeonCourier stop={panel.stop} run={delivery} setRun={setDelivery} owner={owner} onClose={() => setPanel(null)} say={say} /> : null}
+      {panel?.kind === "neonArcade" ? <NeonArcade play={playArcade} onClose={() => setPanel(null)} /> : null}
+      {panel?.kind === "neonMarket" ? <NeonFishingPanel kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel
           card={panel.card}

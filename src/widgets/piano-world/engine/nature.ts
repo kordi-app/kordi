@@ -1,3 +1,5 @@
+import { HALL_PIER } from "./hall-pier";
+import { HALL_PIER_SOLIDS } from "./hall-pier-physics";
 import { INTERACTABLES } from "./interactables";
 import {
   CLIFF,
@@ -65,6 +67,7 @@ export const FLOWER_BEDS: readonly { x: number; z: number; w: number; d: number 
 
 /** Places scenery never covers (water, paths, the plaza, the instruments). */
 const GROUND_CLEAR: Area[] = [
+  rect(HALL_PIER.x, HALL_PIER.approachZ, HALL_PIER.width, 4, 0.5), // the gangway entrance on the north beach
   ...FLOWER_BEDS.map((b) => rect(b.x, b.z, b.w, b.d, 0.25)), // the beds have their own planting
   { x0: -36, x1: 36, z0: -9, z1: 15.5 }, // keyboard plaza
   ...PATHS.map((p) => rect(p.x, p.z, p.w, p.d, 0.3)),
@@ -237,4 +240,4 @@ export const NATURE_SOLIDS: readonly Solid[] = [
 ];
 
 /** Everything solid on the island (the musical zones, nature, the gated sky, and the dreaming statue's clearing), indexed for fast queries. */
-export const ISLAND_TERRAIN = buildTerrain([...ISLAND_SOLIDS, ...NATURE_SOLIDS, ...SKY_SOLIDS, ...STATUE_SOLIDS]);
+export const ISLAND_TERRAIN = buildTerrain([...ISLAND_SOLIDS, ...NATURE_SOLIDS, ...SKY_SOLIDS, ...STATUE_SOLIDS, ...HALL_PIER_SOLIDS]);

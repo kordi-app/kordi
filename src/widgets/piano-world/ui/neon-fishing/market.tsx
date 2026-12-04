@@ -1,0 +1,176 @@
+"use client";
+
+import * as THREE from "three";
+import { HALL_PIER } from "../../engine/hall-pier";
+import { SEA } from "../../engine/water";
+import { mergeParts, paint, useBuilt } from "../island/shared";
+
+type Point = [number, number, number];
+const wood = "#865a49",
+  brass = "#dba963",
+  iron = "#374659",
+  teal = "#397775",
+  cream = "#f4dab1";
+
+/** Each location is baked into one vertex-coloured mesh. */
+function buildMarket(location: "pier" | "market") {
+  const parts: THREE.BufferGeometry[] = [];
+  let ox = 0,
+    oz = 0;
+  function place(g: THREE.BufferGeometry, x: number, y: number, z: number, color: string) {
+    parts.push(paint(g.translate(ox + x, y, oz + z), color));
+  }
+  function box(x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
+    place(new THREE.BoxGeometry(w, h, d), x, y, z, c);
+  }
+  function oval(x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
+    place(new THREE.SphereGeometry(1, 12, 8).scale(w, h, d), x, y, z, c);
+  }
+  function beam(a: Point, b: Point, base: number, tip: number, color: string, sides = 8) {
+    const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const g = new THREE.CylinderGeometry(tip, base, dir.length(), sides);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+    place(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, color);
+  }
+  function fish(x: number, y: number, z: number, size: number, color: string) {
+    oval(x, y, z, 0.44 * size, 0.17 * size, 0.12 * size, color);
+    beam([x - 0.33 * size, y, z], [x - 0.6 * size, y + 0.1 * size, z], 0.055 * size, 0.145 * size, color, 3);
+    oval(x + 0.29 * size, y + 0.04 * size, z + 0.095 * size, 0.03 * size, 0.03 * size, 0.018 * size, "#233947");
+  }
+  function float(x: number, y: number, z: number, scale: number) {
+    beam([x, y - 0.18 * scale, z], [x, y + 0.38 * scale, z], 0.026 * scale, 0.018 * scale, cream);
+    oval(x, y, z, 0.105 * scale, 0.16 * scale, 0.105 * scale, cream);
+    oval(x, y + 0.085 * scale, z, 0.1 * scale, 0.105 * scale, 0.1 * scale, "#e66760");
+  }
+
+  if (location === "pier") {
+    const land = HALL_PIER.z - HALL_PIER.approachZ;
+    const tip = 2.35;
+    const boards = Math.ceil((tip - land) / 0.31);
+    const spacing = (tip - land) / boards;
+    const grain = ["#86604f", "#795745", "#926c54"];
+    for (let i = 0; i < boards; i++)
+      box(land + (i + 0.5) * spacing, 0.017, 0, spacing - 0.011, 0.1, HALL_PIER.width, grain[i % 3]);
+    for (const z of [-1.12, 1.12]) {
+      box((land + tip) / 2, -0.11, z, tip - land, 0.21, 0.16, "#684f48");
+      for (let x = land + 0.24; x < tip; x += 2.7) {
+        beam([x, -0.73, z], [x, 0.67, z], 0.087, 0.073, wood);
+        beam([x, 0.61, z], [x, 0.69, z], 0.105, 0.105, brass);
+        if (x + 2.7 < tip && x < -0.6) {
+          beam([x, 0.5, z], [x + 1.35, 0.39, z], 0.025, 0.025, "#bfa98b");
+          beam([x + 1.35, 0.39, z], [x + 2.7, 0.5, z], 0.025, 0.025, "#bfa98b");
+        }
+      }
+      beam([2.15, -0.55, z], [2.15, 0.52, z], 0.115, 0.11, iron);
+      beam([2.15, 0.46, z], [2.15, 0.54, z], 0.165, 0.165, brass);
+    }
+    // A low rack along the east rail leaves the full length of the center aisle clear.
+    box(0, 0.24, 1.02, 1.66, 0.19, 0.32, iron);
+    box(0, 0.79, 1.02, 1.6, 0.09, 0.24, wood);
+    for (const x of [-0.73, 0.73]) box(x, 0.46, 1.02, 0.12, 0.87, 0.16, wood);
+    for (let i = 0; i < 3; i++) {
+      const x = -0.55 + i * 0.52,
+        z = 0.93 + i * 0.057,
+        h = 1.62 + 0.14 * i;
+      beam([x, 0.23, z], [x + 0.07, 0.89, z], 0.052, 0.042, brass);
+      beam([x + 0.07, 0.89, z], [x + 0.29, h, z], 0.041, 0.018, teal);
+      beam([x + 0.29, h, z], [x + 0.6, h + 0.21, z], 0.021, 0.012, cream);
+      oval(x + 0.02, 0.64, z - 0.045, 0.082, 0.097, 0.068, brass);
+      if (i < 2) {
+        beam([x + 0.6, h + 0.21, z], [x + 0.62, h - 0.31, z], 0.009, 0.009, cream);
+        float(x + 0.62, h - 0.4, z, 0.72);
+      } else {
+        // The line hangs from the actual rod tip to the float on the sea surface.
+        beam([x + 0.6, h + 0.21, z], [2.96, SEA.level + 0.13, 0.66], 0.012, 0.009, cream);
+        float(2.96, SEA.level + 0.035, 0.66, 1.2);
+      }
+    }
+    return mergeParts(parts);
+  }
+
+  // The fishmonger faces the customer over an ice-filled slate counter.
+  ox = 21;
+  oz = 11.9;
+  box(0, 0.47, 0.15, 2.56, 0.86, 0.8, teal);
+  box(0, 0.1, 0.15, 2.72, 0.13, 0.88, iron);
+  for (let i = 0; i < 12; i++) box(-1.17 + i * 0.215, 0.51, 0.568, 0.026, 0.65, 0.033, "#55918a");
+  box(0, 0.93, 0.15, 2.82, 0.14, 0.98, wood);
+  box(0, 1.006, 0.21, 2.44, 0.045, 0.64, "#b9dfdf");
+  for (let i = 0; i < 3; i++) fish(-0.76 + i * 0.73, 1.095, 0.24, 0.64, ["#779ca5", "#cd8f81", "#c5a567"][i]);
+  for (const x of [-1.26, 1.26]) box(x, 1.26, -0.34, 0.095, 2.46, 0.095, brass);
+  for (let i = 0; i < 8; i++) {
+    const c = i % 2 ? cream : "#428b89",
+      x = -1.26 + i * 0.36;
+    box(x, 2.42, -0.04, 0.36, 0.09, 1.27, c);
+    box(x, 2.32, 0.565, 0.36, 0.18, 0.075, c);
+    oval(x, 2.22, 0.565, 0.18, 0.063, 0.039, c);
+  }
+  // Seal pup NPC, with button nose, sailor cap, canvas apron and flippers.
+  const fur = "#a6a4aa";
+  oval(0, 1.05, -0.34, 0.41, 0.55, 0.33, fur);
+  oval(0, 1.11, -0.09, 0.34, 0.4, 0.1, "#36576a");
+  box(0, 1.11, 0.012, 0.23, 0.14, 0.023, brass);
+  oval(0, 1.67, -0.34, 0.41, 0.36, 0.32, fur);
+  for (const s of [-1, 1]) {
+    oval(s * 0.38, 1.13, -0.21, 0.11, 0.25, 0.14, fur);
+    oval(s * 0.151, 1.72, -0.057, 0.046, 0.058, 0.023, "#2c3441");
+    oval(s * 0.143, 1.74, -0.036, 0.014, 0.013, 0.009, "#fff4dd");
+    oval(s * 0.086, 1.58, -0.032, 0.13, 0.095, 0.065, cream);
+    for (let i = 0; i < 2; i++)
+      beam(
+        [s * 0.12, 1.58 - i * 0.035, 0.015],
+        [s * (0.28 + i * 0.025), 1.61 - i * 0.065, 0.022],
+        0.009,
+        0.006,
+        "#57545b",
+      );
+  }
+  oval(0, 1.646, 0.037, 0.064, 0.048, 0.035, "#353541");
+  oval(0, 1.965, -0.35, 0.31, 0.13, 0.26, cream);
+  oval(0, 1.935, -0.21, 0.32, 0.046, 0.22, "#344c61");
+  oval(0, 1.976, 0.005, 0.047, 0.047, 0.016, brass);
+
+  // Tackle bench, pegboard with reels, lure cards and a spool of blue line.
+  ox = 27.5;
+  oz = 7.19;
+  box(0, 0.44, 0, 1.91, 0.82, 0.7, "#7a5746");
+  box(0, 0.91, 0, 2.14, 0.14, 0.89, wood);
+  box(0, 1.4, -0.25, 1.94, 0.98, 0.12, "#385762");
+  for (let i = 0; i < 10; i++)
+    for (let j = 0; j < 3; j++) oval(-0.81 + i * 0.18, 1.15 + j * 0.22, -0.179, 0.018, 0.018, 0.016, "#b68b62");
+  for (let i = 0; i < 3; i++) {
+    const x = -0.61 + i * 0.58;
+    box(x, 1.46, -0.147, 0.37, 0.52, 0.042, cream);
+    box(x, 1.655, -0.115, 0.37, 0.09, 0.037, ["#b45d58", teal, "#c38a47"][i]);
+    float(x, 1.43, -0.08, 0.64);
+  }
+  beam([-0.52, 1.06, 0.2], [-0.2, 1.06, 0.2], 0.105, 0.105, brass);
+  for (const x of [-0.52, -0.23]) beam([x, 1.06, 0.2], [x + 0.035, 1.06, 0.2], 0.15, 0.15, iron);
+  for (let i = 0; i < 5; i++)
+    beam([0.15 + i * 0.12, 1.035, 0.24], [0.19 + i * 0.12, 1.035, -0.05], 0.028, 0.014, teal);
+  return mergeParts(parts);
+}
+
+export function NeonFishingMarket() {
+  const geometry = useBuilt(() => buildMarket("market"));
+  return (
+    <mesh geometry={geometry} receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.78} metalness={0.08} />
+    </mesh>
+  );
+}
+
+/** Local +X follows the boardwalk from the beach out into the sea. */
+export function HallFishingPier() {
+  const geometry = useBuilt(() => buildMarket("pier"));
+  return (
+    <mesh
+      position={[HALL_PIER.x, 0, HALL_PIER.z]}
+      rotation={[0, HALL_PIER.angle, 0]}
+      geometry={geometry}
+      receiveShadow
+    >
+      <meshStandardMaterial vertexColors roughness={0.79} metalness={0.06} />
+    </mesh>
+  );
+}

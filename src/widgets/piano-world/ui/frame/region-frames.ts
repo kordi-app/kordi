@@ -8,6 +8,8 @@ import { createCourseFrame, stepCourseAfter, stepCourseBefore } from "./course-f
 import { enterDream, stepDreamFrame } from "./dream-frame";
 import { createDriftFrame, stepDriftFrame } from "./drift-frame";
 import { createIslandFrame, enterIsland, stepIslandFrame } from "./island-frame";
+import { enterNeonRelay } from "../../engine/neon-relay";
+import { stepNeonRelayFrame } from "./neon-relay-frame";
 import { resetMusicBoxFrame, stepMusicBoxFrame } from "./musicbox-frame";
 
 /** What a region's frame may need beyond the FrameContext, gathered once per frame by the world */
@@ -59,6 +61,7 @@ function islandFrames(): RegionFrame[] {
 
 /** Each feature's frames (features without rules of their own have none) */
 const FEATURE_FRAMES: Partial<Record<RegionFeature, (region: RegionDef, shared: FrameShared) => RegionFrame[]>> = {
+  springs: () => [{ enter: enterNeonRelay, after: stepNeonRelayFrame }],
   course: (region) => {
     const course = region.course;
     if (!course) return [];

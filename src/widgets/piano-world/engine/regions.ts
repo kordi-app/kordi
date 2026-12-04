@@ -1,4 +1,5 @@
 import type { Arrival } from "./physics";
+import { NEON_BOUNDS } from "./neon-city";
 import type { InstrumentId } from "@/shared/lib/audio";
 import { BOUNDS, SPAWN, WHITE_L, keySpan, type KeyRange } from "./layout";
 import { COURSES, goalSpots, type CourseDef } from "./course";
@@ -223,24 +224,25 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     feature: "springs",
     music: "house",
     keys: BAND_KEYS,
-    bounds: BAND_BOUNDS,
-    camera: DEFAULT_CAMERA,
+    bounds: NEON_BOUNDS,
+    terrain: "neon",
+    camera: [0, 6.1, 17.6],
     portals: homePortal("#f4efe6"),
     theme: {
-      background: "#120f1a",
-      fog: [22, 50],
-      floor: "#191526",
+      background: "#393351",
+      fog: [28, 92],
+      floor: "#27263d",
       keyboardCase: "#08070c",
       white: "#4a4462",
       whitePressed: "#5c3f7a",
       black: "#15121e",
       blackPressed: "#3a2654",
       pressedGlow: "#ff4fd8",
-      sky: "#8d80ff",
-      ground: "#2a2240",
+      sky: "#c2c4ff",
+      ground: "#71527c",
       ambient: 1.7,
       sun: 1.3,
-      sunColor: "#b8a8ff",
+      sunColor: "#ffd0c5",
       dark: true,
       accent: "#ff4fd8",
     },

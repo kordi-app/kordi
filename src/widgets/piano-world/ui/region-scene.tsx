@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import { lazy, Suspense, type RefObject } from "react";
 import type * as THREE from "three";
 import type { RewardId } from "@/entities/character";
 import type { RegionDef } from "../engine/regions";
@@ -13,6 +13,8 @@ import { REWARD_OF } from "./hooks/use-course-run";
 import { IslandScene } from "./island-scene";
 import { MusicBoxScene } from "./music-box";
 import { PianoFloor } from "./piano-floor";
+
+const NeonCity = lazy(() => import("./neon-city").then(({ NeonCity }) => ({ default: NeonCity })));
 
 export interface RegionSceneProps {
   region: RegionDef;
@@ -41,6 +43,7 @@ export function RegionScene(props: RegionSceneProps) {
   return (
     <>
       <RegionGround {...props} />
+      {region.id === "neon" ? <Suspense fallback={null}><NeonCity player={player} /></Suspense> : null}
       {region.island ? (
         <>
           <IslandScene player={player} awake={props.awake} skyFound={props.skyFound} dreamFound={props.dreamFound} />
@@ -64,8 +67,8 @@ function RegionGround({ region, player, pressed, rewards, caveLight, hasNecklace
     case "musicbox":
       return <MusicBoxScene />;
     default:
-      return <PianoFloor pressed={pressed} theme={region.theme} ground={!region.island} keys={region.keys}
-        floorStyle={region.id === "neon" ? "tile" : region.id === "lounge" ? "wood" : region.id === "cathedral" ? "stone" : undefined}
+      return <PianoFloor pressed={pressed} theme={region.theme} ground={!region.island && region.id !== "neon"} keys={region.keys}
+        floorStyle={region.id === "lounge" ? "wood" : region.id === "cathedral" ? "stone" : undefined}
       />;
   }
 }

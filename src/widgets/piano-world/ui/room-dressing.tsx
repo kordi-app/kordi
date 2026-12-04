@@ -1,7 +1,7 @@
 "use client";
 
 import * as THREE from "three";
-import { BOUNDS, WHITE_L } from "../engine/layout";
+import { WHITE_L } from "../engine/layout";
 import { decorFor } from "../engine/decor";
 import { mergeParts, paint, useBuilt } from "./island/shared";
 
@@ -62,7 +62,7 @@ export function NeonStage() {
       for (const z of [WHITE_L / 2 + 0.85, WHITE_L / 2 + 2.15, WHITE_L / 2 + 4.05]) {
         const tint = side > 0 ? "#3faac0" : "#9c4b92";
         const y = 0.016;
-        const span = (BOUNDS.x - 3) * 0.58;
+        const span = 8;
         const x = side * (span / 2 + 2.6);
         parts.push(paint(new THREE.PlaneGeometry(span, 0.025).rotateX(-Math.PI / 2).translate(x, y, z), tint));
         for (let k = 0; k < 7; k++) {
