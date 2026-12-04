@@ -84,21 +84,33 @@ describe("the two Grand Hall fishing grounds", () => {
     expect(sale.ledger.coins).toBe(22 + 2 * 6 + 2 * 10 + 16);
     expect(sale.ledger.upgraded).toBe(true);
   });
-  it("supplies a rod on the first cast at either shore and never lands the other pier’s line", () => {
+  it.each(["front", "north"] as const)("protects the active cast from a second cast at %s through the last reel instant", (site) => {
+    const first = cast();
+    const action = { type: "cast", site, id: "cast-2", waitRoll: 0, fishRoll: 0 } as const;
+    for (const at of [20, first.cast!.bite, first.cast!.end]) {
+      const blocked = applyFishing(first, { ...action, at });
+      expect(blocked.receipt).toEqual({ type: "stale" });
+      expect(blocked.ledger).toBe(first);
+    }
+    const next = applyFishing(first, { ...action, at: first.cast!.end + 1 });
+    expect(next.receipt).toEqual({ type: "cast" });
+    expect(next.ledger.cast).toMatchObject({ site, id: "cast-2" });
+    expect(reel(next.ledger, next.ledger.cast!.bite).ledger).toBe(next.ledger);
+  });
+
+  it("allows either shore to cast after landing and never credits the wrong shore or a replay", () => {
     const north = cast();
     expect(applyFishing(north, { type: "reel", site: "front", at: 1710, id: "cast-1" }).ledger).toBe(north);
-    const front = applyFishing(north, {
-      type: "cast",
-      site: "front",
-      at: 20,
-      id: "cast-2",
-      waitRoll: 0,
-      fishRoll: 0,
+    const landed = reel(north, 1710);
+    const front = applyFishing(landed.ledger, {
+      type: "cast", site: "front", at: 1720, id: "cast-2", waitRoll: 0, fishRoll: 0,
     }).ledger;
     expect(front.cast?.fish).toBe("clownfish");
-    expect(reel(front, 1720).receipt).toEqual({ type: "stale" });
-    const caught = applyFishing(front, { type: "reel", site: "front", id: "cast-2", at: 1720 }).ledger;
-    expect(applyFishing(caught, { type: "sell" }).ledger.coins).toBe(FISH.clownfish.price);
+    const action = { type: "reel", site: "front", id: "cast-2", at: 3420 } as const;
+    const caught = applyFishing(front, action);
+    expect(caught.receipt).toEqual({ type: "caught", fish: "clownfish" });
+    expect(applyFishing(caught.ledger, action).ledger).toBe(caught.ledger);
+    expect(applyFishing(caught.ledger, { type: "sell" }).ledger.coins).toBe(FISH.smelt.price + FISH.clownfish.price);
   });
 });
 

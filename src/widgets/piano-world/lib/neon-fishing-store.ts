@@ -27,24 +27,37 @@ function notifyHarbor(owner: string) {
 
 const DATABASE = "kordi-neon-fishing-v1";
 const STORE = "ledgers";
+// A delayed BFF token renewal or suspended tab is not a prediction of the next reel's transit.
+const MAX_TRANSIT_ESTIMATE_MS = 1000;
 
 /** The API derives time, species, payout and ownership from the authenticated account. */
 async function accountTransaction(owner: string, action?: FishingAction): Promise<FishingChange> {
   const endpoint = "harbor/me";
+  let started = performance.now();
   let request;
-  if (!action) request = bffClient.get(endpoint, { cache: "no-store" });
+  if (!action) request = bffClient.get(endpoint, {
+    cache: "no-store",
+    hooks: { beforeRequest: [() => { started = performance.now(); }] },
+  });
   else {
     const command = action.type === "cast" || action.type === "reel"
       ? { type: action.type, site: action.site, id: action.id }
       : action;
     request = bffClient.post(endpoint, { json: command, retry: 0 });
   }
-  const { ledger, receipt, serverTime } = await request.json<FishingChange & { serverTime: number }>();
+  const { ledger, receipt, receivedAt, serverTime } = await request.json<
+    FishingChange & { receivedAt?: number; serverTime: number }
+  >();
+  const elapsed = performance.now() - started;
+  const serverWork = receivedAt === undefined ? 0 : Math.max(0, serverTime - receivedAt);
+  const transit = Math.min(MAX_TRANSIT_ESTIMATE_MS, Math.max(0, elapsed - serverWork));
   const normalized = readFishingLedger(ledger);
   normalized.wardrobe.look = { ...EMPTY_TAILOR_LOOK, ...normalized.wardrobe.look };
-  // The countdown uses the browser clock. The server judges the reel on its own clock.
+  // A click has to reach the server inside [bite, end]. Match our send time to its
+  // receipt time on this same route, including for a GET restoring an active cast.
+  // Older harbor servers expose only their processing timestamp.
   if (normalized.cast) {
-    const offset = Date.now() - serverTime;
+    const offset = Math.round(Date.now() - serverTime - transit);
     normalized.cast = { ...normalized.cast, bite: normalized.cast.bite + offset, end: normalized.cast.end + offset };
   }
   if (action && receipt) notifyHarbor(owner);

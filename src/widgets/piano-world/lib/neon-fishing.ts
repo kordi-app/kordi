@@ -129,7 +129,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
   const result = (receipt: FishingReceipt, next = ledger): FishingChange => ({ ledger: next, receipt });
   switch (action.type) {
     case "cast": {
-      if (ledger.cast?.site === action.site && action.at <= ledger.cast.end) return result({ type: "stale" });
+      if (ledger.cast && action.at <= ledger.cast.end) return result({ type: "stale" });
       const bite = action.at + 1700 + Math.round(action.waitRoll * 2000);
       const fish = fishAt(action.site, action.fishRoll);
       const end = bite + (ledger.upgraded ? REEL_WINDOW.upgraded : REEL_WINDOW.standard);

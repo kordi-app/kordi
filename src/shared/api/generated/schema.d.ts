@@ -673,6 +673,8 @@ export interface components {
             ledger: components["schemas"]["HarborLedger"];
             receipt: components["schemas"]["Receipt"];
             /** Format: int64 */
+            receivedAt: number;
+            /** Format: int64 */
             serverTime: number;
         };
         CharacterResponse: {

@@ -14,7 +14,7 @@ import { NeonFishingPanel } from "./neon-fishing/panel";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_APPEARANCE, characterQueries, type Appearance, type MyCharacter, type RewardId } from "@/entities/character";
+import { DEFAULT_APPEARANCE, characterQueries, equippedHeadwear, type Appearance, type MyCharacter, type RewardId } from "@/entities/character";
 import { useLocalStorage } from "@/shared/lib/react/use-local-storage";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "./copy";
@@ -250,7 +250,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const inCave = region.feature === "cave";
   const [guestChoices, setGuestChoices] = useLocalStorage<Partial<Appearance> | null>("world.guest-outfit", null);
   const wornGuestHat = guestHat(guestChoices, rewards, inCave);
-  const cosmicCrown = (isGuest ? wornGuestHat : memberAppearance?.hat) === "star-crown";
+  const cosmicCrown = equippedHeadwear(isGuest ? wornGuestHat : memberAppearance?.hat, tailoring) === "star-crown";
 
   const online = presenceInfo.status === "online";
   const cave = useCaveEvents(feedback, { isGuest, inCave, online, cosmicCrown, rewards, sendCave, showBanner });

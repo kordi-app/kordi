@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_APPEARANCE } from "@/entities/character";
+import { DEFAULT_APPEARANCE, equippedHeadwear } from "@/entities/character";
 import { changedOutfitSlots, guestHat, guestOutfit } from "./guest-outfit";
 
 describe("guest equipment", () => {
@@ -16,6 +16,14 @@ describe("guest equipment", () => {
     expect(guestOutfit({ accessory: null, pet: null }, null, ["gold-necklace", "moon-whale"])).toMatchObject({
       accessory: null, pet: null,
     });
+  });
+
+  it("lights the earned crown only while it is the visible headpiece", () => {
+    const baseHat = guestHat(null, ["star-crown"], true);
+    expect(equippedHeadwear(baseHat)).toBe("star-crown");
+    expect(equippedHeadwear(baseHat, { headwear: "buoy-cap" })).toBe("buoy-cap");
+    expect(equippedHeadwear(baseHat, { headwear: null, garment: "tide-sailor" })).toBe("star-crown");
+    expect(equippedHeadwear(null, { headwear: null })).toBeNull();
   });
 
   it("cannot turn a saved equipment choice into an earned reward", () => {

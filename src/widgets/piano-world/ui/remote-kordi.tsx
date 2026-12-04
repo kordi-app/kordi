@@ -141,7 +141,7 @@ export function RemoteKordi({
     }
   });
 
-  const labelLift = crownLabelLift(look.hat);
+  const labelLift = crownLabelLift(look.hat, tailoring);
   return (
     <group ref={group}>
       <KordiModel fishing={holdingRod?fishing:undefined} motion={motion} scale={SCALE} appearance={look} tailoring={tailoring} glow={glow} />

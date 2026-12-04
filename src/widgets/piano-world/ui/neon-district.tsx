@@ -168,9 +168,9 @@ export function NeonCourier({
         ))}
       </ol>
       {failed ? <p role="alert">{t("saveFailed")}</p> : null}
-      {!run && stop === "neonDispatch" ? (
+      {stop === "neonDispatch" ? (
         <button className={NEON_ACTION} onClick={begin}>
-          {t("accept")}
+          {t(run ? "restartDelivery" : "accept")}
         </button>
       ) : null}
       {target && target === stop ? (

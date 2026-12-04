@@ -6,7 +6,7 @@ import { Check, CircleDashed, Crown, Gem, Palette, PawPrint, Shirt, Smile } from
 import { useTranslations } from "next-intl";
 import {
   ACCESSORY_IDS, BODY_COLORS, BODY_IDS, FACE_IDS, HAT_IDS, PET_IDS, characterQueries,
-  tailorSlot, type TailorItemId, type TailorLook, type TailorSlot,
+  equippedHeadwear, tailorSlot, type TailorItemId, type TailorLook, type TailorSlot,
   isRewardAccessory, isRewardHat, type Appearance, type BodyColor, type MyCharacter, type RewardId,
 } from "@/entities/character";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -78,8 +78,10 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed 
     items[category] = [...items[category], ...owned.filter((id) => tailorSlot(id) === shopSlots[category])];
   }
   const worn = (category: Slot) => {
-    const overlay = category === "garment" || category === "hat" || category === "accessory" ? wardrobe?.look[shopSlots[category]] : null;
-    return overlay ?? (category === "garment" ? null : appearance?.[category] ?? null);
+    if (category === "hat") return equippedHeadwear(appearance?.hat, wardrobe?.look);
+    if (category === "garment") return wardrobe?.look.garment ?? null;
+    if (category === "accessory") return wardrobe?.look.trinket ?? appearance?.accessory ?? null;
+    return appearance?.[category] ?? null;
   };
   const required = slot === "body" || slot === "face";
   const label = (category: Slot, id: string) => isTailored(id) ? shop(`items.${id}.name`) : t(`${category}.${id}` as Parameters<typeof t>[0]);

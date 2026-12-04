@@ -1,3 +1,5 @@
+import type { HatId } from "./types";
+
 const garmentPrices = {
   "tide-sailor": 12, "apricot-frock": 18, "kelp-haori": 24, "rain-slicker": 28,
   "velvet-maestro": 38, "cloud-cape": 48, "lantern-kimono": 60, "aurora-mantle": 80,
@@ -19,6 +21,11 @@ export interface TailorLook {
   headwear: HeadwearId | null;
   trinket: TrinketId | null;
 }
+/** A tailor headpiece covers the base hat until the player removes it. */
+export function equippedHeadwear(hat?: HatId | null, look?: Partial<TailorLook>) {
+  return look?.headwear ?? hat ?? null;
+}
+
 export type TailorSlot = keyof TailorLook;
 export const EMPTY_TAILOR_LOOK: TailorLook = { garment: null, headwear: null, trinket: null };
 export const TAILOR_PRICES = { ...garmentPrices, ...headwearPrices, ...trinketPrices };

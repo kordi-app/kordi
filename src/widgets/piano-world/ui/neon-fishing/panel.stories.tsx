@@ -1,0 +1,40 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, fn, screen } from "storybook/test";
+import { fishingTransaction } from "../../lib/neon-fishing-store";
+import { NeonFishingPanel } from "./panel";
+
+const owner = "storybook-fishing-other-shore";
+const meta = {
+  title: "Piano world/Fishing/Shared line",
+  component: NeonFishingPanel,
+  args: { kind: "hallFrontFishing", owner, onClose: fn() },
+} satisfies Meta<typeof NeonFishingPanel>;
+export default meta;
+
+export const LineAtNorthPier: StoryObj<typeof meta> = {
+  loaders: [
+    async () => {
+      const previous = (await fishingTransaction(owner)).ledger.cast;
+      if (previous)
+        await fishingTransaction(owner, { type: "reel", site: previous.site, id: previous.id, at: previous.end + 1 });
+      await fishingTransaction(owner, {
+        type: "cast",
+        site: "north",
+        id: crypto.randomUUID(),
+        at: Date.now(),
+        waitRoll: 1,
+        fishRoll: 0,
+      });
+      return {};
+    },
+  ],
+  play: async () => {
+    const cast = await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ });
+    await expect(cast).toBeDisabled();
+    await expect(screen.getByRole("status")).toHaveTextContent(/종탑 북쪽 바다 낚시터|North Shore Pier/);
+    await expect(
+      await screen.findByText(/이전 낚시는 끝났어요|That cast has ended/, {}, { timeout: 10000 }),
+    ).toBeVisible();
+    await expect(cast).toBeEnabled();
+  },
+};

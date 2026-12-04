@@ -101,6 +101,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     regionCounts: {},
   });
   const socketRef = useRef<WebSocket | null>(null);
+  const courierSession = useRef<string | undefined>(undefined);
   const myId = useRef<string | null>(null);
   const lastSent = useRef({ at: 0, key: "", repeatContact: false });
 
@@ -190,7 +191,8 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
                 .json<ApiSchema<"WorldTicketResponse">>()
                 .then(({ ticket }) => {
                   if (!disposed && socket.readyState === WebSocket.OPEN) {
-                    socket.send(encodeClientMessage({ t: "auth", ticket }));
+                    courierSession.current ??= globalThis.crypto?.randomUUID?.();
+                    socket.send(encodeClientMessage({ t: "auth", ticket, courierSession: courierSession.current }));
                   }
                 })
                 .catch(() => {

@@ -211,6 +211,8 @@ export interface MoveMessage {
 export interface AuthMessage {
   t: "auth";
   ticket: string;
+  /** One mounted delivery UI, shared across its region changes and network reconnects. */
+  courierSession?: string;
 }
 
 /** I rang the tower bell at night (WorldLobby.ringBell checks I'm beside it). */

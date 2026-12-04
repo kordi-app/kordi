@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { equippedHeadwear } from "@/entities/character";
 import { Accessory } from "@/entities/character/three";
 import {
   ABYSS_FLOOR,
@@ -729,7 +730,7 @@ interface Shine {
 function crownedRemotes(remotes: Map<string, RemotePlayer>, player: THREE.Vector3, out: Shine[]) {
   out.length = 0;
   for (const p of remotes.values()) {
-    if (p.look?.hat !== "star-crown") continue;
+    if (equippedHeadwear(p.look?.hat, p.tailoring) !== "star-crown") continue;
     out.push({ x: p.x, y: p.y ?? 0, z: p.z, level: 1 });
   }
   out.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));

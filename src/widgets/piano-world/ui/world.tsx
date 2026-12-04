@@ -594,7 +594,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
           <pointLight color="#ffd9a0" intensity={14} distance={7} decay={2} />
         </group>
       ) : null}
-      <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat)} /> : null}</group>
+      <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat, display.tailoring)} /> : null}</group>
       {others.map((other) => (
         <RemoteKordi key={other.id} id={other.id} name={other.name} remotes={remotes} course={course !== null} keys={region.keys} glow={nightGlow} />
       ))}

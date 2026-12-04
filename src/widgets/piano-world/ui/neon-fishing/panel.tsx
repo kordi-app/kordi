@@ -12,12 +12,13 @@ import {
   REEL_WINDOW,
   SPECIES,
   type Fish,
+  type FishingCast,
   type FishingSite,
   type FishingAction,
   type FishingLedger,
   type FishingReceipt,
 } from "../../lib/neon-fishing";
-import { fishingTransaction } from "../../lib/neon-fishing-store";
+import { fishingTransaction, subscribeHarbor } from "../../lib/neon-fishing-store";
 import type { MarketStop } from "../../engine/neon-stops";
 import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
@@ -32,6 +33,12 @@ type PanelProps = {
 const primary =
   "min-h-11 w-full rounded-lg border border-[#e7ca8a] bg-[#f4d792] px-4 font-bold text-[#24313c] hover:bg-[#ffe7b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9be5df] disabled:cursor-default disabled:border-[#506169] disabled:bg-[#364850] disabled:text-[#ced8d3]";
 const plate = "rounded-lg border border-[#52696f] bg-[#20333c]";
+
+function restoredRod(cast: FishingCast | null, site: FishingSite): RodAction {
+  return cast?.site === site && cast.end >= Date.now()
+    ? { ...IDLE_ROD, castAt: cast.bite - 4000, biteAt: cast.bite, endAt: cast.end }
+    : IDLE_ROD;
+}
 
 export function NeonFishingPanel(props: PanelProps) {
   return <FishingPanelContent key={JSON.stringify([props.owner, props.kind])} {...props} />;
@@ -48,6 +55,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const pending = useRef(false);
+  const latest = useRef<FishingLedger | null>(null);
+  const deferredRefresh = useRef<(() => void) | null>(null);
   const requests = useRef({ revision: 0 });
   const closeButton = useRef<HTMLButtonElement>(null);
 
@@ -55,17 +64,22 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
     let live = true;
     const pendingReads = requests.current;
     function refresh() {
-      if (pending.current) return;
+      if (pending.current) {
+        deferredRefresh.current = refresh;
+        return;
+      }
       const read = ++pendingReads.revision;
       fishingTransaction(owner)
         .then(({ ledger: saved }) => {
           if (live && read === pendingReads.revision) {
+            const previous = latest.current;
+            latest.current = saved;
             setLedger(saved);
-            if (site) {
-              const c = saved.cast;
-              onRod?.(
-                c?.site === site ? { ...IDLE_ROD, castAt: c.bite - 4000, biteAt: c.bite, endAt: c.end } : IDLE_ROD,
-              );
+            if (!previous || previous.cast?.id !== saved.cast?.id) {
+              setReceipt(previous?.cast && !saved.cast ? { type: "stale" } : null);
+              if (site) onRod?.(restoredRod(saved.cast, site));
+            } else if (previous.coins !== saved.coins || SPECIES.some((id) => previous.basket[id] !== saved.basket[id])) {
+              setReceipt(null);
             }
             setNow(Date.now());
             setFailed(false);
@@ -75,23 +89,35 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
           if (live && read === pendingReads.revision) setFailed(true);
         });
     }
+    const unsubscribe = subscribeHarbor(owner, refresh);
     refresh();
     window.addEventListener("focus", refresh);
     return () => {
       live = false;
+      unsubscribe();
+      deferredRefresh.current = null;
       pendingReads.revision++;
       if (site) onRod?.(IDLE_ROD);
       window.removeEventListener("focus", refresh);
     };
   }, [owner, site, onRod]);
-  const cast = ledger?.cast?.site === site ? ledger.cast : null;
+  const line = ledger?.cast;
+  const cast = line?.site === site ? line : null;
+  const otherShore = site && line && line.site !== site && now <= line.end ? line.site : null;
   const phase = !cast ? "ready" : now < cast.bite ? "waiting" : now <= cast.end ? "bite" : "late";
+  const boundary = line && now <= line.end ? (cast && now < cast.bite ? cast.bite : line.end + 1) : null;
   useEffect(() => {
-    if (!cast || (phase !== "waiting" && phase !== "bite")) return;
-    const boundary = phase === "waiting" ? cast.bite : cast.end + 1;
-    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(1, boundary - Date.now()));
+    if (boundary === null) return;
+    const deadline = boundary;
+    let timer: number;
+    function tick() {
+      const time = Date.now();
+      if (time >= deadline) setNow(time);
+      else timer = window.setTimeout(tick, deadline - time);
+    }
+    tick();
     return () => window.clearTimeout(timer);
-  }, [cast, phase]);
+  }, [boundary]);
 
   async function run(action?: FishingAction) {
     if (pending.current) return;
@@ -101,6 +127,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
     try {
       const change = await fishingTransaction(owner, action);
       if (active !== requests.current.revision) return;
+      latest.current = change.ledger;
       setLedger(change.ledger);
       if (action?.type === "cast" && change.receipt?.type === "cast" && change.ledger.cast) {
         onRod?.({ ...IDLE_ROD, castAt: action.at, biteAt: change.ledger.cast.bite, endAt: change.ledger.cast.end });
@@ -119,6 +146,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
           },
           change.receipt.type === "caught" ? change.receipt.fish : undefined,
         );
+      } else if (site) {
+        onRod?.(restoredRod(change.ledger.cast, site));
       }
       setReceipt(change.receipt);
       setNow(Date.now());
@@ -128,11 +157,14 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
     } finally {
       pending.current = false;
       setBusy(false);
+      const refresh = deferredRefresh.current;
+      deferredRefresh.current = null;
+      refresh?.();
     }
   }
 
   function fish() {
-    if (!site) return;
+    if (!site || otherShore) return;
     const at = Date.now();
     if (cast && phase !== "late") void run({ type: "reel", site, id: cast.id, at });
     else
@@ -144,6 +176,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
   const value = ledger ? basketValue(ledger) : 0;
   const title = site ? (site === "front" ? "frontPier" : "pier") : kind === "neonFishmonger" ? "market" : "tackle";
   function fishingStatus() {
+    if (otherShore) return t("lineAtOtherPier", { pier: t(otherShore === "front" ? "frontPier" : "pier") });
+    if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
     if (phase === "waiting") return t("waiting");
     if (phase === "bite") return t("bite");
     if (phase === "late" || receipt?.type === "late") return t("late");
@@ -208,14 +242,14 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
                   ) : (
                     <>
                       <div className={plate + " overflow-hidden"}>
-                        {caught && !cast ? <FishSpecimen fish={caught} /> : null}
+                        {caught && !line ? <FishSpecimen fish={caught} /> : null}
                         <div className="flex min-h-11 items-center border-t border-[#516c72] px-3 py-2" role="status">
                           <strong className={phase === "bite" ? "text-[#ffe199]" : "text-[#f1efe3]"}>
                             {fishingStatus()}
                           </strong>
                         </div>
                       </div>
-                      <button type="button" className={primary} disabled={busy} onClick={fish}>
+                      <button type="button" className={primary} disabled={busy || Boolean(otherShore)} onClick={fish}>
                         {t(phase === "waiting" || phase === "bite" ? "reel" : "cast")}
                       </button>
                       <div className="flex flex-wrap justify-between gap-2 text-xs text-[#d1ded8]">
@@ -227,7 +261,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
                   <button
                     type="button"
                     aria-expanded={guide}
-                    disabled={busy || phase === "bite" || phase === "waiting"}
+                    disabled={busy || (!guide && (phase === "bite" || phase === "waiting"))}
                     onClick={() => setGuide((open) => !open)}
                     className="min-h-11 rounded-lg border border-[#66808a] bg-[#20353f] px-3 text-sm font-semibold text-[#e1eae7] hover:bg-[#2d4752] focus-visible:outline-2 focus-visible:outline-[#a9e5d6] disabled:opacity-50"
                   >
