@@ -3,7 +3,6 @@
 import { lazy, Suspense } from "react";
 import * as THREE from "three";
 import { HALL_FRONT_PIER, HALL_PIER, type HallPier } from "../../engine/hall-pier";
-import { SEA } from "../../engine/water";
 import { mergeParts, paint, useBuilt } from "../island/shared";
 
 const MarketFish = lazy(() => import("./market-fish"));
@@ -44,29 +43,61 @@ function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
   if (location === "pier") {
     const front = pier === HALL_FRONT_PIER;
     const land = -Math.abs(pier.z - pier.approachZ);
-    const tip = 2.35;
-    const boards = Math.ceil((tip - land) / 0.31);
-    const spacing = (tip - land) / boards;
+    const { tip, platformStart } = pier;
     const grain = front ? ["#b79262", "#c6a674", "#ac875b"] : ["#86604f", "#795745", "#926c54"];
-    for (let i = 0; i < boards; i++)
-      box(land + (i + 0.5) * spacing, 0.017, 0, spacing - 0.011, 0.1, pier.width, grain[i % 3]);
-    for (const z of [-1.12, 1.12]) {
-      box((land + tip) / 2, -0.11, z, tip - land, 0.21, 0.16, "#684f48");
-      for (let x = land + 0.24; x < tip; x += 2.7) {
-        beam([x, -0.73, z], [x, 0.67, z], 0.087, 0.073, front ? "#528d89" : wood);
-        beam([x, 0.61, z], [x, 0.69, z], 0.105, 0.105, front ? "#fff0ca" : brass);
-        if (x + 2.7 < tip && x < -0.6) {
-          beam([x, 0.5, z], [x + 1.35, 0.39, z], 0.025, 0.025, "#bfa98b");
-          beam([x + 1.35, 0.39, z], [x + 2.7, 0.5, z], 0.025, 0.025, "#bfa98b");
+    for (const [start, end, width] of [[land, platformStart, pier.width], [platformStart, tip, pier.platformWidth]]) {
+      const count = Math.ceil((end - start) / 0.31);
+      const spacing = (end - start) / count;
+      for (let i = 0; i < count; i++) {
+        const x = start + (i + 0.5) * spacing;
+        if (front) {
+          // Stagger plank joints across the broad terrace, as on a working timber pier.
+          let left = -width / 2;
+          for (let joint = left + 2.6 + (i % 3) * 1.1; left < width / 2; joint += 5.1) {
+            const right = Math.min(joint, width / 2);
+            box(x, 0.017, (left + right) / 2, spacing - 0.011, 0.1, right - left - 0.014, grain[(i + Math.floor(joint + width)) % 3]);
+            left = right;
+          }
+        } else {
+          box(x, 0.017, 0, spacing - 0.011, 0.1, width, grain[i % 3]);
         }
       }
-      beam([2.15, -0.55, z], [2.15, 0.52, z], 0.115, 0.11, iron);
-      beam([2.15, 0.46, z], [2.15, 0.54, z], 0.165, 0.165, brass);
+      const posts = Math.ceil((end - start) / 2.7);
+      for (const side of [-1, 1]) {
+        const z = side * (width / 2 - 0.12);
+        box((start + end) / 2, -0.11, z, end - start, 0.21, 0.16, "#684f48");
+        for (let i = 0; i <= posts; i++) {
+          const x = start + 0.13 + (end - start - 0.26) * i / posts;
+          beam([x, -0.73, z], [x, 0.67, z], 0.095, 0.08, front ? "#528d89" : wood);
+          beam([x, 0.61, z], [x, 0.69, z], 0.11, 0.11, front ? "#fff0ca" : brass);
+          if (i === posts) continue;
+          const next = x + (end - start - 0.26) / posts;
+          beam([x, 0.5, z], [(x + next) / 2, 0.37, z], 0.025, 0.025, "#bfa98b");
+          beam([(x + next) / 2, 0.37, z], [next, 0.5, z], 0.025, 0.025, "#bfa98b");
+        }
+      }
+    }
+    for (const side of [-1, 1]) {
+      const inner = side * (pier.width / 2 - 0.12), outer = side * (pier.platformWidth / 2 - 0.12);
+      box(platformStart + 0.07, -0.015, (inner + outer) / 2, 0.16, 0.15, Math.abs(outer - inner), wood);
+      const mid = (inner + outer) / 2;
+      beam([platformStart + 0.13, 0.5, inner], [platformStart + 0.13, 0.37, mid], 0.025, 0.025, "#bfa98b");
+      beam([platformStart + 0.13, 0.37, mid], [platformStart + 0.13, 0.5, outer], 0.025, 0.025, "#bfa98b");
+    }
+    if (front) {
+      // Keep the open casting edge continuous, with crossbeams and pilings below the floor.
+      for (const x of [platformStart + 0.25, (platformStart + tip) / 2, tip - 0.18]) {
+        box(x, -0.145, 0, 0.22, 0.22, pier.platformWidth - 0.2, wood);
+        for (const fraction of [-0.36, -0.12, 0.12, 0.36]) {
+          const z = pier.platformWidth * fraction;
+          beam([x, -0.8, z], [x, -0.17, z], 0.13, 0.12, "#496f69");
+        }
+      }
     }
     if (front) {
       // Two rescue rings on the seaward rail mark the lighter, south-beach boardwalk.
       for (const x of [land + 0.5, 0.7]) {
-        const z = -1.12;
+        const z = -(x < platformStart ? pier.width : pier.platformWidth) / 2 + 0.12;
         box(x, 0.57, z, 0.10, 1.05, 0.35, "#44766e");
         for (let i = 0; i < 8; i++) {
           const arc = new THREE.TorusGeometry(0.29, 0.078, 8, 12, Math.PI / 4);
@@ -76,25 +107,20 @@ function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
       }
     }
     // The rack rests against the rail so the center aisle always stays clear.
-    box(0, 0.24, 1.02, 1.66, 0.19, 0.32, iron);
-    box(0, 0.79, 1.02, 1.6, 0.09, 0.24, wood);
-    for (const x of [-0.73, 0.73]) box(x, 0.46, 1.02, 0.12, 0.87, 0.16, wood);
+    const rack = pier.rackOffset;
+    box(0, 0.24, rack, 1.66, 0.19, 0.32, iron);
+    box(0, 0.79, rack, 1.6, 0.09, 0.24, wood);
+    for (const x of [-0.73, 0.73]) box(x, 0.46, rack, 0.12, 0.87, 0.16, wood);
     for (let i = 0; i < 3; i++) {
       const x = -0.55 + i * 0.52,
-        z = 0.93 + i * 0.057,
+        z = rack - 0.09 + i * 0.057,
         h = 1.62 + 0.14 * i;
       beam([x, 0.23, z], [x + 0.07, 0.89, z], 0.052, 0.042, brass);
       beam([x + 0.07, 0.89, z], [x + 0.29, h, z], 0.041, 0.018, teal);
       beam([x + 0.29, h, z], [x + 0.6, h + 0.21, z], 0.021, 0.012, cream);
       oval(x + 0.02, 0.64, z - 0.045, 0.082, 0.097, 0.068, brass);
-      if (i < 2) {
-        beam([x + 0.6, h + 0.21, z], [x + 0.62, h - 0.31, z], 0.009, 0.009, cream);
-        float(x + 0.62, h - 0.4, z, 0.72);
-      } else {
-        // The line hangs from the actual rod tip to the float on the sea surface.
-        beam([x + 0.6, h + 0.21, z], [2.96, SEA.level + 0.13, 0.66], 0.012, 0.009, cream);
-        float(2.96, SEA.level + 0.035, 0.66, 1.2);
-      }
+      beam([x + 0.6, h + 0.21, z], [x + 0.62, h - 0.31, z], 0.009, 0.009, cream);
+      float(x + 0.62, h - 0.4, z, 0.72);
     }
     return mergeParts(parts);
   }

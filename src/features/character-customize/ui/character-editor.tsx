@@ -2,10 +2,11 @@
 
 import { useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Backpack, Check, CircleDashed, Crown, Gem, Palette, PawPrint, Shirt, Smile } from "lucide-react";
+import { Check, CircleDashed, Crown, Gem, Palette, PawPrint, Shirt, Smile } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   ACCESSORY_IDS, BODY_COLORS, BODY_IDS, FACE_IDS, HAT_IDS, PET_IDS, characterQueries,
+  tailorSlot, type TailorItemId, type TailorLook, type TailorSlot,
   isRewardAccessory, isRewardHat, type Appearance, type BodyColor, type MyCharacter, type RewardId,
 } from "@/entities/character";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -13,16 +14,17 @@ import { updateCharacter } from "../api/update-character";
 import { CharacterPreview } from "./character-preview";
 import styles from "./wardrobe.module.css";
 
-const SLOTS = ["body", "hat", "face", "accessory", "pet"] as const;
+const SLOTS = ["body", "garment", "hat", "face", "accessory", "pet"] as const;
 type Slot = typeof SLOTS[number];
-const ICONS = { body: Palette, hat: Crown, face: Smile, accessory: Gem, pet: PawPrint };
+const ICONS = { garment: Shirt, body: Palette, hat: Crown, face: Smile, accessory: Gem, pet: PawPrint };
 /** The 4×4 atlas is rendered from the same hats, accessories, faces and whale as the stage. */
 const ART = [
   "crown", "star-crown", "flame-crown", "ribbon", "beret", "headphones", "flower", "default",
   "smile", "sparkle", "sleepy", "scarf", "bowtie", "glasses", "gold-necklace", "moon-whale",
 ];
 
-function ItemArt({ slot, item }: { slot: Slot; item: string | null }) {
+function ItemArt({ slot, item, tailored }: { slot: Slot; item: string | null; tailored?: boolean }) {
+  if (item && tailored) return <span aria-hidden className={styles.tailoredArt} style={{ backgroundImage: `url(/world/tailor/${item}.webp)` }} />;
   if (!item) {
     const Icon = ICONS[slot];
     return <Icon aria-hidden className={styles.ghost} />;
@@ -41,48 +43,78 @@ function ItemArt({ slot, item }: { slot: Slot; item: string | null }) {
 type InventoryData = {
   appearance: Appearance;
   unlocked: readonly RewardId[];
-  onEquip: (appearance: Appearance) => void;
+  onEquip: (appearance: Appearance) => void | Promise<unknown>;
 };
 
-function Bag({ appearance, unlocked, onEquip, pending = false, failed = false, loadFailed = false }: Omit<InventoryData, "appearance"> & {
+interface TailorBag {
+  owned: TailorItemId[];
+  look: TailorLook;
+  wear: (item: TailorItemId) => Promise<unknown>;
+  remove: (slot: TailorSlot) => Promise<unknown>;
+}
+const shopSlots = { hat: "headwear", accessory: "trinket", garment: "garment" } as const;
+
+function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed = false, loadFailed = false }: Omit<InventoryData, "appearance"> & {
   appearance?: Appearance;
+  wardrobe?: TailorBag;
   pending?: boolean;
   failed?: boolean;
   loadFailed?: boolean;
 }) {
   const t = useTranslations("character");
+  const shop = useTranslations("tailor");
+  const [saving, setSaving] = useState(false);
   const [slot, setSlot] = useState<Slot>("hat");
   const [announcement, announce] = useState("");
   const items: Record<Slot, readonly string[]> = {
-    body: BODY_IDS, face: FACE_IDS,
+    garment: [], body: BODY_IDS, face: FACE_IDS,
     hat: HAT_IDS.filter((id) => !isRewardHat(id) || unlocked.includes(id)),
     accessory: ACCESSORY_IDS.filter((id) => !isRewardAccessory(id) || unlocked.includes(id)),
     pet: PET_IDS.filter((id) => unlocked.includes(id)),
   };
+  const owned = wardrobe?.owned ?? [];
+  const isTailored = (item: string): item is TailorItemId => owned.some((id) => id === item);
+  for (const category of ["hat", "accessory", "garment"] as const) {
+    items[category] = [...items[category], ...owned.filter((id) => tailorSlot(id) === shopSlots[category])];
+  }
+  const worn = (category: Slot) => {
+    const overlay = category === "garment" || category === "hat" || category === "accessory" ? wardrobe?.look[shopSlots[category]] : null;
+    return overlay ?? (category === "garment" ? null : appearance?.[category] ?? null);
+  };
   const required = slot === "body" || slot === "face";
-  const label = (category: Slot, id: string) => t(`${category}.${id}` as Parameters<typeof t>[0]);
-  function equip(item: string) {
-    if (!appearance) return;
-    const selected = appearance[slot] === item;
-    if (pending || (selected && required)) return;
-    onEquip({ ...appearance, [slot]: selected ? null : item });
-    announce(t(selected ? "removedItem" : "equippedItem", { item: label(slot, item) }));
+  const label = (category: Slot, id: string) => isTailored(id) ? shop(`items.${id}.name`) : t(`${category}.${id}` as Parameters<typeof t>[0]);
+  async function equip(item: string) {
+    if (!appearance || saving || pending) return;
+    const selected = worn(slot) === item;
+    if (selected && required) return;
+    setSaving(true);
+    try {
+      if (isTailored(item) && wardrobe) {
+        if (selected) await wardrobe.remove(tailorSlot(item));
+        else await wardrobe.wear(item);
+      } else if (slot !== "garment") {
+        await onEquip({ ...appearance, [slot]: selected ? null : item });
+        if ((slot === "hat" || slot === "accessory") && wardrobe?.look[shopSlots[slot]]) await wardrobe.remove(shopSlots[slot]);
+      }
+      announce(t(selected ? "removedItem" : "equippedItem", { item: label(slot, item) }));
+    } catch { announce(t("saveFailed")); }
+    finally { setSaving(false); }
   }
 
   return (
     <div className={styles.inventory}>
       <div className={styles.layout}>
         <div className={styles.loadout}>
-          <CharacterPreview appearance={appearance} />
+          <CharacterPreview appearance={appearance} tailoring={wardrobe?.look} />
           <section className={styles.equipment}>
             <h2><Shirt aria-hidden />{t("equipment")}</h2>
             <div className={styles.slots}>
               {SLOTS.map((category) => {
-                const id = appearance?.[category] ?? null;
+                const id = worn(category);
                 const name = id ? label(category, id) : t("emptySlot");
                 return <button key={category} type="button" className={styles.slot} disabled={!appearance} onClick={() => setSlot(category)}
                   aria-label={`${t(`sections.${category}`)} · ${name}`} title={name}>
-                  <span className={styles.socket} data-empty={!id}><ItemArt slot={category} item={id} /></span>
+                  <span className={styles.socket} data-empty={!id}><ItemArt slot={category} tailored={Boolean(id && isTailored(id))} item={id} /></span>
                   <span>{t(`sections.${category}`)}</span>
                 </button>;
               })}
@@ -92,7 +124,6 @@ function Bag({ appearance, unlocked, onEquip, pending = false, failed = false, l
 
         <section className={styles.bag}>
           <header className={styles.bagHeader}>
-            <span className={styles.bagIcon}><Backpack aria-hidden /></span>
             <h2>{t("bag")}</h2>
           </header>
           <div className={styles.categories} role="group" aria-label={t("category")}>
@@ -111,20 +142,20 @@ function Bag({ appearance, unlocked, onEquip, pending = false, failed = false, l
               </div>
             ) : items[slot].length ? <div className={styles.tiles}>
               {items[slot].map((item) => {
-                const selected = appearance[slot] === item;
+                const selected = worn(slot) === item;
                 const action = selected ? required ? t("equipped") : t("unequip") : t("equip");
                 return <button key={item} type="button" className={styles.tile} aria-pressed={selected}
-                  aria-label={`${label(slot, item)} · ${action}`} disabled={pending}
+                  aria-label={`${label(slot, item)} · ${action}`} disabled={pending || saving}
                   aria-disabled={pending || (required && selected)} onClick={() => equip(item)}>
                   <span className={styles.itemStage}>
-                    <ItemArt slot={slot} item={item} />
+                    <ItemArt slot={slot} tailored={isTailored(item)} item={item} />
                     {selected ? <span className={styles.check} aria-label={t("equipped")}><Check aria-hidden /></span> : null}
                   </span>
                   <span className={styles.itemName}>{label(slot, item)}</span>
                   <span className={styles.action}>{action}</span>
                 </button>;
               })}
-            </div> : <div className={styles.empty}><CircleDashed aria-hidden /><span>{t("emptyPet")}</span></div>}
+            </div> : <div className={styles.empty}><CircleDashed aria-hidden /><span>{slot === "garment" ? shop("empty") : t("emptyPet")}</span></div>}
           </div>
           <p className={failed ? styles.error : "sr-only"} role="status">{failed ? t("saveFailed") : pending ? t("saving") : announcement}</p>
         </section>
@@ -133,7 +164,7 @@ function Bag({ appearance, unlocked, onEquip, pending = false, failed = false, l
   );
 }
 
-function MemberInventory() {
+function MemberInventory({ wardrobe }: { wardrobe?: TailorBag }) {
   const client = useQueryClient();
   const query = characterQueries.me();
   const { data, isError } = useQuery(query);
@@ -151,12 +182,12 @@ function MemberInventory() {
       return client.invalidateQueries({ queryKey: query.queryKey });
     },
   });
-  return <Bag appearance={data?.appearance} unlocked={data?.unlocked ?? []} onEquip={mutation.mutate}
+  return <Bag wardrobe={wardrobe} appearance={data?.appearance} unlocked={data?.unlocked ?? []} onEquip={mutation.mutateAsync}
     pending={mutation.isPending} failed={mutation.isError} loadFailed={!data && isError} />;
 }
 
-export function CharacterInventory({ guest }: { guest?: InventoryData } = {}) {
-  return guest ? <Bag {...guest} /> : <MemberInventory />;
+export function CharacterInventory({ guest, wardrobe }: { guest?: InventoryData; wardrobe?: TailorBag } = {}) {
+  return guest ? <Bag {...guest} wardrobe={wardrobe} /> : <MemberInventory wardrobe={wardrobe} />;
 }
 
 export { CharacterInventory as CharacterEditor };

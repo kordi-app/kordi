@@ -276,6 +276,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/harbor/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_1"];
+        put?: never;
+        post: operations["change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quiz/chords": {
         parameters: {
             query?: never;
@@ -519,6 +535,13 @@ export interface components {
             lesson: string;
             mode: string;
         };
+        Action: {
+            id: string;
+            item: string;
+            site: string;
+            slot: string;
+            type: string;
+        };
         AdventureRankingResponse: {
             /** Format: int32 */
             defeated: number;
@@ -567,6 +590,9 @@ export interface components {
         };
         ApiResponseBoolean: {
             data: boolean;
+        };
+        ApiResponseChange: {
+            data: components["schemas"]["Change"];
         };
         ApiResponseCharacterResponse: {
             data: components["schemas"]["CharacterResponse"];
@@ -635,6 +661,20 @@ export interface components {
         };
         /** @enum {string} */
         BarResult: "MATCHED" | "ON_TIME" | "LATE" | "MISSED";
+        Cast: {
+            /** Format: int64 */
+            bite: number;
+            /** Format: int64 */
+            end: number;
+            id: string;
+            site: string;
+        };
+        Change: {
+            ledger: components["schemas"]["HarborLedger"];
+            receipt: components["schemas"]["Receipt"];
+            /** Format: int64 */
+            serverTime: number;
+        };
         CharacterResponse: {
             appearance: components["schemas"]["AppearanceDto"];
             unlocked: string[];
@@ -674,6 +714,17 @@ export interface components {
         };
         /** @enum {string} */
         FriendshipStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED";
+        HarborLedger: {
+            basket: {
+                [key: string]: number;
+            };
+            cast: components["schemas"]["Cast"];
+            /** Format: int64 */
+            coins: number;
+            dispatchPaid: boolean;
+            upgraded: boolean;
+            wardrobe: components["schemas"]["Wardrobe"];
+        };
         LoginCodeExchangeRequest: {
             code: string | null;
             nonce: string | null;
@@ -760,6 +811,12 @@ export interface components {
         };
         /** @enum {string} */
         RankingScope: "ALL" | "FRIENDS";
+        Receipt: {
+            /** Format: int64 */
+            coins: number;
+            fish: string;
+            type: string;
+        };
         ReviewCardResponse: {
             /** Format: int32 */
             box: number;
@@ -828,6 +885,12 @@ export interface components {
         };
         UserUpdateRequest: {
             nickname: string;
+        };
+        Wardrobe: {
+            look: {
+                [key: string]: string;
+            };
+            owned: string[];
         };
         WarpStonesRequest: {
             stones: string[];
@@ -1482,6 +1545,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseListFriendshipResponse"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseChange"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Action"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseChange"];
                 };
             };
             /** @description Error (CoreExceptionCode) */

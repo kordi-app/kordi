@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { Backpack, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { CharacterInventory } from "@/features/character-customize";
+import { HarborInventory } from "../harbor-inventory";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { cn } from "@/shared/lib/utils";
@@ -38,12 +38,13 @@ function StarterRod() {
   );
 }
 
-export function WorldInventory({ open, onOpenChange, returnFocus, disabled, guest, closeLabel }: {
+export function WorldInventory({ owner, open, onOpenChange, returnFocus, disabled, guest, closeLabel }: {
+  owner: string;
   open: boolean;
   onOpenChange: (open: boolean, keyboardTrigger?: HTMLElement | null) => void;
   returnFocus: RefObject<HTMLElement | null>;
   disabled: boolean;
-  guest?: NonNullable<ComponentProps<typeof CharacterInventory>>["guest"];
+  guest?: NonNullable<ComponentProps<typeof HarborInventory>>["guest"];
   closeLabel: string;
 }) {
   const t = useTranslations("home.world");
@@ -82,7 +83,7 @@ export function WorldInventory({ open, onOpenChange, returnFocus, disabled, gues
           </DialogClose>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-2.5 sm:p-4">
-          <CharacterInventory guest={guest} />
+          <HarborInventory owner={owner} guest={guest} />
         </div>
       </DialogContent>
     </Dialog>

@@ -1,3 +1,5 @@
+import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, tailorSlot, tryTailorItem, type TailorItemId, type TailorLook, type TailorSlot } from "@/entities/character";
+
 /** Each shore has its own catch table. Weights apply within that shore only. */
 const northFish = {
   smelt: { price: 6 },
@@ -64,11 +66,14 @@ export const REEL_WINDOW = { standard: 1800, upgraded: 3200 };
 export interface FishingCast {
   site: FishingSite;
   id: string;
-  fish: Fish;
+  /** Guests persist their draw here. The account API draws only after a successful reel. */
+  fish?: Fish;
   bite: number;
   end: number;
 }
 export interface FishingLedger {
+  deviceOnly?: boolean;
+  wardrobe: { owned: TailorItemId[]; look: TailorLook };
   coins: number;
   dispatchPaid?: boolean;
   basket: Record<Fish, number>;
@@ -77,13 +82,15 @@ export interface FishingLedger {
 }
 export const emptyFishingLedger = (): FishingLedger => ({
   coins: 0,
+  wardrobe: { owned: [], look: { ...EMPTY_TAILOR_LOOK } },
   basket: Object.fromEntries(SPECIES.map((fish) => [fish, 0])) as Record<Fish, number>,
   upgraded: false,
   cast: null,
 });
 
 /** The first release stored only three basket keys and its casts all came from the northern pier. */
-type StoredLedger = Omit<FishingLedger, "basket" | "cast"> & {
+type StoredLedger = Omit<FishingLedger, "basket" | "cast" | "wardrobe"> & {
+  wardrobe?: FishingLedger["wardrobe"];
   basket: Partial<Record<Fish, number>>;
   cast: (Omit<FishingCast, "site"> & { site?: FishingSite }) | null;
 };
@@ -92,6 +99,7 @@ export function readFishingLedger(stored?: StoredLedger): FishingLedger {
   if (!stored) return initial;
   return {
     ...stored,
+    wardrobe: stored.wardrobe ?? initial.wardrobe,
     basket: { ...initial.basket, ...stored.basket },
     cast: stored.cast ? { ...stored.cast, site: stored.cast.site ?? "north" } : null,
   };
@@ -101,6 +109,8 @@ export const basketValue = (ledger: FishingLedger) =>
   SPECIES.reduce((sum, fish) => sum + ledger.basket[fish] * FISH[fish].price, 0);
 
 export type FishingAction =
+  | { type: "buyFashion" | "wearFashion"; item: TailorItemId }
+  | { type: "removeFashion"; slot: TailorSlot }
   | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number }
   | { type: "reel"; site: FishingSite; at: number; id: string }
   | { type: "sell" | "upgrade" | "dispatchBonus" };
@@ -132,6 +142,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
       if (action.at < cast.bite) return result({ type: "early" }, next);
       if (action.at > cast.end) return result({ type: "late" }, next);
       const fish = cast.fish;
+      if (!fish) return result({ type: "stale" }, next);
       return result(
         { type: "caught", fish },
         { ...next, basket: { ...ledger.basket, [fish]: ledger.basket[fish] + 1 } },
@@ -144,6 +155,27 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
         { type: "sold", coins },
         { ...ledger, basket: emptyFishingLedger().basket, coins: ledger.coins + coins },
       );
+    }
+    case "buyFashion": {
+      const { item } = action;
+      const price = TAILOR_PRICES[item];
+      if (ledger.wardrobe.owned.includes(item)) return result({ type: "owned" });
+      if (ledger.coins < price) return result({ type: "poor" });
+      return result({ type: "bought" }, {
+        ...ledger, coins: ledger.coins - price,
+        wardrobe: { owned: [...ledger.wardrobe.owned, item], look: tryTailorItem(ledger.wardrobe.look, item) },
+      });
+    }
+    case "wearFashion": {
+      const { item } = action;
+      const { owned, look } = ledger.wardrobe;
+      if (!owned.includes(item) || look[tailorSlot(item)] === item) return result({ type: "stale" });
+      return result({ type: "owned" }, { ...ledger, wardrobe: { owned, look: tryTailorItem(look, item) } });
+    }
+    case "removeFashion": {
+      const { owned, look } = ledger.wardrobe;
+      if (!look[action.slot]) return result({ type: "stale" });
+      return result({ type: "owned" }, { ...ledger, wardrobe: { owned, look: { ...look, [action.slot]: null } } });
     }
     case "dispatchBonus":
       if (ledger.dispatchPaid) return result({ type: "dispatchClaimed" });

@@ -1,13 +1,22 @@
 "use client";
 
-import { forwardRef, useRef, type MutableRefObject, type RefObject } from "react";
+import { forwardRef, lazy, Suspense, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BODY_COLORS, DEFAULT_APPEARANCE } from "../model/catalog";
 import type { Appearance, BodyColor, KordiEmote } from "../model/types";
 import { Accessory, Eyes, Hat } from "./character-parts";
 import { MoonWhale } from "./moon-whale";
+import { rodPose, type FishingMotion } from "../model/fishing-motion";
 import { makeArm, makeBody, makeFoot } from "./kordi-geometry";
+
+import type { TailorLook } from "../model/tailor";
+
+const FishingRod = lazy(() => import("./fishing-rod").then(m => ({default:m.FishingRod})));
+const TailorGarment = lazy(() => import("./tailor-garments").then((m) => ({ default: m.TailorGarment })));
+const TailorSleeve = lazy(() => import("./tailor-garments").then((m) => ({ default: m.TailorSleeve })));
+const TailorHeadwear = lazy(() => import("./tailor-accessories").then((m) => ({ default: m.TailorHeadwear })));
+const TailorAccessory = lazy(() => import("./tailor-accessories").then((m) => ({ default: m.TailorAccessory })));
 
 export interface KordiMotion {
   /** Walk-cycle phase; advances while moving. */
@@ -126,10 +135,13 @@ export const KordiModel = forwardRef<
     motion: MutableRefObject<KordiMotion>;
     scale?: number;
     appearance?: Appearance;
+    tailoring?: TailorLook;
+    fishing?: RefObject<FishingMotion>;
+    catchModel?: ReactNode;
     /** 0–1 (or a ref to it): how dark it is around Kordi (a pet glows at night) */
     glow?: number | RefObject<number>;
   }
->(function KordiModel({ motion, scale = 1, appearance = DEFAULT_APPEARANCE, glow = 0 }, ref) {
+>(function KordiModel({ motion, scale = 1, appearance = DEFAULT_APPEARANCE, tailoring, fishing, catchModel, glow = 0 }, ref) {
   const skin = bodySkin(appearance.body);
   const leftFoot = useRef<THREE.Mesh>(null);
   const rightFoot = useRef<THREE.Mesh>(null);
@@ -197,6 +209,24 @@ export const KordiModel = forwardRef<
     weights.clap += (Number(m.emote === "clap") - weights.clap) * blend;
     poseArm(leftArm.current, -1, leftArmX, -leftArmZ, 0, weights.clap, t);
     poseArm(rightArm.current, 1, rightArmX, -rightArmZ, weights.wave, weights.clap, t);
+    if (fishing && leftArm.current && rightArm.current) {
+      const { lift, pulling, reel } = rodPose(fishing.current, Date.now(), fishing.current.reduced);
+      const gripY = 0.659 + 0.15 * lift,
+        gripZ = 0.475 - 0.035 * lift;
+      // The second hand turns the crank while the right mitten stays on the cork.
+      const turn = pulling && !fishing.current.reduced ? Math.sin(reel * 38) : 0;
+      for (const [arm, side] of [
+        [leftArm.current, -1],
+        [rightArm.current, 1],
+      ] as const) {
+        const palmX = side === 1 ? 0.259 : 0.085,
+          palmY = gripY + (side === 1 ? 0 : -0.067 + turn * 0.028),
+          palmZ = gripZ + (side === 1 ? 0.012 : -0.031);
+        armDirection.set(side === 1 ? -0.29 : 0.77, side === 1 ? -0.18 : -0.26, side === 1 ? 0.94 : 0.59).normalize();
+        arm.position.set(palmX, palmY, palmZ).addScaledVector(armDirection, -0.235);
+        arm.quaternion.setFromUnitVectors(DOWN, armDirection);
+      }
+    }
     if (body.current) {
       body.current.position.y = bodyY;
       // lean into acceleration and bank into turns (emotes keep their own posture)
@@ -225,15 +255,21 @@ export const KordiModel = forwardRef<
 
       <group ref={body}>
         <mesh castShadow geometry={PARTS.body} material={skin} />
-        <mesh ref={leftArm} position={[-0.451, 0.754, 0.02]} rotation={[0, 0, -0.5]} castShadow geometry={PARTS.arm} material={skin} />
-        <mesh ref={rightArm} position={[0.451, 0.754, 0.02]} rotation={[0, 0, 0.5]} castShadow geometry={PARTS.arm} material={skin} />
+        <mesh ref={leftArm} position={[-0.451, 0.754, 0.02]} rotation={[0, 0, -0.5]} castShadow geometry={PARTS.arm} material={skin}>
+          {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
+        </mesh>
+        <mesh ref={rightArm} position={[0.451, 0.754, 0.02]} rotation={[0, 0, 0.5]} castShadow geometry={PARTS.arm} material={skin}>
+          {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
+        </mesh>
         {/* face: big glossy eyes by default, set into the head's curve so they
             shine from the front without poking out in profile */}
         <Eyes face={appearance.face} />
         <mesh position={[0, 0.9, 0.447]} rotation={[0, 0, Math.PI]} geometry={PARTS.smile} material={SKIN.ink} />
 
-        {appearance.hat ? <Hat hat={appearance.hat} /> : null}
-        {appearance.accessory ? <Accessory accessory={appearance.accessory} /> : null}
+        {fishing && <Suspense fallback={null}><FishingRod state={fishing} catchModel={catchModel}/></Suspense>}
+        {tailoring?.garment && <Suspense fallback={null}><TailorGarment id={tailoring.garment} /></Suspense>}
+        {tailoring?.headwear ? <Suspense fallback={null}><TailorHeadwear id={tailoring.headwear} /></Suspense> : appearance.hat ? <Hat hat={appearance.hat} /> : null}
+        {tailoring?.trinket ? <Suspense fallback={null}><TailorAccessory id={tailoring.trinket} /></Suspense> : appearance.accessory ? <Accessory accessory={appearance.accessory} /> : null}
 
       </group>
       </group>

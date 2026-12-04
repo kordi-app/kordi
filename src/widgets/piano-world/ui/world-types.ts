@@ -1,7 +1,8 @@
 import type { RefObject } from "react";
 import type { VoiceId } from "@/shared/lib/audio";
-import type { Appearance, RewardId } from "@/entities/character";
+import type { Appearance, RewardId, TailorLook } from "@/entities/character";
 import type { CaveEvent } from "../engine/cave";
+import type { Footstep } from "../engine/footsteps";
 import type { DreamEvent } from "../engine/dream-sea";
 import type { EmoteId, InteractableId } from "../engine/interactables";
 import type { NeonRelayEvent } from "../engine/neon-relay";
@@ -36,6 +37,7 @@ export interface WorldEvents {
   /** a note ball hit or rolled onto a key */
   onBallNote: (midi: number, velocity: number) => void;
   /** the island's terrain made a sound (bridge bar, drum, pipe, harp string, bell…) */
+  onFootstep: (hit: Footstep) => void;
   onVoice: (voice: VoiceId, midi: number, velocity: number, delay?: number) => void;
   /** the warp stone now in reach (island only) */
   onWarpNearby: (id: WarpStoneId | null) => void;
@@ -90,6 +92,7 @@ export interface WorldDisplay {
   target: number | null;
   /** how my Kordi is dressed */
   appearance: Appearance;
+  tailoring?: TailorLook;
   /** reward items I own (a course's treasure no longer shows its crown) */
   rewards: readonly RewardId[];
   interaction: InteractionScene;

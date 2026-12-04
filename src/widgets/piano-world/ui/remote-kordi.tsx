@@ -4,10 +4,12 @@ import { useRef, useState, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { RemotePlayer } from "../net/protocol";
+import { HALL_CAST_LENGTH } from "../engine/hall-shore";
+import { SEA } from "../engine/water";
 import { CASE_H, PRESS_DEPTH, keyAt, type KeyRange } from "../engine/layout";
 import { stepGait } from "../engine/player";
 import { lerpAngle } from "../engine/physics";
-import { DEFAULT_APPEARANCE, type Appearance, type KordiMotion } from "@/entities/character";
+import { IDLE_ROD, type FishingMotion, DEFAULT_APPEARANCE, TAILOR_STOCK, type TailorLook, type Appearance, type KordiMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { useLabelTexture } from "./label-texture";
 import { crownLabelLift, EmoteBubble } from "./emote-bubble";
@@ -18,6 +20,15 @@ const SCALE = 1.6;
 const TAG_NEAR = 24;
 const TAG_FAR = 40;
 const TAG_MIN_OPACITY = 0.2;
+
+/** An older client can share a region with someone wearing newer merchandise. */
+function remoteTailoring(wire?: Partial<TailorLook>): TailorLook {
+  return {
+    garment: wire?.garment && TAILOR_STOCK.garment.includes(wire.garment) ? wire.garment : null,
+    headwear: wire?.headwear && TAILOR_STOCK.headwear.includes(wire.headwear) ? wire.headwear : null,
+    trinket: wire?.trinket && TAILOR_STOCK.trinket.includes(wire.trinket) ? wire.trinket : null,
+  };
+}
 
 /**
  * Another visitor's Kordi. Network updates arrive ~10×/s; the model eases
@@ -45,6 +56,9 @@ export function RemoteKordi({
   const group = useRef<THREE.Group>(null);
   const tag = useRef<THREE.SpriteMaterial>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
+  const fishing = useRef<FishingMotion>({...IDLE_ROD,distance:HALL_CAST_LENGTH/SCALE,waterY:SEA.level/SCALE,reduced:false});
+  const [holdingRod,setHoldingRod] = useState(false);
+  const rodShown = useRef(false);
   const initial = remotes.current.get(id);
   const pos = useRef(new THREE.Vector3(initial?.x ?? 0, 0, initial?.z ?? 0));
   const heading = useRef(initial?.h ?? 0);
@@ -54,11 +68,26 @@ export function RemoteKordi({
   const emoteShown = useRef<EmoteId | null>(null);
   // their look, likewise: re-rendered only when it changes
   const [look, setLook] = useState<Appearance>(initial?.look ?? DEFAULT_APPEARANCE);
+  const [tailoring, setTailoring] = useState(() => remoteTailoring(initial?.tailoring));
+  const shownTailoring = useRef(initial?.tailoring);
   const lookShown = useRef<Appearance | null | undefined>(initial?.look);
 
   useFrame(({ camera }, rawDelta) => {
     const target = remotes.current.get(id);
     if (!target || !group.current) return;
+    const cast = target.rod;
+    const now = Date.now();
+    const active = Boolean(
+      cast &&
+        Math.hypot(target.x - cast.x, target.z - cast.z) < 0.9 &&
+        now < (cast.cue.reelAt ? cast.cue.reelAt + 950 : cast.cue.endAt + 650),
+    );
+    if (active && cast) Object.assign(fishing.current, cast.cue, { waterY: (SEA.level - (target.y ?? 0)) / SCALE });
+    if (active !== rodShown.current) {
+      rodShown.current = active;
+      if (active) fishing.current.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setHoldingRod(active);
+    }
     const dt = Math.min(rawDelta, 0.05);
     const ease = 1 - Math.exp(-dt * 12);
 
@@ -97,6 +126,14 @@ export function RemoteKordi({
     }
     // every position update carries a fresh copy of the look: compare by value, then
     // remember this copy so the next frames short-circuit on reference
+    const next = target.tailoring;
+    const previous = shownTailoring.current;
+    if (next !== previous) {
+      shownTailoring.current = next;
+      if (next?.garment !== previous?.garment || next?.headwear !== previous?.headwear || next?.trinket !== previous?.trinket) {
+        setTailoring(remoteTailoring(next));
+      }
+    }
     if (target.look !== lookShown.current) {
       const changed = JSON.stringify(target.look) !== JSON.stringify(lookShown.current);
       lookShown.current = target.look;
@@ -107,7 +144,7 @@ export function RemoteKordi({
   const labelLift = crownLabelLift(look.hat);
   return (
     <group ref={group}>
-      <KordiModel motion={motion} scale={SCALE} appearance={look} glow={glow} />
+      <KordiModel fishing={holdingRod?fishing:undefined} motion={motion} scale={SCALE} appearance={look} tailoring={tailoring} glow={glow} />
       {/* name tag floats above the head and always faces the camera */}
       <sprite position={[0, 2.55 + labelLift, 0]} scale={[0.42 * aspect, 0.42, 1]}>
         <spriteMaterial ref={tag} map={texture} transparent depthWrite={false} />

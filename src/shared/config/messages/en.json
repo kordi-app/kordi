@@ -1,7 +1,5 @@
 {
   "neonDistrict": {
-    "frontShoreSign": "Piano Beach",
-    "shoreSign": "North shore pier",
     "close": "Close",
     "map": "Street map",
     "mapHelp": "Sell your catch from either Grand Hall shore at the eastern fish market. Pick up deliveries at the western depot.",
@@ -68,14 +66,14 @@
     "fishPrice": "Mara pays {price} credits",
     "standardRig": "Starter rod · Standard reel",
     "brassRig": "Starter rod · Brass reel",
-    "emptyCatch": "Bring your catch from either Grand Hall pier.",
+    "emptyCatch": "Bring fish from the Grand Hall’s north or piano-front waters.",
     "pier": "North Shore Pier",
     "market": "Mara’s Fish Counter",
     "tackle": "Harbor Tackle",
     "close": "Close",
     "pierHint": "Cast with your starter rod and reel when the float dips. Sell your catch to Mara on Neon Street.",
     "marketHint": "“Catch those at the Grand Hall seaside? I’ll take them.” — Mara",
-    "tackleHint": "Spend credits from Mara’s fish counter on gear for the Grand Hall pier.",
+    "tackleHint": "Spend credits from Mara’s fish counter on gear for the Grand Hall coast.",
     "ready": "The water is still.",
     "waiting": "Float is out. Watch for a bite…",
     "bite": "A bite! Reel now!",
@@ -434,8 +432,9 @@
         "neonRecords": "Record shop handoff",
         "neonPier": "Open pier locker",
         "neonArcade": "Play Echo Arcade",
+        "hallTailor": "Browse the tailor shop",
         "hallFrontFishing": "Fish at Piano Beach",
-        "hallFishing": "Fish at the pier",
+        "hallFishing": "Fish the north shore",
         "neonFishmonger": "Trade with the fishmonger",
         "neonTackle": "Browse fishing tackle"
       },
@@ -834,7 +833,7 @@
   },
   "character": {
     "starterRod": "Starter fishing rod",
-    "starterRodUse": "You use this rod automatically when fishing at either Grand Hall pier.",
+    "starterRodUse": "Face the sea from the Grand Hall shore or a pier to use your rod.",
     "equipment": "Equipped gear",
     "preview": "Fitting room",
     "bag": "Item bag",
@@ -857,7 +856,8 @@
       "hat": "Hat",
       "face": "Face",
       "accessory": "Accessory",
-      "pet": "Pet"
+      "pet": "Pet",
+      "garment": "Clothing"
     },
     "body": {
       "cream": "Cream",
@@ -957,5 +957,112 @@
     "loadFailed": "Couldn't load the score",
     "notAScore": "Only MusicXML (.musicxml, .xml) or .mxl files can be added",
     "localNote": "Scores you add are kept in this browser only — they aren't uploaded anywhere."
+  },
+  "tailor": {
+    "deviceHistory": "Earlier harbour progress on this device",
+    "deviceHistoryHelp": "These items were earned in this browser before account saving began. New fish and coins are saved to your account.",
+    "deviceOnly": "Progress stays on this device until the server update.",
+    "title": "Tide & Thread",
+    "intro": "Try on a piece and buy it with harbour coins.",
+    "balance": "{count} coins",
+    "close": "Close",
+    "categories": "Shop categories",
+    "slots": {
+      "garment": "Clothing",
+      "headwear": "Headwear",
+      "trinket": "Accessories"
+    },
+    "empty": "Find clothing at Tide & Thread in the Grand Hall.",
+    "owned": "Owned",
+    "equipped": "Equipped",
+    "equip": "Equip",
+    "buy": "Buy and equip · {count} coins",
+    "short": "You need {count} more harbour coins.",
+    "insufficient": "You need more coins.",
+    "unavailable": "Your wardrobe could not be loaded. Reopen the shop to retry.",
+    "worn": "{name} equipped",
+    "purchased": "{name} purchased and equipped",
+    "items": {
+      "tide-sailor": {
+        "name": "Tide sailor suit",
+        "detail": "Twin piping traces a sailor collar and short cuffs that follow your arms."
+      },
+      "apricot-frock": {
+        "name": "Apricot frock",
+        "detail": "A cream bow sits above a flared apricot skirt."
+      },
+      "kelp-haori": {
+        "name": "Kelp haori",
+        "detail": "Leaf motifs climb the deep teal panels of this wrap jacket."
+      },
+      "rain-slicker": {
+        "name": "Dockside slicker",
+        "detail": "A folded hood rests against rain-polished yellow cloth."
+      },
+      "velvet-maestro": {
+        "name": "Velvet maestro",
+        "detail": "Gold buttons and trim dress a wine-coloured conductor’s coat."
+      },
+      "cloud-cape": {
+        "name": "Cloud cape",
+        "detail": "Scalloped cloud layers wrap around your shoulders."
+      },
+      "lantern-kimono": {
+        "name": "Lantern kimono",
+        "detail": "Wide sleeves and a sash frame the lantern motifs."
+      },
+      "aurora-mantle": {
+        "name": "Aurora mantle",
+        "detail": "A moving teal sheen follows the folds of the silk."
+      },
+      "shell-bonnet": {
+        "name": "Scallop bonnet",
+        "detail": "Mother-of-pearl ridges fan out around a pearl."
+      },
+      "buoy-cap": {
+        "name": "Buoy cap",
+        "detail": "A buoy-shaped band gives this cap its harbour silhouette."
+      },
+      "koi-comb": {
+        "name": "Koi comb",
+        "detail": "A red and ivory koi curls along the teeth of the comb."
+      },
+      "brass-visor": {
+        "name": "Brass visor",
+        "detail": "Polished brass frames a navigator’s visor."
+      },
+      "orchid-fascinator": {
+        "name": "Orchid fascinator",
+        "detail": "Orchid petals overlap against a pale folded fan."
+      },
+      "orrery-halo": {
+        "name": "Orrery halo",
+        "detail": "Tiny planets circle the golden orbits above your head."
+      },
+      "pearl-collar": {
+        "name": "Pearl collar",
+        "detail": "Graduated pearls trace the curve of your collar."
+      },
+      "courier-satchel": {
+        "name": "Courier satchel",
+        "detail": "A little delivery bag hangs from a cross-body strap."
+      },
+      "tide-lantern": {
+        "name": "Tide lantern",
+        "detail": "A tiny flame flickers inside the lantern."
+      },
+      "moth-wings": {
+        "name": "Moon moth wings",
+        "detail": "Turn around to see the branching veins of the open wings."
+      },
+      "compass-pin": {
+        "name": "Navigator’s compass",
+        "detail": "A tiny needle swings inside the compass on your chest."
+      },
+      "comet-ribbon": {
+        "name": "Comet ribbon",
+        "detail": "Long ribbon streamers sway like the tail of a comet."
+      }
+    }
   }
 }

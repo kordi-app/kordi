@@ -1,11 +1,15 @@
 "use client";
 
-import { useMemo, useRef, type RefObject } from "react";
+import type { Fish } from "../lib/neon-fishing";
+
+import { lazy, Suspense, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BOUNDS, SPAWN } from "../engine/layout";
+import { SEA } from "../engine/water";
+import { createFootsteps, stepFootsteps } from "../engine/footsteps";
 import { HALL_FRONT_PIER } from "../engine/hall-pier";
-import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES } from "../engine/hall-pier-physics";
+import { HALL_WALK_BOUNDS, hallFishingCastAt } from "../engine/hall-shore";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
@@ -35,7 +39,7 @@ import {
 import { PORTAL_RADIUS, isDrawn, isWalkThrough, type RegionDef } from "../engine/regions";
 import { crownLabelLift, EmoteBubble } from "./emote-bubble";
 import { debugSeam } from "../lib/debug-seam";
-import type { KordiMotion } from "@/entities/character";
+import type { KordiMotion, FishingMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { Portal } from "./portal";
 import { NeonStreetProps } from "./neon-street-props";
@@ -76,7 +80,11 @@ const PET_ECHO_CHANCE = 0.3;
 const MIDNIGHT = 0.6;
 
 
+const HookedFish = lazy(() => import("./neon-fishing/hooked-fish"));
+
 interface WorldProps {
+  caughtFish?: Fish | null;
+  fishing?: RefObject<FishingMotion>;
   region: RegionDef;
   /** changes identity on every region entry; the player is placed here */
   arrival: Arrival;
@@ -95,7 +103,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export function World({ region, arrival, playerPos, input, takeJump, presence, display, events }: WorldProps) {
+export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -115,6 +123,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   const sim = useRef(createPlayerSim(playerPos));
+  const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
   const view = useRef({ skyAt: -Infinity, nearKeys: true });
@@ -181,6 +190,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
 
   function enterRegion(clock: THREE.Clock) {
     placedFor.current = arrival;
+    feet.current = createFootsteps();
     const s = sim.current;
     placePlayer(s, arrival.x, groundAt(region, arrival.x, arrival.z, arrival.y ?? 0).height, arrival.z);
     resetAmbience(ambience.current, s.pos.x, ambienceEvents);
@@ -212,6 +222,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       const { x, y, z } = debugSeam.teleport;
       debugSeam.teleport = null;
       placePlayer(s, x, y, z);
+      feet.current = createFootsteps();
     }
 
     // the sky's star steps come and go: settle what's solid before anything moves
@@ -250,16 +261,15 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // --- walking, then body language
     // what you walk among this frame (other players move, so it's refilled every frame)
     const walkEnv = reused.walk;
-    walkEnv.bounds = course ? course.bounds : (region.bounds ?? BOUNDS);
+    walkEnv.bounds = island ? HALL_WALK_BOUNDS : (course?.bounds ?? region.bounds ?? BOUNDS);
     walkEnv.course = course;
-    walkEnv.northPier = island ? HALL_PIER_EDGES : undefined;
-    walkEnv.southPier = island ? HALL_FRONT_PIER_EDGES : undefined;
+    walkEnv.hallShore = island;
     walkEnv.island = terrain;
     walkEnv.props = solids;
     walkEnv.players = remotes.current.values();
-    const { speed, steering } = walk(s, keys, dt, walkEnv, motion.current);
+    const { speed, steering, travelHeading } = walk(s, keys, dt, walkEnv, motion.current);
     const m = motion.current;
-    bodyLanguage(s, m, dt, speed);
+    bodyLanguage(s, m, dt, speed, travelHeading);
     m.emote = emote;
     if (emote && steering) events.onEmoteCancel();
 
@@ -324,6 +334,10 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         }
       }
     }
+    if (feet.current) {
+      const view = camera.matrixWorld.elements;
+      stepFootsteps(feet.current, now, region, s.pos, !s.airborne, ground, remotes.current, events.onFootstep, view[0], view[2]);
+    }
     sendPosition(s.pos.x, s.pos.y, s.pos.z, s.heading, midi, emote, region.feature === "musicbox" && contactChanged);
     if (debugSeam) {
       debugSeam.region = region.id;
@@ -359,6 +373,10 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         closest = item.id;
         closestDistance = distance;
       }
+    }
+    if (!closest && island && !s.airborne && s.pos.y < 0.2) {
+      const cast = hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
+      if (cast) closest = cast.site === "front" ? "hallFrontFishing" : "hallFishing";
     }
     if (closest !== nearby.current) {
       nearby.current = closest;
@@ -451,12 +469,27 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       clearTowerCamera(wantCamera, s.pos, cameraY);
       // Frame the south-facing float while keeping the familiar screen direction for walking back.
       if (s.pos.z > HALL_FRONT_PIER.approachZ) {
-        const depth = THREE.MathUtils.smoothstep(s.pos.z, HALL_FRONT_PIER.approachZ, HALL_FRONT_PIER.z - 1);
-        const offTrail = THREE.MathUtils.smoothstep(Math.abs(s.pos.x - HALL_FRONT_PIER.x), HALL_FRONT_PIER.width / 2, HALL_FRONT_PIER.width + 1);
-        const shoreView = depth * (1 - offTrail);
+        const shoreView = THREE.MathUtils.smoothstep(s.pos.z, HALL_FRONT_PIER.approachZ, HALL_FRONT_PIER.z - 1);
         wantCamera.y += 2.5 * shoreView;
         wantCamera.z -= 4.2 * shoreView;
         look.z += 4.8 * shoreView;
+      }
+    }
+    if (island && fishing) {
+      const aim = hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
+      if (aim) {
+        fishing.current.distance = aim.distance / KORDI_SCALE;
+        fishing.current.waterY = (SEA.level - s.pos.y) / KORDI_SCALE;
+        const fx = Math.sin(s.heading),
+          fz = Math.cos(s.heading);
+        const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.4;
+        const setback = aspect < 1 ? 15.2 : 8.5;
+        look.set(
+          s.pos.x + fx * aim.distance * 0.43,
+          s.pos.y + (aspect < 1 ? -0.32 : 0.72),
+          s.pos.z + fz * aim.distance * 0.43,
+        );
+        wantCamera.set(look.x - fz * setback + fx * 1.4, s.pos.y + 4.1, look.z + fx * setback + fz * 1.4);
       }
     }
     camera.position.lerp(wantCamera, follow);
@@ -551,7 +584,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       ))}
 
       {/* scaled up so the character reads at a glance against the giant keys */}
-      <KordiModel ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} glow={nightGlow} />
+      <KordiModel catchModel={caughtFish && <Suspense fallback={null}><HookedFish fish={caughtFish}/></Suspense>} fishing={fishing} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {cosmicCrown && region.feature !== "cave" ? (
         <pointLight ref={crownLight} name="Starlight from worn crown" color="#c8caff" intensity={0.2} distance={3.2} decay={2} />
       ) : null}

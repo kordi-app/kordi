@@ -120,3 +120,21 @@ it("every more valuable fish has lower odds, and each pier's displayed odds matc
     expect(cumulative).toBeCloseTo(1, 10);
   }
 });
+
+describe("harbor wardrobe", () => {
+  it("spends the fish seller’s proceeds once and retains outfits across reads", () => {
+    const original = readFishingLedger({ coins: 0, basket: { smelt: 2 }, cast: null, upgraded: true });
+    const sold = applyFishing(original, { type: "sell" }).ledger;
+    const purchase = { type: "buyFashion", item: "tide-sailor" } as const;
+    const dressed = applyFishing(sold, purchase).ledger;
+    expect(dressed.coins).toBe(0);
+    expect(dressed.wardrobe.owned).toEqual(["tide-sailor"]);
+    expect(dressed.wardrobe.look.garment).toBe("tide-sailor");
+    expect(applyFishing(dressed, purchase).ledger).toBe(dressed);
+    const removed = applyFishing(readFishingLedger(dressed), { type: "removeFashion", slot: "garment" }).ledger;
+    expect(removed.wardrobe.look.garment).toBeNull();
+    expect(applyFishing(removed, { type: "wearFashion", item: "tide-sailor" }).ledger).toEqual(dressed);
+    expect(applyFishing(removed, { type: "wearFashion", item: "aurora-mantle" }).ledger).toBe(removed);
+    expect(applyFishing(removed, { type: "buyFashion", item: "aurora-mantle" }).receipt?.type).toBe("poor");
+  });
+});

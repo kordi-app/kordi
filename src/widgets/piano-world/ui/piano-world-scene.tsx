@@ -1,6 +1,9 @@
 "use client";
 
+import type { Fish } from "../lib/neon-fishing";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IDLE_ROD, type FishingMotion, type RodAction } from "@/entities/character";
 import { Vector3 } from "three";
 import { useTranslations } from "next-intl";
 import { CASE_H, SPAWN } from "../engine/layout";
@@ -25,6 +28,8 @@ import { useMelodyGame } from "./hooks/use-melody-game";
 import { readRegionLink, resolveRegionLink, useRegionTravel } from "./hooks/use-region-travel";
 import { useWorldAudio } from "../audio/use-world-audio";
 import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit";
+import { TailorShop } from "./tailor-shop";
+import { useHarborLedger } from "./hooks/use-harbor-ledger";
 import { WorldInventory } from "./hud/world-inventory";
 import { useWorldControls } from "./hooks/use-world-controls";
 import type { CaveReplyMessage, CourseRecordMessage, MusicBoxReplyMessage } from "../net/protocol";
@@ -121,7 +126,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     [advance, regionRef],
   );
   const audio = useWorldAudio(regionRef, onStep);
-  const { handleStep, handleRemoteStep, handleCatStep, handleBallNote, voice } = audio;
+  const { handleStep, footstep, handleRemoteStep, handleCatStep, handleBallNote, voice } = audio;
   const { startAudio, isOn, chime, switchInstrument, silence, warpEffect, dragonEffect, towerBell, progression, syncMusic } =
     audio;
   // the region's background music follows the region and whether sound is on
@@ -131,6 +136,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const audioApi = useMemo(() => ({ startAudio, isOn, chime }), [startAudio, isOn, chime]);
   const interactions = useInteractions(copy, audioApi, bumpCelebrate);
   const { interact, nearbyRef, panelRef, setPanel, setNearby, say, reset: resetInteractions } = interactions;
+
+  const harbor = useHarborLedger(owner);
+  const tailoring = harbor?.ledger?.wardrobe.look;
 
   /** how each region's events answer the player (sounds, a line, confetti) */
   const feedback = useMemo<WorldFeedback>(
@@ -156,7 +164,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     sendWhale,
     sendCave,
     sendMusicBox,
+    sendFishingFx,
   } = useWorldPresence(name, region.id, !isGuest, {
+    guestTailoring: isGuest ? tailoring : undefined,
     onRecord: handleRecord,
     onBell: sky.handleRemoteBell,
     onReward: (item) => {
@@ -343,6 +353,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const events: WorldEvents = useMemo(
     () => ({
       onStep: handleStep,
+      onFootstep: footstep,
       onRemoteStep: handleRemoteStep,
       onCatStep: handleCatStep,
       onBallNote: handleBallNote,
@@ -365,8 +376,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     }),
     [
       handleStep,
-      handleRemoteStep,
-      handleCatStep,
+      footstep,
+      handleRemoteStep,      handleCatStep,
       handleBallNote,
       handlePlatform,
       handlePortal,
@@ -411,6 +422,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       emote,
       target,
       appearance,
+      tailoring,
       rewards,
       interaction: interactionScene,
       celebrate,
@@ -420,11 +432,40 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       hasNecklace,
       cosmicCrown,
     }),
-    [emote, target, appearance, rewards, interactionScene, celebrate, awake, skyFound, dreamFound, hasNecklace, cosmicCrown],
+    [emote, target, appearance, tailoring, rewards, interactionScene, celebrate, awake, skyFound, dreamFound, hasNecklace, cosmicCrown],
   );
 
   const { panel } = interactions;
-
+  const [hookFish, setHookFish] = useState<Fish | null>(null);
+  const fishing = useRef<FishingMotion>({ ...IDLE_ROD, distance: 2.88, waterY: -0.19, reduced: false });
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      fishing.current.reduced = media.matches;
+    };
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const updateRod = useCallback(
+    (action: RodAction, fish?: Fish) => {
+      setHookFish(fish ?? null);
+      const last = fishing.current;
+      const now = Date.now();
+      if (action.reelAt && action.reelAt !== last.reelAt) {
+        sendFishingFx({ t: "fishFx", phase: "reel" });
+      } else if (action.castAt && action.endAt > now && action.biteAt !== last.biteAt) {
+        const wait = Math.max(0, action.biteAt - now);
+        sendFishingFx({ t: "fishFx", phase: "cast", wait, window: Math.max(100, action.endAt - now - wait) });
+      } else if (!action.castAt && last.castAt) {
+        sendFishingFx({ t: "fishFx", phase: "stop" });
+      }
+      const castAt = action.reelAt && last.castAt ? last.castAt : action.castAt;
+      Object.assign(last, action, { castAt });
+    },
+    [sendFishingFx],
+  );
+  const atWater = panel?.kind === "neonMarket" && (panel.stop === "hallFishing" || panel.stop === "hallFrontFishing");
   return (
     <section
       ref={containerRef}
@@ -459,6 +500,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         <World
           region={region}
           arrival={arrival}
+          caughtFish={atWater ? hookFish : null}
+          fishing={atWater ? fishing : undefined}
           playerPos={playerPos}
           input={input}
           takeJump={takeJump}
@@ -489,12 +532,12 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
       <PlaceBanner banner={banner} />
       <NoteDisplay store={audio.noteStore} />
-      <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy}>
-        <WorldInventory
+      {!atWater && <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy}>
+        <WorldInventory owner={owner}
           open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
           guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
         />
-      </EmoteBar>
+      </EmoteBar>}
       <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />
 
       <SpeechBubble text={interactions.speech} />
@@ -507,10 +550,11 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       ) : warpNearby && region.island ? (
         <WarpPrompt onUse={openWarp} copy={copy} />
       ) : null}
+      {panel?.kind === "tailor" && <TailorShop owner={owner} appearance={appearance} snapshot={harbor} onClose={() => setPanel(null)} />}
       {panel?.kind === "neonMap" ? <NeonMap run={delivery} position={panel} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "neonCourier" ? <NeonCourier stop={panel.stop} run={delivery} setRun={setDelivery} owner={owner} onClose={() => setPanel(null)} say={say} /> : null}
       {panel?.kind === "neonArcade" ? <NeonArcade play={playArcade} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonMarket" ? <NeonFishingPanel kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
+      {panel?.kind === "neonMarket" ? <NeonFishingPanel onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel
           card={panel.card}

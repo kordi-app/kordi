@@ -1,3 +1,4 @@
+import { HALL_TAILOR, HALL_TAILOR_SOLIDS } from "./hall-tailor";
 import { HALL_PIERS } from "./hall-pier";
 import { HALL_PIER_SOLIDS } from "./hall-pier-physics";
 import { INTERACTABLES } from "./interactables";
@@ -83,6 +84,8 @@ const GROUND_CLEAR: Area[] = [
 /** …plus room to move: solid things (trees, bushes, rocks) also keep off these. */
 const SOLID_CLEAR: Area[] = [
   ...GROUND_CLEAR,
+  // Keep the south approach and its normal camera sightline clear of tall trees.
+  rect(HALL_TAILOR.x, HALL_TAILOR.z + 6, 9.4, 10, 0),
   ...PATHS.map((p) => rect(p.x, p.z, p.w, p.d, 2.2)),
   { x0: -40, x1: 40, z0: -12, z1: 18 },
   { x: 72, z: 0, r: 19 }, // drum valley
@@ -240,4 +243,4 @@ export const NATURE_SOLIDS: readonly Solid[] = [
 ];
 
 /** Everything solid on the island (the musical zones, nature, the gated sky, and the dreaming statue's clearing), indexed for fast queries. */
-export const ISLAND_TERRAIN = buildTerrain([...ISLAND_SOLIDS, ...NATURE_SOLIDS, ...SKY_SOLIDS, ...STATUE_SOLIDS, ...HALL_PIER_SOLIDS]);
+export const ISLAND_TERRAIN = buildTerrain([...ISLAND_SOLIDS, ...NATURE_SOLIDS, ...SKY_SOLIDS, ...STATUE_SOLIDS, ...HALL_PIER_SOLIDS, ...HALL_TAILOR_SOLIDS]);

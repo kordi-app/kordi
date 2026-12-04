@@ -4,11 +4,11 @@ import { useRef, type RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
 import { KordiModel } from "@/entities/character/three";
-import type { Appearance, KordiMotion } from "@/entities/character";
+import type { Appearance, KordiMotion, TailorLook } from "@/entities/character";
 
 const IDLE: KordiMotion = { phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 };
 
-function Turntable({ appearance, spin, reduced }: { appearance: Appearance; spin: RefObject<number>; reduced: boolean }) {
+function Turntable({ appearance, tailoring, spin, reduced }: { appearance: Appearance; tailoring?: TailorLook; spin: RefObject<number>; reduced: boolean }) {
   const group = useRef<THREE.Group>(null);
   const motion = useRef<KordiMotion>({ ...IDLE });
   useFrame(({ clock }, dt) => {
@@ -17,11 +17,11 @@ function Turntable({ appearance, spin, reduced }: { appearance: Appearance; spin
     motion.current.phase += dt * 1.5;
     motion.current.amount = reduced ? 0 : 0.08;
   });
-  return <group ref={group}><KordiModel motion={motion} appearance={appearance} /></group>;
+  return <group ref={group}><KordiModel motion={motion} appearance={appearance} tailoring={tailoring} /></group>;
 }
 
-export function CharacterPreviewCanvas({ appearance, spin, redrawRef, reduced }: {
-  appearance: Appearance;
+export function CharacterPreviewCanvas({ appearance, tailoring, spin, redrawRef, reduced }: {
+  appearance: Appearance; tailoring?: TailorLook;
   spin: RefObject<number>;
   redrawRef: RefObject<(() => void) | null>;
   reduced: boolean;
@@ -33,7 +33,7 @@ export function CharacterPreviewCanvas({ appearance, spin, redrawRef, reduced }:
       <directionalLight position={[-2.2, 3.6, 3.1]} intensity={2.45} color="#fff4df" castShadow shadow-normalBias={0.012}
         shadow-camera-left={-1.5} shadow-camera-right={1.5} shadow-camera-top={2.5} shadow-camera-bottom={-1.4} />
       <directionalLight position={[2, 2.3, -2]} intensity={2} color="#c7d7ff" />
-      <Turntable appearance={appearance} spin={spin} reduced={reduced} />
+      <Turntable appearance={appearance} tailoring={tailoring} spin={spin} reduced={reduced} />
       <mesh position={[0, -0.11, 0]} receiveShadow>
         <cylinderGeometry args={[0.94, 0.89, 0.16, 64]} /><meshStandardMaterial color="#49435f" roughness={0.58} />
       </mesh>

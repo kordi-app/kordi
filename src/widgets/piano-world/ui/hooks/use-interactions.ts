@@ -17,6 +17,7 @@ export type Panel =
   | { kind: "wish" | "neonArcade" }
   | { kind: "neonMap"; x: number; z: number }
   | { kind: "neonCourier"; stop: CourierStop }
+  | { kind: "tailor" }
   | { kind: "neonMarket"; stop: MarketStop }
   /** choosing where to warp, from the stone you're at */
   | { kind: "warp"; from: WarpStoneId };
@@ -118,6 +119,9 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
           break;
         case "neonArcade":
           setPanel({ kind: "neonArcade" });
+          break;
+        case "hallTailor":
+          setPanel({ kind: "tailor" });
           break;
         case "hallFrontFishing":
         case "hallFishing":

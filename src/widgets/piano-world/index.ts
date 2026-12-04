@@ -10,3 +10,4 @@
  */
 export { PianoWorld } from "./ui/piano-world";
 export type { PianoWorldCopy } from "./ui/copy";
+export { HarborInventory } from "./ui/harbor-inventory";

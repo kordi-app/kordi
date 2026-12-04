@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { HALL_PIER, HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
 import { NEON_STOPS } from "../src/widgets/piano-world/engine/neon-stops";
-import { collectErrors, openWorld, teleport, waitForRegion } from "./world";
+import { collectErrors, openWorld, teleport, waitForRegion, walkUntilMoved } from "./world";
 
 test("the Grand Hall sea catch reaches the Neon fishmonger through the portal", async ({ page }) => {
   const errors = collectErrors(page);
   await openWorld(page, "hall");
   await teleport(page, { x: HALL_PIER.x, y: 0.067, z: HALL_PIER.z });
+  await expect.poll(() => page.evaluate(() => window.__kordi?.pos.z)).toBeCloseTo(HALL_PIER.z);
+  await walkUntilMoved(page, "ArrowUp", 0.7);
   await page.getByRole("button", { name: /그랜드홀 바다낚시/ }).click();
   const panel = page.getByRole("dialog");
   await panel.getByRole("button", { name: "낚싯줄 던지기" }).click();
@@ -30,6 +32,8 @@ test("the piano-front pier supplies a rod and shows ten local 3D species", async
   const errors = collectErrors(page);
   await openWorld(page, "hall");
   await teleport(page, { x: HALL_FRONT_PIER.x, y: 0.067, z: HALL_FRONT_PIER.z });
+  await expect.poll(() => page.evaluate(() => window.__kordi?.pos.z)).toBeCloseTo(HALL_FRONT_PIER.z);
+  await walkUntilMoved(page, "ArrowDown", 0.7);
   await page.getByRole("button", { name: /피아노 앞바다 낚시/ }).click();
   const panel = page.getByRole("dialog", { name: "피아노 앞바다 낚시터" });
   await expect(panel.getByText("기본 낚싯대 · 기본 릴")).toBeVisible();

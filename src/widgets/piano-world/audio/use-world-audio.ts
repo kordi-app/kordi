@@ -26,6 +26,8 @@ import { useCallbackRef } from "@/shared/lib/react/use-callback-ref";
 import { createValueStore, type ValueStore } from "@/shared/lib/react/value-store";
 import { midiToNoteName } from "@/shared/lib/music";
 import { isLoungeBandPlaying, playLoungeStep, startLoungeBand, stopLoungeBand } from "./lounge-band";
+import { playFootfall, stopFootfalls } from "./footfalls";
+import type { Footstep } from "../engine/footsteps";
 import { debugSeam } from "../lib/debug-seam";
 import type { RegionDef } from "../engine/regions";
 
@@ -130,6 +132,7 @@ export function useWorldAudio(regionRef: RefObject<RegionDef>, onStep: (midi: nu
 
   /** Stop everything that's sounding and clear the note display. */
   const silence = useCallback(() => {
+    stopFootfalls();
     clearTimeout(holdTimer.current);
     held.current.forEach(playNoteOff);
     held.current = [];
@@ -294,6 +297,10 @@ export function useWorldAudio(regionRef: RefObject<RegionDef>, onStep: (midi: nu
   /** read synchronously in event handlers */
   const isOn = useCallback(() => playable(audioRef.current), []);
 
+  const footstep = useCallback((hit: Footstep) => {
+    if (playable(audioRef.current)) playFootfall(hit);
+  }, []);
+
   /** A struck/plucked island sound (bridge, drums, pipes, harp, bell) — rings out on its own. */
   const voice = useCallback((id: VoiceId, midi: number, velocity: number, delay = 0) => {
     debugSeam?.voices.push({ id, midi, t: performance.now() });
@@ -338,6 +345,7 @@ export function useWorldAudio(regionRef: RefObject<RegionDef>, onStep: (midi: nu
     switchInstrument,
     silence,
     handleStep,
+    footstep,
     handleRemoteStep,
     handleCatStep,
     handleBallNote,

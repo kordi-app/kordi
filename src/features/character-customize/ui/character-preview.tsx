@@ -4,7 +4,7 @@ import { useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft, ChevronRight, Scan } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { Appearance } from "@/entities/character";
+import type { Appearance, TailorLook } from "@/entities/character";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { useMediaQuery } from "@/shared/lib/react/use-media-query";
 import styles from "./wardrobe.module.css";
@@ -14,7 +14,7 @@ const CharacterPreviewCanvas = dynamic(() => import("./character-preview-canvas"
   loading: () => <Skeleton className={styles.previewLoading} />,
 });
 
-export function CharacterPreview({ appearance }: { appearance?: Appearance }) {
+export function CharacterPreview({ appearance, tailoring }: { appearance?: Appearance; tailoring?: TailorLook }) {
   const t = useTranslations("character");
   const spin = useRef(0.13);
   const drag = useRef<number | null>(null);
@@ -36,7 +36,7 @@ export function CharacterPreview({ appearance }: { appearance?: Appearance }) {
           }
         }}
         onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-        {appearance ? <CharacterPreviewCanvas appearance={appearance} spin={spin} redrawRef={redraw} reduced={reduced} />
+        {appearance ? <CharacterPreviewCanvas appearance={appearance} tailoring={tailoring} spin={spin} redrawRef={redraw} reduced={reduced} />
           : <Skeleton className={styles.previewLoading} />}
       </div>
       <div className={styles.rotation}>

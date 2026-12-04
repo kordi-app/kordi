@@ -1,3 +1,4 @@
+import { onHallWalkableShore, sharedFishingEdge } from "./hall-shore";
 import type { KordiMotion } from "@/entities/character";
 import {
   BOUNCE_BOOST,
@@ -110,17 +111,10 @@ export function placePlayer(s: PlayerSim, x: number, y: number, z: number) {
   s.restY = y;
 }
 
-interface PierEdges {
-  left: number;
-  right: number;
-  tipZ: number;
-}
-
 /** What the player walks among this frame. */
 export interface WalkEnv {
-  /** Pier openings in the otherwise rectangular walkable coast. */
-  northPier?: PierEdges;
-  southPier?: PierEdges;
+  /** The Hall uses its rounded coastline and the two wooden pier extensions. */
+  hallShore?: boolean;
   bounds: { x: number; zMin: number; zMax: number };
   course: CourseDef | null;
   island: Terrain | null;
@@ -171,23 +165,22 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
     s.vz = approach(s.vz, iz * targetSpeed, accel);
   }
 
-  const { course, island, bounds, northPier, southPier } = env;
-  const previousZ = s.pos.z;
+  const { course, island, bounds } = env;
+  const previousX = s.pos.x, previousZ = s.pos.z;
   const speed = Math.hypot(s.vx, s.vz);
+  const travelHeading = Math.atan2(s.vx, s.vz);
   if (speed > 1e-3) {
     const nextX = clamp(s.pos.x + s.vx * dt, -bounds.x, bounds.x);
-    const northLimit = northPier ? northPier.tipZ + BODY_RADIUS : bounds.zMin;
-    const southLimit = southPier ? southPier.tipZ - BODY_RADIUS : bounds.zMax;
-    const nextZ = clamp(s.pos.z + s.vz * dt, northLimit, southLimit);
+    const nextZ = clamp(s.pos.z + s.vz * dt, bounds.zMin, bounds.zMax);
     // solid steps / terrain: resolve each axis separately so you slide along a side
     const blocked = course
       ? (x: number, z: number) => courseBlocked(course, x, z, s.pos.y)
       : island
         ? (x: number, z: number) => terrainBlocked(island, x, z, s.pos.y)
         : null;
-    if (!blocked || !blocked(nextX, s.pos.z)) s.pos.x = nextX;
+    if ((!blocked || !blocked(nextX, s.pos.z)) && (!env.hallShore || onHallWalkableShore(nextX, s.pos.z, BODY_RADIUS))) s.pos.x = nextX;
     else s.vx = 0;
-    if (!blocked || !blocked(s.pos.x, nextZ)) s.pos.z = nextZ;
+    if ((!blocked || !blocked(s.pos.x, nextZ)) && (!env.hallShore || onHallWalkableShore(s.pos.x, nextZ, BODY_RADIUS))) s.pos.z = nextZ;
     else s.vz = 0;
   }
   if (island) {
@@ -203,22 +196,11 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
   } else {
     pushAround(s, dt, env, m);
   }
-  if (northPier && s.pos.z < bounds.zMin) confineToPier(s.pos, previousZ, bounds.zMin, northPier, -1);
-  if (southPier && s.pos.z > bounds.zMax) confineToPier(s.pos, previousZ, bounds.zMax, southPier, 1);
-  return { speed, steering };
-}
-
-/** Apply the pier limits after both steering and pushes from nearby players. */
-function confineToPier(pos: Vec3, previousZ: number, coast: number, pier: PierEdges, outward: -1 | 1) {
-  const left = pier.left + BODY_RADIUS;
-  const right = pier.right - BODY_RADIUS;
-  if ((previousZ - coast) * outward <= 0 && (pos.x < left || pos.x > right)) {
-    pos.z = coast;
-    return;
+  if (env.hallShore && !onHallWalkableShore(s.pos.x, s.pos.z, BODY_RADIUS)) {
+    s.pos.x = previousX;
+    s.pos.z = previousZ;
   }
-  pos.x = clamp(pos.x, left, right);
-  const end = pier.tipZ - outward * BODY_RADIUS;
-  if ((pos.z - end) * outward > 0) pos.z = end;
+  return { speed, steering, travelHeading };
 }
 
 /** Reused every frame: the players close enough to push against, and their colliders */
@@ -229,12 +211,16 @@ const playerColliders: CircleCollider[] = [];
 function pushAround(s: PlayerSim, dt: number, env: WalkEnv, m: KordiMotion) {
   const pushed = resolveCircles(s.pos.x, s.pos.z, BODY_RADIUS, env.props);
   nearbyPlayers.length = 0;
-  for (const other of env.players) {
-    if (Math.abs((other.y ?? 0) - s.pos.y) < 1.5) {
-      const collider = (playerColliders[nearbyPlayers.length] ??= { x: 0, z: 0, radius: BODY_RADIUS });
-      collider.x = other.x;
-      collider.z = other.z;
-      nearbyPlayers.push(collider);
+  // Guests can cross a crowded fishing aisle without knocking an angler out of their spot.
+  const sharingPier = env.hallShore && sharedFishingEdge(pushed.x, pushed.z);
+  if (!sharingPier) {
+    for (const other of env.players) {
+      if (Math.abs((other.y ?? 0) - s.pos.y) < 1.5) {
+        const collider = (playerColliders[nearbyPlayers.length] ??= { x: 0, z: 0, radius: BODY_RADIUS });
+        collider.x = other.x;
+        collider.z = other.z;
+        nearbyPlayers.push(collider);
+      }
     }
   }
   const shoved = resolveCircles(pushed.x, pushed.z, BODY_RADIUS, nearbyPlayers);
@@ -271,10 +257,10 @@ function pushAround(s: PlayerSim, dt: number, env: WalkEnv, m: KordiMotion) {
 }
 
 /** Turn toward where you're going; lean into acceleration, bank into turns, walk cycle. */
-export function bodyLanguage(s: PlayerSim, m: KordiMotion, dt: number, speed: number) {
+export function bodyLanguage(s: PlayerSim, m: KordiMotion, dt: number, speed: number, travelHeading: number) {
   const previousHeading = s.heading;
   if (speed > 0.3) {
-    s.heading = lerpAngle(s.heading, Math.atan2(s.vx, s.vz), 1 - Math.exp(-dt * 12));
+    s.heading = lerpAngle(s.heading, travelHeading, 1 - Math.exp(-dt * 12));
   }
   const forwardSpeed = s.vx * Math.sin(s.heading) + s.vz * Math.cos(s.heading);
   const forwardAccel = (forwardSpeed - s.lastForward) / Math.max(dt, 1e-3);

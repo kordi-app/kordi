@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { IDLE_ROD, type RodAction } from "@/entities/character";
 import { X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import {
@@ -10,6 +11,7 @@ import {
   REEL_PRICE,
   REEL_WINDOW,
   SPECIES,
+  type Fish,
   type FishingSite,
   type FishingAction,
   type FishingLedger,
@@ -21,7 +23,12 @@ import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 import { FishingArt } from "./art";
 
-type PanelProps = { kind: MarketStop; owner: string; onClose: () => void };
+type PanelProps = {
+  kind: MarketStop;
+  owner: string;
+  onClose: () => void;
+  onRod?: (action: RodAction, fish?: Fish) => void;
+};
 const primary =
   "min-h-11 w-full rounded-lg border border-[#e7ca8a] bg-[#f4d792] px-4 font-bold text-[#24313c] hover:bg-[#ffe7b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9be5df] disabled:cursor-default disabled:border-[#506169] disabled:bg-[#364850] disabled:text-[#ced8d3]";
 const plate = "rounded-lg border border-[#52696f] bg-[#20333c]";
@@ -30,8 +37,9 @@ export function NeonFishingPanel(props: PanelProps) {
   return <FishingPanelContent key={JSON.stringify([props.owner, props.kind])} {...props} />;
 }
 
-function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
+function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
   const t = useTranslations("neonFishing");
+  const accountCopy = useTranslations("tailor");
   const [ledger, setLedger] = useState<FishingLedger | null>(null);
   const site: FishingSite | null = kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
   const [guide, setGuide] = useState(false);
@@ -40,30 +48,42 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const pending = useRef(false);
+  const requests = useRef({ revision: 0 });
   const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let live = true;
+    const pendingReads = requests.current;
     function refresh() {
+      if (pending.current) return;
+      const read = ++pendingReads.revision;
       fishingTransaction(owner)
         .then(({ ledger: saved }) => {
-          if (live) {
+          if (live && read === pendingReads.revision) {
             setLedger(saved);
+            if (site) {
+              const c = saved.cast;
+              onRod?.(
+                c?.site === site ? { ...IDLE_ROD, castAt: c.bite - 4000, biteAt: c.bite, endAt: c.end } : IDLE_ROD,
+              );
+            }
             setNow(Date.now());
             setFailed(false);
           }
         })
         .catch(() => {
-          if (live) setFailed(true);
+          if (live && read === pendingReads.revision) setFailed(true);
         });
     }
     refresh();
     window.addEventListener("focus", refresh);
     return () => {
       live = false;
+      pendingReads.revision++;
+      if (site) onRod?.(IDLE_ROD);
       window.removeEventListener("focus", refresh);
     };
-  }, [owner]);
+  }, [owner, site, onRod]);
   const cast = ledger?.cast?.site === site ? ledger.cast : null;
   const phase = !cast ? "ready" : now < cast.bite ? "waiting" : now <= cast.end ? "bite" : "late";
   useEffect(() => {
@@ -75,11 +95,31 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
 
   async function run(action?: FishingAction) {
     if (pending.current) return;
+    const active = ++requests.current.revision;
     pending.current = true;
     setBusy(true);
     try {
       const change = await fishingTransaction(owner, action);
+      if (active !== requests.current.revision) return;
       setLedger(change.ledger);
+      if (action?.type === "cast" && change.receipt?.type === "cast" && change.ledger.cast) {
+        onRod?.({ ...IDLE_ROD, castAt: action.at, biteAt: change.ledger.cast.bite, endAt: change.ledger.cast.end });
+      } else if (
+        action?.type === "reel" &&
+        cast &&
+        (change.receipt?.type === "caught" || change.receipt?.type === "early" || change.receipt?.type === "late")
+      ) {
+        onRod?.(
+          {
+            castAt: cast.bite - 4000,
+            biteAt: cast.bite,
+            endAt: cast.end,
+            reelAt: action.at,
+            caught: change.receipt.type === "caught",
+          },
+          change.receipt.type === "caught" ? change.receipt.fish : undefined,
+        );
+      }
       setReceipt(change.receipt);
       setNow(Date.now());
       setFailed(false);
@@ -112,6 +152,7 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
     return t("ready");
   }
 
+  const docked = Boolean(site && !guide);
   return (
     <Dialog
       open
@@ -122,10 +163,20 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
       <DialogContent
         showCloseButton={false}
         initialFocus={closeButton}
-        backdropClassName="bg-[#0a1220]/60"
-        className="max-h-[90dvh] gap-0 overflow-y-auto overscroll-contain rounded-xl border border-[#708581] bg-[#182932] p-0 text-[#f2eddf] shadow-2xl sm:max-w-[25rem]"
+        backdropClassName={docked ? "bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#0a1220]/60"}
+        className={
+          "max-h-[90dvh] gap-0 overflow-y-auto overscroll-contain rounded-xl border border-[#708581] bg-[#182932] p-0 text-[#f2eddf] shadow-2xl sm:max-w-[25rem] " +
+          (docked
+            ? "top-auto bottom-[max(.45rem,env(safe-area-inset-bottom))] translate-y-0 max-sm:max-w-[calc(100%-1rem)] sm:right-4 sm:left-auto sm:translate-x-0 sm:max-w-[19rem]"
+            : "")
+        }
       >
-        <div className="flex items-center justify-between gap-4 border-b border-[#52696f] bg-[#263c43] px-4 py-3">
+        <div
+          className={
+            "flex items-center justify-between gap-4 border-b border-[#52696f] bg-[#263c43] px-3 " +
+            (docked ? "py-0.5" : "py-3")
+          }
+        >
           <DialogTitle className="text-lg font-bold tracking-tight text-[#ffdfaa]">{t(title)}</DialogTitle>
           <DialogClose
             ref={closeButton}
@@ -135,8 +186,8 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
             <X aria-hidden size={18} />
           </DialogClose>
         </div>
-        <div className="grid gap-3 p-4">
-          <DialogDescription className="text-sm leading-relaxed text-[#d8e0d8]">
+        <div className={docked ? "grid gap-1.5 px-3 py-2" : "grid gap-3 p-4"}>
+          <DialogDescription className={docked ? "sr-only" : "text-sm leading-relaxed text-[#d8e0d8]"}>
             {t(site ? "pierHint" : kind === "neonFishmonger" ? "marketHint" : "tackleHint")}
           </DialogDescription>
           {failed ? (
@@ -157,7 +208,7 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
                   ) : (
                     <>
                       <div className={plate + " overflow-hidden"}>
-                        {caught && !cast ? <FishSpecimen fish={caught} /> : <FishingArt wide scene={phase} />}
+                        {caught && !cast ? <FishSpecimen fish={caught} /> : null}
                         <div className="flex min-h-11 items-center border-t border-[#516c72] px-3 py-2" role="status">
                           <strong className={phase === "bite" ? "text-[#ffe199]" : "text-[#f1efe3]"}>
                             {fishingStatus()}
@@ -254,7 +305,10 @@ function FishingPanelContent({ kind, owner, onClose }: PanelProps) {
             </>
           )}
         </div>
-        <p className="border-t border-[#42565c] px-4 py-2.5 text-xs text-[#c1cfca]">{t("local")}</p>
+        <p className={docked ? "sr-only" : "border-t border-[#42565c] px-4 py-2.5 text-xs text-[#c1cfca]"}>
+          {t("local")}
+        </p>
+        {ledger?.deviceOnly && <p className="px-3 text-xs">{accountCopy("deviceOnly")}</p>}
       </DialogContent>
     </Dialog>
   );

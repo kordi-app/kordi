@@ -1,0 +1,169 @@
+"use client";
+
+import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { rodPose, type FishingMotion } from "../model/fishing-motion";
+
+type P = [number, number, number];
+const tip: P = [0.042, 1.53, 0.13];
+function assemble(
+  create: (
+    beam: (a: P, b: P, w: number, v: number, c: string) => void,
+    oval: (at: P, scale: P, c: string) => void,
+  ) => void,
+) {
+  const pieces: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, c: string) => {
+    const col = new THREE.Color(c),
+      rgb = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < g.attributes.position.count; i++) col.toArray(rgb, 3 * i);
+    g.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+    pieces.push(g);
+  };
+  create(
+    (a, b, w, v, c) => {
+      const start = new THREE.Vector3(...a),
+        end = new THREE.Vector3(...b),
+        axis = end.clone().sub(start);
+      const g = new THREE.CylinderGeometry(v, w, axis.length(), 7).applyQuaternion(
+        new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize()),
+      );
+      start.lerp(end, 0.5);
+      add(g.translate(start.x, start.y, start.z), c);
+    },
+    (at, scale, c) => add(new THREE.SphereGeometry(1, 12, 8).scale(...scale).translate(...at), c),
+  );
+  const shape = mergeGeometries(pieces);
+  pieces.forEach((g) => g.dispose());
+  return shape;
+}
+const blank = assemble((beam, oval) => {
+  beam([0, -0.25, 0], [0, 0.18, 0], 0.037, 0.032, "#bb8654");
+  beam([0, -0.26, 0], [0, -0.234, 0], 0.04, 0.039, "#364d50");
+  for (const y of [-0.13, -0.09, 0.046, 0.075]) beam([0, y, 0], [0, y + 0.012, 0], 0.038, 0.038, "#e4c28d");
+  const shaft: P[] = [[0, 0.14, 0], [0.012, 0.67, 0.015], [0.027, 1.16, 0.055], tip];
+  for (let i = 1; i < shaft.length; i++) {
+    beam(shaft[i - 1], shaft[i], 0.025 - (i - 1) * 0.006, 0.019 - (i - 1) * 0.006, i === 3 ? "#d9b474" : "#346c71");
+  }
+  for (const [y, z] of [
+    [0.37, 0.008],
+    [0.78, 0.021],
+    [1.19, 0.057],
+    [1.46, 0.11],
+  ]) {
+    const x = 0.028 * y;
+    beam([x, y, z], [x, y + 0.026, z + 0.002], 0.022, 0.022, "#edbc6d");
+    oval([x, y + 0.009, z + 0.018], [0.016, 0.012, 0.022], "#a9b9b2");
+  }
+  beam([0, -0.035, 0], [-0.04, -0.066, -0.021], 0.017, 0.017, "#b4bdae");
+  oval([-0.064, -0.065, -0.024], [0.056, 0.061, 0.04], "#406879");
+  oval([-0.083, -0.059, -0.023], [0.038, 0.044, 0.038], "#dfb56b");
+  beam([-0.095, -0.059, -0.023], [-0.122, -0.112, -0.028], 0.009, 0.009, "#9daeb2");
+  oval([-0.127, -0.115, -0.028], [0.019, 0.013, 0.015], "#364955");
+});
+const bob = assemble((beam, oval) => {
+  oval([0, 0, 0], [0.056, 0.074, 0.056], "#fff3d5");
+  oval([0, 0.043, 0], [0.053, 0.048, 0.053], "#f26c52");
+  beam([0, 0.05, 0], [0, 0.152, 0], 0.011, 0.007, "#e9c080");
+  beam([0, 0.102, 0], [0, 0.15, 0], 0.009, 0.007, "#ff713f");
+  beam([0, -0.068, 0], [0, -0.11, 0], 0.009, 0.007, "#735f4f");
+});
+const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56 });
+const rippleGeometry = new THREE.RingGeometry(0.79, 1, 36).rotateX(-Math.PI / 2);
+const rippleMat = new THREE.MeshBasicMaterial({
+  color: "#dcf4e9",
+  transparent: true,
+  opacity: 0.54,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+});
+
+export function FishingRod({ state, catchModel }: { state: RefObject<FishingMotion>; catchModel?: ReactNode }) {
+  const shaft = useRef<THREE.Group>(null),
+    float = useRef<THREE.Mesh>(null),
+    ring = useRef<THREE.Mesh>(null);
+  const thread = useRef<THREE.Line>(null);
+  const hook = useRef<THREE.Group>(null);
+  const line = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(25 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    const thread = new THREE.Line(
+      g,
+      new THREE.LineBasicMaterial({ color: "#e4f4ec", transparent: true, opacity: 0.92 }),
+    );
+    thread.frustumCulled = false;
+    thread.name = "fishing-line";
+    return thread;
+  }, []);
+  useEffect(
+    () => () => {
+      line.geometry.dispose();
+      line.material.dispose();
+    },
+    [line],
+  );
+  useFrame(() => {
+    if (!shaft.current || !float.current || !ring.current || !thread.current) return;
+    const now = Date.now(),
+      m = state.current,
+      p = rodPose(m, now, m.reduced);
+    const gy = 0.654 + 0.15 * p.lift,
+      gz = 0.475 - 0.035 * p.lift;
+    shaft.current.position.set(0.223, gy, gz);
+    shaft.current.rotation.x = p.pitch;
+    const cx = Math.cos(p.pitch),
+      sx = Math.sin(p.pitch),
+      tx = 0.223 + tip[0],
+      ty = gy + tip[1] * cx - tip[2] * sx,
+      tz = gz + tip[1] * sx + tip[2] * cx;
+    const restY = ty - 0.31,
+      restZ = tz + 0.026;
+    const bobbing = m.reduced ? 0 : p.biting ? -0.053 + 0.051 * Math.cos(now * 0.019) : 0.016 * Math.sin(now * 0.004);
+    const fx = THREE.MathUtils.lerp(tx, 0, p.progress),
+      fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);
+    let fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress);
+    if (!m.reduced) fy += Math.sin(Math.PI * p.progress) * (p.pulling ? 0.47 : 0.59);
+    float.current.position.set(fx, fy, fz);
+    if (hook.current) {
+      hook.current.visible = m.caught && p.reel >= 0 && p.reel < 1.6;
+      hook.current.position.set(fx, fy - 0.102, fz);
+      hook.current.rotation.y = m.reduced ? 0 : Math.sin(p.reel * 11) * 0.63;
+    }
+    float.current.rotation.z = m.reduced ? 0 : Math.sin(now * (p.biting ? 0.018 : 0.005)) * (p.biting ? 0.21 : 0.035);
+    const attr = thread.current.geometry.attributes.position;
+    for (let i = 0; i < 25; i++) {
+      const u = i / 24;
+      attr.setXYZ(
+        i,
+        THREE.MathUtils.lerp(tx, fx, u),
+        THREE.MathUtils.lerp(ty, fy + 0.09, u) - Math.sin(Math.PI * u) * (0.022 + 0.12 * p.progress),
+        THREE.MathUtils.lerp(tz, fz, u),
+      );
+    }
+    attr.needsUpdate = true;
+    ring.current.visible = p.progress > 0.986;
+    ring.current.position.set(fx, m.waterY + 0.024, fz);
+    const size =
+      p.splash > 0.01
+        ? 0.15 + 0.37 * (1 - p.splash)
+        : p.biting
+          ? 0.2 + 0.065 * Math.sin(now * 0.013)
+          : 0.119 + 0.014 * Math.sin(now * 0.003);
+    ring.current.scale.setScalar(m.reduced ? 0.14 : size);
+  });
+  return (
+    <group dispose={null} name="held-fishing-tackle">
+      <group ref={shaft} name="fishing-rod">
+        <mesh geometry={blank} material={skin} />
+      </group>
+      <group ref={hook} visible={false}>
+        {catchModel}
+      </group>
+      <primitive ref={thread} object={line} />
+      <mesh name="fishing-float" ref={float} geometry={bob} material={skin} />
+      <mesh ref={ring} geometry={rippleGeometry} material={rippleMat} />
+    </group>
+  );
+}

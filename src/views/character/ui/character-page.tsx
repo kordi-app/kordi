@@ -1,8 +1,8 @@
 import { useTranslations } from "next-intl";
-import { CharacterInventory } from "@/features/character-customize";
+import { HarborInventory } from "@/widgets/piano-world";
 import { SectionHeader } from "@/shared/ui/section-header";
 
-export function CharacterPage() {
+export function CharacterPage({ userId }: { userId: number }) {
   const t = useTranslations("character");
   return (
     <main className="px-page-x py-page-y md:px-page-x-wide md:py-page-y-wide">
@@ -10,7 +10,7 @@ export function CharacterPage() {
         <header className="mb-5 md:mb-7">
           <SectionHeader as="h1" size="lg">{t("title")}</SectionHeader>
         </header>
-        <CharacterInventory />
+        <HarborInventory owner={`member:${userId}`} />
       </div>
     </main>
   );

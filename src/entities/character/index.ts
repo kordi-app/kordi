@@ -29,3 +29,7 @@ export { getMyCharacter } from "./api/get-my-character";
 // the model files build geometry at module scope, so re-exporting them here would pull
 // three.js into every page that only needs the catalog or the queries.
 export type { KordiMotion } from "./ui/kordi-model";
+export { EMPTY_TAILOR_LOOK, TAILOR_PRICES, TAILOR_STOCK, tailorSlot, tryTailorItem } from "./model/tailor";
+export type { TailorItemId, TailorLook, TailorSlot } from "./model/tailor";
+
+export { IDLE_ROD, type RodAction, type FishingMotion } from "./model/fishing-motion";

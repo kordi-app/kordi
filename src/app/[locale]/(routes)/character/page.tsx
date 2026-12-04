@@ -7,6 +7,6 @@ export const generateMetadata = localizedMetadata("character");
 
 /** Members only: guests are sent to the login page. */
 export default async function Page() {
-  await requireUser(new QueryClient());
-  return <CharacterPage />;
+  const user = await requireUser(new QueryClient());
+  return <CharacterPage userId={user.id} />;
 }

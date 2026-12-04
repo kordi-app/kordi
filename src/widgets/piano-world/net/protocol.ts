@@ -1,4 +1,4 @@
-import type { Appearance } from "@/entities/character";
+import type { Appearance, RodAction, TailorLook } from "@/entities/character";
 import type { CourseId } from "../engine/course-contract";
 import type { EmoteId } from "../engine/interactables";
 
@@ -21,7 +21,13 @@ import type { EmoteId } from "../engine/interactables";
 // ── server → client ──────────────────────────────────────────────────────────
 
 /** A player as the server broadcasts it (WorldPlayer). */
+export type FishingFx =
+  | { t: "fishFx"; phase: "cast"; wait: number; window: number }
+  | { t: "fishFx"; phase: "reel" | "stop" };
+
 export interface RemotePlayer {
+  /** Local interpolation state. Not part of the player snapshot. */
+  rod?: { cue: RodAction; x: number; z: number };
   id: string;
   name: string;
   x: number;
@@ -36,6 +42,8 @@ export interface RemotePlayer {
   e?: EmoteId | null;
   /** how they've dressed their Kordi (signed-in members only; null = the default look) */
   look?: Appearance | null;
+  /** Slots absent from the harbor wardrobe are omitted. */
+  tailoring?: Partial<TailorLook>;
 }
 
 /** A note ball's state (WorldBall): sent when it's kicked, and by its kicker when it comes to rest. */
@@ -55,7 +63,9 @@ export type RegionCounts = Record<string, number>;
 
 /** First message on every connection: who I am and who's already here. */
 export interface WelcomeMessage {
+  fishFx?: boolean;
   t: "welcome";
+  tailorSync?: boolean;
   id: string;
   /** absent on servers that predate regions */
   region?: string;
@@ -92,8 +102,9 @@ export interface MovesMessage {
 /** Someone in my channel changed how their Kordi looks. */
 export interface LookMessage {
   t: "look";
+  tailoring?: Partial<TailorLook>;
   id: string;
-  look: Appearance;
+  look: Appearance | null;
   /** their verified nickname (signed-in members, once authenticated; absent on older servers) */
   name?: string;
 }
@@ -169,6 +180,7 @@ export interface BallMessage extends BallState {
 }
 
 export type ServerMessage =
+  | (FishingFx & { id:string; resumed?: boolean })
   | WelcomeMessage
   | JoinMessage
   | LeaveMessage
@@ -230,6 +242,8 @@ export interface PingMessage {
 export const PING_INTERVAL_MS = 25_000;
 
 export type ClientMessage =
+  | { t: "tailor"; tailoring: Partial<TailorLook> }
+  | FishingFx
   | MoveMessage
   | AuthMessage
   | RingMessage

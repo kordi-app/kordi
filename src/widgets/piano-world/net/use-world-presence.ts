@@ -1,5 +1,8 @@
 "use client";
 
+import type { TailorLook } from "@/entities/character";
+import { IDLE_ROD } from "@/entities/character";
+import type { FishingFx } from "./protocol";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { bffClient, type ApiSchema } from "@/shared/api";
 import { WORLD_SOCKET_URL } from "@/shared/config/api";
@@ -54,6 +57,8 @@ const MAX_RETRY_MS = 30_000;
  */
 /** What the server tells me that the page acts on (beyond who's where). */
 export interface PresenceHandlers {
+  /** Guest fittings belong to this socket. Member fittings come from the authenticated harbor ledger. */
+  guestTailoring?: TailorLook;
   /** a jump-course finish the server timed */
   onRecord: (record: CourseRecordMessage) => void;
   /**
@@ -79,6 +84,12 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   const reportCaveReply = useEffectEvent((reply: CaveReplyMessage) => handlers.onCaveReply(reply));
   const reportMusicBoxReply = useEffectEvent((reply: MusicBoxReplyMessage) => handlers.onMusicBoxReply(reply));
   const serverVersion = useRef(0);
+  const guestTailorAllowed = useRef(false);
+  const guestLook = handlers.guestTailoring;
+  const guestPacket = !signedIn && guestLook
+    ? encodeClientMessage({ t: "tailor", tailoring: Object.fromEntries(Object.entries(guestLook).filter(([, item]) => item !== null)) })
+    : null;
+  const supportsFishFx = useRef(false);
   const remotes = useRef(new Map<string, RemotePlayer>());
   /** ball news not yet taken by the scene (see takeBallNews) */
   const ballNews = useRef<BallNews[]>([]);
@@ -92,6 +103,16 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   const socketRef = useRef<WebSocket | null>(null);
   const myId = useRef<string | null>(null);
   const lastSent = useRef({ at: 0, key: "", repeatContact: false });
+
+  // Debounce rapid fitting changes so the final selection always clears the server's cosmetic rate limit.
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (!socket || !guestPacket || info.status !== "online" || !guestTailorAllowed.current) return;
+    const timer = window.setTimeout(() => {
+      if (socketRef.current === socket && socket.readyState === WebSocket.OPEN) socket.send(guestPacket);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [guestPacket, info.status, info.channel, region]);
 
   const syncOthers = useCallback(() => {
     const others = [...remotes.current.values()].map(({ id, name }) => ({ id, name }));
@@ -117,6 +138,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
         `${WORLD_SOCKET_URL}?region=${encodeURIComponent(region)}&name=${encodeURIComponent(name)}&v=${PROTOCOL_VERSION}`,
       );
       serverVersion.current = 0;
+      guestTailorAllowed.current = false;
       live = socket;
       socketRef.current = socket;
       setInfo((prev) => ({ ...prev, status: "connecting" }));
@@ -138,7 +160,9 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             }
             retryMs = 1_000;
             myId.current = message.id;
+            guestTailorAllowed.current = message.tailorSync === true;
             serverVersion.current = message.v ?? 1;
+            supportsFishFx.current = message.fishFx === true;
             clearInterval(heartbeat);
             heartbeat = setInterval(() => {
               if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "ping" }));
@@ -182,6 +206,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             remotes.current.set(message.id, {
               ...remote,
               look: message.look,
+              tailoring: message.tailoring,
               ...(renamed ? { name: message.name } : {}),
             });
             if (renamed) syncOthers();
@@ -197,6 +222,24 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
           case "item":
             reportReward(message.item);
             break;
+          case "fishFx": {
+            const peer = remotes.current.get(message.id);
+            if (!peer || message.id === myId.current) break;
+            const now = Date.now();
+            if (message.phase === "cast" && Number.isInteger(message.wait) && Number.isInteger(message.window)
+              && message.wait >= 0 && message.wait <= 5000 && message.window >= 100 && message.window <= 4000) {
+              const biteAt = now + message.wait;
+              peer.rod = {
+                x: peer.x, z: peer.z,
+                cue: { ...IDLE_ROD, castAt: message.resumed ? now - 1000 : now, biteAt, endAt: biteAt + message.window },
+              };
+            } else if (message.phase === "reel" && peer.rod) {
+              peer.rod = { ...peer.rod, cue: { ...peer.rod.cue, reelAt: now } };
+            } else if (message.phase === "stop") {
+              delete peer.rod;
+            }
+            break;
+          }
           case "musicbox":
             reportMusicBoxReply(message);
             break;
@@ -220,7 +263,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             break;
           case "moves":
             for (const p of message.ps) {
-              if (p.id !== myId.current) remotes.current.set(p.id, p);
+              if (p.id !== myId.current) remotes.current.set(p.id, {...p,rod:remotes.current.get(p.id)?.rod});
             }
             break;
           case "online":
@@ -296,6 +339,13 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   }, []);
 
   /** Tell the channel I rang the bell at night. */
+  const sendFishingFx = useCallback(
+    (packet: FishingFx) => {
+      if (region !== "hall" || !supportsFishFx.current) return false;
+      return send(packet);
+    },
+    [send, region],
+  );
   const sendBell = useCallback(() => send({ t: "bell" }), [send]);
 
   /** Tell the server the whale sang for me (members get their pet from it). */
@@ -327,5 +377,5 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     return send({ t: "musicbox" }) ? "sent" : "offline";
   }, [region, send]);
 
-  return { remotes, takeBallNews, info, sendPosition, sendBell, sendBall, sendWhale, sendCave, sendMusicBox };
+  return { remotes, takeBallNews, info, sendFishingFx, sendPosition, sendBell, sendBall, sendWhale, sendCave, sendMusicBox };
 }
