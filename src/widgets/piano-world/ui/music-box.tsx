@@ -21,7 +21,7 @@ import {
   TOOTH_TAGS,
 } from "../engine/music-box";
 import { REGIONS } from "../engine/regions";
-import { mergeParts, paint, sinceHit, useBuilt } from "./island/shared";
+import { hash, mergeParts, paint, sinceHit, useBuilt } from "./island/shared";
 import { quality } from "./quality";
 
 /*
@@ -79,11 +79,6 @@ const BALLERINA_IDLE = 0.45;
 const BALLERINA_DANCING = 2.6;
 /** How long the lid's light takes to pour in */
 const LIGHT_SECONDS = 2.5;
-
-const hash = (i: number, k: number) => {
-  const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-};
 
 const lathe = (points: number[][], segments: number) =>
   new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments);

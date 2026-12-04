@@ -47,6 +47,34 @@ const NO_NEWS: readonly BallNews[] = [];
 const SEND_INTERVAL_MS = 100;
 const MAX_RETRY_MS = 30_000;
 
+/** A new socket announces its position even when its predecessor was standing on the same spot. */
+export function createMoveEncoder() {
+  let sentAt = -Infinity;
+  let lastFrame = "";
+  let sample: MoveMessage | null = null;
+  let repeatContact = false;
+
+  return (x: number, y: number, z: number, h: number, m: number | null, e: EmoteId | null, contactChanged = false) => {
+    if (
+      !repeatContact && sample &&
+      sample.x === x && sample.y === y && sample.z === z &&
+      sample.h === h && sample.m === m && sample.e === e
+    ) return null;
+
+    const now = performance.now();
+    if (!contactChanged && now - sentAt < SEND_INTERVAL_MS) return null;
+    sample = { x, y, z, h, m, e };
+    const frame = encodeClientMessage({ x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), h: +h.toFixed(2), m, e });
+    if (frame === lastFrame && !repeatContact) return null;
+
+    // A contact can arrive during the server throttle. Confirm it once even if the player stops.
+    repeatContact = contactChanged;
+    sentAt = now;
+    lastFrame = frame;
+    return frame;
+  };
+}
+
 /**
  * Connects to the shared piano world. Remote positions live in a ref (updated
  * ~10×/s, read every frame by the scene) so they never re-render React; only
@@ -103,7 +131,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   const socketRef = useRef<WebSocket | null>(null);
   const courierSession = useRef<string | undefined>(undefined);
   const myId = useRef<string | null>(null);
-  const lastSent = useRef({ at: 0, key: "", repeatContact: false });
+  const encodeMove = useRef<ReturnType<typeof createMoveEncoder> | null>(null);
 
   // Debounce rapid fitting changes so the final selection always clears the server's cosmetic rate limit.
   useEffect(() => {
@@ -171,7 +199,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             remotes.current = new Map(
               message.players.filter((p) => p.id !== message.id).map((p) => [p.id, p]),
             );
-            lastSent.current = { at: 0, key: "", repeatContact: false }; // announce our position right away
+            encodeMove.current = createMoveEncoder();
             setInfo({
               status: "online",
               channel: message.ch,
@@ -265,7 +293,9 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             break;
           case "moves":
             for (const p of message.ps) {
-              if (p.id !== myId.current) remotes.current.set(p.id, {...p,rod:remotes.current.get(p.id)?.rod});
+              if (p.id === myId.current) continue;
+              p.rod = remotes.current.get(p.id)?.rod;
+              remotes.current.set(p.id, p);
             }
             break;
           case "online":
@@ -319,15 +349,8 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     (x: number, y: number, z: number, h: number, m: number | null, e: EmoteId | null, contactChanged = false) => {
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN || !myId.current) return;
-      const now = performance.now();
-      if (!contactChanged && now - lastSent.current.at < SEND_INTERVAL_MS) return;
-      const payload: MoveMessage = { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), h: +h.toFixed(2), m, e };
-      const key = encodeClientMessage(payload);
-      if (key === lastSent.current.key && !lastSent.current.repeatContact) return;
-      // The server can throttle a contact just after a normal position. Confirm it once,
-      // even when the player stops as soon as the key sounds.
-      lastSent.current = { at: now, key, repeatContact: contactChanged };
-      socket.send(key);
+      const frame = encodeMove.current?.(x, y, z, h, m, e, contactChanged);
+      if (frame) socket.send(frame);
     },
     [],
   );

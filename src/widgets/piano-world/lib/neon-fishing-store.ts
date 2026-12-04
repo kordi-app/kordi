@@ -6,23 +6,19 @@ import {
   readFishingLedger,
   type FishingAction,
   type FishingChange,
+  type FishingLedger,
 } from "./neon-fishing";
+import { createHarborFeed } from "./harbor-ledger-feed";
 
-const CHANGE_EVENT = "kordi-harbor-update";
-export function subscribeHarbor(owner: string, refresh: () => void) {
-  const handleLocal = (event: Event) => { if ((event as CustomEvent<string>).detail === owner) refresh(); };
-  const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(CHANGE_EVENT) : null;
-  if (channel) channel.onmessage = ({ data }) => { if (data === owner) refresh(); };
-  window.addEventListener(CHANGE_EVENT, handleLocal);
-  return () => { channel?.close(); window.removeEventListener(CHANGE_EVENT, handleLocal); };
+const feedFor = createHarborFeed(persist);
+
+export function subscribeHarbor(owner: string, listener: (ledger: FishingLedger | null) => void) {
+  return feedFor(owner).subscribe(listener);
 }
-function notifyHarbor(owner: string) {
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: owner }));
-  if (typeof BroadcastChannel !== "undefined") {
-    const channel = new BroadcastChannel(CHANGE_EVENT);
-    channel.postMessage(owner);
-    channel.close();
-  }
+
+export function fishingTransaction(owner: string, action?: FishingAction): Promise<FishingChange> {
+  const feed = feedFor(owner);
+  return action ? feed.mutate(action) : feed.load();
 }
 
 const DATABASE = "kordi-neon-fishing-v1";
@@ -31,7 +27,7 @@ const STORE = "ledgers";
 const MAX_TRANSIT_ESTIMATE_MS = 1000;
 
 /** The API derives time, species, payout and ownership from the authenticated account. */
-async function accountTransaction(owner: string, action?: FishingAction): Promise<FishingChange> {
+async function accountTransaction(action?: FishingAction) {
   const endpoint = "harbor/me";
   let started = performance.now();
   let request;
@@ -60,14 +56,13 @@ async function accountTransaction(owner: string, action?: FishingAction): Promis
     const offset = Math.round(Date.now() - serverTime - transit);
     normalized.cast = { ...normalized.cast, bite: normalized.cast.bite + offset, end: normalized.cast.end + offset };
   }
-  if (action && receipt) notifyHarbor(owner);
-  return { ledger: normalized, receipt };
+  return { ledger: normalized, receipt, changed: Boolean(action && receipt) };
 }
 
-export async function fishingTransaction(owner: string, action?: FishingAction): Promise<FishingChange> {
+async function persist(owner: string, action?: FishingAction) {
   if (!owner.startsWith("member:")) return localFishingTransaction(owner, action);
   try {
-    return await accountTransaction(owner, action);
+    return await accountTransaction(action);
   } catch (error) {
     // The browser may be deployed before the server image. Preserve the previous wallet on that image.
     if (!(error instanceof HTTPError) || ![404, 405].includes(error.response.status)) throw error;
@@ -84,7 +79,7 @@ export async function previousDeviceLedger(owner: string) {
 }
 
 /** IndexedDB serializes writes even across windows; receipts resolve only after commit. */
-function localFishingTransaction(owner: string, action?: FishingAction): Promise<FishingChange> {
+function localFishingTransaction(owner: string, action?: FishingAction): Promise<FishingChange & { changed: boolean }> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(DATABASE, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
@@ -104,8 +99,7 @@ function localFishingTransaction(owner: string, action?: FishingAction): Promise
       };
       tx.oncomplete = () => {
         db.close();
-        if (changed) notifyHarbor(owner);
-        resolve(change);
+        resolve({ ...change, changed });
       };
       tx.onabort = () => {
         db.close();

@@ -13,6 +13,11 @@ export const GOLD = "#e3b341";
 /** Zones farther than this from Kordi aren't drawn (fog has swallowed them anyway) */
 export const DRAW_DISTANCE = 85;
 
+export function hash(i: number, salt: number) {
+  const value = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return value - Math.floor(value);
+}
+
 /** Seconds since `tag` was last played (Infinity if never). */
 export function sinceHit(tag: string, now: number) {
   const at = islandHits.get(tag);

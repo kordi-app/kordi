@@ -2,7 +2,7 @@
 
 import type { Fish } from "../lib/neon-fishing";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IDLE_ROD, type FishingMotion, type RodAction } from "@/entities/character";
 import { Vector3 } from "three";
 import { useTranslations } from "next-intl";
@@ -497,19 +497,21 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         />
         <color attach="background" args={[region.theme.background]} />
         <fog attach="fog" args={[region.theme.background, ...region.theme.fog]} />
-        <World
-          region={region}
-          arrival={arrival}
-          caughtFish={atWater ? hookFish : null}
-          fishing={atWater ? fishing : undefined}
-          playerPos={playerPos}
-          input={input}
-          takeJump={takeJump}
-          presence={{ remotes, others: presenceInfo.others, sendPosition, takeBallNews, sendBall }}
-          display={display}
-          events={events}
-        />
-        <FirstFrames key={region.id} onDrawn={() => setDrawnRegion(region.id)} />
+        <Suspense fallback={null}>
+          <World
+            region={region}
+            arrival={arrival}
+            caughtFish={atWater ? hookFish : null}
+            fishing={atWater ? fishing : undefined}
+            playerPos={playerPos}
+            input={input}
+            takeJump={takeJump}
+            presence={{ remotes, others: presenceInfo.others, sendPosition, takeBallNews, sendBall }}
+            display={display}
+            events={events}
+          />
+          <FirstFrames key={region.id} onDrawn={() => setDrawnRegion(region.id)} />
+        </Suspense>
       </Canvas>
 
       <WorldLoading drawing={drawnRegion !== region.id} label={copy.worldDrawing} />

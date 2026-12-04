@@ -5,8 +5,9 @@ import { collectErrors, openWorld, teleport } from "./world";
 
 test("fish proceeds buy a fitted outfit that stays in the bag on reload", async ({ page }) => {
   const errors = collectErrors(page);
-  await openWorld(page, "neon");
-  // A catch from the release before wardrobes existed. The vendor still accepts it.
+  // Install the pre-wardrobe save before the current world first reads this guest's bag.
+  await page.route("**/legacy-save", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }), { times: 1 });
+  await page.goto("/legacy-save");
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.open("kordi-neon-fishing-v1", 1);
@@ -21,6 +22,7 @@ test("fish proceeds buy a fitted outfit that stays in the bag on reload", async 
       };
     });
   });
+  await openWorld(page, "neon");
   const vendor = NEON_STOPS.neonFishmonger;
   await teleport(page, { x: vendor.x, y: 0, z: vendor.z });
   await page.getByRole("button", { name: /어시장 상인과 거래/ }).click();

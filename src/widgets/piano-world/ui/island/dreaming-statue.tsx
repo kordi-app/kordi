@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { skyAt } from "../../engine/day-night";
 import { MIRROR_STONE, PLINTH, STANDING_STONES, STATUE, STATUE_WAKE_SECONDS, statueRuntime, type StandingStone } from "../../engine/statue";
 import { quality } from "../quality";
-import { mergeParts, paint, useBuilt } from "./shared";
+import { hash, mergeParts, paint, useBuilt } from "./shared";
 
 /*
  * The dreaming statue in its ring of standing stones (engine/statue.ts): an
@@ -68,11 +68,6 @@ const HARP_STRINGS: readonly [x: number, length: number, y: number][] = [
 const SNAPPED_STRING = 2;
 /** The mirror stone's rim, where its light fills in a ring round whoever sits on it (their body hides the middle) */
 const RIM = { inner: MIRROR_STONE.r * 0.72, outer: MIRROR_STONE.r * 0.9, segments: 48 };
-
-const hash = (i: number, k: number) => {
-  const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-};
 
 const lattice = (x: number, y: number, z: number) => {
   const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;

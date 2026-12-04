@@ -1,19 +1,20 @@
 "use client";
 
-import { lazy, Suspense, type RefObject } from "react";
+import { lazy, type RefObject } from "react";
 import type * as THREE from "three";
 import type { RewardId } from "@/entities/character";
 import type { RegionDef } from "../engine/regions";
 import type { WarpStoneId } from "../engine/island";
 import type { RemotePlayer } from "../net/protocol";
-import { CaveScene, IllusoryWall } from "./cave";
-import { CourseScene } from "./course-scene";
-import { DreamSea } from "./dream-sea";
 import { REWARD_OF } from "./hooks/use-course-run";
+import { IllusoryWall } from "./island/illusory-wall";
 import { IslandScene } from "./island-scene";
-import { MusicBoxScene } from "./music-box";
 import { PianoFloor } from "./piano-floor";
 
+const CaveScene = lazy(() => import("./cave").then(({ CaveScene }) => ({ default: CaveScene })));
+const CourseScene = lazy(() => import("./course-scene").then(({ CourseScene }) => ({ default: CourseScene })));
+const DreamSea = lazy(() => import("./dream-sea").then(({ DreamSea }) => ({ default: DreamSea })));
+const MusicBoxScene = lazy(() => import("./music-box").then(({ MusicBoxScene }) => ({ default: MusicBoxScene })));
 const NeonCity = lazy(() => import("./neon-city").then(({ NeonCity }) => ({ default: NeonCity })));
 
 export interface RegionSceneProps {
@@ -43,7 +44,7 @@ export function RegionScene(props: RegionSceneProps) {
   return (
     <>
       <RegionGround {...props} />
-      {region.id === "neon" ? <Suspense fallback={null}><NeonCity player={player} /></Suspense> : null}
+      {region.id === "neon" ? <NeonCity player={player} /> : null}
       {region.island ? (
         <>
           <IslandScene player={player} awake={props.awake} skyFound={props.skyFound} dreamFound={props.dreamFound} />

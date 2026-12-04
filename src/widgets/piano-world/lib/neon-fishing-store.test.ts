@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { emptyFishingLedger } from "./neon-fishing";
-import { fishingTransaction } from "./neon-fishing-store";
+import { fishingTransaction, subscribeHarbor } from "./neon-fishing-store";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("@/shared/api", () => ({ bffClient: api }));
@@ -104,4 +104,26 @@ it("a long token renewal inside a single request does not move a new cast second
   const cast = (await transport.cast()).ledger.cast!;
   expect(cast.bite - Date.now()).toBeGreaterThan(1000);
   expect((await transport.reel(cast.end - 200)).receipt?.type).toBe("caught");
+});
+
+it("the world, inventory and fishing panel share one member GET and the committed POST ledger", async () => {
+  const transport = link();
+  const scene = vi.fn(), inventory = vi.fn(), panel = vi.fn();
+  const stopScene = subscribeHarbor(owner, scene);
+  const stopInventory = subscribeHarbor(owner, inventory);
+  try {
+    await transport.refresh();
+    const stopPanel = subscribeHarbor(owner, panel);
+    try {
+      expect(api.get).toHaveBeenCalledTimes(1);
+      expect(panel.mock.lastCall?.[0]).toBe(scene.mock.lastCall?.[0]);
+      const change = await transport.cast();
+      for (const subscriber of [scene, inventory, panel]) expect(subscriber.mock.lastCall?.[0]).toBe(change.ledger);
+      expect(api.post).toHaveBeenCalledTimes(1);
+      expect(api.get).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event("focus"));
+      await transport.refresh();
+      expect(api.get).toHaveBeenCalledTimes(2);
+    } finally { stopPanel(); }
+  } finally { stopScene(); stopInventory(); }
 });

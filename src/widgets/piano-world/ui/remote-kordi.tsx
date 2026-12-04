@@ -76,11 +76,10 @@ export function RemoteKordi({
     const target = remotes.current.get(id);
     if (!target || !group.current) return;
     const cast = target.rod;
-    const now = Date.now();
     const active = Boolean(
       cast &&
         Math.hypot(target.x - cast.x, target.z - cast.z) < 0.9 &&
-        now < (cast.cue.reelAt ? cast.cue.reelAt + 950 : cast.cue.endAt + 650),
+        Date.now() < (cast.cue.reelAt ? cast.cue.reelAt + 950 : cast.cue.endAt + 650),
     );
     if (active && cast) Object.assign(fishing.current, cast.cue, { waterY: (SEA.level - (target.y ?? 0)) / SCALE });
     if (active !== rodShown.current) {
@@ -120,8 +119,8 @@ export function RemoteKordi({
       tag.current.opacity = 1 - far * (1 - TAG_MIN_OPACITY);
     }
     m.emote = target.e ?? null;
-    if (target.e !== emoteShown.current) {
-      emoteShown.current = target.e ?? null;
+    if (m.emote !== emoteShown.current) {
+      emoteShown.current = m.emote;
       setEmote(emoteShown.current);
     }
     // every position update carries a fresh copy of the look: compare by value, then
@@ -135,9 +134,14 @@ export function RemoteKordi({
       }
     }
     if (target.look !== lookShown.current) {
-      const changed = JSON.stringify(target.look) !== JSON.stringify(lookShown.current);
+      const previousLook = lookShown.current ?? DEFAULT_APPEARANCE;
+      const nextLook = target.look ?? DEFAULT_APPEARANCE;
       lookShown.current = target.look;
-      if (changed) setLook(target.look ?? DEFAULT_APPEARANCE);
+      if (
+        nextLook.body !== previousLook.body || nextLook.face !== previousLook.face ||
+        nextLook.hat !== previousLook.hat || nextLook.accessory !== previousLook.accessory ||
+        nextLook.pet !== previousLook.pet
+      ) setLook(nextLook);
     }
   });
 

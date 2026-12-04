@@ -1,8 +1,7 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 import { startCave, stepCave, type CaveStep } from "../../engine/cave";
 import { groundAt } from "../../engine/physics";
 import { placePlayer } from "../../engine/player";
-import { lightCave } from "../cave";
 import type { FrameContext } from "./context";
 
 /** The cave's light follows the cosmic crown: this fast to come up (and to fade if you take it off) */
@@ -63,4 +62,23 @@ export function stepCaveFrame(
   const want = cosmicCrown ? 1 : 0;
   light.current += Math.min(Math.max(want - light.current, -dt * CAVE_LIGHT_RATE), dt * CAVE_LIGHT_RATE);
   lightCave(scene, hemi, region.theme, light.current);
+}
+
+/**
+ * The cave's air follows its light: in the dark the fog closes right in; in
+ * the crown's starlight it draws back and the sky light comes up a little.
+ */
+function lightCave(
+  scene: THREE.Scene,
+  hemi: THREE.HemisphereLight | null,
+  theme: { fog: readonly [number, number]; ambient: number },
+  level: number,
+) {
+  if (scene.fog instanceof THREE.Fog) {
+    // The camera is already some distance from the player: keep nearby
+    // stone readable without increasing the crown's maximum sight range.
+    scene.fog.near = theme.fog[0] + 3 + 3 * level;
+    scene.fog.far = theme.fog[1] + 5 + 19 * level;
+  }
+  if (hemi) hemi.intensity = theme.ambient + 0.4 * level;
 }

@@ -61,44 +61,34 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    let live = true;
     const pendingReads = requests.current;
-    function refresh() {
+    function update(saved: FishingLedger | null) {
       if (pending.current) {
-        deferredRefresh.current = refresh;
+        deferredRefresh.current = () => update(saved);
         return;
       }
-      const read = ++pendingReads.revision;
-      fishingTransaction(owner)
-        .then(({ ledger: saved }) => {
-          if (live && read === pendingReads.revision) {
-            const previous = latest.current;
-            latest.current = saved;
-            setLedger(saved);
-            if (!previous || previous.cast?.id !== saved.cast?.id) {
-              setReceipt(previous?.cast && !saved.cast ? { type: "stale" } : null);
-              if (site) onRod?.(restoredRod(saved.cast, site));
-            } else if (previous.coins !== saved.coins || SPECIES.some((id) => previous.basket[id] !== saved.basket[id])) {
-              setReceipt(null);
-            }
-            setNow(Date.now());
-            setFailed(false);
-          }
-        })
-        .catch(() => {
-          if (live && read === pendingReads.revision) setFailed(true);
-        });
+      if (!saved) {
+        setFailed(true);
+        return;
+      }
+      const previous = latest.current;
+      latest.current = saved;
+      setLedger(saved);
+      if (!previous || previous.cast?.id !== saved.cast?.id) {
+        setReceipt(previous?.cast && !saved.cast ? { type: "stale" } : null);
+        if (site) onRod?.(restoredRod(saved.cast, site));
+      } else if (previous.coins !== saved.coins || SPECIES.some((id) => previous.basket[id] !== saved.basket[id])) {
+        setReceipt(null);
+      }
+      setNow(Date.now());
+      setFailed(false);
     }
-    const unsubscribe = subscribeHarbor(owner, refresh);
-    refresh();
-    window.addEventListener("focus", refresh);
+    const unsubscribe = subscribeHarbor(owner, update);
     return () => {
-      live = false;
       unsubscribe();
       deferredRefresh.current = null;
       pendingReads.revision++;
       if (site) onRod?.(IDLE_ROD);
-      window.removeEventListener("focus", refresh);
     };
   }, [owner, site, onRod]);
   const line = ledger?.cast;
@@ -124,16 +114,18 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
     const active = ++requests.current.revision;
     pending.current = true;
     setBusy(true);
+    let failedAction = false;
     try {
       const change = await fishingTransaction(owner, action);
       if (active !== requests.current.revision) return;
       latest.current = change.ledger;
       setLedger(change.ledger);
-      if (action?.type === "cast" && change.receipt?.type === "cast" && change.ledger.cast) {
+      if (action?.type === "cast" && change.receipt?.type === "cast" && change.ledger.cast?.id === action.id) {
         onRod?.({ ...IDLE_ROD, castAt: action.at, biteAt: change.ledger.cast.bite, endAt: change.ledger.cast.end });
       } else if (
         action?.type === "reel" &&
         cast &&
+        !change.ledger.cast &&
         (change.receipt?.type === "caught" || change.receipt?.type === "early" || change.receipt?.type === "late")
       ) {
         onRod?.(
@@ -153,13 +145,14 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
       setNow(Date.now());
       setFailed(false);
     } catch {
-      setFailed(true);
+      failedAction = true;
     } finally {
       pending.current = false;
       setBusy(false);
       const refresh = deferredRefresh.current;
       deferredRefresh.current = null;
       refresh?.();
+      if (failedAction) setFailed(true);
     }
   }
 
