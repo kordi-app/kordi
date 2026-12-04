@@ -1,101 +1,122 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type PointerEvent } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsUp } from "lucide-react";
+import { ChevronsUp } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
-import type { Direction } from "../../engine/physics";
-import { HUD_FOCUS, HUD_SURFACE } from "./surface";
+import { HUD_FOCUS } from "./surface";
 
-/**
- * A pad key: held rather than clicked, so it answers the press at once (no
- * transition in) and stays sunk while it's down.
- */
-const PAD_KEY = cn(
-  HUD_SURFACE,
-  HUD_FOCUS,
-  "touch-none select-none items-center justify-center text-foreground active:scale-[0.94] active:bg-muted active:shadow-none motion-reduce:active:scale-100",
-);
-const PAD_BUTTON = cn(PAD_KEY, "flex size-12 rounded-card");
+const DEAD_ZONE = 0.12;
 
-function DirectionButton({
-  direction,
-  onPress,
-  children,
-}: {
-  direction: Direction;
-  onPress: (direction: Direction, pressed: boolean, cancelled?: boolean) => void;
-  children: ReactNode;
-}) {
-  const t = useTranslations("a11y");
-  const pointer = useRef<number | null>(null);
-  const release = (pointerId: number, cancelled = false) => {
-    if (pointer.current !== pointerId) return;
-    pointer.current = null;
-    onPress(direction, false, cancelled);
-  };
-  return (
-    <button
-      type="button"
-      aria-label={t(direction)}
-      onPointerDown={(e) => {
-        if (pointer.current !== null) return;
-        pointer.current = e.pointerId;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        onPress(direction, true);
-      }}
-      onPointerUp={(e) => release(e.pointerId)}
-      onPointerCancel={(e) => release(e.pointerId, true)}
-      onLostPointerCapture={(e) => release(e.pointerId, true)}
-      onContextMenu={(e) => e.preventDefault()}
-      className={PAD_BUTTON}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** On-screen D-pad and jump button, shown only on touch (coarse pointer) devices. */
-export function TouchControls({
-  onDirection,
-  onJump,
-}: {
-  onDirection: (direction: Direction, pressed: boolean, cancelled?: boolean) => void;
+export function TouchControls({ onMove, onJump }: {
+  onMove: (x: number, z: number) => void;
   onJump: (pressed: boolean) => void;
 }) {
   const t = useTranslations("a11y");
+  const thumb = useRef<HTMLSpanElement>(null);
+  const stick = useRef<{ pointer: number; x: number; y: number; radius: number } | null>(null);
+  const jumpPointer = useRef<number | null>(null);
+
+  const releaseStick = useCallback(() => {
+    if (!stick.current) return;
+    stick.current = null;
+    thumb.current?.style.removeProperty("transform");
+    onMove(0, 0);
+  }, [onMove]);
+  const releaseJump = useCallback(() => {
+    if (jumpPointer.current === null) return;
+    jumpPointer.current = null;
+    onJump(false);
+  }, [onJump]);
+  useEffect(() => {
+    const reset = () => {
+      releaseStick();
+      releaseJump();
+    };
+    const visibilityChanged = () => { if (document.hidden) reset(); };
+    window.addEventListener("blur", reset);
+    window.addEventListener("resize", reset);
+    window.addEventListener("pagehide", reset);
+    document.addEventListener("visibilitychange", visibilityChanged);
+    return () => {
+      window.removeEventListener("blur", reset);
+      window.removeEventListener("resize", reset);
+      window.removeEventListener("pagehide", reset);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+      reset();
+    };
+  }, [releaseStick, releaseJump]);
+
+  function steer(e: PointerEvent<HTMLDivElement>) {
+    const pad = stick.current;
+    if (!pad || e.pointerId !== pad.pointer) return;
+    const dx = e.clientX - pad.x;
+    const dy = e.clientY - pad.y;
+    const distance = Math.hypot(dx, dy);
+    const limit = Math.max(distance, pad.radius);
+    const x = dx / limit;
+    const z = dy / limit;
+    if (thumb.current) thumb.current.style.transform = `translate3d(${x * pad.radius}px, ${z * pad.radius}px, 0)`;
+    const throwRatio = Math.min(distance / pad.radius, 1);
+    // A resting thumb can wobble a little. Remap the remaining travel smoothly to full speed.
+    const gain = throwRatio > DEAD_ZONE ? (throwRatio - DEAD_ZONE) / ((1 - DEAD_ZONE) * throwRatio) : 0;
+    onMove(x * gain, z * gain);
+  }
+
+  function grabStick(e: PointerEvent<HTMLDivElement>) {
+    if (stick.current || e.button !== 0 || !thumb.current) return;
+    const pad = e.currentTarget.getBoundingClientRect();
+    const radius = (pad.width - thumb.current.offsetWidth) / 2;
+    if (radius <= 0) return;
+    stick.current = { pointer: e.pointerId, x: pad.left + pad.width / 2, y: pad.top + pad.height / 2, radius };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    steer(e);
+  }
+  function endStick(e: PointerEvent<HTMLDivElement>) {
+    if (e.pointerId === stick.current?.pointer) releaseStick();
+  }
+  function endJump(e: PointerEvent<HTMLButtonElement>) {
+    if (e.pointerId === jumpPointer.current) releaseJump();
+  }
+
   return (
     <>
+      <div
+        role="group" aria-label={t("moveStick")} aria-description={t("moveStickHint")}
+        onPointerDown={grabStick} onPointerMove={steer}
+        onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}
+        onContextMenu={(e) => e.preventDefault()}
+        className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] left-[calc(1rem+env(safe-area-inset-left))] hidden size-28 touch-none select-none place-items-center rounded-full border border-white/55 bg-slate-950/35 shadow-[inset_0_1px_5px_#10152552,0_2px_6px_#1015253d] pointer-coarse:grid landscape:size-24"
+      >
+        <span aria-hidden className="pointer-events-none absolute inset-[12%] rounded-full border border-white/25" />
+        <span
+          ref={thumb} data-stick-thumb="" aria-hidden
+          className="pointer-events-none grid size-[40%] place-items-center rounded-full border border-white/85 bg-stone-100/95 shadow-[inset_0_-2px_3px_#534b423d,0_2px_5px_#15162055]"
+        >
+          <span className="size-[30%] rounded-full border border-stone-500/30 bg-stone-300/35" />
+        </span>
+      </div>
       <button
-        type="button"
-        aria-label={t("jump")}
+        type="button" aria-label={t("jump")}
         onPointerDown={(e) => {
+          if (e.button !== 0 || jumpPointer.current !== null) return;
+          jumpPointer.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
           onJump(true);
         }}
-        onPointerUp={() => onJump(false)}
-        onPointerCancel={() => onJump(false)}
+        onPointerUp={endJump} onPointerCancel={endJump} onLostPointerCapture={endJump}
+        onClick={(e) => {
+          // Native keyboard or assistive-technology activation produces a click without a pointer.
+          if (e.detail === 0) {
+            onJump(true);
+            onJump(false);
+          }
+        }}
         onContextMenu={(e) => e.preventDefault()}
-        className={cn(PAD_KEY, "absolute bottom-6 right-48 hidden size-14 rounded-full pointer-coarse:flex")}
+        className={cn(HUD_FOCUS, "absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.25rem+env(safe-area-inset-right))] hidden size-16 touch-none select-none items-center justify-center rounded-full border border-white/75 bg-stone-100/90 text-stone-800 shadow-[inset_0_-2px_3px_#534b423d,0_2px_6px_#15162055] active:bg-stone-200 pointer-coarse:flex landscape:size-14")}
       >
-        <ChevronsUp className="size-6" />
+        <ChevronsUp aria-hidden className="size-7" />
       </button>
-      <div className="absolute bottom-4 right-4 hidden grid-cols-3 gap-1.5 pointer-coarse:grid">
-        <span />
-        <DirectionButton direction="up" onPress={onDirection}>
-          <ArrowUp className="size-5" />
-        </DirectionButton>
-        <span />
-        <DirectionButton direction="left" onPress={onDirection}>
-          <ArrowLeft className="size-5" />
-        </DirectionButton>
-        <DirectionButton direction="down" onPress={onDirection}>
-          <ArrowDown className="size-5" />
-        </DirectionButton>
-        <DirectionButton direction="right" onPress={onDirection}>
-          <ArrowRight className="size-5" />
-        </DirectionButton>
-      </div>
     </>
   );
 }

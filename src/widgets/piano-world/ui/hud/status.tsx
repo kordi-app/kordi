@@ -109,7 +109,7 @@ export function StatusStack({
   const audioLabel = audio === "on" ? copy.soundOn : audio === "loading" ? copy.soundLoading : copy.soundOff;
   const AudioIcon = audio === "on" ? Volume2 : VolumeX;
   return (
-    <div className="pointer-events-none absolute bottom-4 left-4 flex max-w-[calc(100%-2rem)] flex-col items-start gap-1.5 md:bottom-6 md:left-6 pointer-coarse:bottom-32 pointer-coarse:landscape:bottom-4">
+    <div className="pointer-events-none absolute bottom-4 left-4 flex max-w-[calc(100%-2rem)] flex-col items-start gap-1.5 md:bottom-6 md:left-6 pointer-coarse:bottom-[calc(8.5rem+env(safe-area-inset-bottom))] pointer-coarse:landscape:bottom-[calc(1rem+env(safe-area-inset-bottom))] pointer-coarse:landscape:left-[calc(7.75rem+env(safe-area-inset-left))]">
       <PresencePanel info={info} copy={copy} />
       <div className={cn(STATUS_CHIP, "hud-compact:px-2")}>
         <AudioIcon aria-hidden className={cn("size-3.5 shrink-0", audio === "on" && "text-success")} />

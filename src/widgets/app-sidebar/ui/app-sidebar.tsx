@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { CircleUser, Lock, LogIn } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { LucideIcon } from "lucide-react";
@@ -18,10 +19,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarProvider,
   SidebarTrigger,
   useSidebar,
 } from "@/shared/ui/sidebar";
 import { NAV_GROUPS } from "../model/nav-config";
+
+/** A phone held sideways needs the full width of the world for two-thumb controls. */
+export function AppSidebarProvider(props: ComponentProps<typeof SidebarProvider>) {
+  const pathname = usePathname();
+  return <SidebarProvider {...props} mobileInLandscape={pathname === ROUTES.HOME} />;
+}
 
 /**
  * Cream-on-cream navigation: the sidebar sits one step darker than the page

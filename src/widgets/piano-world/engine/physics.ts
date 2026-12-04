@@ -35,6 +35,9 @@ export const BODY_RADIUS = 0.42;
 
 export type Direction = "up" | "down" | "left" | "right";
 export type InputState = Record<Direction, boolean> & {
+  /** Analog stick displacement in the unit disk. Positive x is right, positive z is down. */
+  stickX: number;
+  stickZ: number;
   runDirection: Direction | null;
   /** set on Space / jump button press; consumed by the next frame */
   jump: boolean;
@@ -47,6 +50,8 @@ export const idleInput = (): InputState => ({
   down: false,
   left: false,
   right: false,
+  stickX: 0,
+  stickZ: 0,
   runDirection: null,
   jump: false,
   jumpHeld: false,

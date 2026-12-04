@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
-import { KEY_TO_DIRECTION, type Direction } from "../../engine/physics";
+import { KEY_TO_DIRECTION } from "../../engine/physics";
 import { DirectionInput } from "../../engine/direction-input";
 
 const EMOTE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4"];
@@ -142,19 +142,10 @@ export function useWorldControls(handlers: ControlHandlers) {
   }, []);
 
   const { onGesture } = handlers;
-  const pressDirection = useCallback(
-    (direction: Direction, pressed: boolean, cancelled = false) => {
-      const key = `pad-${direction}`;
-      if (pressed && inventoryOpen) return;
-      if (pressed) {
-        directions.press(key, direction, performance.now());
-        onGesture();
-      } else {
-        directions.release(key, cancelled);
-      }
-    },
-    [directions, onGesture, inventoryOpen],
-  );
+  const moveStick = useCallback((x: number, z: number) => {
+    input.current.stickX = x;
+    input.current.stickZ = z;
+  }, []);
   /** Touch jump button: press starts the jump, holding makes it higher. */
   const pressJump = useCallback(
     (pressed: boolean) => {
@@ -168,5 +159,5 @@ export function useWorldControls(handlers: ControlHandlers) {
     [onGesture, inventoryOpen],
   );
 
-  return { input, containerRef, visible, takeJump, pressDirection, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus };
+  return { input, containerRef, visible, takeJump, moveStick, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus };
 }

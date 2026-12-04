@@ -48,10 +48,8 @@
     "loading": "Loading",
     "pianoKeyboard": "Piano keyboard",
     "midiDevice": "MIDI device",
-    "up": "Up",
-    "down": "Down",
-    "left": "Left",
-    "right": "Right",
+    "moveStick": "Movement joystick",
+    "moveStickHint": "Push gently to walk or to the edge to run in any direction.",
     "jump": "Jump",
     "loginRequired": "Sign-in required",
     "playPianoKey": "Choose a note with the arrow keys. Hold Space or Enter to play."

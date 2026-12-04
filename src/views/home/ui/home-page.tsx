@@ -22,7 +22,7 @@ export async function HomePage() {
   const player = await resolvePlayer(nameAdjectives, nameNouns);
 
   return (
-    <main className="flex h-[calc(100svh-3.5rem)] w-full flex-col overflow-hidden overscroll-none md:h-svh">
+    <main className="flex min-h-0 w-full flex-1 flex-col overflow-hidden overscroll-none">
       <HomePracticeLinks userId={player.userId} />
       <div className="min-h-0 flex-1">
         <PianoWorld

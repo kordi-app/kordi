@@ -200,7 +200,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
     [setPanel, silence, warp, warpEffect],
   );
 
-  const { input, containerRef, visible, takeJump, pressDirection, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus } = useWorldControls({
+  const { input, containerRef, visible, takeJump, moveStick, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus } = useWorldControls({
     panelOpen: interactions.panel !== null,
     onGesture: startAudio,
     onInteract: () => {
@@ -499,7 +499,7 @@ function WorldScene({ copy, playerName, isGuest, character, initialEntry }: Pian
         <WishPanel copy={copy} onClose={() => setPanel(null)} onSend={interactions.sendWish} />
       ) : null}
 
-      <TouchControls onDirection={pressDirection} onJump={pressJump} />
+      {visible && !inventoryOpen && !panel && <TouchControls onMove={moveStick} onJump={pressJump} />}
     </section>
   );
 }

@@ -48,10 +48,8 @@
     "loading": "불러오는 중",
     "pianoKeyboard": "피아노 건반",
     "midiDevice": "MIDI 장치",
-    "up": "위로",
-    "down": "아래로",
-    "left": "왼쪽으로",
-    "right": "오른쪽으로",
+    "moveStick": "이동 조이스틱",
+    "moveStickHint": "원하는 방향으로 살짝 밀면 걷고 끝까지 밀면 달려요.",
     "jump": "점프",
     "loginRequired": "로그인 필요",
     "playPianoKey": "좌우 방향키로 음을 고르고 스페이스나 Enter를 누르는 동안 연주해요."

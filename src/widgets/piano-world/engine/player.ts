@@ -121,6 +121,22 @@ export interface WalkEnv {
   players: Iterable<{ x: number; y?: number; z: number }>;
 }
 
+/** Walking speed at this stick radius, with the outer travel reserved for running. */
+const WALK_THROW = 0.72;
+
+function steerWithStick(s: PlayerSim, x: number, z: number, radius: number, accel: number) {
+  const speed = radius <= WALK_THROW
+    ? SPEED * radius / WALK_THROW
+    : lerp(SPEED, RUN_SPEED, (Math.min(radius, 1) - WALK_THROW) / (1 - WALK_THROW));
+  const dx = x / radius * speed - s.vx;
+  const dz = z / radius * speed - s.vz;
+  // Accelerate along the requested vector so even the first step keeps its angle.
+  const change = Math.hypot(dx, dz);
+  const fraction = change > accel ? accel / change : 1;
+  s.vx += dx * fraction;
+  s.vz += dz * fraction;
+}
+
 /**
  * Walking: velocity eases toward the input direction (momentum, weaker in the
  * air), then the move is resolved against whatever is solid here. Returns how
@@ -129,18 +145,22 @@ export interface WalkEnv {
 export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m: KordiMotion) {
   let ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   let iz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-  const steering = ix !== 0 || iz !== 0;
-  if (steering) {
-    const length = Math.hypot(ix, iz);
+  const digital = ix !== 0 || iz !== 0;
+  const stickRadius = digital ? 0 : Math.hypot(keys.stickX, keys.stickZ);
+  const steering = digital || stickRadius > 0;
+  const accel = (s.airborne ? AIR_ACCEL : steering ? GROUND_ACCEL : GROUND_FRICTION) * dt;
+  if (stickRadius > 0) {
+    steerWithStick(s, keys.stickX, keys.stickZ, stickRadius, accel);
+  } else {
+    const length = Math.hypot(ix, iz) || 1;
     ix /= length;
     iz /= length;
+    const running = (keys.runDirection === "left" && ix < 0) || (keys.runDirection === "right" && ix > 0)
+      || (keys.runDirection === "up" && iz < 0) || (keys.runDirection === "down" && iz > 0);
+    const targetSpeed = running ? RUN_SPEED : SPEED;
+    s.vx = approach(s.vx, ix * targetSpeed, accel);
+    s.vz = approach(s.vz, iz * targetSpeed, accel);
   }
-  const running = (keys.runDirection === "left" && ix < 0) || (keys.runDirection === "right" && ix > 0)
-    || (keys.runDirection === "up" && iz < 0) || (keys.runDirection === "down" && iz > 0);
-  const targetSpeed = running ? RUN_SPEED : SPEED;
-  const accel = (s.airborne ? AIR_ACCEL : steering ? GROUND_ACCEL : GROUND_FRICTION) * dt;
-  s.vx = approach(s.vx, ix * targetSpeed, accel);
-  s.vz = approach(s.vz, iz * targetSpeed, accel);
 
   const { course, island, bounds } = env;
   const speed = Math.hypot(s.vx, s.vz);

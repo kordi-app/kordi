@@ -20,7 +20,7 @@ export function EmoteBar({
 }) {
   return (
     // One rail rather than four loose tiles: they are one control (pick an emote).
-    // touch + landscape: the screen is too short for a column beside the D-pad, so the
+    // touch + landscape: the screen is too short for a column beside the jump button, so the
     // emotes become a row along the top, left of the note display
     <div
       className={cn(

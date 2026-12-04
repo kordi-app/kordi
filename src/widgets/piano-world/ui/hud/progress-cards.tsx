@@ -30,7 +30,7 @@ function withJumpKey(template: string): ReactNode {
 /**
  * Shared shape: title + value on top, a progress bar, a hint line. Centered at
  * the top on wide screens; on narrower ones it drops below the corner chips
- * (place name, note, my name) so it never covers them.
+ * (place name and note) so it never covers them.
  */
 function ProgressCard({
   title,
@@ -53,6 +53,7 @@ function ProgressCard({
     <div
       className={cn(
         HUD_CARD,
+        "pointer-coarse:landscape:top-16 pointer-coarse:landscape:left-[calc(7.75rem+env(safe-area-inset-left))] pointer-coarse:landscape:translate-x-0",
         "pointer-events-none absolute left-4 top-[7.5rem] w-[min(20rem,calc(100%-2rem))] px-4 pb-3 pt-3.5 hud-compact:w-[min(15rem,calc(100%-2rem))] hud-compact:px-3 hud-compact:pb-2.5 hud-compact:pt-2.5 md:left-6 md:top-32 lg:left-1/2 lg:top-6 lg:-translate-x-1/2",
       )}
     >

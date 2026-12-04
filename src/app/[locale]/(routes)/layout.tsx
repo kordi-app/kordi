@@ -4,10 +4,9 @@ import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
 import {
   SidebarInset,
-  SidebarProvider,
   SidebarTrigger,
 } from "@/shared/ui/sidebar";
-import { AppSidebar } from "@/widgets/app-sidebar";
+import { AppSidebar, AppSidebarProvider } from "@/widgets/app-sidebar";
 import { AUTH_COOKIES } from "@/shared/config/auth";
 
 export default async function RoutesLayout({
@@ -22,7 +21,7 @@ export default async function RoutesLayout({
     cookieStore.has(AUTH_COOKIES.ACCESS_TOKEN) || cookieStore.has(AUTH_COOKIES.REFRESH_TOKEN);
 
   return (
-    <SidebarProvider
+    <AppSidebarProvider
       defaultOpen={defaultOpen}
       style={{ "--sidebar-width": "14rem" } as React.CSSProperties}
     >
@@ -32,7 +31,7 @@ export default async function RoutesLayout({
           {/* No header on desktop: the sidebar carries its own collapse toggle.
               On mobile the sidebar is an off-screen sheet, so a slim bar keeps
               the way to open it (and the logo). */}
-          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 bg-card/90 px-3 backdrop-blur md:hidden">
+          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 bg-card/90 px-3 backdrop-blur md:hidden md:group-data-[mobile]/sidebar-wrapper:flex md:group-data-[mobile]/sidebar-wrapper:h-10">
             <SidebarTrigger className="size-9 text-foreground/70 hover:text-foreground" />
             <Link
               href={ROUTES.HOME}
@@ -47,6 +46,6 @@ export default async function RoutesLayout({
           {children}
         </div>
       </SidebarInset>
-    </SidebarProvider>
+    </AppSidebarProvider>
   );
 }
