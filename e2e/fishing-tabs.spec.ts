@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { HALL_FRONT_PIER, HALL_PIER } from "../src/widgets/piano-world/engine/hall-pier";
-import { streamSection } from "../src/widgets/piano-world/engine/island";
 import { emptyFishingLedger, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
 import { openWorld, teleport, walkUntilMoved } from "./world";
 
@@ -139,20 +138,14 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await clickFishingPoint(page, { x: 49, y: 0.46, z: 0 });
   await expect(dialog.getByText(/바위, 땅, 다리에는/)).toBeVisible();
 
-  await dialog.getByRole("slider", { name: /방향/ }).press("ArrowRight");
-  await dialog.getByRole("slider", { name: /높이/ }).press("End");
-  await dialog.getByRole("slider", { name: /거리/ }).press("ArrowUp");
-  await expect(dialog.getByRole("slider", { name: /방향/ })).toHaveValue("1");
-  await expect(dialog.getByRole("slider", { name: /높이/ })).toHaveValue("2.25");
-  await expect(dialog.getByRole("slider", { name: /거리/ })).toHaveValue("4.7");
-
-  await clickFishingPoint(page, { x: 52, y: 0.02, z: 4 });
-  await expect(dialog.getByText(/찌를 본 물고기가 없어요/)).toBeVisible();
+  await expect(dialog.getByRole("slider")).toHaveCount(0);
+  await clickFishingPoint(page, { x: 52, y: 0.02, z: 3 });
+  await expect(dialog.getByText(/입질이 없어요/)).toBeVisible();
   await page.keyboard.press("r");
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
 
-  const water = { x: streamSection(5).x, y: 0.02, z: 5 };
-  await clickFishingPoint(page, water);
+  await expect(dialog.getByText(/줄을 걷었어요/)).toBeVisible();
+  await page.keyboard.press("r");
   await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
 
   const line = await page.evaluate(() => new Promise<{ bite: number; started: number; site: string; target: { x: number; z: number } }>((resolve, reject) => {
@@ -168,8 +161,8 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
     };
   }));
   expect(line.site).toBe("stream");
-  expect(line.target.x).toBeCloseTo(water.x, 0);
-  expect(line.target.z).toBeCloseTo(water.z, 0);
+  expect(line.target.x).toBeCloseTo(49, 1);
+  expect(line.target.z).toBeCloseTo(4.6, 1);
   expect(line.bite - line.started).toBeGreaterThanOrEqual(5000);
   await page.clock.setFixedTime(line.bite);
   await expect(dialog.getByText(/입질이다/)).toBeVisible();

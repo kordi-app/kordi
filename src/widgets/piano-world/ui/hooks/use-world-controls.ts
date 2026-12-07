@@ -9,6 +9,7 @@ const EMOTE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4"];
 
 interface ControlHandlers {
   panelOpen: boolean;
+  allowPanelMovement?: boolean;
   /** first gesture: unlock audio */
   onGesture: () => void;
   /** E / Enter; return true if it did something (so the key is swallowed) */
@@ -56,8 +57,8 @@ export function useWorldControls(handlers: ControlHandlers) {
   }, [directions]);
 
   useEffect(() => {
-    if (handlers.panelOpen) directions.reset();
-  }, [handlers.panelOpen, directions]);
+    if (handlers.panelOpen && !handlers.allowPanelMovement) directions.reset();
+  }, [handlers.panelOpen, handlers.allowPanelMovement, directions]);
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing) return;
@@ -70,7 +71,8 @@ export function useWorldControls(handlers: ControlHandlers) {
       changeInventory(!inventoryOpen);
       return;
     }
-    if (inventoryOpen || handlers.panelOpen || inDialog) return;
+    if (inventoryOpen) return;
+    if ((handlers.panelOpen || inDialog) && !(handlers.panelOpen && handlers.allowPanelMovement && KEY_TO_DIRECTION[e.code])) return;
 
     if (e.code === "KeyE" || e.code === "Enter") {
       if (handlers.onInteract()) e.preventDefault();

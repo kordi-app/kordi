@@ -1,4 +1,4 @@
-import { CAST_DISTANCE, type CastTarget } from "../fishing-target";
+import type { CastTarget } from "../fishing-target";
 import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
 import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
 import { BRIDGE_DEPTH, streamSection } from "./island";
@@ -6,7 +6,7 @@ import { seaDistance, SEA, STREAM_LEVEL, STREAM_ROCKS, waterLevelAt } from "./wa
 
 export const HALL_WALK_BOUNDS = { x: SEA.halfX, zMin: HALL_PIER_EDGES.tipZ, zMax: HALL_FRONT_PIER_EDGES.tipZ };
 export const HALL_CAST_LENGTH = 4.6;
-export const HALL_AIM_RANGE = CAST_DISTANCE.max;
+export const HALL_AIM_RANGE = 9;
 const decks = [[HALL_PIER, HALL_PIER_EDGES], [HALL_FRONT_PIER, HALL_FRONT_PIER_EDGES]] as const;
 
 /** Stay on the actual sand or the planking over the water, including the northern and southern wings. */
@@ -75,16 +75,8 @@ export function streamFishingTargetAt(x: number, y: number, z: number, target: C
 }
 
 export function streamFishingDefault(x: number, y: number, z: number, heading: number) {
-  for (const length of [4.6, 3, 6]) {
-    const aim = streamFishingTargetAt(x, y, z, { x: x + length * Math.sin(heading), z: z + length * Math.cos(heading) });
-    if (aim) return aim;
-  }
-  // Keyboard and button fallback: pick reachable open water in the direction the player faces.
-  const facingZ = Math.cos(heading) >= 0 ? 1 : -1;
-  for (const offset of [3, 5, -3, -5, 7, -7]) {
-    const targetZ = z + offset * facingZ;
-    const aim = streamFishingTargetAt(x, y, z, { x: streamSection(targetZ).x, z: targetZ });
-    if (aim) return aim;
-  }
-  return null;
+  return streamFishingTargetAt(x, y, z, {
+    x: x + HALL_CAST_LENGTH * Math.sin(heading),
+    z: z + HALL_CAST_LENGTH * Math.cos(heading),
+  });
 }

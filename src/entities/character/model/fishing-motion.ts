@@ -7,14 +7,12 @@ export interface RodAction {
   caught: boolean;
   dry?: boolean;
   lure?: { x: number; z: number };
-  arcHeight?: number;
   target?: { x: number; z: number };
 }
 export interface FishingMotion extends RodAction {
   /** World controller converts its water target to Kordi's local model units. */
   distance: number;
   lateral?: number;
-  modelScale?: number;
   waterY: number;
   reduced: boolean;
 }

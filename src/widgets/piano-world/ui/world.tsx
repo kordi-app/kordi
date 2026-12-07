@@ -1,6 +1,6 @@
 "use client";
 
-import { aimedCast, castLift, type CastAim, type CastTarget } from "../fishing-target";
+import type { CastTarget } from "../fishing-target";
 import type { Fish } from "../lib/neon-fishing";
 
 import { lazy, Suspense, useEffect, useMemo, useRef, type RefObject } from "react";
@@ -10,7 +10,7 @@ import { BOUNDS, SPAWN } from "../engine/layout";
 import { SEA, STREAM_LEVEL } from "../engine/water";
 import { createFootsteps, stepFootsteps } from "../engine/footsteps";
 import { HALL_FRONT_PIER } from "../engine/hall-pier";
-import { HALL_WALK_BOUNDS, hallFishingCastAt, hallFishingTargetAt, isFishingWater, nearXylophoneWater, streamFishingDefault, streamFishingTargetAt } from "../engine/hall-shore";
+import { HALL_WALK_BOUNDS, hallFishingCastAt, hallFishingTargetAt, nearXylophoneWater, streamFishingDefault, streamFishingTargetAt } from "../engine/hall-shore";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
@@ -45,7 +45,6 @@ import { KordiModel } from "@/entities/character/three";
 import { Portal } from "./portal";
 import { NeonAlley } from "./neon-alley";
 import { NeonStreetProps } from "./neon-street-props";
-import { shadowForCast } from "../fishing-water";
 import { FishingShadows } from "./neon-fishing/shadows";
 import { NeonFishingMarket } from "./neon-fishing/market";
 import { RegionDecor } from "./region-decor";
@@ -89,7 +88,6 @@ const HookedFish = lazy(() => import("./neon-fishing/hooked-fish"));
 interface WorldProps {
   caughtFish?: Fish | null;
   streamFishing?: boolean;
-  aimPreview?: RefObject<CastAim | null>;
   pickCast?: RefObject<((event: MouseEvent | null) => CastTarget | null) | null>;
   fishing?: RefObject<FishingMotion>;
   region: RegionDef;
@@ -110,7 +108,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish, pickCast, streamFishing, aimPreview }: WorldProps) {
+export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish, pickCast, streamFishing }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -131,13 +129,6 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   const sim = useRef(createPlayerSim(playerPos));
-  const previewDots = useRef<THREE.InstancedMesh>(null);
-  const previewRing = useRef<THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>>(null);
-  const previewColor = useRef<THREE.MeshBasicMaterial>(null);
-  const previewMatrix = useMemo(() => new THREE.Matrix4(), []);
-  function waterTarget(x: number, y: number, z: number, target: CastTarget) {
-    return streamFishing ? streamFishingTargetAt(x, y, z, target) : hallFishingTargetAt(x, z, target);
-  }
   useEffect(() => {
     if (!pickCast) return;
     const ray = new THREE.Raycaster();
@@ -148,12 +139,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       if (airborne || (!streamFishing && pos.y >= 0.2)) return null;
       if (!event) {
         const aim = streamFishing ? streamFishingDefault(pos.x, pos.y, pos.z, heading) : hallFishingCastAt(pos.x, pos.z, heading);
-        if (!aim) return null;
-        const base = { x: aim.targetX, z: aim.targetZ };
-        const settings = aimPreview?.current;
-        const target = settings ? aimedCast(pos, base, settings) : base;
-        const valid = streamFishing ? streamFishingTargetAt(pos.x, pos.y, pos.z, target) : hallFishingTargetAt(pos.x, pos.z, target);
-        return valid ? target : null;
+        return aim ? { x: aim.targetX, z: aim.targetZ } : null;
       }
       if (!(event.target instanceof HTMLCanvasElement)) return null;
       const rect = event.target.getBoundingClientRect();
@@ -180,7 +166,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       pickCast.current = null;
       if (debugSeam) delete debugSeam.projectFishingPoint;
     };
-  }, [aimPreview, camera, canvasElement, pickCast, scene, streamFishing]);
+  }, [camera, canvasElement, pickCast, scene, streamFishing]);
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
@@ -537,32 +523,6 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     if (island && fishing) {
       const aim = streamFishing ? streamFishingDefault(s.pos.x, s.pos.y, s.pos.z, s.heading) : hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
       const waterY = streamFishing ? STREAM_LEVEL : SEA.level;
-      fishing.current.modelScale = KORDI_SCALE;
-      const settings = aimPreview?.current;
-      const dots = previewDots.current, ring = previewRing.current;
-      if (dots && ring) {
-        const shown = Boolean(settings && aim);
-        dots.visible = ring.visible = shown;
-        if (settings && aim) {
-          const preview = aimedCast(s.pos, { x: aim.targetX, z: aim.targetZ }, settings);
-          const valid = waterTarget(s.pos.x, s.pos.y, s.pos.z, preview);
-          const fish = valid && (settings.usingBait || shadowForCast(preview, point => isFishingWater(Boolean(streamFishing), point)));
-          const color = !valid ? "#f99587" : fish ? "#ffe6a0" : "#a5d6ee";
-          previewColor.current?.color.set(color);
-          ring.material.color.set(color);
-          ring.position.set(preview.x, waterY + 0.06, preview.z);
-          for (let i = 0; i < 14; i++) {
-            const t = (i + 1) / 15;
-            previewMatrix.makeTranslation(
-              s.pos.x + (preview.x - s.pos.x) * t,
-              THREE.MathUtils.lerp(s.pos.y + 1.25, waterY, t) + castLift(t, settings.height),
-              s.pos.z + (preview.z - s.pos.z) * t,
-            );
-            dots.setMatrixAt(i, previewMatrix);
-          }
-          dots.instanceMatrix.needsUpdate = true;
-        }
-      }
       const target = fishing.current.target;
       const dx = target ? target.x - s.pos.x : undefined;
       const dz = target ? target.z - s.pos.z : undefined;
@@ -595,16 +555,6 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   return (
     <>
       {region.id === "hall" && <FishingShadows position={playerPos} stream={streamFishing} fishing={fishing} />}
-      {aimPreview && <>
-        <instancedMesh ref={previewDots} args={[undefined, undefined, 14]} frustumCulled={false} visible={false}>
-          <sphereGeometry args={[0.035, 6, 4]} />
-          <meshBasicMaterial ref={previewColor} toneMapped={false} />
-        </instancedMesh>
-        <mesh ref={previewRing} rotation-x={-Math.PI / 2} visible={false}>
-          <ringGeometry args={[0.18, 0.235, 24]} />
-          <meshBasicMaterial toneMapped={false} />
-        </mesh>
-      </>}
       <directionalLight
         ref={light}
         position={[SPAWN.x + 6, 12, SPAWN.z + 6]}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CastAim, CastTarget } from "../fishing-target";
+import type { CastTarget } from "../fishing-target";
 import type { Fish } from "../lib/neon-fishing";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -226,8 +226,10 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     [setPanel, silence, warp, warpEffect],
   );
 
+  const [fishingCanMove, setFishingCanMove] = useState(false);
   const { input, containerRef, visible, takeJump, moveStick, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus } = useWorldControls({
     panelOpen: interactions.panel !== null,
+    allowPanelMovement: fishingCanMove,
     onGesture: startAudio,
     onInteract: () => {
       if (panelRef.current) return false;
@@ -444,7 +446,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
 
   const { panel } = interactions;
   const fishingCopy = useTranslations("neonFishing");
-  const aimPreview = useRef<CastAim | null>(null);
   const aim = useRef<((event: MouseEvent | null) => CastTarget | null) | null>(null);
   const [catchCard, setCatchCard] = useState<Fish | null>(null);
   useEffect(() => {
@@ -478,7 +479,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         sendFishingFx({ t: "fishFx", phase: "stop" });
       }
       const castAt = action.reelAt && last.castAt ? last.castAt : action.castAt;
-      Object.assign(last, action, { castAt, target: action.target, dry: action.dry, lure: action.lure, arcHeight: action.reelAt ? last.arcHeight : action.arcHeight });
+      Object.assign(last, action, { castAt, target: action.target, dry: action.dry, lure: action.lure });
     },
     [sendFishingFx],
   );
@@ -524,7 +525,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
             fishing={atWater ? fishing : undefined}
             streamFishing={atStream}
             pickCast={atWater ? aim : undefined}
-            aimPreview={atWater ? aimPreview : undefined}
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
@@ -585,7 +585,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       {panel?.kind === "neonDj" ? <NeonDj owner={owner} play={playArcade} drum={playDjDrum} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "neonLandmark" ? <NeonActivityDialog title={tNeon(panel.stop)} description={tNeon(`about_${panel.stop}`)} onClose={() => setPanel(null)}>{null}</NeonActivityDialog> : null}
       {panel?.kind === "neonArcade" ? <NeonArcade play={playArcade} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonMarket" ? <NeonFishingPanel aimPreview={atWater ? aimPreview : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
+      {panel?.kind === "neonMarket" ? <NeonFishingPanel onMovementChange={atWater ? setFishingCanMove : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel
           card={panel.card}
@@ -601,7 +601,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         <WishPanel copy={copy} onClose={() => setPanel(null)} onSend={interactions.sendWish} />
       ) : null}
 
-      {visible && !inventoryOpen && !panel && <TouchControls onMove={moveStick} onJump={pressJump} />}
+      {visible && !inventoryOpen && (!panel || atWater && fishingCanMove) && <TouchControls onMove={moveStick} onJump={pressJump} reposition={Boolean(panel)} />}
     </section>
   );
 }

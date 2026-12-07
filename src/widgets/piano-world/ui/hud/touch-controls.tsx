@@ -8,8 +8,9 @@ import { HUD_FOCUS } from "./surface";
 
 const DEAD_ZONE = 0.12;
 
-export function TouchControls({ onMove, onJump }: {
+export function TouchControls({ onMove, onJump, reposition = false }: {
   onMove: (x: number, z: number) => void;
+  reposition?: boolean;
   onJump: (pressed: boolean) => void;
 }) {
   const t = useTranslations("a11y");
@@ -86,7 +87,7 @@ export function TouchControls({ onMove, onJump }: {
         onPointerDown={grabStick} onPointerMove={steer}
         onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}
         onContextMenu={(e) => e.preventDefault()}
-        className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] left-[calc(1rem+env(safe-area-inset-left))] hidden size-28 touch-none select-none place-items-center rounded-full border border-white/55 bg-slate-950/35 shadow-[inset_0_1px_5px_#10152552,0_2px_6px_#1015253d] pointer-coarse:grid landscape:size-24"
+        className={cn(reposition ? "bottom-[min(49dvh,22rem)]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]", "absolute left-[calc(1rem+env(safe-area-inset-left))] hidden size-28 touch-none select-none place-items-center rounded-full border border-white/55 bg-slate-950/35 shadow-[inset_0_1px_5px_#10152552,0_2px_6px_#1015253d] pointer-coarse:grid landscape:size-24")}
       >
         <span aria-hidden className="pointer-events-none absolute inset-[12%] rounded-full border border-white/25" />
         <span
@@ -96,7 +97,7 @@ export function TouchControls({ onMove, onJump }: {
           <span className="size-[30%] rounded-full border border-stone-500/30 bg-stone-300/35" />
         </span>
       </div>
-      <button
+      {!reposition && <button
         type="button" aria-label={t("jump")}
         onPointerDown={(e) => {
           if (e.button !== 0 || jumpPointer.current !== null) return;
@@ -116,7 +117,7 @@ export function TouchControls({ onMove, onJump }: {
         className={cn(HUD_FOCUS, "absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.25rem+env(safe-area-inset-right))] hidden size-16 touch-none select-none items-center justify-center rounded-full border border-white/75 bg-stone-100/90 text-stone-800 shadow-[inset_0_-2px_3px_#534b423d,0_2px_6px_#15162055] active:bg-stone-200 pointer-coarse:flex landscape:size-14")}
       >
         <ChevronsUp aria-hidden className="size-7" />
-      </button>
+      </button>}
     </>
   );
 }

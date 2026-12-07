@@ -178,7 +178,7 @@ export const basketValue = (ledger: FishingLedger) =>
 export type FishingAction =
   | { type: "buyFashion" | "wearFashion"; item: TailorItemId }
   | { type: "removeFashion"; slot: TailorSlot }
-  | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number; target?: CastTarget; arcHeight?: number; hunt?: boolean; useBait?: boolean; lure?: CastTarget }
+  | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number; target?: CastTarget; hunt?: boolean; useBait?: boolean; lure?: CastTarget }
   | { type: "reel"; site: FishingSite; at: number; id: string }
   | { type: "startTourney"; at: number; site: FishingSite }
   | { type: "claimTourney"; at: number }

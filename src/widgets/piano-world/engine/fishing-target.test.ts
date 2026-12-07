@@ -19,7 +19,9 @@ describe("fishing targets", () => {
       const p = streamPoint(z);
       expect(streamFishingTargetAt(49, .5, 0, p)).toMatchObject({ site: "stream", targetX: p.x, targetZ: z });
     }
-    expect(streamFishingDefault(49, .5, 0, Math.PI / 2)).not.toBeNull();
+    expect(streamFishingDefault(49, .5, 0, 0)).toMatchObject({ targetX: 49, targetZ: 4.6 });
+    expect(streamFishingDefault(48, .5, 0, Math.PI)).toMatchObject({ targetZ: -4.6 });
+    expect(streamFishingDefault(49, .5, 0, Math.PI / 2)).toBeNull();
   });
 
   it("rejects splashes under the bridge, on banks and on the stream rocks", () => {

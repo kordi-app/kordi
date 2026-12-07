@@ -4,23 +4,38 @@ export type FishingWater = "front" | "north" | "stream";
 export type FishShadow = CastTarget & { facing: number; size: number };
 export const SHADOW_SPACING = 4;
 
-/** Stable across clients and the account server; idle swimming stays inside this territory. */
-export function shadowAtCell(x: number, z: number): FishShadow {
-  const pattern = ((x * 17 + z * 31) % 8 + 8) % 8;
-  return { x: x * 4 + 2, z: z * 4 + 2, facing: pattern * Math.PI / 4, size: 0.75 + (pattern % 4) * 0.19 };
+/** The lattice is just an index. A stable seed scatters the fish within it and leaves holes. */
+export function shadowAtCell(x: number, z: number): FishShadow | null {
+  let seed = Math.imul(x, 0x9e3779b1) ^ Math.imul(z, 0x85ebca77);
+  seed = Math.imul(seed ^ (seed >>> 16), 0x7feb352d);
+  seed = (seed ^ (seed >>> 15)) >>> 0;
+  if ((seed & 255) < 42) return null;
+  const offset = (shift: number) => (((seed >>> shift) & 255) / 255 - .5) * 2.7;
+  return {
+    x: x * SHADOW_SPACING + 2 + offset(8),
+    z: z * SHADOW_SPACING + 2 + offset(16),
+    facing: ((seed >>> 24) & 31) * Math.PI / 16,
+    size: .72 + ((seed >>> 29) & 7) * .095,
+  };
 }
 
 export function shadowsNear(point: CastTarget, distance: number, water: (p: CastTarget) => boolean) {
   if (!Number.isFinite(point.x) || !Number.isFinite(point.z) || !Number.isFinite(distance) || distance < 0 || distance > 16
     || Math.abs(point.x) > 500 || Math.abs(point.z) > 500) return [];
   const shadows: FishShadow[] = [];
-  for (let x = Math.floor((point.x - distance) / 4); x <= Math.floor((point.x + distance) / 4); x++) {
-    for (let z = Math.floor((point.z - distance) / 4); z <= Math.floor((point.z + distance) / 4); z++) {
+  for (let x = Math.floor((point.x - distance) / SHADOW_SPACING); x <= Math.floor((point.x + distance) / SHADOW_SPACING); x++) {
+    for (let z = Math.floor((point.z - distance) / SHADOW_SPACING); z <= Math.floor((point.z + distance) / SHADOW_SPACING); z++) {
       const shadow = shadowAtCell(x, z);
-      if (Math.hypot(shadow.x - point.x, shadow.z - point.z) <= distance && water(shadow)) shadows.push(shadow);
+      if (shadow && Math.hypot(shadow.x - point.x, shadow.z - point.z) <= distance && water(shadow)) shadows.push(shadow);
     }
   }
   return shadows;
+}
+
+/** Fish fade entirely before a far-away cell leaves the renderer's cache. */
+export function shadowOpacity(distance: number) {
+  const t = Math.min(1, Math.max(0, (distance - 8) / 6));
+  return 1 - t * t * (3 - 2 * t);
 }
 
 export function shadowForCast(point: CastTarget, water: (p: CastTarget) => boolean) {
