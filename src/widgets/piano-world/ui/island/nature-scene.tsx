@@ -344,13 +344,14 @@ const flowerPose: Poser = (_, i, out) => {
   out.tiltZ = jitter(i, 163) * 0.12;
 };
 
-const TREE_MESHES = ["Oak_Bark", "Oak_Canopy", "Pine_Bark", "Pine_Canopy"] as const;
+const TREE_MESHES = [
+  "Oak_Bark", "Oak_Canopy", "Oak_Canopy_Low", "Pine_Bark", "Pine_Canopy", "Pine_Canopy_Low",
+] as const;
 type TreeMeshes = Record<(typeof TREE_MESHES)[number], THREE.BufferGeometry>;
 
-function useDetailedTrees() {
+function useTreeMeshes() {
   const [models, setModels] = useState<TreeMeshes | null>(null);
   useEffect(() => {
-    if (quality.tier === "minimal") return;
     let released = false;
     const dispose = new Set<THREE.BufferGeometry | THREE.Material>();
     new GLTFLoader().load("/world/models/hall-trees.glb", ({ scene }) => {
@@ -415,6 +416,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
   }, [items, color, pose]);
 
   const detailed = Boolean(high);
+  const lowCanopy = low[1];
   const update = ({ x, z }: THREE.Vector3Like) => {
     const farA = farTrunks.current, farB = farLeaves.current;
     const nearA = nearTrunks.current, nearB = nearLeaves.current;
@@ -444,7 +446,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
     last.current.set(Infinity, Infinity);
     update(camera.position);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, detailed, placement]);
+  }, [camera, detailed, lowCanopy, placement]);
   useFrame(({ camera }) => {
     if (detailed && (camera.position.x - last.current.x) ** 2 + (camera.position.z - last.current.y) ** 2 > 16) {
       update(camera.position);
@@ -464,7 +466,8 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
 }
 
 function Trees() {
-  const models = useDetailedTrees();
+  const models = useTreeMeshes();
+  const detailed = quality.tier !== "minimal" ? models : null;
   const assets = useMemo(
     () => ({
       oakTrunk: oakBark(),
@@ -472,18 +475,18 @@ function Trees() {
       pineTrunk: pineBark(),
       pineFoliage: pineFoliage(),
       bark: swaying({ roughness: 0.9, vertexColors: true }, 0, [0, 2.4, 0.72, 1]),
-      leaves: swaying({ roughness: 0.82, vertexColors: true }, 0.012, [2.4, 5.4, 0.78, 1.1]),
-      needles: swaying({ roughness: 0.87, vertexColors: true }, 0.008, [1.2, 6, 0.75, 1.1]),
+      leaves: swaying({ side: THREE.DoubleSide, roughness: 0.82, vertexColors: true }, 0.012, [2.4, 5.4, 0.78, 1.1]),
+      needles: swaying({ side: THREE.DoubleSide, roughness: 0.87, vertexColors: true }, 0.008, [1.2, 6, 0.75, 1.1]),
     }),
     [],
   );
   useEffect(() => () => Object.values(assets).forEach((asset) => asset.dispose()), [assets]);
   return (
     <group>
-      <TreeStand items={oaks} color={oakColor} pose={oakPose} low={[assets.oakTrunk, assets.oakCanopy]}
-        high={models ? [models.Oak_Bark, models.Oak_Canopy] : undefined} bark={assets.bark} canopy={assets.leaves} />
-      <TreeStand items={pines} color={pineColor} pose={pinePose} low={[assets.pineTrunk, assets.pineFoliage]}
-        high={models ? [models.Pine_Bark, models.Pine_Canopy] : undefined} bark={assets.bark} canopy={assets.needles} />
+      <TreeStand items={oaks} color={oakColor} pose={oakPose} low={[assets.oakTrunk, models?.Oak_Canopy_Low ?? assets.oakCanopy]}
+        high={detailed ? [detailed.Oak_Bark, detailed.Oak_Canopy] : undefined} bark={assets.bark} canopy={assets.leaves} />
+      <TreeStand items={pines} color={pineColor} pose={pinePose} low={[assets.pineTrunk, models?.Pine_Canopy_Low ?? assets.pineFoliage]}
+        high={detailed ? [detailed.Pine_Bark, detailed.Pine_Canopy] : undefined} bark={assets.bark} canopy={assets.needles} />
     </group>
   );
 }

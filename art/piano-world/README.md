@@ -32,8 +32,8 @@ from the client root to regenerate the source and its runtime GLB.
 `hall-trees.blend` contains rooted oak and pine sculpts. Bark and canopy are
 separate meshes with baked vertex shading, so the world can vary the tree and
 blossom colors per instance and still apply its wind animation. The world uses
-the Blender meshes near the camera and retains the lighter silhouettes farther
-out and in minimal graphics mode.
+folded individual oak leaves and tapered pine sprays near the camera, with
+lighter versions of the same crowns farther out and in minimal graphics mode.
 
 Rebuild the editable scene and `public/world/models/hall-trees.glb` with
 `blender -b -t 4 --python scripts/model-piano-trees.py`. Pass an absolute PNG

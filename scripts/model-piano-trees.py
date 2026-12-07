@@ -3,7 +3,7 @@
 blender -b -t 4 --python scripts/model-piano-trees.py
 Set KORDI_TREE_PREVIEW to a PNG path to render an optional model sheet.
 """
-from math import cos, pi, sin
+from math import atan2, cos, pi, sin
 from pathlib import Path
 import os
 import random
@@ -71,30 +71,35 @@ class Sculpt:
             for j in range(0, len(strip) - 2, 2):
                 self.faces.append((strip[j], strip[j + 1], strip[j + 3], strip[j + 2]))
 
-    def lobe(self, center, scale, seed, sides=12, pine=False):
-        # Wavy rings give rounded leaf clusters and drooping needle fans different silhouettes.
-        x, y, z = center
-        sx, sy, sz = scale
-        loops = []
-        profile = (
-            [(-.54, 0), (-.43, .61), (-.24, 1), (.03, .91), (.34, .55), (.56, .22), (.70, 0)]
-            if pine else
-            [(-.94, 0), (-.67, .67), (-.25, .94), (.22, 1), (.63, .80), (.86, .44), (1, 0)]
-        )
-        for row, (height, radius) in enumerate(profile):
-            loop = []
-            for j in range(sides if radius else 1):
-                a = TAU * j / sides
-                tuck = .63 * cos((5 if pine else 4) * a + seed + height * 1.4) + .37 * sin(3 * a - seed)
-                r = radius * (1 + (.25 if pine else .18) * tuck)
-                shade = .80 + .15 * height + .12 * tuck * radius + .045 * cos(seed * 2)
-                loop.append(self.point(
-                    (x + sx * (r * cos(a) + .08 * height), y + sy * r * sin(a),
-                     z + sz * (height - (.27 if pine else .13) * tuck * radius)),
-                    max(.36, min(1, shade)),
-                ))
-            loops.append(loop)
-        self.skin(loops)
+    def blade(self, at, ahead, length, width, shade, twist, needle=False, simple=False):
+        """One folded leaf. A raised midrib catches light without a texture."""
+        d = ahead.normalized()
+        cross = Vector((-d.y, d.x, 0)).normalized()
+        cross = (cross * cos(twist) + d.cross(cross) * sin(twist)).normalized()
+        up = d.cross(cross)
+        base = Vector(at)
+        spine = base + d * length * .45 + up * width * .22
+        points = [base, base + d * length * .36 - cross * width,
+                  base + d * length * .74 - cross * width * .53,
+                  base + d * length + up * width * .23,
+                  base + d * length * .70 + cross * width * .65,
+                  base + d * length * .29 + cross * width, spine]
+        if simple:
+            ids = [self.point(points[i], max(.25, min(1, shade * (1.14 if i == 6 else .83 if i == 1 else 1))))
+                   for i in (0, 1, 3, 4, 6)]
+            self.faces.extend([(ids[0],ids[1],ids[4]), (ids[1],ids[2],ids[4]),
+                               (ids[2],ids[3],ids[4]), (ids[3],ids[0],ids[4])])
+            return
+        if needle:
+            # Needle fans use two folded faces. Their tapered tip reads in silhouette.
+            ids = [self.point(points[i], max(.25, min(1, shade * (.77 if i == 1 else 1.08 if i == 4 else 1))))
+                   for i in (0, 1, 3, 4)]
+            self.faces.extend([(ids[0],ids[1],ids[2]), (ids[0],ids[2],ids[3])])
+            return
+        ids = [self.point(v, max(.25, min(1, shade * (1.12 if i == 6 else
+                 .77 if i in (1, 2) else 1)))) for i, v in enumerate(points)]
+        for i in range(6):
+            self.faces.append((ids[i], ids[(i + 1) % 6], ids[6]))
 
     def make(self, name, preview_tint):
         mesh = bpy.data.meshes.new(name)
@@ -125,67 +130,114 @@ class Sculpt:
         return obj
 
 
+def oak_shoot(leaves, at, angle, extent, seed, low=False):
+    local = random.Random(seed)
+    outward = Vector((cos(angle), sin(angle), local.uniform(.13, .52)))
+    side = Vector((-sin(angle), cos(angle), 0))
+    shade = local.uniform(.57, .86) + (.10 if at.z > 4.5 else 0)
+    count = 2 if low else 6
+    for row in range(count):
+        t = (row + .34) / count
+        root = at + outward * (extent * (.22 + t * .66))
+        root.z += .075 * sin(t * pi)
+        for sign in (-1, 1):
+            aim = outward * local.uniform(.45, .86) + side * sign * local.uniform(.68, 1.22)
+            aim.z += local.uniform(-.32, .52)
+            size = extent * (.92 if low else .55) * (1 - .24 * t) * local.uniform(.83, 1.16)
+            leaves.blade(root, aim, size, size * .32, shade + local.uniform(-.11, .13),
+                         local.uniform(-.82, .82), simple=low)
+    leaves.blade(at + outward * (extent * .78), outward, extent * .47, extent * .136, shade, .16, simple=low)
+
+
 def make_oak():
-    bark, leaves = Sculpt(), Sculpt()
-    bark.limb([(0, 0, -.14, .39), (0, 0, .22, .32), (.04, -.04, .7, .255), (.10, -.06, 1.38, .218),
-               (.04, .07, 2, .188), (-.13, .03, 2.75, .153), (.05, -.12, 3.44, .097), (.26, -.19, 4.30, .042)], 13, .4)
-    bark.grain([(0, 0, .22, .325), (.04, -.04, .7, .26), (.10, -.06, 1.38, .223),
-                (.04, .07, 2, .192), (-.13, .03, 2.75, .158)], .4, 11)
-    for i in range(5):
-        a = TAU * i / 5 + rng.uniform(-.20, .20)
+    bark, leaves, low = Sculpt(), Sculpt(), Sculpt()
+    trunk = [(0, 0, -.14, .39), (0, 0, .22, .32), (.04, -.04, .7, .255), (.10, -.06, 1.38, .218),
+             (.04, .07, 2, .188), (-.13, .03, 2.75, .153), (.05, -.12, 3.44, .097),
+             (.26, -.19, 4.30, .055), (.05, -.38, 4.94, .013)]
+    bark.limb(trunk, 13, .4)
+    bark.grain([(x, y, z, r+.004) for x,y,z,r in trunk[1:7]], .4, 15)
+    for i in range(6):
+        a = TAU * i / 6 + rng.uniform(-.20, .20)
         c, s = cos(a), sin(a)
-        bark.limb([(c * .12, s * .12, .35, .135), (c * .31, s * .31, .20, .10),
-                   (c * .52, s * .52, .035, .065), (c * .79, s * .79, -.10, .021)], 6, a)
-    limbs = [(1.21, .17, 3.42), (-1.12, -.27, 3.38), (-.38, 1.0, 3.50), (.52, -.98, 3.70), (.55, .54, 4.15)]
-    for i, (x, y, h) in enumerate(limbs):
-        bark.limb([(.01, 0, 1.76 + i * .17, .133), (x * .31, y * .31, 2.36 + i * .17, .111),
-                   (x * .73, y * .75, h - .62, .079), (x, y, h, .031)], 8, i * 1.8)
-        bark.limb([(x * .57, y * .60, h - .77, .05), (x * .96 - y * .27, y * .99 + x * .27, h - .30, .037),
-                   (x * 1.15 - y * .34, y * 1.17 + x * .34, h + .10, .012)], 5, i)
-    for i, (x, y, z, sx, sy, sz) in enumerate([
-        (-.25, .04, 4.18, 1.21, 1.12, 1.04), (.94, .15, 3.76, 1.03, .91, .77),
-        (-1.02, -.31, 3.65, .97, .90, .80), (.23, -.27, 4.87, .94, .91, .73),
-        (-.32, .81, 3.74, .94, .77, .68), (.46, -.85, 3.89, .83, .79, .65),
-        (1.42, .46, 3.39, .52, .53, .43), (-1.30, .23, 3.47, .56, .55, .48),
-        (.50, .81, 4.35, .60, .56, .49), (-.78, -.65, 4.35, .54, .55, .47),
-        (.97, -.87, 4.23, .56, .51, .52), (-.25, .71, 4.77, .59, .55, .57),
-    ]):
-        leaves.lobe((x, y, z), (sx, sy, sz), i * 2.26, 14 if i < 6 else 9)
-    # Smaller shoots break the big crown shapes without adding separate draw calls.
-    for i in range(12):
-        a = TAU * i / 12
-        leaves.lobe((1.58 * cos(a), 1.25 * sin(a), 3.75 + .35 * sin(i * 1.9)),
-                    (.30, .28, .23), i * 1.37, 7)
-    return bark.make("Oak_Bark", (.29, .153, .078)), leaves.make("Oak_Canopy", (.21, .46, .16))
+        bark.limb([(c*.12,s*.12,.35,.14), (c*.31,s*.31,.20,.10),
+                   (c*.51,s*.51,.035,.064), (c*.82,s*.82,-.10,.016)], 7, a)
+    # Broad, overlapping fans follow real branch forks, with gaps between the lower fans.
+    tips = [(1.28,.20,3.77), (-1.15,-.34,3.64), (-.42,1.12,3.84), (.54,-1.05,4.08),
+            (.60,.60,4.56), (-.49,-.51,4.70), (.08,-.25,5.03), (-.26,.29,4.65)]
+    for i, tip in enumerate(tips):
+        end = Vector(tip)
+        angle = (i * 2.4 if i > 5 else atan2(end.y, end.x))
+        start = Vector((-.02, 0, min(end.z-.6, 1.9 + .29*i)))
+        shoulder = start.lerp(end,.52) + Vector((0,0,.09))
+        bark.limb([(*start,.128-i*.007), (*shoulder,.074-i*.005),
+                   (*end,.028), (*(end+Vector((cos(angle)*.34,sin(angle)*.34,.27))),.007)], 8, i*1.8)
+        for j in range(10):
+            a = angle + j * 2.39996
+            t = .42 + .58 * ((j * 7) % 10) / 9
+            at = shoulder.lerp(end, t)
+            reach = .26 + .18 * sin(j*2.21+i)
+            endlet = at + Vector((cos(a)*reach,sin(a)*reach,.1+.17*sin(j*1.7+i)))
+            bark.limb([(*at,.026), (*(at.lerp(endlet,.58) + Vector((0,0,.05))),.013), (*endlet,.004)], 5, a)
+            extent = .55 + .15 * sin(i*6+j*3) + (.16 if i < 6 else 0)
+            oak_shoot(leaves,endlet,a,extent,i*42+j)
+            if j % 3 != 1:
+                oak_shoot(low,endlet,a,extent*1.08,i*42+j,True)
+    return (bark.make("Oak_Bark", (.29,.153,.078)), leaves.make("Oak_Canopy", (.21,.46,.16)),
+            low.make("Oak_Canopy_Low", (.21,.46,.16)))
+
+
+def pine_spray(leaves, at, angle, length, shade, low=False):
+    direction = Vector((cos(angle), sin(angle), -.19))
+    lateral = Vector((-sin(angle), cos(angle), 0))
+    count = 1 if low else 3
+    for row in range(count):
+        t = (row+.25+.13*sin(angle*12+row*3))/count
+        for sign in (-1, 1):
+            start = at + direction * (length*t*.73)
+            aim = direction * .72 + lateral * sign*(.72-.35*t) + Vector((0,0,.29*sign + .18*cos(angle*3+row)))
+            size = length*(.69-.28*t)*(.95+.14*cos(row*2+angle*6+sign))
+            leaves.blade(start,aim,size,size*(.31 if low else .215),shade*(.89+.17*t),
+                         sign*(.48+.14*t), needle=True)
+    leaves.blade(at+direction*length*.42,direction,length*.57,length*.115,shade*1.16,.18,needle=True)
 
 
 def make_pine():
-    bark, needles = Sculpt(), Sculpt()
-    bark.limb([(0, 0, -.13, .29), (0, 0, .18, .245), (-.04, -.02, .65, .19), (.03, .015, 1.5, .147),
-               (.07, -.035, 2.57, .103), (.11, .01, 3.61, .071), (.14, .04, 5.7, .024)], 11, 1.5)
-    bark.grain([(0, 0, .18, .25), (-.04, -.02, .65, .194),
-                (.03, .015, 1.5, .151), (.07, -.035, 2.57, .108)], 1.5, 8)
-    for i in range(4):
-        a = TAU * i / 4 + .47
-        c, s = cos(a), sin(a)
-        bark.limb([(c * .12, s * .12, .27, .098), (c * .31, s * .31, .12, .073),
-                   (c * .58, s * .58, -.07, .022)], 6, a)
-    for layer, (z, width, branches) in enumerate([(1.78, 1.59, 5), (2.67, 1.35, 5), (3.56, 1.11, 5), (4.39, .80, 4), (5.13, .49, 4)]):
-        needles.lobe((.06 + layer * .018, 0, z + .33), (width * .76, width * .72, .95), layer * 1.7, 12, True)
-        for i in range(branches):
-            a = TAU * i / branches + layer * 1.75 + rng.uniform(-.20, .20)
-            x, y = cos(a) * width, sin(a) * width
-            h = z + rng.uniform(-.14, .11)
-            if layer < 3:
-                bark.limb([(.03, 0, h + .27, .080 - layer * .015), (x * .53, y * .53, h + .02, .052),
-                           (x * .92, y * .92, h - .10, .016)], 6, a)
-            needles.lobe((x * .68, y * .68, h), (width * (.54 + .08 * abs(cos(a))), width * (.53 + .08 * abs(sin(a))), .66 - layer * .045),
-                         a + layer * 2.5, 8, True)
-    needles.lobe((.14, 0, 5.63), (.31, .31, .64), 8.2, 9, True)
-    return bark.make("Pine_Bark", (.25, .133, .071)), needles.make("Pine_Canopy", (.14, .34, .20))
+    bark, needles, low = Sculpt(), Sculpt(), Sculpt()
+    trunk = [(0,0,-.13,.29), (0,0,.18,.245), (-.04,-.02,.65,.19), (.03,.015,1.5,.147),
+             (.07,-.035,2.57,.103), (.11,.01,3.61,.071), (.14,.04,5.7,.024), (.14,.03,5.91,.004)]
+    bark.limb(trunk, 11, 1.5)
+    bark.grain([(x,y,z,r+.005) for x,y,z,r in trunk[1:6]], 1.5, 12)
+    for i in range(5):
+        a = TAU * i / 5 + .47
+        c,s = cos(a),sin(a)
+        bark.limb([(c*.12,s*.12,.27,.098), (c*.31,s*.31,.12,.073), (c*.58,s*.58,-.07,.022)], 6, a)
+    for layer,(z,width,n) in enumerate([(1.83,1.66,6),(2.58,1.45,6),(3.34,1.21,6),
+                                       (4.08,.93,5),(4.74,.68,5),(5.32,.42,4),(5.69,.24,4)]):
+        for i in range(n):
+            a=TAU*i/n + layer*1.52 + rng.uniform(-.23,.23)
+            radial=Vector((cos(a),sin(a),0))
+            sideways=Vector((-sin(a),cos(a),0))
+            base=Vector((.07,0,z+rng.uniform(-.13,.15)))
+            elbow=base + radial*width*.46 + Vector((0,0,-.16))
+            tip=base + radial * width + Vector((0,0,-.09+rng.uniform(-.10,.13)))
+            bark.limb([(*base,.075-layer*.009), (*elbow,.048-layer*.006), (*tip,.006)], 6,a)
+            for j in range(5):
+                t=(j+.75)/5.6
+                for sign in (-1,1):
+                    at=elbow.lerp(tip,t) if j else base.lerp(elbow,.46)
+                    at += sideways*(sign*.045)
+                    spray=width*(.65-.31*t)+.075
+                    shade=.54+.05*layer + .13*sin(a*2+j)
+                    pine_spray(needles,at,a+sign*(1.13-.36*t),spray,shade)
+                    if j % 2 == 0:
+                        pine_spray(low,at,a+sign*(1.13-.36*t),spray*1.06,shade,True)
+    return (bark.make("Pine_Bark", (.25,.133,.071)), needles.make("Pine_Canopy", (.14,.34,.20)),
+            low.make("Pine_Canopy_Low", (.14,.34,.20)))
 
 
 def preview(path, oak, pine):
+    for obj in (oak[-1], pine[-1]):
+        obj.hide_render = True
     for obj in oak:
         obj.location.x = -2.8
     for obj in pine:
@@ -225,8 +277,10 @@ for obj in (*oak, *pine):
     obj.data.calc_loop_triangles()
     print(f"{obj.name}: {len(obj.data.loop_triangles)} triangles")
 bpy.context.preferences.filepaths.save_version = 0
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "art/piano-world/hall-trees.blend"), compress=True)
 bpy.ops.export_scene.gltf(filepath=str(ROOT / "public/world/models/hall-trees.glb"), export_format="GLB",
                          export_materials="NONE", export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+for obj in (oak[-1], pine[-1]):
+    obj.hide_set(True)
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "art/piano-world/hall-trees.blend"), compress=True)
 if path := os.environ.get("KORDI_TREE_PREVIEW"):
     preview(path, oak, pine)
