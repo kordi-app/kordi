@@ -1,8 +1,11 @@
 "use client";
 
+import { Component, Suspense, useMemo, type ReactNode } from "react";
+import { useLoader } from "@react-three/fiber";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { NEON_STOPS, type CourierStop } from "../engine/neon-stops";
+import { NEON_STOPS, type NeonLandmark } from "../engine/neon-stops";
 import { mergeParts, paint, useBuilt } from "./island/shared";
 
 /** Sculpted fixtures share just a painted shell and a luminous inlay across the street. */
@@ -80,7 +83,7 @@ function streetProps() {
   box(0.79, 1.12, 0, 0.16, 0.21, 0.31, "#ffe2a3", true);
 
   // Street-side handoff points each have a silhouette readable at game-camera distance.
-  const drop = (stop: CourierStop, color: string) => {
+  const drop = (stop: NeonLandmark, color: string) => {
     anchor = NEON_STOPS[stop];
     box(0, 0.09, 0, 1.18, 0.18, 0.92, "#283242");
     box(0, 0.46, 0, 1.02, 0.63, 0.77, color);
@@ -104,7 +107,7 @@ function streetProps() {
   return { shell: mergeParts(enamel), lights: mergeParts(lamps) };
 }
 
-export function NeonStreetProps() {
+function ProceduralStreetProps() {
   const props = useBuilt(() => {
     const geometries = streetProps();
     return {
@@ -124,5 +127,39 @@ export function NeonStreetProps() {
         <meshBasicMaterial vertexColors toneMapped={false} />
       </mesh>
     </>
+  );
+}
+
+const PROP_IDS = ["neonDispatch", "neonArcade", "neonNoodles", "neonRecords", "neonPier"] as const;
+
+function BlenderStreetProps() {
+  const { scene } = useLoader(GLTFLoader, "/world/models/neon-street.glb");
+  const props = useMemo(() => PROP_IDS.map((id) => {
+    const source = scene.getObjectByName(id);
+    if (!source) throw new Error(`Missing neon street model: ${id}`);
+    const model = source.clone();
+    model.position.set(NEON_STOPS[id].x, 0, NEON_STOPS[id].z);
+    model.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    return model;
+  }), [scene]);
+  return props.map((model) => <primitive key={model.name} object={model} dispose={null} />);
+}
+
+class StreetLoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <ProceduralStreetProps /> : this.props.children; }
+}
+
+export function NeonStreetProps() {
+  return (
+    <StreetLoadBoundary>
+      <Suspense fallback={<ProceduralStreetProps />}><BlenderStreetProps /></Suspense>
+    </StreetLoadBoundary>
   );
 }

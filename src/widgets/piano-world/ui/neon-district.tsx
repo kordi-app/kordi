@@ -1,20 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Map as MapIcon } from "lucide-react";
-import { DELIVERY_ROUTE, NEON_STOPS, type CourierStop } from "../engine/neon-stops";
+import { NEON_STOPS } from "../engine/neon-stops";
 import { RELAYS } from "../engine/neon-relay";
 import { NEON_QUAY, NEON_SHOPS } from "../engine/neon-city";
 import { SPAWN } from "../engine/layout";
-import { fishingTransaction } from "../lib/neon-fishing-store";
-import { NeonActivityDialog, NEON_ACTION } from "./neon-activity-dialog";
+import { NeonActivityDialog } from "./neon-activity-dialog";
 import { HUD_CHIP } from "./hud/surface";
 
-export interface DeliveryRun {
-  leg: number;
-  started: number;
-}
 type Point = { x: number; z: number };
 const mapPoints = [
   ["neonDispatch", NEON_STOPS.neonDispatch],
@@ -29,7 +23,7 @@ const mapPoints = [
 const mapX = (x: number) => (x + 34) * 5.15;
 const mapY = (z: number) => (z + 23) * 4.65;
 
-export function NeonMapButton({ run, onOpen }: { run: DeliveryRun | null; onOpen: () => void }) {
+export function NeonMapButton({ onOpen }: { onOpen: () => void }) {
   const t = useTranslations("neonDistrict");
   return (
     <button
@@ -38,17 +32,15 @@ export function NeonMapButton({ run, onOpen }: { run: DeliveryRun | null; onOpen
       className={`${HUD_CHIP} absolute left-4 top-14 flex min-h-10 max-w-[62%] items-center gap-2 px-3 text-xs font-semibold md:left-6 md:top-16`}
     >
       <MapIcon size={15} aria-hidden />
-      <span>{run ? t("next", { stop: t(DELIVERY_ROUTE[run.leg]) }) : t("map")}</span>
+      <span>{t("map")}</span>
     </button>
   );
 }
 
 export function NeonMap({
-  run,
   position,
   onClose,
 }: {
-  run: DeliveryRun | null;
   position: Point | null;
   onClose: () => void;
 }) {
@@ -77,7 +69,7 @@ export function NeonMap({
         ))}
         {mapPoints.map(([id, p], i) => (
           <g key={id} transform={`translate(${mapX(p.x)} ${mapY(p.z)})`}>
-            <circle r="7.3" fill={run && DELIVERY_ROUTE[run.leg] === id ? "#ffe08c" : "#a6ddcf"} />
+            <circle r="7.3" fill={id === "neonDispatch" ? "#ffe08c" : "#a6ddcf"} />
             <text y="0.5" textAnchor="middle" dominantBaseline="middle" fontSize="10" fontWeight="700" fill="#16323e">
               {i + 1}
             </text>
@@ -99,85 +91,6 @@ export function NeonMap({
           </li>
         ))}
       </ol>
-    </NeonActivityDialog>
-  );
-}
-
-export function NeonCourier({
-  stop,
-  run,
-  setRun,
-  owner,
-  onClose,
-  say,
-}: {
-  stop: CourierStop;
-  run: DeliveryRun | null;
-  setRun: (run: DeliveryRun | null) => void;
-  owner: string;
-  onClose: () => void;
-  say: (message: string) => void;
-}) {
-  const t = useTranslations("neonDistrict");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const target = run ? DELIVERY_ROUTE[run.leg] : null;
-  const begin = () => {
-    setRun({ leg: 0, started: performance.now() });
-    onClose();
-    say(t("next", { stop: t(DELIVERY_ROUTE[0]) }));
-  };
-  async function handOff() {
-    if (!run || stop !== target || busy) return;
-    const leg = run.leg + 1;
-    if (leg < DELIVERY_ROUTE.length) {
-      setRun({ ...run, leg });
-      onClose();
-      say(t("next", { stop: t(DELIVERY_ROUTE[leg]) }));
-      return;
-    }
-    setBusy(true);
-    try {
-      const { receipt } = await fishingTransaction(owner, { type: "dispatchBonus" });
-      const seconds = Math.round((performance.now() - run.started) / 1000);
-      const bonus = receipt?.type === "dispatchPaid" ? t("bonus", { coins: receipt.coins }) : "";
-      setRun(null);
-      onClose();
-      say(t("delivered", { seconds }) + bonus);
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
-  const description =
-    run && target
-      ? t("routeStatus", { n: run.leg + 1, stop: t(target) })
-      : t(stop === "neonDispatch" ? "jobBrief" : "noJob");
-  return (
-    <NeonActivityDialog title={t(stop)} description={description} onClose={busy ? () => {} : onClose}>
-      <ol className="divide-y divide-white/10 border-y border-white/15">
-        {DELIVERY_ROUTE.map((id, n) => (
-          <li key={id} className="flex items-center justify-between py-2.5">
-            <span>
-              {n + 1}. {t(id)}
-            </span>
-            {run && n <= run.leg ? (
-              <span className="text-xs text-[#b6e7d7]">{t(n < run.leg ? "done" : "nextStop")}</span>
-            ) : null}
-          </li>
-        ))}
-      </ol>
-      {failed ? <p role="alert">{t("saveFailed")}</p> : null}
-      {stop === "neonDispatch" ? (
-        <button className={NEON_ACTION} onClick={begin}>
-          {t(run ? "restartDelivery" : "accept")}
-        </button>
-      ) : null}
-      {target && target === stop ? (
-        <button disabled={busy} className={NEON_ACTION} onClick={handOff}>
-          {t("handoff")}
-        </button>
-      ) : null}
     </NeonActivityDialog>
   );
 }

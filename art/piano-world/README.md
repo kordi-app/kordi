@@ -15,3 +15,14 @@ To rebuild the initial sculpt and rig from the checked-in Python authoring
 script, run `blender -b -t 2 --python scripts/model-piano-cat.py` from the
 client root. The script regenerates both files, so export the GLB directly
 from Blender if you want to keep hand edits to the source scene.
+
+## Neon street
+
+`neon-street.blend` is the editable Blender 4.5 source for the DJ booth,
+CRT arcade cabinet, noodle stall, record kiosk, and harbor locker. In the
+source the props are spread out along X so they can be inspected together.
+The game positions the named roots at the existing street stops and keeps
+their collision and interaction data independent of the imported meshes.
+
+Run `blender -b -t 2 --python-exit-code 1 --python scripts/model-neon-street.py`
+from the client root to regenerate the source and its runtime GLB.
