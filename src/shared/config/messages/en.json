@@ -498,7 +498,6 @@
       },
       "warpTitle": "Warp stones",
       "warpUse": "Warp",
-      "warpWoke": "A warp stone woke up · {name}",
       "warpHere": "You are here",
       "skyFound": "The whole sky is lit. Your constellation will be up every night now.",
       "warpAsleep": "Not found yet",

@@ -87,8 +87,6 @@ export interface PianoWorldCopy {
   warpStones: Record<WarpStoneId, string>;
   warpTitle: string;
   warpUse: string;
-  /** "{name}" is filled in */
-  warpWoke: string;
   warpHere: string;
   // the sky island
   skyFound: string;

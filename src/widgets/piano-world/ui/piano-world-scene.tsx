@@ -199,20 +199,19 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     if (from) setPanel({ kind: "warp", from });
   }, [setPanel]);
 
-  /** Reaching a stone wakes it the first time (with a chime and a line). */
+  /** Reaching a stone wakes it the first time. */
   const handleWarpNearby = useCallback(
     (id: WarpStoneId | null) => {
       warpNearbyRef.current = id;
       setWarpNearbyState(id);
       if (id && wake(id)) {
-        say(copy.warpWoke.replace("{name}", copy.warpStones[id]));
         warpEffect("wake");
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           setWarpAwakening({ id, startedAt: performance.now() });
         }
       }
     },
-    [wake, say, copy, warpEffect],
+    [wake, warpEffect],
   );
 
   const warpTo = useCallback(

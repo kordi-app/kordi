@@ -48,7 +48,6 @@ export async function HomePage() {
             warpStones: t.raw("warpStones") as PianoWorldCopy["warpStones"],
             warpTitle: t("warpTitle"),
             warpUse: t("warpUse"),
-            warpWoke: t.raw("warpWoke") as string,
             warpHere: t("warpHere"),
             skyFound: t("skyFound"),
             warpAsleep: t("warpAsleep"),
