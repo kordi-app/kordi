@@ -37,7 +37,7 @@ async function accountTransaction(action?: FishingAction) {
   });
   else {
     const command = action.type === "cast" || action.type === "reel"
-      ? { type: action.type, site: action.site, id: action.id }
+      ? { type: action.type, site: action.site, id: action.id, ...(action.type === "cast" ? { target: action.target } : {}) }
       : action;
     request = bffClient.post(endpoint, { json: command, retry: 0 });
   }
@@ -54,7 +54,7 @@ async function accountTransaction(action?: FishingAction) {
   // Older harbor servers expose only their processing timestamp.
   if (normalized.cast) {
     const offset = Math.round(Date.now() - serverTime - transit);
-    normalized.cast = { ...normalized.cast, bite: normalized.cast.bite + offset, end: normalized.cast.end + offset };
+    normalized.cast = { ...normalized.cast, started: normalized.cast.started == null ? undefined : normalized.cast.started + offset, bite: normalized.cast.bite + offset, end: normalized.cast.end + offset };
   }
   return { ledger: normalized, receipt, changed: Boolean(action && receipt) };
 }

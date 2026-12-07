@@ -179,7 +179,7 @@ export function XyloBridge() {
   });
 
   return (
-    <group>
+    <group name="fishing-deck">
       <mesh geometry={frame} castShadow receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.65} />
       </mesh>

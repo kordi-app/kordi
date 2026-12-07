@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, screen } from "storybook/test";
+import { expect, fn, screen, userEvent } from "storybook/test";
 import { fishingTransaction } from "../../lib/neon-fishing-store";
 import { NeonFishingPanel } from "./panel";
 
@@ -36,5 +36,26 @@ export const LineAtNorthPier: StoryObj<typeof meta> = {
       await screen.findByText(/이전 낚시는 끝났어요|That cast has ended/, {}, { timeout: 10000 }),
     ).toBeVisible();
     await expect(cast).toBeEnabled();
+  },
+};
+
+
+const streamOwner = "storybook-fishing-stream-shortcut";
+export const StreamReelsWithR: StoryObj<typeof meta> = {
+  args: { kind: "hallStreamFishing", owner: streamOwner },
+  loaders: [
+    async () => {
+      const old = (await fishingTransaction(streamOwner)).ledger.cast;
+      if (old) await fishingTransaction(streamOwner, { type: "reel", site: old.site, id: old.id, at: old.end + 1 });
+      await fishingTransaction(streamOwner, {
+        type: "cast", site: "stream", id: crypto.randomUUID(), at: Date.now() - 2600, waitRoll: 0, fishRoll: 0,
+      });
+      return {};
+    },
+  ],
+  play: async () => {
+    await screen.findByText(/입질이다|A bite/);
+    await userEvent.keyboard("r");
+    await expect(await screen.findByRole("img", { name: /피라미|Minnow/ })).toBeVisible();
   },
 };

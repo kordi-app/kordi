@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { RemotePlayer } from "../net/protocol";
 import { HALL_CAST_LENGTH } from "../engine/hall-shore";
-import { SEA } from "../engine/water";
+import { SEA, waterLevelAt } from "../engine/water";
 import { CASE_H, PRESS_DEPTH, keyAt, type KeyRange } from "../engine/layout";
 import { stepGait } from "../engine/player";
 import { lerpAngle } from "../engine/physics";
@@ -81,7 +81,7 @@ export function RemoteKordi({
         Math.hypot(target.x - cast.x, target.z - cast.z) < 0.9 &&
         Date.now() < (cast.cue.reelAt ? cast.cue.reelAt + 950 : cast.cue.endAt + 650),
     );
-    if (active && cast) Object.assign(fishing.current, cast.cue, { waterY: (SEA.level - (target.y ?? 0)) / SCALE });
+
     if (active !== rodShown.current) {
       rodShown.current = active;
       if (active) fishing.current.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -105,6 +105,18 @@ export function RemoteKordi({
     pos.current.y = THREE.MathUtils.lerp(pos.current.y, targetY, 1 - Math.exp(-dt * 18));
 
     heading.current = lerpAngle(heading.current, target.h, ease);
+    if (active && cast) {
+      const point = cast.cue.target;
+      const dx = (point?.x ?? pos.current.x) - pos.current.x;
+      const dz = (point?.z ?? pos.current.z) - pos.current.z;
+      const sin = Math.sin(heading.current), cos = Math.cos(heading.current);
+      const water = point ? waterLevelAt(point.x, point.z) ?? SEA.level : SEA.level;
+      Object.assign(fishing.current, cast.cue, {
+        distance: point ? (dx * sin + dz * cos) / SCALE : HALL_CAST_LENGTH / SCALE,
+        lateral: point ? (dx * cos - dz * sin) / SCALE : 0,
+        waterY: (water - pos.current.y) / SCALE,
+      });
+    }
 
     const speed = Math.hypot(pos.current.x - beforeX, pos.current.z - beforeZ) / Math.max(dt, 1e-3);
     const m = motion.current;

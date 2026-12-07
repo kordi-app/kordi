@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { HALL_FRONT_PIER, HALL_PIER } from "../src/widgets/piano-world/engine/hall-pier";
+import { streamSection } from "../src/widgets/piano-world/engine/island";
 import { openWorld, teleport, walkUntilMoved } from "./world";
 
 async function openPier(page: Page, north: boolean) {
@@ -54,7 +55,7 @@ test("two guest tabs share one line across shores and only the successful reel e
   await front.getByRole("button", { name: "다시 시도" }).click();
   await expect(elsewhere).toBeVisible();
   await expect(front.getByRole("button", cast)).toBeDisabled();
-  await clock(start + 6000);
+  await clock(start + 7500);
   await expect(front.getByText(/이전 낚시는 끝났어요/)).toBeVisible();
   await expect(front.getByRole("button", cast)).toBeEnabled();
   await front.getByRole("button", cast).click();
@@ -90,7 +91,7 @@ test("two guest tabs share one line across shores and only the successful reel e
       tab.evaluate(() => {
         const buttons = document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button');
         Array.from(buttons)
-          .find((button) => button.textContent === "줄 감기")
+          .find((button) => button.getAttribute("aria-keyshortcuts") === "R")
           ?.click();
       }),
     ),
@@ -102,4 +103,51 @@ test("two guest tabs share one line across shores and only the successful reel e
   const results = await Promise.all([otherFront, front].map((dialog) => dialog.getByRole("status").innerText()));
   expect(results.filter((result) => result.includes("낚시 성공!"))).toHaveLength(1);
   expect(results.filter((result) => result.includes("이전 낚시는 끝났어요"))).toHaveLength(1);
+});
+
+
+test("the xylophone creek reels with R and shows a fresh-water catch in the scene", async ({ page }) => {
+  await openWorld(page, "hall");
+  await teleport(page, { x: 49, y: 0.5, z: 0 });
+  await page.getByRole("button", { name: "실로폰 다리에서 낚시" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "실로폰 다리 개울" });
+  const project = (point: { x: number; y: number; z: number }) =>
+    page.evaluate((p) => window.__kordi?.projectFishingPoint?.(p), point);
+  const clickPoint = async (point: { x: number; y: number; z: number }) => {
+    await expect.poll(async () => {
+      const screen = await project(point);
+      return Boolean(screen && await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) instanceof HTMLCanvasElement, screen));
+    }).toBe(true);
+    const screen = (await project(point))!;
+    await page.mouse.click(screen.x, screen.y);
+  };
+  await clickPoint({ x: 49, y: 0.46, z: 0 });
+  await expect(dialog.getByText(/바위, 땅, 다리에는/)).toBeVisible();
+
+  const water = { x: streamSection(5).x, y: 0.02, z: 5 };
+  await clickPoint(water);
+  await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
+
+  const line = await page.evaluate(() => new Promise<{ bite: number; started: number; site: string; target: { x: number; z: number } }>((resolve, reject) => {
+    const request = indexedDB.open("kordi-neon-fishing-v1");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("ledgers");
+      const read = tx.objectStore("ledgers").get("guest");
+      read.onsuccess = () => resolve(read.result.cast);
+      read.onerror = () => reject(read.error);
+      tx.oncomplete = () => db.close();
+    };
+  }));
+  expect(line.site).toBe("stream");
+  expect(line.target.x).toBeCloseTo(water.x, 0);
+  expect(line.target.z).toBeCloseTo(water.z, 0);
+  expect(line.bite - line.started).toBeGreaterThanOrEqual(3000);
+  await page.clock.setFixedTime(line.bite);
+  await expect(dialog.getByText(/입질이다/)).toBeVisible();
+  await page.keyboard.press("r");
+  await expect(page.locator("[data-fishing-catch]")).toContainText(/피라미|송어|민물가재/);
+  await expect(page.locator("[data-fishing-catch] img")).toBeVisible();
 });

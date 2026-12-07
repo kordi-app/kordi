@@ -10,6 +10,7 @@ export interface KordiDebugSeam {
   airborne: boolean;
   /** Whether the local player is hidden enough for the island position marker. */
   markerVisible?: boolean;
+  projectFishingPoint?: (point: { x: number; y: number; z: number }) => { x: number; y: number };
   /** island voices struck (bridge, drums, pipes, harp, crystals, bell) */
   voices: { id: string; midi: number; t: number }[];
   /** keys stepped on */

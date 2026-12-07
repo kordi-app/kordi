@@ -257,11 +257,11 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             if (!peer || message.id === myId.current) break;
             const now = Date.now();
             if (message.phase === "cast" && Number.isInteger(message.wait) && Number.isInteger(message.window)
-              && message.wait >= 0 && message.wait <= 5000 && message.window >= 100 && message.window <= 4000) {
+              && message.wait >= 0 && message.wait <= 6500 && message.window >= 100 && message.window <= 4000) {
               const biteAt = now + message.wait;
               peer.rod = {
                 x: peer.x, z: peer.z,
-                cue: { ...IDLE_ROD, castAt: message.resumed ? now - 1000 : now, biteAt, endAt: biteAt + message.window },
+                cue: { ...IDLE_ROD, target: message.target && Number.isFinite(message.target.x) && Number.isFinite(message.target.z) ? message.target : undefined, castAt: message.resumed ? now - 1000 : now, biteAt, endAt: biteAt + message.window },
               };
             } else if (message.phase === "reel" && peer.rod) {
               peer.rod = { ...peer.rod, cue: { ...peer.rod.cue, reelAt: now } };

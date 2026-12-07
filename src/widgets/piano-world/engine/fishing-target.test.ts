@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { hallFishingTargetAt, streamFishingDefault, streamFishingTargetAt } from "./hall-shore";
+import { streamSection } from "./island";
+import { STREAM_ROCKS } from "./water";
+
+const streamPoint = (z: number) => ({ x: streamSection(z).x, z });
+
+describe("fishing targets", () => {
+  it("accepts a selected ocean point and rejects planks, land and out-of-range points", () => {
+    const pick = (x: number, z: number) => hallFishingTargetAt(-2.5, 52, { x, z });
+    expect(pick(1, 56)).toMatchObject({ site: "front", targetX: 1, targetZ: 56 });
+    expect(pick(0, 51)).toBeNull();
+    expect(pick(-2.5, 44)).toBeNull();
+    expect(pick(1, 64)).toBeNull();
+  });
+
+  it("allows aiming upstream or downstream from the xylophone bridge", () => {
+    for (const z of [-5, 5]) {
+      const p = streamPoint(z);
+      expect(streamFishingTargetAt(49, .5, 0, p)).toMatchObject({ site: "stream", targetX: p.x, targetZ: z });
+    }
+    expect(streamFishingDefault(49, .5, 0, Math.PI / 2)).not.toBeNull();
+  });
+
+  it("rejects splashes under the bridge, on banks and on the stream rocks", () => {
+    expect(streamFishingTargetAt(49, .5, 0, streamPoint(1.5))).toBeNull();
+    expect(streamFishingTargetAt(49, .5, 0, { x: 46, z: 4 })).toBeNull();
+    const rock = STREAM_ROCKS.find(r => r.z === 9.5)!;
+    const bankX = streamSection(8).x + streamSection(8).halfWidth + 1;
+    expect(streamFishingTargetAt(bankX, 0, 8, rock)).toBeNull();
+    expect(streamFishingTargetAt(bankX, 0, 8, streamPoint(11))).not.toBeNull();
+    expect(streamFishingTargetAt(20, 0, 8, streamPoint(11))).toBeNull();
+  });
+});

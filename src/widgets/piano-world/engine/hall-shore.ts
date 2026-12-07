@@ -1,9 +1,12 @@
+import type { CastTarget } from "../fishing-target";
 import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
 import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
-import { seaDistance, SEA, waterLevelAt } from "./water";
+import { BRIDGE_DEPTH, streamSection } from "./island";
+import { seaDistance, SEA, STREAM_LEVEL, STREAM_ROCKS, waterLevelAt } from "./water";
 
 export const HALL_WALK_BOUNDS = { x: SEA.halfX, zMin: HALL_PIER_EDGES.tipZ, zMax: HALL_FRONT_PIER_EDGES.tipZ };
 export const HALL_CAST_LENGTH = 4.6;
+export const HALL_AIM_RANGE = 9;
 const decks = [[HALL_PIER, HALL_PIER_EDGES], [HALL_FRONT_PIER, HALL_FRONT_PIER_EDGES]] as const;
 
 /** Stay on the actual sand or the planking over the water, including the northern and southern wings. */
@@ -25,17 +28,58 @@ export function sharedFishingEdge(x: number, z: number) {
   return onHallPierDeck(x, z) || seaDistance(x, z) > -HALL_CAST_LENGTH;
 }
 
-/** Current world-space aim. The float must clear the coast and the boards and land on open sea. */
-export function hallFishingCastAt(x: number, z: number, heading: number) {
+/** Validate the exact splash point, whether picked on screen or along the avatar's heading. */
+export function hallFishingTargetAt(x: number, z: number, target: CastTarget) {
   const shore = seaDistance(x, z);
-  if (shore < -HALL_CAST_LENGTH || (!onHallPierDeck(x, z) && shore > 0)) return null;
-  const dx = Math.sin(heading), dz = Math.cos(heading);
-  const targetX = x + HALL_CAST_LENGTH * dx, targetZ = z + HALL_CAST_LENGTH * dz;
-  const beyond = seaDistance(targetX, targetZ);
-  if (beyond < 0.55 || beyond < shore - 0.1 || onHallPierDeck(targetX, targetZ)
-      || waterLevelAt(targetX, targetZ) !== SEA.level) return null;
-  // Don't throw across somebody on the deck when casting from the beach beside it.
-  if (!onHallPierDeck(x, z) && onHallPierDeck((x + targetX) / 2, (z + targetZ) / 2)) return null;
+  const distance = Math.hypot(target.x - x, target.z - z);
+  if (!Number.isFinite(distance) || distance < 1 || distance > HALL_AIM_RANGE + 1e-6
+      || shore < -HALL_CAST_LENGTH || (!onHallPierDeck(x, z) && shore > 0)) return null;
+  const beyond = seaDistance(target.x, target.z);
+  if (beyond < 0.55 || beyond < shore - 0.1 || onHallPierDeck(target.x, target.z)
+      || waterLevelAt(target.x, target.z) !== SEA.level) return null;
+  if (!onHallPierDeck(x, z) && onHallPierDeck((x + target.x) / 2, (z + target.z) / 2)) return null;
   const site = z < (SEA.zMin + SEA.zMax) / 2 ? "north" : "front";
-  return { site, x, z, targetX, targetZ, distance: HALL_CAST_LENGTH } as const;
+  return { site, x, z, targetX: target.x, targetZ: target.z, distance } as const;
+}
+
+export function hallFishingCastAt(x: number, z: number, heading: number) {
+  return hallFishingTargetAt(x, z, {
+    x: x + HALL_CAST_LENGTH * Math.sin(heading),
+    z: z + HALL_CAST_LENGTH * Math.cos(heading),
+  });
+}
+
+
+export function nearXylophoneWater(x: number, y: number, z: number) {
+  if (y < -0.15 || y > 0.75 || Math.abs(z) > 14) return false;
+  const { x: center, halfWidth } = streamSection(z);
+  const cross = Math.abs(x - center);
+  return cross <= halfWidth + 3
+    && (Math.abs(z) <= BRIDGE_DEPTH / 2 || cross >= halfWidth - 0.2);
+}
+
+export function streamFishingTargetAt(x: number, y: number, z: number, target: CastTarget) {
+  const distance = Math.hypot(target.x - x, target.z - z);
+  if (!nearXylophoneWater(x, y, z) || !Number.isFinite(distance) || distance < 1 || distance > HALL_AIM_RANGE
+      || Math.abs(target.z) < BRIDGE_DEPTH / 2 + 0.35 || Math.abs(target.z) > 19
+      || waterLevelAt(target.x, target.z) !== STREAM_LEVEL) return null;
+  const { x: center, halfWidth } = streamSection(target.z);
+  if (Math.abs(target.x - center) > halfWidth - 0.28
+      || STREAM_ROCKS.some(rock => Math.hypot(target.x - rock.x, target.z - rock.z) < rock.r + 0.3)) return null;
+  return { site: "stream", targetX: target.x, targetZ: target.z, distance } as const;
+}
+
+export function streamFishingDefault(x: number, y: number, z: number, heading: number) {
+  for (const length of [4.6, 3, 6]) {
+    const aim = streamFishingTargetAt(x, y, z, { x: x + length * Math.sin(heading), z: z + length * Math.cos(heading) });
+    if (aim) return aim;
+  }
+  // Keyboard and button fallback: pick reachable open water in the direction the player faces.
+  const facingZ = Math.cos(heading) >= 0 ? 1 : -1;
+  for (const offset of [3, 5, -3, -5, 7, -7]) {
+    const targetZ = z + offset * facingZ;
+    const aim = streamFishingTargetAt(x, y, z, { x: streamSection(targetZ).x, z: targetZ });
+    if (aim) return aim;
+  }
+  return null;
 }

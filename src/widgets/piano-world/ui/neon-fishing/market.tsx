@@ -204,6 +204,7 @@ export function HallFishingPier({ pier }: { pier: HallPier }) {
   const geometry = useBuilt(() => buildMarket("pier", pier));
   return (
     <mesh
+      name="fishing-deck"
       position={[pier.x, 0, pier.z]}
       rotation={[0, pier.angle, 0]}
       geometry={geometry}

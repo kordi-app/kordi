@@ -1,3 +1,4 @@
+import type { CastTarget } from "../fishing-target";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, tailorSlot, tryTailorItem, type TailorItemId, type TailorLook, type TailorSlot } from "@/entities/character/catalog";
 
 /** Each shore has its own catch table. Weights apply within that shore only. */
@@ -26,16 +27,20 @@ const southFish = {
   blueTang: { price: 18 },
 } as const;
 
+const streamFish = { minnow: { price: 5 }, trout: { price: 14 }, crayfish: { price: 19 } } as const;
+
+export type StreamFish = keyof typeof streamFish;
 export type NorthFish = keyof typeof northFish;
 export type SouthFish = keyof typeof southFish;
-export type Fish = NorthFish | SouthFish;
-export type FishingSite = "north" | "front";
-export const FISH = { ...northFish, ...southFish };
+export type Fish = NorthFish | SouthFish | StreamFish;
+export type FishingSite = "north" | "front" | "stream";
+export const FISH = { ...northFish, ...southFish, ...streamFish };
 export const FISH_BY_SITE = {
   north: Object.keys(northFish) as NorthFish[],
   front: Object.keys(southFish) as SouthFish[],
+  stream: Object.keys(streamFish) as StreamFish[],
 };
-export const SPECIES: readonly Fish[] = [...FISH_BY_SITE.north, ...FISH_BY_SITE.front];
+export const SPECIES: readonly Fish[] = [...FISH_BY_SITE.north, ...FISH_BY_SITE.front, ...FISH_BY_SITE.stream];
 
 /** Each additional credit of sale value reduces a species' relative chance by 10%.
  * Normalize at each pier, since only its local species can take the bait. */
@@ -48,6 +53,7 @@ function localChances(ids: readonly Fish[]) {
 export const CATCH_CHANCE = Object.fromEntries([
   ...localChances(FISH_BY_SITE.north),
   ...localChances(FISH_BY_SITE.front),
+  ...localChances(FISH_BY_SITE.stream),
 ]) as Readonly<Record<Fish, number>>;
 
 export function fishAt(site: FishingSite, roll: number): Fish {
@@ -61,13 +67,15 @@ export function fishAt(site: FishingSite, roll: number): Fish {
 }
 
 export const REEL_PRICE = 18;
-export const REEL_WINDOW = { standard: 1800, upgraded: 3200 };
+export const REEL_WINDOW = { standard: 1100, upgraded: 1900 };
 
 export interface FishingCast {
   site: FishingSite;
+  target?: CastTarget | null;
   id: string;
   /** Guests persist their draw here. The account API draws only after a successful reel. */
   fish?: Fish;
+  started?: number;
   bite: number;
   end: number;
 }
@@ -111,7 +119,7 @@ export const basketValue = (ledger: FishingLedger) =>
 export type FishingAction =
   | { type: "buyFashion" | "wearFashion"; item: TailorItemId }
   | { type: "removeFashion"; slot: TailorSlot }
-  | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number }
+  | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number; target?: CastTarget }
   | { type: "reel"; site: FishingSite; at: number; id: string }
   | { type: "sell" | "upgrade" | "dispatchBonus" };
 
@@ -130,10 +138,10 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
   switch (action.type) {
     case "cast": {
       if (ledger.cast && action.at <= ledger.cast.end) return result({ type: "stale" });
-      const bite = action.at + 1700 + Math.round(action.waitRoll * 2000);
+      const bite = action.at + 3000 + Math.round(action.waitRoll * 3200);
       const fish = fishAt(action.site, action.fishRoll);
       const end = bite + (ledger.upgraded ? REEL_WINDOW.upgraded : REEL_WINDOW.standard);
-      return result({ type: "cast" }, { ...ledger, cast: { id: action.id, site: action.site, fish, bite, end } });
+      return result({ type: "cast" }, { ...ledger, cast: { id: action.id, site: action.site, fish, bite, end, started: action.at, target: action.target } });
     }
     case "reel": {
       const cast = ledger.cast;

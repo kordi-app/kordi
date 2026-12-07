@@ -25,15 +25,15 @@ describe("neon fishing", () => {
     [0.34, "amberjack"],
   ] as const)("roll %f can land %s once", (roll, fish) => {
     const waiting = cast(emptyFishingLedger(), roll);
-    expect(reel(waiting, 1710, "old").ledger).toBe(waiting);
-    const landed = reel(waiting, 1710);
+    expect(reel(waiting, 3010, "old").ledger).toBe(waiting);
+    const landed = reel(waiting, 3010);
     expect(landed.ledger.basket[fish]).toBe(1);
-    expect(reel(landed.ledger, 1711).ledger).toBe(landed.ledger);
+    expect(reel(landed.ledger, 3011).ledger).toBe(landed.ledger);
   });
   it("misses both early and late reels and rejects replacing a live cast", () => {
     const waiting = cast();
     expect(cast(waiting)).toBe(waiting);
-    expect(reel(waiting, 1709).receipt).toEqual({ type: "early" });
+    expect(reel(waiting, 3009).receipt).toEqual({ type: "early" });
     expect(reel(waiting, waiting.cast!.end + 1).receipt).toEqual({ type: "late" });
   });
   it("pays a dispatch bonus once, including on saves made before the bonus existed", () => {
@@ -60,12 +60,12 @@ describe("neon fishing", () => {
 });
 
 describe("the two Grand Hall fishing grounds", () => {
-  it("offers ten disjoint and reachable species at each shore", () => {
-    expect(new Set(SPECIES).size).toBe(20);
-    for (const site of ["front", "north"] as const) {
+  it("offers disjoint and reachable catches at each fishing spot", () => {
+    expect(new Set(SPECIES).size).toBe(23);
+    for (const site of ["front", "north", "stream"] as const) {
       const rolled = Array.from({ length: 100 }, (_, i) => fishAt(site, (i + 0.5) / 100));
       expect(new Set(rolled)).toEqual(new Set(FISH_BY_SITE[site]));
-      expect(new Set(rolled).size).toBe(10);
+      expect(new Set(rolled).size).toBe(site === "stream" ? 3 : 10);
     }
   });
   it("restores three-species saves without losing currency, gear, or a live northern cast", () => {
@@ -100,13 +100,13 @@ describe("the two Grand Hall fishing grounds", () => {
 
   it("allows either shore to cast after landing and never credits the wrong shore or a replay", () => {
     const north = cast();
-    expect(applyFishing(north, { type: "reel", site: "front", at: 1710, id: "cast-1" }).ledger).toBe(north);
-    const landed = reel(north, 1710);
+    expect(applyFishing(north, { type: "reel", site: "front", at: 3010, id: "cast-1" }).ledger).toBe(north);
+    const landed = reel(north, 3010);
     const front = applyFishing(landed.ledger, {
-      type: "cast", site: "front", at: 1720, id: "cast-2", waitRoll: 0, fishRoll: 0,
+      type: "cast", site: "front", at: 3020, id: "cast-2", waitRoll: 0, fishRoll: 0,
     }).ledger;
     expect(front.cast?.fish).toBe("clownfish");
-    const action = { type: "reel", site: "front", id: "cast-2", at: 3420 } as const;
+    const action = { type: "reel", site: "front", id: "cast-2", at: 6020 } as const;
     const caught = applyFishing(front, action);
     expect(caught.receipt).toEqual({ type: "caught", fish: "clownfish" });
     expect(applyFishing(caught.ledger, action).ledger).toBe(caught.ledger);
@@ -115,14 +115,14 @@ describe("the two Grand Hall fishing grounds", () => {
 });
 
 it("every more valuable fish has lower odds, and each pier's displayed odds match its draws", () => {
-  for (const cheaper of SPECIES) {
-    for (const dearer of SPECIES) {
-      if (FISH[cheaper].price < FISH[dearer].price) {
-        expect(CATCH_CHANCE[cheaper]).toBeGreaterThan(CATCH_CHANCE[dearer]);
+  for (const site of ["front", "north", "stream"] as const) {
+    for (const cheaper of FISH_BY_SITE[site]) {
+      for (const dearer of FISH_BY_SITE[site]) {
+        if (FISH[cheaper].price < FISH[dearer].price) {
+          expect(CATCH_CHANCE[cheaper]).toBeGreaterThan(CATCH_CHANCE[dearer]);
+        }
       }
     }
-  }
-  for (const site of ["front", "north"] as const) {
     let cumulative = 0;
     for (const id of FISH_BY_SITE[site]) {
       expect(fishAt(site, cumulative + 1e-9)).toBe(id);

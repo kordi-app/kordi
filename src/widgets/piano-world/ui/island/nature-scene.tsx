@@ -1,8 +1,9 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
 import { hash } from "../../engine/island";
@@ -343,11 +344,127 @@ const flowerPose: Poser = (_, i, out) => {
   out.tiltZ = jitter(i, 163) * 0.12;
 };
 
+const TREE_MESHES = ["Oak_Bark", "Oak_Canopy", "Pine_Bark", "Pine_Canopy"] as const;
+type TreeMeshes = Record<(typeof TREE_MESHES)[number], THREE.BufferGeometry>;
+
+function useDetailedTrees() {
+  const [models, setModels] = useState<TreeMeshes | null>(null);
+  useEffect(() => {
+    if (quality.tier === "minimal") return;
+    let released = false;
+    const dispose = new Set<THREE.BufferGeometry | THREE.Material>();
+    new GLTFLoader().load("/world/models/hall-trees.glb", ({ scene }) => {
+      scene.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        dispose.add(child.geometry);
+        for (const material of Array.isArray(child.material) ? child.material : [child.material]) dispose.add(material);
+      });
+      const entries = TREE_MESHES.map((name) => {
+        const child = scene.getObjectByName(name);
+        return child instanceof THREE.Mesh && child.geometry.hasAttribute("color") ? [name, child.geometry] : null;
+      });
+      if (!released && entries.every((entry) => entry !== null)) {
+        setModels(Object.fromEntries(entries) as TreeMeshes);
+      } else {
+        for (const asset of dispose) asset.dispose();
+        dispose.clear();
+      }
+    }, undefined, () => { /* The original geometry stays visible if an asset fails to load. */ });
+    return () => {
+      released = true;
+      for (const asset of dispose) asset.dispose();
+    };
+  }, []);
+  return models;
+}
+
+function TreeStand({ items, color, pose, low, high, bark, canopy }: {
+  items: readonly Tree[];
+  color: (index: number, out: THREE.Color) => void;
+  pose: Poser;
+  low: readonly [THREE.BufferGeometry, THREE.BufferGeometry];
+  high?: readonly [THREE.BufferGeometry, THREE.BufferGeometry];
+  bark: THREE.Material;
+  canopy: THREE.Material;
+}) {
+  const farTrunks = useRef<THREE.InstancedMesh>(null);
+  const farLeaves = useRef<THREE.InstancedMesh>(null);
+  const nearTrunks = useRef<THREE.InstancedMesh>(null);
+  const nearLeaves = useRef<THREE.InstancedMesh>(null);
+  const camera = useThree((state) => state.camera);
+  const last = useRef(new THREE.Vector2(Infinity, Infinity));
+
+  const placement = useMemo(() => {
+    const tone = new THREE.Color();
+    const q = new THREE.Quaternion();
+    const euler = new THREE.Euler(0, 0, 0, "YXZ");
+    const at = new THREE.Vector3(), size = new THREE.Vector3();
+    const p: Pose = { sink: 0, tiltX: 0, tiltZ: 0, sx: 1, sy: 1, sz: 1 };
+    return items.map((item, i) => {
+      upright(item, i, p);
+      pose(item, i, p);
+      q.setFromEuler(euler.set(p.tiltX, item.turn, p.tiltZ));
+      at.set(item.x, -p.sink, item.z);
+      size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
+      const matrix = new THREE.Matrix4().compose(at, q, size);
+      color(i, tone);
+      const leaf = tone.clone();
+      trunkColor(i, tone);
+      return { matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z };
+    });
+  }, [items, color, pose]);
+
+  const detailed = Boolean(high);
+  const update = ({ x, z }: THREE.Vector3Like) => {
+    const farA = farTrunks.current, farB = farLeaves.current;
+    const nearA = nearTrunks.current, nearB = nearLeaves.current;
+    if (!farA || !farB) return;
+    const range = quality.tier === "high" ? 35 : 25;
+    let nearCount = 0, farCount = 0;
+    for (const item of placement) {
+      const near = nearA && nearB && (item.x - x) ** 2 + (item.z - z) ** 2 < range ** 2;
+      const trunk = near ? nearA! : farA, leaf = near ? nearB! : farB;
+      const i = near ? nearCount++ : farCount++;
+      trunk.setMatrixAt(i, item.matrix);
+      leaf.setMatrixAt(i, item.matrix);
+      trunk.setColorAt(i, item.trunk);
+      leaf.setColorAt(i, item.leaf);
+    }
+    farA.count = farB.count = farCount;
+    if (nearA && nearB) nearA.count = nearB.count = nearCount;
+    for (const mesh of [farA, farB, nearA, nearB]) {
+      if (!mesh) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    last.current.set(x, z);
+  };
+  useLayoutEffect(() => {
+    // The entire stand is batched. Only repartition when the camera moves appreciably.
+    last.current.set(Infinity, Infinity);
+    update(camera.position);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera, detailed, placement]);
+  useFrame(({ camera }) => {
+    if (detailed && (camera.position.x - last.current.x) ** 2 + (camera.position.z - last.current.y) ** 2 > 16) {
+      update(camera.position);
+    }
+  });
+
+  return (
+    <>
+      <instancedMesh ref={farTrunks} args={[low[0], bark, items.length]} frustumCulled={false} castShadow receiveShadow />
+      <instancedMesh ref={farLeaves} args={[low[1], canopy, items.length]} frustumCulled={false} castShadow receiveShadow />
+      {high && <>
+        <instancedMesh ref={nearTrunks} name="detailed-tree-bark" args={[high[0], bark, items.length]} frustumCulled={false} castShadow receiveShadow />
+        <instancedMesh ref={nearLeaves} name="detailed-tree-canopy" args={[high[1], canopy, items.length]} frustumCulled={false} castShadow receiveShadow />
+      </>}
+    </>
+  );
+}
+
 function Trees() {
-  const oakTrunks = useRef<THREE.InstancedMesh>(null);
-  const oakLeaves = useRef<THREE.InstancedMesh>(null);
-  const pineTrunks = useRef<THREE.InstancedMesh>(null);
-  const pineLeaves = useRef<THREE.InstancedMesh>(null);
+  const models = useDetailedTrees();
   const assets = useMemo(
     () => ({
       oakTrunk: oakBark(),
@@ -360,17 +477,13 @@ function Trees() {
     }),
     [],
   );
-  useEffect(() => () => Object.values(assets).forEach((a) => a.dispose()), [assets]);
-  useInstances(oakTrunks, oaks, trunkColor, oakPose);
-  useInstances(oakLeaves, oaks, oakColor, oakPose);
-  useInstances(pineTrunks, pines, trunkColor, pinePose);
-  useInstances(pineLeaves, pines, pineColor, pinePose);
+  useEffect(() => () => Object.values(assets).forEach((asset) => asset.dispose()), [assets]);
   return (
     <group>
-      <instancedMesh ref={oakTrunks} args={[assets.oakTrunk, assets.bark, oaks.length]} castShadow receiveShadow />
-      <instancedMesh ref={oakLeaves} args={[assets.oakCanopy, assets.leaves, oaks.length]} castShadow receiveShadow />
-      <instancedMesh ref={pineTrunks} args={[assets.pineTrunk, assets.bark, pines.length]} castShadow receiveShadow />
-      <instancedMesh ref={pineLeaves} args={[assets.pineFoliage, assets.needles, pines.length]} castShadow receiveShadow />
+      <TreeStand items={oaks} color={oakColor} pose={oakPose} low={[assets.oakTrunk, assets.oakCanopy]}
+        high={models ? [models.Oak_Bark, models.Oak_Canopy] : undefined} bark={assets.bark} canopy={assets.leaves} />
+      <TreeStand items={pines} color={pineColor} pose={pinePose} low={[assets.pineTrunk, assets.pineFoliage]}
+        high={models ? [models.Pine_Bark, models.Pine_Canopy] : undefined} bark={assets.bark} canopy={assets.needles} />
     </group>
   );
 }
@@ -407,7 +520,7 @@ function Undergrowth() {
   return (
     <group>
       <instancedMesh ref={bushes} args={[assets.bush, assets.bushMaterial, BUSHES.length]} castShadow receiveShadow />
-      <instancedMesh ref={rocks} args={[assets.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
+      <instancedMesh name="nature-rocks" ref={rocks} args={[assets.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
       <instancedMesh ref={grass} args={[assets.tuft, assets.grassMaterial, GRASS.length]} receiveShadow />
       <instancedMesh ref={stems} args={[assets.stem, assets.stemMaterial, FLOWERS.length]} />
       <instancedMesh ref={petals} args={[assets.bloom, assets.petalMaterial, FLOWERS.length]} />

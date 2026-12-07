@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { IDLE_ROD, type RodAction } from "@/entities/character";
 import { X } from "lucide-react";
@@ -19,15 +19,19 @@ import {
   type FishingReceipt,
 } from "../../lib/neon-fishing";
 import { fishingTransaction, subscribeHarbor } from "../../lib/neon-fishing-store";
+import type { CastTarget } from "../../fishing-target";
+import type { RefObject } from "react";
 import type { MarketStop } from "../../engine/neon-stops";
 import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
+import { playFishingBite } from "../../audio/fishing-bite";
 import { FishingArt } from "./art";
 
 type PanelProps = {
   kind: MarketStop;
   owner: string;
   onClose: () => void;
+  aim?: RefObject<((event: MouseEvent | null) => CastTarget | null) | null>;
   onRod?: (action: RodAction, fish?: Fish) => void;
 };
 const primary =
@@ -36,7 +40,7 @@ const plate = "rounded-lg border border-[#52696f] bg-[#20333c]";
 
 function restoredRod(cast: FishingCast | null, site: FishingSite): RodAction {
   return cast?.site === site && cast.end >= Date.now()
-    ? { ...IDLE_ROD, castAt: cast.bite - 4000, biteAt: cast.bite, endAt: cast.end }
+    ? { ...IDLE_ROD, castAt: cast.started ?? cast.bite - 4000, target: cast.target ?? undefined, biteAt: cast.bite, endAt: cast.end }
     : IDLE_ROD;
 }
 
@@ -44,11 +48,11 @@ export function NeonFishingPanel(props: PanelProps) {
   return <FishingPanelContent key={JSON.stringify([props.owner, props.kind])} {...props} />;
 }
 
-function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
+function FishingPanelContent({ kind, owner, onClose, onRod, aim }: PanelProps) {
   const t = useTranslations("neonFishing");
   const accountCopy = useTranslations("tailor");
   const [ledger, setLedger] = useState<FishingLedger | null>(null);
-  const site: FishingSite | null = kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
+  const site: FishingSite | null = kind === "hallStreamFishing" ? "stream" : kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
   const [guide, setGuide] = useState(false);
   const [receipt, setReceipt] = useState<FishingReceipt | null>(null);
   const [failed, setFailed] = useState(false);
@@ -109,6 +113,10 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
     return () => window.clearTimeout(timer);
   }, [boundary]);
 
+  useEffect(() => {
+    if (phase === "bite") playFishingBite();
+  }, [phase, cast?.id]);
+
   async function run(action?: FishingAction) {
     if (pending.current) return;
     const active = ++requests.current.revision;
@@ -121,7 +129,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
       latest.current = change.ledger;
       setLedger(change.ledger);
       if (action?.type === "cast" && change.receipt?.type === "cast" && change.ledger.cast?.id === action.id) {
-        onRod?.({ ...IDLE_ROD, castAt: action.at, biteAt: change.ledger.cast.bite, endAt: change.ledger.cast.end });
+        onRod?.({ ...IDLE_ROD, castAt: change.ledger.cast.started ?? action.at, target: action.target, biteAt: change.ledger.cast.bite, endAt: change.ledger.cast.end });
       } else if (
         action?.type === "reel" &&
         cast &&
@@ -130,7 +138,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
       ) {
         onRod?.(
           {
-            castAt: cast.bite - 4000,
+            castAt: cast.started ?? cast.bite - 4000,
+            target: cast.target ?? undefined,
             biteAt: cast.bite,
             endAt: cast.end,
             reelAt: action.at,
@@ -156,22 +165,53 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
     }
   }
 
-  function fish() {
-    if (!site || otherShore) return;
+  const [invalidAim, setInvalidAim] = useState(false);
+  function fish(event: MouseEvent | null = null) {
+    if (!site || guide || !ledger || busy || failed || otherShore) return;
+    if (event && cast && phase !== "late") return;
+    setInvalidAim(false);
     const at = Date.now();
-    if (cast && phase !== "late") void run({ type: "reel", site, id: cast.id, at });
-    else
-      void run({ type: "cast", site, id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random() });
+    if (cast && (phase !== "late" || !event)) void run({ type: "reel", site, id: cast.id, at });
+    else {
+      const point = aim?.current?.(event);
+      if (aim && !point) {
+        setInvalidAim(true);
+        return;
+      }
+      void run({ type: "cast", site, id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random(), target: point ?? undefined });
+    }
   }
+  const keyboard = useEffectEvent((event: KeyboardEvent) => {
+    if (guide || !ledger || failed || event.code !== "KeyR" || event.repeat || event.metaKey || event.ctrlKey || event.altKey
+      || (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))) return;
+    event.preventDefault();
+    fish();
+  });
+  const castFromCanvas = useEffectEvent((event: MouseEvent) => {
+    if (aim && event.target instanceof HTMLCanvasElement && event.target.closest("[data-fishing-world]")) fish(event);
+  });
+  useEffect(() => {
+    if (!site) return;
+    const key = (event: KeyboardEvent) => keyboard(event);
+    const click = (event: MouseEvent) => castFromCanvas(event);
+    window.addEventListener("keydown", key);
+    window.addEventListener("click", click);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("click", click);
+    };
+  }, [site]);
   const caught = receipt?.type === "caught" ? receipt.fish : null;
   const sold = receipt?.type === "sold" ? receipt.coins : null;
   const stock = ledger ? SPECIES.reduce((sum, id) => sum + ledger.basket[id], 0) : 0;
   const value = ledger ? basketValue(ledger) : 0;
-  const title = site ? (site === "front" ? "frontPier" : "pier") : kind === "neonFishmonger" ? "market" : "tackle";
+  const siteTitle = (value: FishingSite) => value === "stream" ? "streamPier" : value === "front" ? "frontPier" : "pier";
+  const title = site ? siteTitle(site) : kind === "neonFishmonger" ? "market" : "tackle";
   function fishingStatus() {
-    if (otherShore) return t("lineAtOtherPier", { pier: t(otherShore === "front" ? "frontPier" : "pier") });
+    if (invalidAim) return t("invalidAim");
+    if (otherShore) return t("lineAtOtherPier", { pier: t(siteTitle(otherShore)) });
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
-    if (phase === "waiting") return t("waiting");
+    if (phase === "waiting") return t("nibbleHint");
     if (phase === "bite") return t("bite");
     if (phase === "late" || receipt?.type === "late") return t("late");
     if (receipt?.type === "early") return t("early");
@@ -183,6 +223,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
   return (
     <Dialog
       open
+      modal={!docked}
+      disablePointerDismissal={docked}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -190,7 +232,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
       <DialogContent
         showCloseButton={false}
         initialFocus={closeButton}
-        backdropClassName={docked ? "bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#0a1220]/60"}
+        backdropClassName={docked ? "pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#0a1220]/60"}
         className={
           "max-h-[90dvh] gap-0 overflow-y-auto overscroll-contain rounded-xl border border-[#708581] bg-[#182932] p-0 text-[#f2eddf] shadow-2xl sm:max-w-[25rem] " +
           (docked
@@ -242,9 +284,11 @@ function FishingPanelContent({ kind, owner, onClose, onRod }: PanelProps) {
                           </strong>
                         </div>
                       </div>
-                      <button type="button" className={primary} disabled={busy || Boolean(otherShore)} onClick={fish}>
-                        {t(phase === "waiting" || phase === "bite" ? "reel" : "cast")}
+                      <button type="button" className={primary} disabled={busy || Boolean(otherShore)} onClick={() => fish()} aria-keyshortcuts="R">
+                        {t(cast ? "reel" : "cast")}
+                        <kbd aria-hidden className="ms-2 rounded border border-current px-1 text-xs">R</kbd>
                       </button>
+                      {aim && phase !== "waiting" && phase !== "bite" && <p className="text-xs text-[#d1ded8]">{t("aimHint")}</p>}
                       <div className="flex flex-wrap justify-between gap-2 text-xs text-[#d1ded8]">
                         <span>{t("basket", { count: stock })}</span>
                         <span>{t(ledger.upgraded ? "brassRig" : "standardRig")}</span>

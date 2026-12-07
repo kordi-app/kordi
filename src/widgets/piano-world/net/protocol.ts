@@ -22,7 +22,7 @@ import type { EmoteId } from "../engine/interactables";
 
 /** A player as the server broadcasts it (WorldPlayer). */
 export type FishingFx =
-  | { t: "fishFx"; phase: "cast"; wait: number; window: number }
+  | { t: "fishFx"; phase: "cast"; wait: number; window: number; target?: { x: number; z: number } }
   | { t: "fishFx"; phase: "reel" | "stop" };
 
 export interface RemotePlayer {

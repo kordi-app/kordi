@@ -120,8 +120,8 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       tz = gz + tip[1] * sx + tip[2] * cx;
     const restY = ty - 0.31,
       restZ = tz + 0.026;
-    const bobbing = m.reduced ? 0 : p.biting ? -0.053 + 0.051 * Math.cos(now * 0.019) : 0.016 * Math.sin(now * 0.004);
-    const fx = THREE.MathUtils.lerp(tx, 0, p.progress),
+    const bobbing = p.biting ? -0.25 : -0.035 * p.nibble + (m.reduced ? 0 : 0.016 * Math.sin(now * 0.004));
+    const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress),
       fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);
     let fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress);
     if (!m.reduced) fy += Math.sin(Math.PI * p.progress) * (p.pulling ? 0.47 : 0.59);

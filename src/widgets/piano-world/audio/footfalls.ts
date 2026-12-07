@@ -1,16 +1,16 @@
 import * as Tone from "tone";
 import { REMOTE_FOOT_VOICES, type FootMaterial, type Footstep } from "../engine/footsteps";
 
-/** Heel impact and a softer, delayed toe contact: resonances and grit follow what the foot hit. */
-const textures: Record<FootMaterial, { pitch: number; ring: number; grit: number; bright: number; toe: number }> = {
-  stone: { pitch: 190, ring: 0.43, grit: 0.66, bright: 0.49, toe: 0.045 },
-  wood:  { pitch: 128, ring: 0.71, grit: 0.34, bright: 0.29, toe: 0.055 },
-  metal: { pitch: 440, ring: 0.59, grit: 0.49, bright: 0.73, toe: 0.036 },
-  grass: { pitch: 82,  ring: 0.18, grit: 1.15, bright: 0.32, toe: 0.058 },
-  sand:  { pitch: 69,  ring: 0.13, grit: 1.05, bright: 0.68, toe: 0.069 },
-  water: { pitch: 270, ring: 0.34, grit: 1.08, bright: 0.47, toe: 0.074 },
-  cloth: { pitch: 73,  ring: 0.25, grit: 0.64, bright: 0.12, toe: 0.052 },
-  key:   { pitch: 220, ring: 0.32, grit: 0.36, bright: 0.31, toe: 0.038 },
+/** Each surface shapes a short contact and a softer, continuous scuff. */
+const textures: Record<FootMaterial, { color: number; body: number; scuff: number; tail: number }> = {
+  stone: { color: 0.38, body: 0.30, scuff: 0.24, tail: 0.025 },
+  wood:  { color: 0.23, body: 0.52, scuff: 0.20, tail: 0.028 },
+  metal: { color: 0.58, body: 0.24, scuff: 0.20, tail: 0.023 },
+  grass: { color: 0.26, body: 0.17, scuff: 0.58, tail: 0.047 },
+  sand:  { color: 0.49, body: 0.13, scuff: 0.62, tail: 0.042 },
+  water: { color: 0.47, body: 0.25, scuff: 0.64, tail: 0.050 },
+  cloth: { color: 0.15, body: 0.27, scuff: 0.26, tail: 0.036 },
+  key:   { color: 0.32, body: 0.37, scuff: 0.15, tail: 0.018 },
 };
 const RATE = 22050;
 const buffers = new Map<FootMaterial, AudioBuffer>();
@@ -21,18 +21,19 @@ function sample(material: FootMaterial) {
   if (cached) return cached;
   const buffer = Tone.getContext().createBuffer(1, Math.ceil(RATE * 0.21), RATE);
   const pcm = buffer.getChannelData(0), profile = textures[material];
-  let low = 0;
+  let filtered = 0, bass = 0, contact = 0;
   for (let i = 0; i < pcm.length; i++) {
     const t = i / RATE;
     const noise = Math.random() * 2 - 1;
-    low += profile.bright * (noise - low);
-    const toe = Math.max(0, t - profile.toe);
-    const envelope = (1 - Math.exp(-t * 900)) * Math.exp(-t * 43)
-      + 0.42 * (1 - Math.exp(-toe * 800)) * Math.exp(-toe * 34);
-    const phase = 2 * Math.PI * profile.pitch * t;
-    const body = Math.sin(phase + (material === "water" ? 3 * Math.sin(38 * t) : 0))
-      + 0.29 * Math.sin(phase * (material === "metal" ? 2.76 : 1.61));
-    pcm[i] = envelope * (profile.grit * low + profile.ring * body + 0.22 * Math.sin(2 * Math.PI * 62 * t));
+    filtered += profile.color * (noise - filtered);
+    bass += 0.037 * (filtered - bass);
+    const texture = filtered - bass;
+    contact += 0.12 * (texture - contact);
+    const impact = (1 - Math.exp(-t * 620)) * Math.exp(-t / 0.013);
+    const brush = (1 - Math.exp(-t * 65)) * Math.exp(-t / profile.tail);
+    const splash = material === "water" ? 0.7 + 0.3 * Math.cos(290 * t) : 1;
+    pcm[i] = impact * (0.58 * texture + profile.body * contact)
+      + profile.scuff * brush * splash * texture;
   }
   buffers.set(material, buffer);
   return buffer;

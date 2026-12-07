@@ -11,4 +11,4 @@ export const NEON_STOPS = {
 
 export type NeonStop = keyof typeof NEON_STOPS;
 export type NeonLandmark = "neonNoodles" | "neonRecords" | "neonPier";
-export type MarketStop = "hallFrontFishing" | "hallFishing" | "neonFishmonger" | "neonTackle";
+export type MarketStop = "hallStreamFishing" | "hallFrontFishing" | "hallFishing" | "neonFishmonger" | "neonTackle";

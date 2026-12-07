@@ -1,5 +1,6 @@
 "use client";
 
+import type { CastTarget } from "../fishing-target";
 import type { Fish } from "../lib/neon-fishing";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import { NeonArcade } from "./neon-arcade";
 import { NeonMap, NeonMapButton } from "./neon-district";
 import { NeonDj } from "./neon-dj";
 import { NeonActivityDialog } from "./neon-activity-dialog";
+import { FishPlate } from "./neon-fishing/specimen-view";
 import { NeonFishingPanel } from "./neon-fishing/panel";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
@@ -442,6 +444,14 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   );
 
   const { panel } = interactions;
+  const fishingCopy = useTranslations("neonFishing");
+  const aim = useRef<((event: MouseEvent | null) => CastTarget | null) | null>(null);
+  const [catchCard, setCatchCard] = useState<Fish | null>(null);
+  useEffect(() => {
+    if (!catchCard) return;
+    const timer = window.setTimeout(() => setCatchCard(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [catchCard]);
   const [hookFish, setHookFish] = useState<Fish | null>(null);
   const fishing = useRef<FishingMotion>({ ...IDLE_ROD, distance: 2.88, waterY: -0.19, reduced: false });
   useEffect(() => {
@@ -456,25 +466,28 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const updateRod = useCallback(
     (action: RodAction, fish?: Fish) => {
       setHookFish(fish ?? null);
+      setCatchCard(fish ?? null);
       const last = fishing.current;
       const now = Date.now();
       if (action.reelAt && action.reelAt !== last.reelAt) {
         sendFishingFx({ t: "fishFx", phase: "reel" });
       } else if (action.castAt && action.endAt > now && action.biteAt !== last.biteAt) {
         const wait = Math.max(0, action.biteAt - now);
-        sendFishingFx({ t: "fishFx", phase: "cast", wait, window: Math.max(100, action.endAt - now - wait) });
+        sendFishingFx({ t: "fishFx", phase: "cast", wait, target: action.target, window: Math.max(100, action.endAt - now - wait) });
       } else if (!action.castAt && last.castAt) {
         sendFishingFx({ t: "fishFx", phase: "stop" });
       }
       const castAt = action.reelAt && last.castAt ? last.castAt : action.castAt;
-      Object.assign(last, action, { castAt });
+      Object.assign(last, action, { castAt, target: action.target });
     },
     [sendFishingFx],
   );
-  const atWater = panel?.kind === "neonMarket" && (panel.stop === "hallFishing" || panel.stop === "hallFrontFishing");
+  const atStream = panel?.kind === "neonMarket" && panel.stop === "hallStreamFishing";
+  const atWater = atStream || panel?.kind === "neonMarket" && (panel.stop === "hallFishing" || panel.stop === "hallFrontFishing");
   return (
     <section
       ref={containerRef}
+      data-fishing-world={atWater ? "" : undefined}
       tabIndex={0}
       aria-label={copy.regions[region.id]}
       className="relative h-full w-full touch-none select-none overscroll-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [-webkit-touch-callout:none]"
@@ -509,6 +522,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
             arrival={arrival}
             caughtFish={atWater ? hookFish : null}
             fishing={atWater ? fishing : undefined}
+            streamFishing={atStream}
+            pickCast={atWater ? aim : undefined}
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
@@ -520,6 +535,12 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         </Suspense>
       </Canvas>
 
+      {atWater && catchCard && (
+        <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[17%] z-[60] w-56 -translate-x-1/2 rounded-xl border border-[#e7ca8a] bg-[#182932]/95 p-3 text-center text-[#ffe1a3] shadow-xl sm:w-64" aria-hidden>
+          <FishPlate fish={catchCard} className="block h-24 w-full sm:h-28" />
+          <strong>{fishingCopy("caught", { fish: fishingCopy(catchCard) })}</strong>
+        </div>
+      )}
       <WorldLoading drawing={drawnRegion !== region.id} label={copy.worldDrawing} />
 
       {/* region transition */}
@@ -563,7 +584,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       {panel?.kind === "neonDj" ? <NeonDj owner={owner} play={playArcade} drum={playDjDrum} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "neonLandmark" ? <NeonActivityDialog title={tNeon(panel.stop)} description={tNeon(`about_${panel.stop}`)} onClose={() => setPanel(null)}>{null}</NeonActivityDialog> : null}
       {panel?.kind === "neonArcade" ? <NeonArcade play={playArcade} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonMarket" ? <NeonFishingPanel onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
+      {panel?.kind === "neonMarket" ? <NeonFishingPanel aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel
           card={panel.card}

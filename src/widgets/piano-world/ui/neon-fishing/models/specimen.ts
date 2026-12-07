@@ -1,12 +1,15 @@
 import * as THREE from "three";
-import { FISH_BY_SITE, type Fish, type NorthFish } from "../../../lib/neon-fishing";
+import { FISH_BY_SITE, type Fish, type NorthFish, type StreamFish } from "../../../lib/neon-fishing";
 import { buildNorthFish } from "./north";
+import { buildStreamFish } from "./stream";
 import { buildSouthFish } from "./south";
 
 const inNorth = (id: Fish): id is NorthFish => (FISH_BY_SITE.north as readonly Fish[]).includes(id);
 
+const inStream = (id: Fish): id is StreamFish => (FISH_BY_SITE.stream as readonly Fish[]).includes(id);
+
 export function buildFishModel(id: Fish) {
-  const g = inNorth(id) ? buildNorthFish(id) : buildSouthFish(id);
+  const g = inStream(id) ? buildStreamFish(id) : inNorth(id) ? buildNorthFish(id) : buildSouthFish(id);
   g.center();
   return g;
 }
