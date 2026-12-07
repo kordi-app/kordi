@@ -163,7 +163,7 @@ export function WarpPanel({
 }: {
   from: WarpStoneId;
   awake: ReadonlySet<WarpStoneId>;
-  copy: PianoWorldCopy;
+  copy: Pick<PianoWorldCopy, "warpTitle" | "warpStones" | "warpHere" | "warpAsleep" | "close">;
   onClose: () => void;
   onWarp: (to: WarpStoneId) => void;
 }) {
@@ -178,13 +178,15 @@ export function WarpPanel({
               <button
                 type="button"
                 disabled={here || !known}
+                aria-label={!here && !known ? copy.warpAsleep : undefined}
+                aria-current={here ? "location" : undefined}
                 onClick={() => onWarp(id)}
                 className={cn(
                   HUD_FOCUS,
                   "group flex min-h-11 w-full items-center gap-2.5 rounded-control border border-border px-3 py-2 text-left text-sm transition-[background-color,border-color,scale] duration-150 motion-reduce:transition-none",
                   "enabled:font-medium enabled:text-foreground enabled:hover:border-control-border enabled:hover:bg-muted enabled:active:scale-[0.99] motion-reduce:enabled:active:scale-100",
                   // where you are is a fact, not a dead end: tinted. A stone you haven't found recedes.
-                  here ? "bg-muted text-foreground" : "disabled:border-dashed disabled:text-fg-neutral-subtle",
+                  here ? "bg-muted text-foreground" : !known ? "border-dashed bg-muted/30 text-muted-foreground" : undefined,
                 )}
               >
                 {/* one icon column, so the names line up whatever state the stone is in */}
@@ -195,10 +197,16 @@ export function WarpPanel({
                 ) : (
                   <Lock aria-hidden className="size-4 shrink-0" />
                 )}
-                <span className="min-w-0 flex-1 truncate">{known ? copy.warpStones[id] : "???"}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {here ? copy.warpHere : known ? "" : copy.warpAsleep}
-                </span>
+                {here || known ? (
+                  <span className="min-w-0 flex-1 truncate">{copy.warpStones[id]}</span>
+                ) : (
+                  <span aria-hidden className="h-px w-12 border-t border-dashed border-current opacity-50" />
+                )}
+                {here ? (
+                  <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">
+                    {copy.warpHere}
+                  </span>
+                ) : null}
                 {known && !here ? (
                   <ChevronRight
                     aria-hidden
