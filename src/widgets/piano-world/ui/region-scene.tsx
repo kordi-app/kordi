@@ -1,5 +1,7 @@
 "use client";
 
+import type { WorldDisplay } from "./world-types";
+
 import { lazy, type RefObject } from "react";
 import type * as THREE from "three";
 import type { RewardId } from "@/entities/character";
@@ -30,6 +32,7 @@ export interface RegionSceneProps {
   cosmicCrown: boolean;
   remotes: RefObject<Map<string, RemotePlayer>>;
   awake: ReadonlySet<WarpStoneId>;
+  warpAwakening?: WorldDisplay["warpAwakening"];
   skyFound: boolean;
   dreamFound: boolean;
   inspect?: boolean;
@@ -48,7 +51,7 @@ export function RegionScene(props: RegionSceneProps) {
       {region.id === "neon" ? <NeonCity player={player} /> : null}
       {region.island ? (
         <>
-          <IslandScene player={player} awake={props.awake} skyFound={props.skyFound} dreamFound={props.dreamFound} inspect={props.inspect} />
+          <IslandScene player={player} awake={props.awake} warpAwakening={props.warpAwakening} skyFound={props.skyFound} dreamFound={props.dreamFound} inspect={props.inspect} />
           <IllusoryWall player={player} crowned={props.cosmicCrown} />
         </>
       ) : null}

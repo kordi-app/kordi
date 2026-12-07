@@ -105,7 +105,7 @@ interface WorldProps {
  */
 export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
-  const { emote, target, appearance, rewards, interaction, celebrate, awake, skyFound, dreamFound, hasNecklace, cosmicCrown } =
+  const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
   /** the cave's light right now, 0 (dark) … 1 (the crown's full starlight): shared with its renderer */
   const caveLight = useRef(0);
@@ -529,6 +529,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         cosmicCrown={cosmicCrown}
         remotes={remotes}
         awake={awake}
+        warpAwakening={warpAwakening}
         skyFound={skyFound}
         dreamFound={dreamFound}
       />

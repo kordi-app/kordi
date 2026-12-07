@@ -97,7 +97,17 @@ function glyphGeometry() {
   return mergeParts([note, inlay, ...ticks]);
 }
 
-export function WarpStoneMesh({ stone, awake }: { stone: WarpStone; awake: boolean }) {
+const AWAKEN_SECONDS = 1.65;
+
+export function WarpStoneMesh({
+  stone,
+  awake,
+  awakeningAt,
+}: {
+  stone: WarpStone;
+  awake: boolean;
+  awakeningAt?: number;
+}) {
   const plinth = useBuilt(plinthGeometry);
   const monolith = useBuilt(monolithGeometry);
   const glyph = useBuilt(glyphGeometry);
@@ -121,6 +131,15 @@ export function WarpStoneMesh({ stone, awake }: { stone: WarpStone; awake: boole
     rune.current.rotation.y = now * (0.2 + w);
     // a slow hover, livelier when awake
     rune.current.position.y = 2.7 + Math.sin(now * 1.3 + stone.z) * (0.03 + w * 0.07);
+    if (awakeningAt !== undefined) {
+      const t = (performance.now() - awakeningAt) / 1000;
+      if (t < AWAKEN_SECONDS) {
+        const charge = THREE.MathUtils.smoothstep(t, 0, 0.42);
+        const release = 1 - THREE.MathUtils.smoothstep(t, 0.42, 1.35);
+        material.emissiveIntensity += 1.5 * charge * release;
+        rune.current.position.y += 0.44 * charge * release;
+      }
+    }
   });
 
   return (
@@ -133,6 +152,61 @@ export function WarpStoneMesh({ stone, awake }: { stone: WarpStone; awake: boole
       </mesh>
       <mesh geometry={glyph} material={glow} />
       <mesh ref={rune} geometry={runeShape} position={[0, 2.7, 0]} scale={[1, 1.35, 1]} material={glow} />
+      {awakeningAt !== undefined ? <WarpResonance startedAt={awakeningAt} /> : null}
+    </group>
+  );
+}
+
+// The base answers the rune like a struck bell: two ripples travel across
+// the ground while small flecks wind up the stone and dissolve into the rune.
+const FLECKS = [0, 1, 2, 3, 4, 5, 6, 7];
+
+function WarpResonance({ startedAt }: { startedAt: number }) {
+  const effect = useRef<THREE.Group>(null);
+  const flecks = useRef<THREE.Group>(null);
+  const ring = useBuilt(() => new THREE.RingGeometry(0.965, 1, 48).rotateX(-Math.PI / 2));
+  const crystal = useBuilt(() => new THREE.OctahedronGeometry(0.075));
+  const material = useBuilt(() => new THREE.MeshBasicMaterial({
+    color: "#ccf4ff",
+    toneMapped: false,
+  }));
+
+  useFrame(() => {
+    if (!effect.current || !flecks.current) return;
+    const t = (performance.now() - startedAt) / 1000;
+    effect.current.visible = t >= 0 && t < AWAKEN_SECONDS;
+    if (!effect.current.visible) return;
+
+    for (let i = 0; i < 2; i++) {
+      const wave = effect.current.children[i] as THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+      const start = 0.4 + i * 0.21;
+      const p = THREE.MathUtils.clamp((t - start) / 1.02, 0, 1);
+      wave.visible = p > 0 && p < 1;
+      wave.scale.setScalar(1.3 + (i === 0 ? 2.35 : 1.65) * p);
+      wave.material.opacity = (i === 0 ? 0.72 : 0.43) * Math.min(p * 18, 1) * (1 - p) ** 2;
+    }
+
+    flecks.current.children.forEach((fleck, i) => {
+      const p = THREE.MathUtils.clamp((t - i * 0.045) / 0.95, 0, 1);
+      const angle = i * Math.PI / 4 + p * 2.5;
+      const radius = 0.96 * (1 - p) + 0.08;
+      fleck.position.set(Math.cos(angle) * radius, 0.32 + 2.65 * p, Math.sin(angle) * radius);
+      const size = Math.sin(p * Math.PI);
+      fleck.scale.set(size, size * 1.8, size);
+    });
+  });
+
+  return (
+    <group ref={effect} visible={false}>
+      <mesh geometry={ring} position={[0, 0.04, 0]}>
+        <meshBasicMaterial color="#8fe4ff" transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh geometry={ring} position={[0, 0.05, 0]}>
+        <meshBasicMaterial color="#d6f6ff" transparent depthWrite={false} toneMapped={false} />
+      </mesh>
+      <group ref={flecks}>
+        {FLECKS.map((i) => <mesh key={i} geometry={crystal} material={material} />)}
+      </group>
     </group>
   );
 }

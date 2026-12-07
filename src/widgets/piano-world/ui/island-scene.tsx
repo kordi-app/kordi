@@ -1,5 +1,7 @@
 "use client";
 
+import type { WorldDisplay } from "./world-types";
+
 import { memo } from "react";
 import type * as THREE from "three";
 import { CAVE, CLIFF, STREAM, WARP_STONES, type WarpStoneId } from "../engine/island";
@@ -35,6 +37,7 @@ import { XyloBridge } from "./island/xylo-bridge";
 export const IslandScene = memo(function IslandScene({
   player,
   awake,
+  warpAwakening,
   skyFound,
   dreamFound,
   inspect = false,
@@ -42,6 +45,7 @@ export const IslandScene = memo(function IslandScene({
   /** Kordi's live position (mutated in place), for drawing only what's near */
   player: THREE.Vector3;
   awake: ReadonlySet<WarpStoneId>;
+  warpAwakening?: WorldDisplay["warpAwakening"];
   skyFound: boolean;
   dreamFound: boolean;
   /** The model inspector shows distant assets without running the player simulation. */
@@ -81,7 +85,12 @@ export const IslandScene = memo(function IslandScene({
         <DreamingStatue />
       </Zone>
       {WARP_STONES.map((stone) => (
-        <WarpStoneMesh key={stone.id} stone={stone} awake={awake.has(stone.id)} />
+        <WarpStoneMesh
+          key={stone.id}
+          stone={stone}
+          awake={awake.has(stone.id)}
+          awakeningAt={warpAwakening?.id === stone.id ? warpAwakening.startedAt : undefined}
+        />
       ))}
     </group>
   );

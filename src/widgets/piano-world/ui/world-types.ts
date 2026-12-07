@@ -100,6 +100,8 @@ export interface WorldDisplay {
   celebrate: number;
   /** warp stones you've woken (island) */
   awake: ReadonlySet<WarpStoneId>;
+  /** A first-time local discovery, separate from persisted awake stones. */
+  warpAwakening?: { id: WarpStoneId; startedAt: number };
   /** you've lit the whole sky over the island (its constellation stays up) */
   skyFound: boolean;
   /** you've found the cat's way into the dream sea (its spot shows pawprints) */

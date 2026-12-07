@@ -94,6 +94,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
 
   const { region, regionRef, arrival, fading, travel, warp } = useRegionTravel(initialEntry);
   const { awake, wake } = useWarpStones(!isGuest);
+  const [warpAwakening, setWarpAwakening] = useState<WorldDisplay["warpAwakening"]>();
   const { banner, show: showBanner } = usePlaceBanner();
   /** the warp stone in reach, if any (the island only) */
   const [warpNearby, setWarpNearbyState] = useState<WarpStoneId | null>(null);
@@ -203,10 +204,12 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       if (id && wake(id)) {
         say(copy.warpWoke.replace("{name}", copy.warpStones[id]));
         warpEffect("wake");
-        bumpCelebrate();
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          setWarpAwakening({ id, startedAt: performance.now() });
+        }
       }
     },
-    [wake, say, copy, warpEffect, bumpCelebrate],
+    [wake, say, copy, warpEffect],
   );
 
   const warpTo = useCallback(
@@ -427,12 +430,13 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       interaction: interactionScene,
       celebrate,
       awake,
+      warpAwakening,
       skyFound,
       dreamFound,
       hasNecklace,
       cosmicCrown,
     }),
-    [emote, target, appearance, tailoring, rewards, interactionScene, celebrate, awake, skyFound, dreamFound, hasNecklace, cosmicCrown],
+    [emote, target, appearance, tailoring, rewards, interactionScene, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown],
   );
 
   const { panel } = interactions;
