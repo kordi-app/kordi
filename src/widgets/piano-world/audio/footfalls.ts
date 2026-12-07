@@ -1,16 +1,16 @@
 import * as Tone from "tone";
 import { REMOTE_FOOT_VOICES, type FootMaterial, type Footstep } from "../engine/footsteps";
 
-/** Each surface shapes a short contact and a softer, continuous scuff. */
+/** Rounded shoe contact, followed by a surface-specific brush. */
 const textures: Record<FootMaterial, { color: number; body: number; scuff: number; tail: number }> = {
-  stone: { color: 0.38, body: 0.30, scuff: 0.24, tail: 0.025 },
-  wood:  { color: 0.23, body: 0.52, scuff: 0.20, tail: 0.028 },
-  metal: { color: 0.58, body: 0.24, scuff: 0.20, tail: 0.023 },
-  grass: { color: 0.26, body: 0.17, scuff: 0.58, tail: 0.047 },
-  sand:  { color: 0.49, body: 0.13, scuff: 0.62, tail: 0.042 },
-  water: { color: 0.47, body: 0.25, scuff: 0.64, tail: 0.050 },
-  cloth: { color: 0.15, body: 0.27, scuff: 0.26, tail: 0.036 },
-  key:   { color: 0.32, body: 0.37, scuff: 0.15, tail: 0.018 },
+  stone: { color: 0.14, body: 0.38, scuff: 0.22, tail: 0.032 },
+  wood:  { color: 0.10, body: 0.56, scuff: 0.18, tail: 0.037 },
+  metal: { color: 0.20, body: 0.34, scuff: 0.22, tail: 0.030 },
+  grass: { color: 0.14, body: 0.22, scuff: 0.48, tail: 0.058 },
+  sand:  { color: 0.20, body: 0.23, scuff: 0.43, tail: 0.053 },
+  water: { color: 0.22, body: 0.27, scuff: 0.50, tail: 0.060 },
+  cloth: { color: 0.09, body: 0.34, scuff: 0.19, tail: 0.040 },
+  key:   { color: 0.12, body: 0.37, scuff: 0.16, tail: 0.028 },
 };
 const RATE = 22050;
 const buffers = new Map<FootMaterial, AudioBuffer>();
@@ -21,19 +21,21 @@ function sample(material: FootMaterial) {
   if (cached) return cached;
   const buffer = Tone.getContext().createBuffer(1, Math.ceil(RATE * 0.21), RATE);
   const pcm = buffer.getChannelData(0), profile = textures[material];
-  let filtered = 0, bass = 0, contact = 0;
+  let filtered = 0, body = 0;
   for (let i = 0; i < pcm.length; i++) {
     const t = i / RATE;
     const noise = Math.random() * 2 - 1;
     filtered += profile.color * (noise - filtered);
-    bass += 0.037 * (filtered - bass);
-    const texture = filtered - bass;
-    contact += 0.12 * (texture - contact);
-    const impact = (1 - Math.exp(-t * 620)) * Math.exp(-t / 0.013);
-    const brush = (1 - Math.exp(-t * 65)) * Math.exp(-t / profile.tail);
-    const splash = material === "water" ? 0.7 + 0.3 * Math.cos(290 * t) : 1;
-    pcm[i] = impact * (0.58 * texture + profile.body * contact)
-      + profile.scuff * brush * splash * texture;
+    body += 0.063 * (filtered - body);
+    // Pad the attack instead of firing a broadband spike at contact.
+    const press = Math.min(t / 0.015, 1);
+    const contact = press * press * Math.exp(-t / 0.031);
+    const scuffTime = Math.max(0, t - 0.012);
+    const brush = (1 - Math.exp(-scuffTime / 0.018)) * Math.exp(-scuffTime / profile.tail);
+    const splash = material === "water" ? 0.8 + 0.2 * Math.cos(190 * scuffTime) : 1;
+    const fade = Math.min(1, (pcm.length - 1 - i) / (RATE * 0.025));
+    pcm[i] = fade * (profile.body * contact * body
+      + profile.scuff * brush * splash * (filtered - body));
   }
   buffers.set(material, buffer);
   return buffer;
@@ -49,7 +51,7 @@ export function playFootfall(hit: Footstep) {
   const source = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
   source.buffer = sample(hit.material);
   source.playbackRate.value = (hit.landing ? 0.91 : 1.02) * (0.94 + Math.random() * 0.12);
-  gain.gain.value = hit.volume;
+  gain.gain.value = hit.volume * (hit.landing ? 0.7 : 0.85);
   pan.pan.value = hit.pan;
   source.connect(gain); gain.connect(pan); Tone.connect(pan, Tone.getDestination());
   active.set(source, hit.local);

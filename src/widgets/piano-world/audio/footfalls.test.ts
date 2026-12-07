@@ -57,7 +57,21 @@ it("respects the music master and suspended context, and reuses audible, distinc
   playFootfall({ ...step, material: "wood" });
   const [stone, same, wood] = output.sources.map(s => s.buffer!);
   expect(stone).toBe(same);
-  expect(Math.max(...stone.getChannelData())).toBeGreaterThan(0.1);
-  expect(Math.max(...wood.getChannelData())).toBeGreaterThan(0.1);
+  expect(peak(stone.getChannelData())).toBeGreaterThan(0.015);
+  expect(peak(wood.getChannelData())).toBeGreaterThan(0.015);
   expect(wood.getChannelData()).not.toEqual(stone.getChannelData());
+});
+
+const peak = (pcm: Float32Array) => Math.max(...pcm.map(Math.abs));
+
+it("rounds off the first milliseconds and fades the sample to silence", () => {
+  playFootfall(step);
+  playFootfall({ ...step, material: "metal" });
+  for (const { buffer } of output.sources) {
+    const pcm = buffer!.getChannelData();
+    const attack = pcm.slice(0, Math.floor(22050 * 0.004));
+    expect(peak(attack)).toBeLessThan(0.008);
+    expect(peak(pcm)).toBeGreaterThan(0.015);
+    expect(Math.abs(pcm[pcm.length - 1])).toBe(0);
+  }
 });
