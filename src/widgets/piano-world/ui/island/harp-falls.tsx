@@ -7,40 +7,16 @@ import { ILLUSORY_WALL } from "../../engine/cave";
 import { CAVE, CLIFF, CRYSTALS, HARP, HARP_STRINGS, hash } from "../../engine/island";
 import { POOL } from "../../engine/water";
 import { FallsSpray } from "./falls-spray";
+import { Cascade } from "./cascade";
+import { cascadeProfile } from "./cascade-shape";
+import { grassTuft } from "./ground-plants";
+import { weatheredStone } from "./weathered-stone";
 import { buildHarpWood, buildHarpBrass, HARP_STRING_BASE, harpStringLength } from "./harp-model";
 import { ROCK, GOLD, mergeParts, paint, sinceHit, useBuilt } from "./shared";
 import { poolRadius } from "./pool-shore";
 import { Water } from "./water";
 
 const POOL_SHORE: [number, number, number, number] = [POOL.x, POOL.z, POOL.r, CLIFF.front];
-
-/** Falling water: blue-white sheets with bright streaks, thinner at the edges. */
-function makeFallTexture(seed: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 512;
-  const ctx = canvas.getContext("2d")!;
-  const sheet = ctx.createLinearGradient(0, 0, 128, 0);
-  sheet.addColorStop(0, "rgba(150,205,235,0.15)");
-  sheet.addColorStop(0.13, "rgba(153,213,223,0.86)");
-  sheet.addColorStop(0.29, "rgba(82,145,155,0.70)");
-  sheet.addColorStop(0.50, "rgba(71,125,138,0.74)");
-  sheet.addColorStop(0.71, "rgba(94,158,170,0.75)");
-  sheet.addColorStop(0.87, "rgba(166,222,231,0.88)");
-  sheet.addColorStop(1, "rgba(150,205,235,0.15)");
-  ctx.fillStyle = sheet;
-  ctx.fillRect(0, 0, 128, 512);
-  for (let i = 0; i < 160; i++) {
-    const x = 6 + hash(i, seed) * 116;
-    const y = hash(i, seed + 1) * 512;
-    ctx.fillStyle = `rgba(255,255,255,${0.25 + hash(i, seed + 2) * 0.6})`;
-    ctx.fillRect(x, y, 1 + hash(i, seed + 3) * 3, 24 + hash(i, seed + 4) * 96);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
 
 const HARP_Z = (HARP.zMin + HARP.zMax) / 2;
 const MOSS = "#8fb36a";
@@ -256,16 +232,6 @@ function shardMaterial() {
 }
 
 export function HarpFalls() {
-  const texture = useMemo(() => makeFallTexture(7), []);
-  const spray = useMemo(() => makeFallTexture(17), []);
-  useEffect(
-    () => () => {
-      texture.dispose();
-      spray.dispose();
-    },
-    [texture, spray],
-  );
-  const sprayMaterial = useRef<THREE.MeshStandardMaterial>(null);
   const poolGeometry = useMemo(() => {
     const geometry = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2);
     const position = geometry.getAttribute("position");
@@ -280,7 +246,6 @@ export function HarpFalls() {
   useEffect(() => () => poolGeometry.dispose(), [poolGeometry]);
   const strings = useRef<(THREE.Mesh | null)[]>([]);
   const crystals = useRef<(THREE.Mesh | null)[]>([]);
-  const fall = useRef<THREE.MeshStandardMaterial>(null);
   const cliff = useBuilt(cliffGeometry);
   const dressing = useBuilt(cliffDressingGeometry);
   const harpWood = useBuilt(buildHarpWood);
@@ -288,6 +253,21 @@ export function HarpFalls() {
   const shards = useBuilt(shardsGeometry);
   const shardGlow = useBuilt(shardMaterial);
   const rocks = useRef<THREE.InstancedMesh>(null);
+  const wetRock = useBuilt(() => weatheredStone(11, true));
+  const bankGrass = useBuilt(() => {
+    // Tufts outside the two stony banks, leaving the path and the water clear.
+    const parts = [];
+    for (const side of [0.44, 2.60]) {
+      for (let i = 0; i < 7; i++) {
+        const angle = side + (i - 3) * 0.095;
+        const radius = poolRadius(POOL.r, angle) + 0.34 + hash(i, 302) * 0.37;
+        const scale = 0.58 + hash(i, 303) * 0.52;
+        parts.push(grassTuft(false).scale(scale, scale, scale).rotateY(i * 2.4)
+          .translate(POOL.x + Math.cos(angle) * radius, 0.017, POOL.z + Math.sin(angle) * radius));
+      }
+    }
+    return mergeParts(parts);
+  });
   useLayoutEffect(() => {
     const mesh = rocks.current;
     if (!mesh) return;
@@ -300,16 +280,14 @@ export function HarpFalls() {
     ROCKS.forEach((rock, i) => {
       q.setFromEuler(e.set(rock.turn * 0.3, rock.turn, rock.turn * 0.2));
       mesh.setMatrixAt(i, m.compose(p.set(rock.x, rock.y, rock.z), q, sc.set(rock.s * 1.15, rock.s * rock.flat, rock.s)));
-      mesh.setColorAt(i, c.set(rock.z > CLIFF.front ? "#858777" : ROCK).offsetHSL(0, (hash(i, 78) - 0.5) * 0.06, (hash(i, 79) - 0.6) * 0.18));
+      mesh.setColorAt(i, c.set(rock.z > CLIFF.front ? "#7c8580" : ROCK).offsetHSL(0, (hash(i, 78) - 0.5) * 0.06, (hash(i, 79) - 0.6) * 0.18));
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, []);
 
-  useFrame(({ clock }, delta) => {
-    if (fall.current?.map) fall.current.map.offset.y += delta * 1.5; // water falling
-    if (sprayMaterial.current?.map) sprayMaterial.current.map.offset.y += delta * 2.3; // a faster sheet in front
+  useFrame(({ clock }) => {
     const now = clock.getElapsedTime();
     HARP_STRINGS.forEach((string, i) => {
       const mesh = strings.current[i];
@@ -351,34 +329,13 @@ export function HarpFalls() {
         <planeGeometry args={[caveWidth, CLIFF.front - CAVE.back]} />
         <meshStandardMaterial color="#4a4560" roughness={1} />
       </mesh>
-      {/* the waterfall over the cave mouth, and its pool */}
-      <mesh position={[(CAVE.x0 + CAVE.x1) / 2, CLIFF.top / 2, CLIFF.front + 0.15]}>
-        <planeGeometry args={[caveWidth + 0.6, CLIFF.top]} />
-        <meshStandardMaterial
-          ref={fall}
-          map={texture}
-          transparent
-          opacity={0.84}
-          depthWrite={false}
-          emissive="#cfe9ff"
-          emissiveIntensity={0.12}
-        />
-      </mesh>
-      <mesh position={[(CAVE.x0 + CAVE.x1) / 2, CLIFF.top / 2, CLIFF.front + 0.35]}>
-        <planeGeometry args={[caveWidth + 0.2, CLIFF.top]} />
-        <meshStandardMaterial
-          ref={sprayMaterial}
-          map={spray}
-          transparent
-          opacity={0.24}
-          depthWrite={false}
-          emissive="#e6f4ff"
-          emissiveIntensity={0.13}
-        />
+      <Cascade x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
+      <mesh geometry={bankGrass} receiveShadow>
+        <meshStandardMaterial color="#88a66d" vertexColors side={THREE.DoubleSide} roughness={0.89} />
       </mesh>
       <Water kind="pool" geometry={poolGeometry} shore={POOL_SHORE} position={[POOL.x, POOL.level, POOL.z]} />
       {/* mist rising and droplets thrown out where the water lands (one mesh, alive in its shader) */}
-      <FallsSpray position={[(CAVE.x0 + CAVE.x1) / 2, POOL.level, CLIFF.front + 0.25]} halfWidth={caveWidth / 2} />
+      <FallsSpray position={[POOL.x, POOL.level, CLIFF.front + cascadeProfile(1).forward - 0.18]} halfWidth={caveWidth / 2} />
       {/* The harp standing in the spray: carved wood, brass and glowing strings. */}
       <group position={[0, 0, HARP_Z]}>
         {HARP_STRINGS.map((string, i) => (
@@ -419,8 +376,8 @@ export function HarpFalls() {
         <meshStandardMaterial vertexColors roughness={0.95} flatShading />
       </mesh>
       <instancedMesh ref={rocks} args={[undefined, undefined, ROCKS.length]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial roughness={0.92} flatShading />
+        <primitive object={wetRock} attach="geometry" dispose={null} />
+        <meshStandardMaterial roughness={0.86} flatShading vertexColors />
       </instancedMesh>
     </group>
   );

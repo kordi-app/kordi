@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
+import { grassTuft, shrubSprigs } from "./ground-plants";
+import { weatheredStone } from "./weathered-stone";
 import { hash } from "../../engine/island";
 import { BED_FLOWERS, BLOSSOMS, BUSHES, GRASS as ALL_GRASS, WILD_FLOWERS, ROCKS, TREES, woodland, type Tree } from "../../engine/nature";
 
@@ -70,24 +72,6 @@ function merge(parts: THREE.BufferGeometry[]) {
   const merged = mergeGeometries(parts);
   parts.forEach((part) => part.dispose());
   return merged;
-}
-
-/** A few asymmetrical leaf masses, with smooth normals and a slightly uneven silhouette. */
-function foliageLobe(seed: number, x: number, y: number, z: number, width: number, height: number, depth: number) {
-  const geometry = new THREE.IcosahedronGeometry(1, 1);
-  const positions = geometry.getAttribute("position");
-  const normals = geometry.getAttribute("normal");
-  const normal = new THREE.Vector3();
-  for (let i = 0; i < positions.count; i++) {
-    const px = positions.getX(i);
-    const py = positions.getY(i);
-    const pz = positions.getZ(i);
-    const wave = 1 + 0.08 * Math.sin(px * 3.8 + py * 2.1 + seed) * Math.cos(pz * 4.2 - py * 1.7);
-    positions.setXYZ(i, x + px * width * wave, y + py * height * wave, z + pz * depth * wave);
-    normal.set(px / width, py / height, pz / depth).normalize();
-    normals.setXYZ(i, normal.x, normal.y, normal.z);
-  }
-  return geometry;
 }
 
 /** The first and last samples are poles. Each intermediate ring shares normals around its seam. */
@@ -195,29 +179,6 @@ function oakBark() {
 function pineBark() {
   return limb([[0, -0.04, 0, 0.30], [0, 0.19, 0, 0.27], [-0.04, 0.62, 0, 0.22],
     [0.04, 1.54, -0.02, 0.17], [0.07, 2.62, 0, 0.11], [0.11, 4.74, 0, 0.04]], 10);
-}
-
-function bushShape() {
-  return merge([
-    foliageLobe(6, 0, 0.47, 0, 0.75, 0.65, 0.65),
-    foliageLobe(7, 0.54, 0.33, 0.19, 0.54, 0.48, 0.46),
-    foliageLobe(8, -0.53, 0.33, -0.15, 0.52, 0.5, 0.5),
-  ]);
-}
-function grassTuft() {
-  const blades: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * Math.PI * 2;
-    const tall = 0.45 + ((i * 37) % 5) * 0.06;
-    blades.push(
-      new THREE.ConeGeometry(0.045, tall, 3)
-        .translate(0, tall / 2, 0)
-        .rotateZ(Math.cos(angle) * 0.35)
-        .rotateX(Math.sin(angle) * 0.35)
-        .translate(Math.cos(angle) * 0.08, 0, Math.sin(angle) * 0.08),
-    );
-  }
-  return merge(blades);
 }
 
 /* Palettes run dark → light, so a 0–1 tint blends smoothly between neighbours. */
@@ -499,16 +460,16 @@ function Undergrowth() {
   const petals = useRef<THREE.InstancedMesh>(null);
   const assets = useMemo(
     () => ({
-      bush: bushShape(),
-      rock: new THREE.DodecahedronGeometry(1, 0).translate(0, 0.35, 0),
-      tuft: grassTuft(),
+      bush: shrubSprigs(quality.tier === "high"),
+      rock: weatheredStone(3).translate(0, 0.39, 0),
+      tuft: grassTuft(quality.tier === "high"),
       stem: new THREE.CylinderGeometry(0.018, 0.022, 0.55, 4).translate(0, 0.275, 0),
       bloom: new THREE.IcosahedronGeometry(0.11, 0).scale(1, 0.6, 1).translate(0, 0.57, 0),
-      bushMaterial: swaying({ roughness: 0.87 }, 0.03, [0, 1, 0.74, 1.08]),
-      rockMaterial: swaying({ roughness: 0.95, flatShading: true }, 0, [0, 0.9, 0.8, 1.05]),
+      bushMaterial: swaying({ roughness: 0.87, vertexColors: true, side: THREE.DoubleSide }, 0.03, [0, 1, 0.74, 1.08]),
+      rockMaterial: swaying({ roughness: 0.95, vertexColors: true, flatShading: true }, 0, [0, 0.9, 0.8, 1.05]),
       // roots only a little darker than the painted ground they grow from, so a tuft reads as
       // part of the lawn rather than a dark weed on it
-      grassMaterial: swaying({ roughness: 0.9 }, 0.22, [0, 0.55, 0.8, 1.12]),
+      grassMaterial: swaying({ roughness: 0.9, vertexColors: true, side: THREE.DoubleSide }, 0.16, [0, 0.50, 0.91, 1.15]),
       stemMaterial: swaying({ color: "#6f9f52", roughness: 0.9 }, 0.2),
       petalMaterial: swaying({ roughness: 0.6, emissive: "#222222" }, 0.2),
     }),
