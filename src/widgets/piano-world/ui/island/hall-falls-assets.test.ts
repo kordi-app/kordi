@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { Box3, Mesh } from "three";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { expect, it } from "vitest";
+import { CLIFF } from "../../engine/island";
+import { POOL } from "../../engine/water";
+import { HALL_FALLS_PARTS } from "./hall-falls-assets";
+import { poolRadius } from "./pool-shore";
+
+const asset = new URL("../../../../../public/world/models/hall-falls.glb", import.meta.url);
+
+it("loads the Blender landscape kits with correct placement, detail levels and water UVs", async () => {
+  const data = Uint8Array.from(readFileSync(asset)).buffer;
+  const { scene } = await new Promise<GLTF>((ok, fail) => new GLTFLoader().parse(data, "", ok, fail));
+  const meshes = Object.fromEntries(HALL_FALLS_PARTS.map((name) => {
+    const part = scene.getObjectByName(name);
+    expect(part).toBeInstanceOf(Mesh);
+    const mesh = part as Mesh;
+    expect(mesh.geometry.hasAttribute("color")).toBe(true);
+    expect(mesh.position.length()).toBeCloseTo(0);
+    return [name, mesh];
+  }));
+  expect(meshes.Meadow_Grass.geometry.attributes.position.count)
+    .toBeGreaterThan(meshes.Meadow_Grass_Low.geometry.attributes.position.count);
+  const cliff = new Box3().setFromObject(meshes.Ravine_Cliff);
+  expect(cliff.min.x + POOL.x).toBeCloseTo(CLIFF.x0, 0);
+  expect(cliff.max.x + POOL.x).toBeCloseTo(CLIFF.x1, 0);
+  expect(cliff.max.y).toBeGreaterThan(CLIFF.top);
+  const pool = meshes.Ravine_Pool.geometry.attributes.position;
+  for (let i = 0; i < pool.count; i++) {
+    const x = pool.getX(i), z = pool.getZ(i), radius = Math.hypot(x, z);
+    if (radius > 0.1) expect(radius).toBeCloseTo(poolRadius(POOL.r, Math.atan2(z, x)), 3);
+  }
+  const sheet = meshes.Cascade_Sheet.geometry;
+  const top = Array.from({ length: sheet.attributes.position.count }, (_, i) => i)
+    .find((i) => sheet.attributes.position.getY(i) > 12.25)!;
+  expect(sheet.attributes.uv.getY(top)).toBeCloseTo(1);
+  const pipe = new Box3().setFromObject(meshes.Forest_Organ);
+  expect(pipe.min.y).toBeCloseTo(-0.5);
+  expect(pipe.max.y).toBeCloseTo(0.5);
+  expect(pipe.max.x).toBeCloseTo(1, 1);
+  expect(new Box3().setFromObject(meshes.Forest_Organ_Growth).max.y).toBeGreaterThan(0.8);
+});

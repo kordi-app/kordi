@@ -9,6 +9,7 @@ import { POOL } from "../../engine/water";
 import { FallsSpray } from "./falls-spray";
 import { Cascade } from "./cascade";
 import { cascadeProfile } from "./cascade-shape";
+import { useHallFallsMeshes } from "./hall-falls-assets";
 import { grassTuft } from "./ground-plants";
 import { weatheredStone } from "./weathered-stone";
 import { buildHarpWood, buildHarpBrass, HARP_STRING_BASE, harpStringLength } from "./harp-model";
@@ -232,6 +233,7 @@ function shardMaterial() {
 }
 
 export function HarpFalls() {
+  const models = useHallFallsMeshes();
   const poolGeometry = useMemo(() => {
     const geometry = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2);
     const position = geometry.getAttribute("position");
@@ -254,7 +256,7 @@ export function HarpFalls() {
   const shardGlow = useBuilt(shardMaterial);
   const rocks = useRef<THREE.InstancedMesh>(null);
   const wetRock = useBuilt(() => weatheredStone(11, true));
-  const bankGrass = useBuilt(() => {
+  const bankGrass = useMemo(() => {
     // Tufts outside the two stony banks, leaving the path and the water clear.
     const parts = [];
     for (const side of [0.44, 2.60]) {
@@ -262,12 +264,13 @@ export function HarpFalls() {
         const angle = side + (i - 3) * 0.095;
         const radius = poolRadius(POOL.r, angle) + 0.34 + hash(i, 302) * 0.37;
         const scale = 0.58 + hash(i, 303) * 0.52;
-        parts.push(grassTuft(false).scale(scale, scale, scale).rotateY(i * 2.4)
+        parts.push((models?.Meadow_Grass_Low.clone() ?? grassTuft(false)).scale(scale, scale, scale).rotateY(i * 2.4)
           .translate(POOL.x + Math.cos(angle) * radius, 0.017, POOL.z + Math.sin(angle) * radius));
       }
     }
     return mergeParts(parts);
-  });
+  }, [models]);
+  useEffect(() => () => bankGrass.dispose(), [bankGrass]);
   useLayoutEffect(() => {
     const mesh = rocks.current;
     if (!mesh) return;
@@ -311,29 +314,39 @@ export function HarpFalls() {
   const caveWidth = CAVE.x1 - CAVE.x0;
   return (
     <group>
-      <mesh geometry={cliff} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.95} />
-      </mesh>
-      {/* cave walls and floor */}
-      {[CAVE.x0 - 2, CAVE.x1 + 2].map((x) => (
-        <mesh key={x} position={[x, CLIFF.top / 2, (CLIFF.back + CAVE.back) / 2 - 1]} castShadow>
-          <boxGeometry args={[4, CLIFF.top, CLIFF.back - CAVE.back + 2]} />
+      {models ? <mesh geometry={models.Ravine_Cliff} position={[POOL.x, 0, CLIFF.front]} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.94} />
+      </mesh> : <>
+        <mesh geometry={cliff} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.95} />
+        </mesh>
+        {/* cave walls and floor */}
+        {[CAVE.x0 - 2, CAVE.x1 + 2].map((x) => (
+          <mesh key={x} position={[x, CLIFF.top / 2, (CLIFF.back + CAVE.back) / 2 - 1]} castShadow>
+            <boxGeometry args={[4, CLIFF.top, CLIFF.back - CAVE.back + 2]} />
+            <meshStandardMaterial color={ROCK} roughness={0.95} />
+          </mesh>
+        ))}
+        <mesh position={[(CAVE.x0 + CAVE.x1) / 2, CLIFF.top / 2, CAVE.back - 1]}>
+          <boxGeometry args={[caveWidth + 8, CLIFF.top, 2]} />
           <meshStandardMaterial color={ROCK} roughness={0.95} />
         </mesh>
-      ))}
-      <mesh position={[(CAVE.x0 + CAVE.x1) / 2, CLIFF.top / 2, CAVE.back - 1]}>
-        <boxGeometry args={[caveWidth + 8, CLIFF.top, 2]} />
-        <meshStandardMaterial color={ROCK} roughness={0.95} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(CAVE.x0 + CAVE.x1) / 2, 0.012, (CLIFF.front + CAVE.back) / 2]}>
-        <planeGeometry args={[caveWidth, CLIFF.front - CAVE.back]} />
-        <meshStandardMaterial color="#4a4560" roughness={1} />
-      </mesh>
-      <Cascade x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(CAVE.x0 + CAVE.x1) / 2, 0.012, (CLIFF.front + CAVE.back) / 2]}>
+          <planeGeometry args={[caveWidth, CLIFF.front - CAVE.back]} />
+          <meshStandardMaterial color="#4a4560" roughness={1} />
+        </mesh>
+        <mesh geometry={dressing} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors roughness={0.95} flatShading />
+        </mesh>
+      </>}
+      <Cascade sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
       <mesh geometry={bankGrass} receiveShadow>
         <meshStandardMaterial color="#88a66d" vertexColors side={THREE.DoubleSide} roughness={0.89} />
       </mesh>
-      <Water kind="pool" geometry={poolGeometry} shore={POOL_SHORE} position={[POOL.x, POOL.level, POOL.z]} />
+      {models && <mesh geometry={models.Rubble_Chip} position={[POOL.x + 2.63, 0.04, POOL.z + 2.2]} scale={0.19}>
+        <meshStandardMaterial color="#9ba094" vertexColors roughness={0.93} />
+      </mesh>}
+      <Water kind="pool" geometry={models?.Ravine_Pool ?? poolGeometry} shore={POOL_SHORE} position={[POOL.x, POOL.level, POOL.z]} />
       {/* mist rising and droplets thrown out where the water lands (one mesh, alive in its shader) */}
       <FallsSpray position={[POOL.x, POOL.level, CLIFF.front + cascadeProfile(1).forward - 0.18]} halfWidth={caveWidth / 2} />
       {/* The harp standing in the spray: carved wood, brass and glowing strings. */}
@@ -372,11 +385,8 @@ export function HarpFalls() {
         </mesh>
       ))}
       <mesh geometry={shards} material={shardGlow} />
-      <mesh geometry={dressing} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.95} flatShading />
-      </mesh>
       <instancedMesh ref={rocks} args={[undefined, undefined, ROCKS.length]} castShadow receiveShadow>
-        <primitive object={wetRock} attach="geometry" dispose={null} />
+        <primitive object={models?.Shore_Stone ?? wetRock} attach="geometry" dispose={null} />
         <meshStandardMaterial roughness={0.86} flatShading vertexColors />
       </instancedMesh>
     </group>

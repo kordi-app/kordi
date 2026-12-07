@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
 import { grassTuft, shrubSprigs } from "./ground-plants";
+import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
 import { weatheredStone } from "./weathered-stone";
 import { hash } from "../../engine/island";
 import { BED_FLOWERS, BLOSSOMS, BUSHES, GRASS as ALL_GRASS, WILD_FLOWERS, ROCKS, TREES, woodland, type Tree } from "../../engine/nature";
@@ -291,7 +292,7 @@ const rockPose: Poser = (item, i, out) => {
   out.tiltX = jitter(i, 144) * 0.22;
   out.tiltZ = jitter(i, 145) * 0.22;
   // bedded into the ground rather than resting on it
-  out.sink = item.scale * 0.08;
+  out.sink = -item.scale * 0.21;
 };
 const grassPose: Poser = (_, i, out) => {
   out.sy = 0.75 + hash(i, 151) * 0.55;
@@ -453,6 +454,11 @@ function Trees() {
 }
 
 function Undergrowth() {
+  const models = useHallFallsMeshes();
+  return <UndergrowthBatch key={models ? "blender" : "fallback"} models={models} />;
+}
+
+function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
   const bushes = useRef<THREE.InstancedMesh>(null);
   const rocks = useRef<THREE.InstancedMesh>(null);
   const grass = useRef<THREE.InstancedMesh>(null);
@@ -461,7 +467,7 @@ function Undergrowth() {
   const assets = useMemo(
     () => ({
       bush: shrubSprigs(quality.tier === "high"),
-      rock: weatheredStone(3).translate(0, 0.39, 0),
+      rock: weatheredStone(3),
       tuft: grassTuft(quality.tier === "high"),
       stem: new THREE.CylinderGeometry(0.018, 0.022, 0.55, 4).translate(0, 0.275, 0),
       bloom: new THREE.IcosahedronGeometry(0.11, 0).scale(1, 0.6, 1).translate(0, 0.57, 0),
@@ -483,9 +489,9 @@ function Undergrowth() {
   useInstances(petals, FLOWERS, petalColor, flowerPose);
   return (
     <group>
-      <instancedMesh ref={bushes} args={[assets.bush, assets.bushMaterial, BUSHES.length]} castShadow receiveShadow />
-      <instancedMesh name="nature-rocks" ref={rocks} args={[assets.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
-      <instancedMesh ref={grass} args={[assets.tuft, assets.grassMaterial, GRASS.length]} receiveShadow />
+      <instancedMesh ref={bushes} args={[models?.[quality.tier === "high" ? "Bramble" : "Bramble_Low"] ?? assets.bush, assets.bushMaterial, BUSHES.length]} castShadow receiveShadow />
+      <instancedMesh name="nature-rocks" ref={rocks} args={[models?.Slate_Boulder ?? assets.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
+      <instancedMesh ref={grass} args={[models?.[quality.tier === "high" ? "Meadow_Grass" : "Meadow_Grass_Low"] ?? assets.tuft, assets.grassMaterial, GRASS.length]} receiveShadow />
       <instancedMesh ref={stems} args={[assets.stem, assets.stemMaterial, FLOWERS.length]} />
       <instancedMesh ref={petals} args={[assets.bloom, assets.petalMaterial, FLOWERS.length]} />
     </group>

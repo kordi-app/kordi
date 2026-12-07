@@ -38,3 +38,16 @@ lighter versions of the same crowns farther out and in minimal graphics mode.
 Rebuild the editable scene and `public/world/models/hall-trees.glb` with
 `blender -b -t 4 --python scripts/model-piano-trees.py`. Pass an absolute PNG
 path via `KORDI_TREE_PREVIEW` to also render a model sheet.
+
+## Hall ravine and pipe forest
+
+`hall-falls.blend` is the editable Blender source for two grass and shrub
+detail levels, dry and wet stones, the cave cliff, the waterfall and pool
+surfaces, and the patinated organ pipes with their planted bases. The GLB
+uses named meshes so the Hall can instance plants and pipes without changing
+navigation or instrument triggers. The game applies animated water and foam
+materials to the exported surfaces.
+
+Rebuild the source and GLB with
+`blender -b -t 4 --python-exit-code 1 --python scripts/model-hall-falls.py`.
+Set `KORDI_FALLS_PREVIEW` or `KORDI_PIPES_PREVIEW` to render a model sheet.

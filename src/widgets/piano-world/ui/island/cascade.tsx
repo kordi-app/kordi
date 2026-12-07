@@ -90,10 +90,12 @@ function waterfallGeometry(width: number, height: number) {
   return geometry;
 }
 
-export function Cascade({ x, front, top, level, width }: {
+export function Cascade({ x, front, top, level, width, sheet, foam }: {
   x: number; front: number; top: number; level: number; width: number;
+  sheet?: THREE.BufferGeometry; foam?: THREE.BufferGeometry;
 }) {
   const geometry = useBuilt(() => waterfallGeometry(width, top + 0.34 - level));
+  const foamGeometry = useBuilt(() => new THREE.PlaneGeometry(width * 1.13, 2.4).rotateX(-Math.PI / 2));
   const fallMesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
   const foamMesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
   const material = useBuilt(() => {
@@ -129,10 +131,8 @@ export function Cascade({ x, front, top, level, width }: {
   });
 
   return <group>
-    <mesh ref={fallMesh} geometry={geometry} material={material} position={[x, level - 0.015, front]} renderOrder={1} />
-    <mesh ref={foamMesh} material={impact} position={[x, level + 0.018, front + cascadeProfile(1).forward + 0.43]}
-      rotation={[-Math.PI / 2, 0, 0]} renderOrder={1.5}>
-      <planeGeometry args={[width * 1.13, 2.4]} />
-    </mesh>
+    <mesh ref={fallMesh} geometry={sheet ?? geometry} material={material} position={[x, level - 0.015, front]} renderOrder={1} />
+    <mesh ref={foamMesh} geometry={foam ?? foamGeometry} material={impact}
+      position={[x, level + 0.018, front + cascadeProfile(1).forward + 0.43]} renderOrder={1.5} />
   </group>;
 }

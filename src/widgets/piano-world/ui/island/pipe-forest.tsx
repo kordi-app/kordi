@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { useHallFallsMeshes } from "./hall-falls-assets";
 import { PIPES, hash } from "../../engine/island";
 import { mergeParts, paint, sinceHit, useBuilt } from "./shared";
 
@@ -60,12 +61,14 @@ function pipeGeometry() {
 const ringGeometry = () => new THREE.TorusGeometry(1, 0.08, 6, 20).rotateX(Math.PI / 2);
 
 export function PipeForest() {
+  const models = useHallFallsMeshes();
   const mouth = useBuilt(mouthGeometry);
   const ring = useBuilt(ringGeometry);
   const body = useBuilt(pipeGeometry);
   const pipes = useRef<THREE.InstancedMesh>(null);
   const mouths = useRef<THREE.InstancedMesh>(null);
   const rings = useRef<THREE.InstancedMesh>(null);
+  const growth = useRef<THREE.InstancedMesh>(null);
   const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), color: new THREE.Color() }), []);
 
   useLayoutEffect(() => {
@@ -79,17 +82,18 @@ export function PipeForest() {
       // the mouth faces roughly toward the path, with a little scatter
       q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (hash(i, 44) - 0.5) * 1.2);
       mouths.current?.setMatrixAt(i, matrix.compose(p.set(pipe.x, MOUTH_Y, pipe.z), q, s.set(pipe.r, Math.max(0.8, pipe.r * 1.6), pipe.r)));
+      growth.current?.setMatrixAt(i, matrix.compose(p.set(pipe.x, -0.015, pipe.z), q, s.set(pipe.r, 0.9 + pipe.r * 0.7, pipe.r)));
       q.identity();
       rings.current?.setMatrixAt(i * 2, matrix.compose(p.set(pipe.x, pipe.height - 0.16, pipe.z), q, s.set(pipe.r * 1.02, 0.7, pipe.r * 1.02)));
       rings.current?.setMatrixAt(i * 2 + 1, matrix.compose(p.set(pipe.x, 0.12, pipe.z), q, s.set(pipe.r * 1.08, 1.6, pipe.r * 1.08)));
     });
-    for (const mesh of [pipes.current, mouths.current, rings.current]) {
+    for (const mesh of [pipes.current, mouths.current, rings.current, growth.current]) {
       if (!mesh) continue;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
-  }, [scratch]);
+  }, [scratch, models]);
 
   /** pipes still glowing from a hum (only these are recoloured each frame) */
   const glowing = useRef(new Set<number>());
@@ -113,15 +117,17 @@ export function PipeForest() {
 
   return (
     <group>
-      <instancedMesh ref={pipes} args={[body, undefined, PIPES.length]} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors metalness={0.32} roughness={0.39} />
+      <instancedMesh ref={pipes} args={[models?.Forest_Organ ?? body, undefined, PIPES.length]} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors metalness={0.37} roughness={models ? 0.61 : 0.39} />
       </instancedMesh>
-      <instancedMesh ref={mouths} args={[mouth, undefined, PIPES.length]}>
+      <instancedMesh ref={mouths} args={[models?.Forest_Organ_Mouth ?? mouth, undefined, PIPES.length]}>
         <meshStandardMaterial vertexColors metalness={0.35} roughness={0.45} />
       </instancedMesh>
-      <instancedMesh ref={rings} args={[ring, undefined, PIPES.length * 2]} castShadow>
+      {models ? <instancedMesh ref={growth} args={[models.Forest_Organ_Growth, undefined, PIPES.length]} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.94} />
+      </instancedMesh> : <instancedMesh ref={rings} args={[ring, undefined, PIPES.length * 2]} castShadow>
         <meshStandardMaterial color="#b89a5c" metalness={0.5} roughness={0.35} />
-      </instancedMesh>
+      </instancedMesh>}
     </group>
   );
 }
