@@ -60,3 +60,17 @@ with the Hall script to render a study of those meshes.
 its animated inlays and rune, and the openwork frame around visible portals.
 Rebuild both with `blender -b -t 4 --python-exit-code 1 --python scripts/model-travel-stones.py`.
 Use `KORDI_TRAVEL_PREVIEW` to render a model sheet.
+
+## Music venues and route scenery
+
+`music-venues.blend` contains the neon sidewalk sequencer casing and pixel
+wall, cathedral columns, bells and resonator, and the lounge's instruments,
+record crates, lamps and counter. The game supplies the live colors and notes,
+and instances the repetitive columns and lamps. Run
+`blender -b -t 4 --python-exit-code 1 --python scripts/model-music-venues.py`
+to regenerate the source and the three room-specific GLBs. Set `KORDI_VENUE_PREVIEW` for a model sheet.
+
+`world-waypoints.blend` contains the Hall milepost, three course ornaments,
+the dream coral, cave geode and Music Box relief. These sit off the authored
+walkable routes and introduce no new gameplay blockers. Rebuild with
+`blender -b -t 4 --python-exit-code 1 --python scripts/model-world-waypoints.py`.

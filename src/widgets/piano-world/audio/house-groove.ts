@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { neonLoop } from "../engine/venue-play";
 import { leaseTransport, type TransportLease } from "@/shared/lib/audio";
 
 /**
@@ -73,11 +74,34 @@ export function startHouse() {
   stab.connect(stabVerb);
   stab.volume.value = LEVELS.stab;
 
-  lease.repeat((time) => kick.triggerAttackRelease("C1", "8n", time), "4n", 0);
-  lease.repeat((time) => clap.triggerAttackRelease("16n", time), "2n", "4n"); // beats 2 and 4
-  lease.repeat((time) => hat.triggerAttackRelease("32n", time), "4n", "8n"); // off-beats
+  lease.repeat((time) => { if (!neonLoop.active) kick.triggerAttackRelease("C1", "8n", time); }, "4n", 0);
+  lease.repeat((time) => { if (!neonLoop.active) clap.triggerAttackRelease("16n", time); }, "2n", "4n"); // beats 2 and 4
+  lease.repeat((time) => { if (!neonLoop.active) hat.triggerAttackRelease("32n", time); }, "4n", "8n"); // off-beats
   // bass: the bar's root on the off-beats (the classic house push)
-  lease.repeat((time) => bass.triggerAttackRelease(barNow().bass, "16n", time, 0.9), "4n", "8n");
+  lease.repeat((time) => { if (!neonLoop.active) bass.triggerAttackRelease(barNow().bass, "16n", time, 0.9); }, "4n", "8n");
+
+  // The sidewalk takes over the existing groove, on the same audio clock and chord progression.
+  lease.repeat((time) => {
+    if (!neonLoop.active) return;
+    const transport = Tone.getTransport();
+    const tick = Math.round(transport.getTicksAtTime(time) / (transport.PPQ / 2));
+    const step = ((tick % 8) + 8) % 8;
+    const bit = 1 << step;
+    const [low, high, chord] = neonLoop.masks;
+    if (low & bit) kick.triggerAttackRelease("C1", "16n", time, 0.83);
+    if (high & bit) {
+      hat.triggerAttackRelease("32n", time, 0.78);
+      if (step % 4 === 2) clap.triggerAttackRelease("16n", time, 0.67);
+    }
+    if (chord & bit) {
+      const bar = BARS[((Math.floor(tick / 8) % BARS.length) + BARS.length) % BARS.length];
+      bass.triggerAttackRelease(bar.bass, "16n", time, 0.72);
+      stab.triggerAttackRelease(bar.stab.slice(1), "16n", time, 0.44);
+    }
+    Tone.getDraw().schedule(() => {
+      if (groove?.lease === lease && lease.active && neonLoop.active) neonLoop.step = step;
+    }, time);
+  }, "8n", 0);
 
   lease.set({ bpm: BPM, swing: 0 }); // straight sixteenths (the lounge swings)
   lease.start();
@@ -97,7 +121,7 @@ export function stopHouse() {
  * grid felt like lag). Returns the chord's name, or null with no groove.
  */
 export function houseStab(velocity = 0.8): string | null {
-  if (!groove) return null;
+  if (!groove?.lease.active) return null;
   const bar = barNow();
   groove.stab.triggerAttackRelease(bar.stab, "16n", Tone.immediate(), velocity);
   return bar.name;

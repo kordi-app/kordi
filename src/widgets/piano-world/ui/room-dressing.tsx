@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { WHITE_L } from "../engine/layout";
 import { decorFor } from "../engine/decor";
@@ -39,18 +40,41 @@ export function LoungeDressing() {
       <mesh geometry={rug} receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.98} />
       </mesh>
-      {decorFor("lounge").map(({ x, z }) => (
-        <mesh key={x} position={[x, 0.025, z + 0.18]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[1.15, 32]} />
-          <shaderMaterial
-            transparent depthWrite={false}
-            vertexShader={`varying vec2 spot; void main() { spot=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`}
-            fragmentShader={`varying vec2 spot; void main() { float glow=pow(max(0.0, 1.0-length(spot-.5)*2.0),1.55); gl_FragColor=vec4(1.0,.59,.23,glow*.21); }`}
-          />
-        </mesh>
-      ))}
+      <LoungeLightPools />
     </>
   );
+}
+
+const LOUNGE_LIGHTS = decorFor("lounge");
+function LoungeLightPools() {
+  const instances = useRef<THREE.InstancedMesh>(null);
+  const floorGlow = useBuilt(() => new THREE.CircleGeometry(1.15, 24).rotateX(-Math.PI / 2));
+  const lampShadeGlow = useBuilt(() => new THREE.SphereGeometry(0.11, 9, 6));
+  const bulbs = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const matrix = new THREE.Matrix4();
+    LOUNGE_LIGHTS.forEach(({ x, z }, i) => {
+      instances.current?.setMatrixAt(i, matrix.makeTranslation(x, 0.025, z + 0.18));
+      bulbs.current?.setMatrixAt(i, matrix.makeTranslation(x, 2.78, z));
+    });
+    for (const mesh of [instances.current, bulbs.current]) {
+      if (!mesh) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, []);
+  return <>
+    <instancedMesh args={[floorGlow, undefined, LOUNGE_LIGHTS.length]} ref={instances}>
+      <shaderMaterial transparent depthWrite={false}
+        vertexShader={`varying vec2 spot; void main() { spot=uv; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0); }`}
+        fragmentShader={`varying vec2 spot; void main() { float glow=pow(max(0.0, 1.0-length(spot-.5)*2.0),1.55); gl_FragColor=vec4(1.0,.59,.23,glow*.27); }`}
+      />
+    </instancedMesh>
+    <instancedMesh args={[lampShadeGlow, undefined, LOUNGE_LIGHTS.length]} ref={bulbs}>
+      <meshBasicMaterial color="#ffdeb3" toneMapped={false} />
+    </instancedMesh>
+    <pointLight position={[-2, 2.72, -4.31]} color="#f4a877" intensity={23} distance={11} decay={2} />
+  </>;
 }
 
 /** Inlaid stage markers run out from both edges of the synth. Subdued

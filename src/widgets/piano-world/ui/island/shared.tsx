@@ -43,13 +43,21 @@ export function roundedRect(x0: number, x1: number, z0: number, z1: number, radi
   return new THREE.ShapeGeometry(shape, 12);
 }
 
-/** Hides its children when Kordi is far away. */
+/** Build scenery on its first approach, then keep it cached and hide it when travelling away. */
 export function Zone({ x, z, player, children, uncull = false }: { x: number; z: number; player: THREE.Vector3; children: ReactNode; uncull?: boolean }) {
   const group = useRef<THREE.Group>(null);
+  const [built, setBuilt] = useState(() => uncull || (player.x - x) ** 2 + (player.z - z) ** 2 < DRAW_DISTANCE ** 2);
+  const requested = useRef(built);
   useFrame(() => {
-    if (group.current) group.current.visible = uncull || Math.hypot(player.x - x, player.z - z) < DRAW_DISTANCE;
+    if (!group.current) return;
+    const inside = uncull || (player.x - x) ** 2 + (player.z - z) ** 2 < DRAW_DISTANCE ** 2;
+    group.current.visible = inside;
+    if (inside && !requested.current) {
+      requested.current = true;
+      setBuilt(true);
+    }
   });
-  return <group ref={group}>{children}</group>;
+  return <group ref={group}>{built || uncull ? children : null}</group>;
 }
 
 /**

@@ -277,7 +277,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     perFrame.current ??= {
       ctx: { s, dt, now, region, events, fx: null },
       inputs: {
-        landing: null,
+        landing: null, midi: null,
         steering: false,
         sitting: false,
         skyClock: 0,
@@ -331,6 +331,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // the region's own rules once you've moved (the island's secrets, the cave, the dream…)
     const inputs = reused.inputs;
     inputs.landing = landing;
+    inputs.midi = s.airborne ? null : ground.midi;
     inputs.steering = steering;
     inputs.sitting = emote === "sit";
     inputs.skyClock = skyClock;
@@ -344,7 +345,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     m.stretch = s.airborne ? THREE.MathUtils.clamp(s.vy / JUMP_SPEED, -0.4, 1) : 0;
 
     // --- what's underfoot: nothing is pressed while in the air
-    const midi = s.airborne ? null : ground.midi;
+    const midi = inputs.midi;
     if (!s.airborne && ground.platform !== s.platform) {
       s.platform = ground.platform;
       events.onPlatform(ground.platform);

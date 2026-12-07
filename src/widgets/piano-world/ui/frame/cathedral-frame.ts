@@ -1,5 +1,4 @@
-import { ROSETTE, cathedralRuntime, dwellAmen, resetAmen } from "../../engine/cathedral";
-import { groundAt } from "../../engine/physics";
+import { LIGHT_POOLS, POOL_SIZE, ROSETTE, cathedralRuntime, dwellAmen, poolGlow, poolFor, resetAmen } from "../../engine/cathedral";
 import type { FrameContext } from "./context";
 
 /**
@@ -11,16 +10,29 @@ const ROSE_ROLL = 0.11;
 const ROSE_BELLS = [48, 60];
 
 /** Coming into the cathedral: a fresh phrase each visit, the windows dark. (The decor reads the same runtime.) */
-export const enterCathedral = () => resetAmen();
+let glassContact = -1;
+export const enterCathedral = () => {
+  glassContact = -1;
+  resetAmen();
+};
 
 /**
  * In the cathedral, after you've moved: a note of the rose's phrase counts
  * once you've stood on it a beat (engine/cathedral.ts). A pane lights with a
  * chime; the last opens the rose.
  */
-export function stepCathedralFrame(ctx: FrameContext) {
-  const { s, now, region, events, fx } = ctx;
-  const midi = s.airborne ? null : groundAt(region, s.pos.x, s.pos.z, s.pos.y).midi;
+export function stepCathedralFrame(ctx: FrameContext, midi: number | null) {
+  const { s, now, events, fx } = ctx;
+  const i = poolFor(s.pos.x);
+  const pool = LIGHT_POOLS[i];
+  const onGlass = !s.airborne && Math.abs(s.pos.x - pool.x) <= POOL_SIZE.width * 0.45 &&
+    Math.abs(s.pos.z - pool.z) <= POOL_SIZE.length * 0.39;
+  if (onGlass && glassContact !== i) {
+    glassContact = i;
+    poolGlow[i] = 1;
+    events.onVoice("harp", [60, 62, 64, 67, 69, 72][i % 6], 0.31);
+    fx?.ripple(pool.x, 0.05, pool.z, "#c4b1f6");
+  } else if (!onGlass) glassContact = -1;
   const amen = dwellAmen(cathedralRuntime, midi, now);
   if (amen?.kind === "pane") {
     // a pane lights with a clear chime two octaves up, a quiet bell under it

@@ -12,12 +12,16 @@ import { enterNeonAlley } from "../../engine/neon-alley";
 import { stepNeonAlleyFrame } from "./neon-alley-frame";
 import { enterNeonRelay } from "../../engine/neon-relay";
 import { stepNeonRelayFrame } from "./neon-relay-frame";
+import { enterNeonPlay, resetChapelPlay, resetLoungePlay } from "../../engine/venue-play";
+import { setLoungeMix } from "../../audio/lounge-band";
+import { stepChapelPlay, stepLoungePlay, stepNeonPlay } from "./venue-play-frame";
 import { resetMusicBoxFrame, stepMusicBoxFrame } from "./musicbox-frame";
 
 /** What a region's frame may need beyond the FrameContext, gathered once per frame by the world */
 export interface FrameInputs {
   /** a landing this frame (drums, the end of a drift) */
   landing: Landing | null;
+  midi: number | null;
   /** steering this frame */
   steering: boolean;
   /** sitting (the sit emote): the dreaming statue wakes for someone who sits before it */
@@ -66,6 +70,7 @@ const FEATURE_FRAMES: Partial<Record<RegionFeature, (region: RegionDef, shared: 
   springs: () => [
     { enter: enterNeonRelay, after: stepNeonRelayFrame },
     { enter: enterNeonAlley, after: stepNeonAlleyFrame },
+    { enter: enterNeonPlay, after: stepNeonPlay },
   ],
   course: (region) => {
     const course = region.course;
@@ -74,7 +79,11 @@ const FEATURE_FRAMES: Partial<Record<RegionFeature, (region: RegionDef, shared: 
     return [{ before: (ctx) => stepCourseBefore(ctx, course, state), after: (ctx) => stepCourseAfter(ctx, course) }];
   },
   // the cathedral's rose and its phrase
-  echo: () => [{ enter: enterCathedral, after: stepCathedralFrame }],
+  echo: () => [
+    { enter: enterCathedral, after: (ctx, { midi }) => stepCathedralFrame(ctx, midi) },
+    { enter: resetChapelPlay, after: (ctx, { midi }) => stepChapelPlay(ctx, midi) },
+  ],
+  jazz: () => [{ enter: () => { resetLoungePlay(); setLoungeMix("room"); }, after: stepLoungePlay }],
   dream: () => [{ enter: enterDream, after: stepDreamFrame }],
   cave: (_, { caveLight }) => {
     const state = createCaveFrame();

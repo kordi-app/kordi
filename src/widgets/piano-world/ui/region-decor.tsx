@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { REGIONS, type RegionId } from "../engine/regions";
 import { BOUNDS, CASE_H, WHITE_H, WHITE_L, keysIn } from "../engine/layout";
 import { decorFor, type DecorItem } from "../engine/decor";
-import { CathedralDecor } from "./cathedral-decor";
+import { MusicVenueDecor } from "./music-venue-decor";
+import { useCathedralVenueMeshes, useLoungeVenueMeshes, useNeonVenueMeshes, type MusicVenueMeshes } from "./music-venue-assets";
 import { LoungeDressing, NeonStage } from "./room-dressing";
 import { useBuilt } from "./island/shared";
+
+const CathedralDecor = lazy(() => import("./cathedral-decor").then(({ CathedralDecor }) => ({ default: CathedralDecor })));
 
 /**
  * Set dressing: each region's own pieces (from engine/decor.ts, which also
@@ -24,15 +27,35 @@ export function RegionDecor({
   /** keys held down by everyone in the channel (the cathedral's windows answer them) */
   pressed: RefObject<Set<number>>;
 }) {
-  if (region === "clouds" || region === "night" || region === "ruins") return null;
+  switch (region) {
+    case "neon": return <NeonVenue party={party} pressed={pressed} />;
+    case "cathedral": return <CathedralVenue pressed={pressed} />;
+    case "lounge": return <LoungeVenue pressed={pressed} />;
+    default: return null;
+  }
+}
+type Pressed = RefObject<Set<number>>;
+function NeonVenue({ party, pressed }: { party: boolean; pressed: Pressed }) {
+  return <PlayableVenue region="neon" party={party} pressed={pressed} models={useNeonVenueMeshes()} />;
+}
+function CathedralVenue({ pressed }: { pressed: Pressed }) {
+  return <PlayableVenue region="cathedral" pressed={pressed} models={useCathedralVenueMeshes()} />;
+}
+function LoungeVenue({ pressed }: { pressed: Pressed }) {
+  return <PlayableVenue region="lounge" pressed={pressed} models={useLoungeVenueMeshes()} />;
+}
+function PlayableVenue({ region, party = false, pressed, models }: {
+  region: "neon" | "lounge" | "cathedral"; party?: boolean; pressed: Pressed; models: MusicVenueMeshes | null;
+}) {
   return (
     <group>
-      {decorFor(region).map((item) => (
+      {!models && decorFor(region).map((item) => (
         <DecorPiece key={`${item.kind}-${item.x}-${item.z}`} item={item} />
       ))}
       {region === "neon" ? <><NeonDecor party={party} /><NeonStage /></> : null}
       {region === "lounge" ? <><Fireflies /><LoungeDressing /></> : null}
-      {region === "cathedral" ? <CathedralDecor pressed={pressed} /> : null}
+      {region === "cathedral" ? <Suspense fallback={null}><CathedralDecor pressed={pressed} /></Suspense> : null}
+      <MusicVenueDecor region={region} models={models} />
     </group>
   );
 }

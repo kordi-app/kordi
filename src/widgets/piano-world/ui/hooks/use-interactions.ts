@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { CHORD_CARD_COUNT, chordCard, type ChordCard } from "../../engine/chord-cards";
 import type { PianoWorldCopy } from "../copy";
 import type { InteractableId } from "../../engine/interactables";
@@ -9,14 +10,14 @@ import { MUSIC_BOX, playSequence } from "../../audio/sequencer";
 import { isLoungeBandPlaying, nextLoungeStyle } from "../../audio/lounge-band";
 import { PETS_TO_FOLLOW, catPlan } from "../../engine/cat-walk";
 
-import type { MarketStop, NeonLandmark } from "../../engine/neon-stops";
+import { clearMural, resetNeonLoop, touchStreetProp } from "../../engine/venue-play";
+import type { MarketStop } from "../../engine/neon-stops";
 
 /** Overlay panels opened by interactables */
 export type Panel =
   | { kind: "chordCard"; card: ChordCard }
-  | { kind: "wish" | "neonArcade" | "neonDj" }
+  | { kind: "wish" }
   | { kind: "neonMap"; x: number; z: number }
-  | { kind: "neonLandmark"; stop: NeonLandmark }
   | { kind: "tailor" }
   | { kind: "neonMarket"; stop: MarketStop }
   /** choosing where to warp, from the stone you're at */
@@ -52,6 +53,7 @@ const PURR = [88, 91];
  * use it, and the transient UI it produces (speech, panels, tunes, effects).
  */
 export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebrate: () => void) {
+  const tVenue = useTranslations("venuePlay");
   const [nearby, setNearbyState] = useState<InteractableId | null>(null);
   const nearbyRef = useRef<InteractableId | null>(null);
   const [panel, setPanelState] = useState<Panel | null>(null);
@@ -112,16 +114,21 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
       audio.startAudio();
       switch (id) {
         case "neonDispatch":
-          setPanel({ kind: "neonDj" });
+          resetNeonLoop();
+          say(tVenue("loopReset"));
+          break;
+        case "neonArcade":
+          clearMural();
+          say(tVenue("muralReset"));
           break;
         case "neonNoodles":
         case "neonRecords":
-        case "neonPier":
-          setPanel({ kind: "neonLandmark", stop: id });
+        case "neonPier": {
+          const notes = touchStreetProp(id, performance.now());
+          audio.chime(notes, 0.43, id === "neonPier" ? 290 : 125, 540);
+          say(tVenue(id));
           break;
-        case "neonArcade":
-          setPanel({ kind: "neonArcade" });
-          break;
+        }
         case "hallTailor":
           setPanel({ kind: "tailor" });
           break;
@@ -177,7 +184,7 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
           break;
       }
     },
-    [after, audio, copy, onCelebrate, patch, say, setPanel, strum],
+    [after, audio, copy, onCelebrate, patch, say, setPanel, strum, tVenue],
   );
 
   /** The wish text is never sent or stored — it only ever lived in the panel's textarea. */

@@ -9,10 +9,7 @@ import { Vector3 } from "three";
 import { useTranslations } from "next-intl";
 import { CASE_H, SPAWN } from "../engine/layout";
 import type { NeonRelayEvent } from "../engine/neon-relay";
-import { NeonArcade } from "./neon-arcade";
 import { NeonMap, NeonMapButton } from "./neon-district";
-import { NeonDj } from "./neon-dj";
-import { NeonActivityDialog } from "./neon-activity-dialog";
 import { FishPlate } from "./neon-fishing/specimen-view";
 import { NeonFishingPanel } from "./neon-fishing/panel";
 import { Canvas } from "@react-three/fiber";
@@ -30,6 +27,7 @@ import { useEmote } from "./hooks/use-emote";
 import { useInteractions } from "./hooks/use-interactions";
 import { useMelodyGame } from "./hooks/use-melody-game";
 import { readRegionLink, resolveRegionLink, useRegionTravel } from "./hooks/use-region-travel";
+import { VenueGuide } from "./venue-guide";
 import { useWorldAudio } from "../audio/use-world-audio";
 import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit";
 import { TailorShop } from "./tailor-shop";
@@ -356,8 +354,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       showBanner(tNeon("onAir"), tNeon("relayComplete"), "treasure");
     }
   }, [say, showBanner, tNeon]);
-  const playDjDrum = useCallback((midi: number, accent: boolean) => voice("drum", midi, accent ? 0.42 : 0.27), [voice]);
-  const playArcade = useCallback((midi: number) => voice("crystal", midi, 0.52), [voice]);
   const events: WorldEvents = useMemo(
     () => ({
       onStep: handleStep,
@@ -516,7 +512,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
           flipflops={Infinity}
         />
         <color attach="background" args={[region.theme.background]} />
-        <fog attach="fog" args={[region.theme.background, ...region.theme.fog]} />
+        <fog attach="fog" args={[region.theme.background, ...(region.island && quality.tier === "minimal" ? [26, 62] as const : region.theme.fog)]} />
         <Suspense fallback={null}>
           <World
             region={region}
@@ -561,6 +557,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       {region.feature === "course" ? <CourseCard run={course.run} isGuest={isGuest} copy={copy} /> : null}
       {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
       <PlaceBanner banner={banner} />
+      {!panel && <VenueGuide region={region.id} position={playerPos} />}
       <NoteDisplay store={audio.noteStore} />
       {!atWater && <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy}>
         <WorldInventory owner={owner}
@@ -582,9 +579,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       ) : null}
       {panel?.kind === "tailor" && <TailorShop owner={owner} appearance={appearance} snapshot={harbor} onClose={() => setPanel(null)} />}
       {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonDj" ? <NeonDj owner={owner} play={playArcade} drum={playDjDrum} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonLandmark" ? <NeonActivityDialog title={tNeon(panel.stop)} description={tNeon(`about_${panel.stop}`)} onClose={() => setPanel(null)}>{null}</NeonActivityDialog> : null}
-      {panel?.kind === "neonArcade" ? <NeonArcade play={playArcade} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "neonMarket" ? <NeonFishingPanel onMovementChange={atWater ? setFishingCanMove : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel

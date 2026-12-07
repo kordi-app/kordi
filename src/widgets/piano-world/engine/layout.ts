@@ -69,7 +69,7 @@ function buildKeys(): KeyDef[] {
 
 export const KEYS: readonly KeyDef[] = buildKeys();
 
-const BLACK_KEYS = KEYS.filter((k) => k.black);
+const BLACK_BY_X = new Map(KEYS.filter((key) => key.black).map((key) => [key.x, key]));
 const WHITE_KEYS = KEYS.filter((k) => !k.black);
 
 /**
@@ -94,10 +94,11 @@ export function keySpan(range?: KeyRange): { left: number; right: number } {
 
 /** The key under a floor position, or null when off the keyboard. Black keys win where they overlap. */
 export function keyAt(x: number, z: number, range?: KeyRange): KeyDef | null {
-  for (const key of BLACK_KEYS) {
-    if (Math.abs(x - key.x) <= key.width / 2 && Math.abs(z - key.z) <= key.length / 2) {
-      return inRange(key, range) ? key : null;
-    }
+  // Black-key centers are whole numbers exactly one white-key step apart at minimum.
+  // As their hitboxes never reach the half-step, only the nearest center can win.
+  const black = BLACK_BY_X.get(Math.round(x));
+  if (black && Math.abs(x - black.x) <= black.width / 2 && Math.abs(z - black.z) <= black.length / 2) {
+    return inRange(black, range) ? black : null;
   }
   if (Math.abs(z) > WHITE_L / 2) return null;
   const index = Math.round(x / WHITE_W + (WHITE_COUNT - 1) / 2);

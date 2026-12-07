@@ -1,5 +1,6 @@
 import { BOUNDS, WHITE_L } from "./layout";
 import type { CircleCollider } from "./physics";
+import { CHAPEL_RESONATOR, CHAPEL_SHELTERS, JAZZ_TRIO, LOUNGE_COUNTER, LOUNGE_CRATES } from "./venue-play";
 import type { RegionId } from "./regions";
 
 /**
@@ -33,6 +34,15 @@ export function decorFor(region: RegionId): readonly DecorItem[] {
   return DECOR[region] ?? [];
 }
 
+const VENUE_SOLIDS: Partial<Record<RegionId, readonly CircleCollider[]>> = {
+  cathedral: [...CHAPEL_SHELTERS, CHAPEL_RESONATOR].map(({ x, z, r }) => ({ x, z, radius: r })),
+  lounge: [
+    ...Array.from({ length: 14 }, (_, i) => ({ x: (i - 6.5) * 1.21, z: -14.83, radius: 0.69 })),
+    ...[...JAZZ_TRIO, ...LOUNGE_CRATES].map(({ x, z, r }) => ({ x, z, radius: r })),
+    ...[-1.18, 0, 1.18].map((dx) => ({ x: LOUNGE_COUNTER.x + dx, z: LOUNGE_COUNTER.z, radius: 0.66 })),
+  ],
+};
+
 export function decorColliders(region: RegionId): CircleCollider[] {
-  return decorFor(region).map((item) => ({ x: item.x, z: item.z, radius: SOLID_RADIUS[item.kind] }));
+  return [...decorFor(region).map((item) => ({ x: item.x, z: item.z, radius: SOLID_RADIUS[item.kind] })), ...(VENUE_SOLIDS[region] ?? [])];
 }

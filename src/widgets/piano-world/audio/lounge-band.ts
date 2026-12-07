@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { loungePlay, type JazzMix } from "../engine/venue-play";
 import { leaseTransport, type TransportLease } from "@/shared/lib/audio";
 import { VOICINGS, blockChord, chordSymbol, compVoicing, createImproviser, harmonyAt, rootAndFifth, walkingBar, type Harmony, type Voicing } from "./standards";
 
@@ -100,6 +101,20 @@ interface Band {
 
 let band: Band | null = null;
 let style: LoungeStyle = "swing";
+let mix: JazzMix = "room";
+
+function applyMix(instruments: Instruments) {
+  const at = (part: JazzMix) => mix === "room" ? 0 : mix === part ? 3 : -9;
+  instruments.bass.volume.rampTo(LEVELS.bass + at("bass"), 0.24);
+  instruments.comp.volume.rampTo(LEVELS.comp + at("keys"), 0.24);
+  instruments.cymbal.volume.rampTo(LEVELS.cymbal + at("drums"), 0.24);
+  instruments.hat.volume.rampTo(LEVELS.hat + at("drums"), 0.24);
+  instruments.rim.volume.rampTo(LEVELS.rim + at("drums"), 0.24);
+}
+export function setLoungeMix(next: JazzMix) {
+  mix = next;
+  if (band?.lease.active) applyMix(band.instruments);
+}
 
 const note = (midi: number) => Tone.Frequency(midi, "midi").toNote();
 /** The bar (0-based) a transport time falls in. */
@@ -176,6 +191,7 @@ export function startLoungeBand() {
     vibes,
     improviser: createImproviser(),
   };
+  applyMix(instruments);
   lease.start();
 }
 
@@ -215,13 +231,19 @@ export const isLoungeBandPlaying = () => band?.lease.active ?? false;
  * and tempo — same instruments, same room, the clock keeps running (so the
  * changes carry on where they were and a ringing phrase isn't cut off).
  */
-export function nextLoungeStyle(): LoungeStyle {
-  style = LOUNGE_STYLES[(LOUNGE_STYLES.indexOf(style) + 1) % LOUNGE_STYLES.length];
+export function setLoungeStyle(next: LoungeStyle): LoungeStyle {
+  if (next === style) return style;
+  style = next;
+  loungePlay.style = style;
   if (band?.lease.active) {
     band.lease.clear(band.pattern);
     band.pattern = schedulePattern(band.lease, band.instruments, STYLES[style]);
   }
   return style;
+}
+
+export function nextLoungeStyle(): LoungeStyle {
+  return setLoungeStyle(LOUNGE_STYLES[(LOUNGE_STYLES.indexOf(style) + 1) % LOUNGE_STYLES.length]);
 }
 
 /**
@@ -232,7 +254,7 @@ export function nextLoungeStyle(): LoungeStyle {
  * and the chord it was played over (what the note display shows here).
  */
 export function playLoungeStep(velocity = 0.75): { midi: number; chord: string } | null {
-  if (!band) return null;
+  if (!band?.lease.active) return null;
   const transport = Tone.getTransport();
   const ticks = transport.ticks;
   const bar = Math.floor(ticks / (transport.PPQ * 4));

@@ -2,17 +2,18 @@
 
 import type { WorldDisplay } from "./world-types";
 
-import { lazy, type RefObject } from "react";
+import { lazy, Suspense, type RefObject } from "react";
 import type * as THREE from "three";
 import type { RewardId } from "@/entities/character";
 import type { RegionDef } from "../engine/regions";
 import type { WarpStoneId } from "../engine/island";
 import type { RemotePlayer } from "../net/protocol";
 import { REWARD_OF } from "./hooks/use-course-run";
-import { IllusoryWall } from "./island/illusory-wall";
-import { IslandScene } from "./island-scene";
 import { PianoFloor } from "./piano-floor";
 
+const IslandScene = lazy(() => import("./island-scene").then(({ IslandScene }) => ({ default: IslandScene })));
+const IllusoryWall = lazy(() => import("./island/illusory-wall").then(({ IllusoryWall }) => ({ default: IllusoryWall })));
+const WaypointDecor = lazy(() => import("./waypoint-decor").then(({ WaypointDecor }) => ({ default: WaypointDecor })));
 const CaveScene = lazy(() => import("./cave").then(({ CaveScene }) => ({ default: CaveScene })));
 const CourseScene = lazy(() => import("./course-scene").then(({ CourseScene }) => ({ default: CourseScene })));
 const DreamSea = lazy(() => import("./dream-sea").then(({ DreamSea }) => ({ default: DreamSea })));
@@ -49,6 +50,7 @@ export function RegionScene(props: RegionSceneProps) {
     <>
       <RegionGround {...props} />
       {region.id === "neon" ? <NeonCity player={player} /> : null}
+      {region.id !== "neon" && region.id !== "cathedral" && region.id !== "lounge" && <Suspense fallback={null}><WaypointDecor region={region} /></Suspense>}
       {region.island ? (
         <>
           <IslandScene player={player} awake={props.awake} warpAwakening={props.warpAwakening} skyFound={props.skyFound} dreamFound={props.dreamFound} inspect={props.inspect} />

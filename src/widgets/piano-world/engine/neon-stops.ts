@@ -4,7 +4,7 @@ export const NEON_STOPS = {
   neonNoodles: { x: -22, z: -0.35, radius: 1.9, solid: 0.45 },
   neonRecords: { x: 16, z: -10, radius: 1.9, solid: 0.45 },
   neonPier: { x: 23, z: 8, radius: 1.8, solid: 0.45 },
-  neonArcade: { x: 11, z: 5, radius: 2, solid: 0.64 },
+  neonArcade: { x: 15.9, z: 7.15, radius: 2, solid: 0.64 },
   neonFishmonger: { x: 21, z: 13.4, radius: 1.8, solid: 0 },
   neonTackle: { x: 27.5, z: 8.6, radius: 1.8, solid: 0 },
 } as const;

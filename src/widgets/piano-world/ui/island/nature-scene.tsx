@@ -378,6 +378,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
   }, [items, color, pose]);
 
   const detailed = Boolean(high);
+  const shortRange = quality.tier === "minimal";
   const lowCanopy = low[1];
   const update = ({ x, z }: THREE.Vector3Like) => {
     const farA = farTrunks.current, farB = farLeaves.current;
@@ -386,7 +387,9 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
     const range = quality.tier === "high" ? 35 : 25;
     let nearCount = 0, farCount = 0;
     for (const item of placement) {
-      const near = nearA && nearB && (item.x - x) ** 2 + (item.z - z) ** 2 < range ** 2;
+      const distance = (item.x - x) ** 2 + (item.z - z) ** 2;
+      if (shortRange && distance > 68 ** 2) continue; // beyond the low tier's Hall fog
+      const near = nearA && nearB && distance < range ** 2;
       const trunk = near ? nearA! : farA, leaf = near ? nearB! : farB;
       const i = near ? nearCount++ : farCount++;
       trunk.setMatrixAt(i, item.matrix);
@@ -408,9 +411,9 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
     last.current.set(Infinity, Infinity);
     update(camera.position);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, detailed, lowCanopy, placement]);
+  }, [camera, detailed, lowCanopy, placement, shortRange]);
   useFrame(({ camera }) => {
-    if (detailed && (camera.position.x - last.current.x) ** 2 + (camera.position.z - last.current.y) ** 2 > 16) {
+    if ((detailed || shortRange) && (camera.position.x - last.current.x) ** 2 + (camera.position.z - last.current.y) ** 2 > 16) {
       update(camera.position);
     }
   });
