@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { useTravelStoneMeshes } from "./travel-stone-assets";
 import type { PortalDef } from "../engine/regions";
 
 /** The gate: an upright oval, taller than Kordi, standing just off the floor. */
@@ -200,6 +201,7 @@ const ORBIT_COUNT = 26;
  * is just where the light fades.
  */
 export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
+  const models = useTravelStoneMeshes();
   const gate = useRef<THREE.Group>(null);
   const layers = useRef<(THREE.Mesh | null)[]>([]);
   const halo = useRef<THREE.Mesh>(null);
@@ -339,7 +341,15 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
       </mesh>
 
       <group ref={gate} position={[0, GATE_CENTER_Y, 0]}>
-        {!portal.hidden ? (
+        {!portal.hidden && models ? <>
+          <mesh geometry={models.Portal_Frame} position={[0, 0, 0.04]}>
+            <meshStandardMaterial vertexColors roughness={0.49} metalness={0.57}
+              emissive={portal.color} emissiveIntensity={0.1} />
+          </mesh>
+          <mesh geometry={models.Portal_Inlay} position={[0, 0, 0.04]}>
+            <meshBasicMaterial {...material} opacity={glow ? 0.74 : 0.63} />
+          </mesh>
+        </> : !portal.hidden ? (
           <mesh geometry={assets.rim} position={[0, 0, 0.29]} scale={[GATE_WIDTH, GATE_HEIGHT, 1]}>
             <meshBasicMaterial {...material} vertexColors opacity={glow ? 0.68 : 0.43} />
           </mesh>

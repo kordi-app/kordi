@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { type WarpStone } from "../../engine/island";
+import { useTravelStoneMeshes } from "../travel-stone-assets";
 import { mergeParts, useBuilt } from "./shared";
 
 const AWAKE = new THREE.Color("#7fd8ff");
@@ -108,6 +109,7 @@ export function WarpStoneMesh({
   awake: boolean;
   awakeningAt?: number;
 }) {
+  const models = useTravelStoneMeshes();
   const plinth = useBuilt(plinthGeometry);
   const monolith = useBuilt(monolithGeometry);
   const glyph = useBuilt(glyphGeometry);
@@ -144,14 +146,14 @@ export function WarpStoneMesh({
 
   return (
     <group position={[stone.x, 0, stone.z]}>
-      <mesh geometry={plinth} receiveShadow>
-        <meshStandardMaterial color="#cfc6b6" roughness={0.92} flatShading />
+      <mesh geometry={models?.Warp_Plinth ?? plinth} receiveShadow>
+        <meshStandardMaterial color="#cfc6b6" vertexColors={Boolean(models)} roughness={0.92} flatShading />
       </mesh>
-      <mesh geometry={monolith} castShadow receiveShadow>
+      <mesh geometry={models?.Warp_Monolith ?? monolith} castShadow receiveShadow>
         <meshStandardMaterial color={STONE_TONES[stone.id]} vertexColors roughness={0.81} flatShading />
       </mesh>
-      <mesh geometry={glyph} material={glow} />
-      <mesh ref={rune} geometry={runeShape} position={[0, 2.7, 0]} scale={[1, 1.35, 1]} material={glow} />
+      <mesh geometry={models?.Warp_Inlay ?? glyph} material={glow} />
+      <mesh ref={rune} geometry={models?.Warp_Rune ?? runeShape} position={[0, 2.7, 0]} scale={[1, 1.35, 1]} material={glow} />
       {awakeningAt !== undefined ? <WarpResonance startedAt={awakeningAt} /> : null}
     </group>
   );

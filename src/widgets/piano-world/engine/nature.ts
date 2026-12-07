@@ -181,10 +181,15 @@ const clump = (x: number, z: number) =>
 
 /** Grass tufts: everywhere there's ground (including the pipe forest), thinner in the woods, in loose clumps. */
 export const GRASS: readonly Prop[] = scatter(1.35, 61, (x, z, i) => {
-  const density = (0.62 - woodland(x, z) * 0.2) * (0.45 + clump(x, z) * 1.1);
+  const creek = streamSection(z);
+  const fromBank = Math.abs(x - creek.x) - creek.halfWidth;
+  if (fromBank < 1.05 || (Math.abs(z) < 4.4 && fromBank < 5.1)) return null;
+  const patch = Math.max(0, Math.min(1, clump(x, z)));
+  const softEdge = fromBank < 2.6 ? 0.46 + (fromBank - 1.05) * 0.31 : 1;
+  const density = Math.min(0.47, (0.49 - woodland(x, z) * 0.15) * (0.36 + patch * 0.87)) * softEdge;
   if (!groundFree(x, z) || hash(i, 62) > density) return null;
   // taller tufts where the clump is thick
-  return { x, z, scale: 0.55 + hash(i, 63) * 0.6 + clump(x, z) * 0.3, turn: hash(i, 64) * 6.28, tint: hash(i, 65) };
+  return { x, z, scale: (0.48 + hash(i, 63) * 0.54 + patch * 0.23) * (fromBank < 2.6 ? 0.81 : 1), turn: hash(i, 64) * 6.28, tint: hash(i, 65) };
 });
 
 /** 0–1: how thickly flowers bloom here — in patches, in the open (where the woods thin out). */

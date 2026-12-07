@@ -4,9 +4,11 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { ISLAND_BOUNDS, STREAM, hash, streamBankX } from "../../engine/island";
 import { TREES, woodland } from "../../engine/nature";
-import { STREAM_LEVEL, STREAM_ROCKS } from "../../engine/water";
+import { HALL_FRONT_PIER } from "../../engine/hall-pier";
+import { SEA, STREAM_LEVEL, STREAM_ROCKS } from "../../engine/water";
 import { quality } from "../quality";
-import { mergeParts, paint, useBuilt } from "./shared";
+import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
+import { mergeParts, paint } from "./shared";
 
 /**
  * Small things that finish the landscape's edges, none of them solid: stones
@@ -43,19 +45,49 @@ function roundBox(x: number, z: number, halfX: number, z0: number, z1: number, r
 /** …to the beach's outer edge, where the sea begins (the same shape ground.tsx gives the water) */
 const toSea = (x: number, z: number) => roundBox(x, z, ISLAND_BOUNDS.x + 9, ISLAND_BOUNDS.zMin - 9, ISLAND_BOUNDS.zMax + 9, 22);
 
-/** A squat, tilted lump of rock resting at ground level `y` */
-function stone(x: number, y: number, z: number, size: number, n: number, colours: string[]) {
-  return paint(
-    new THREE.DodecahedronGeometry(size, 0)
-      .scale(1 + hash(n, 301) * 0.4, 0.5 + hash(n, 302) * 0.25, 0.85 + hash(n, 303) * 0.3)
-      .rotateY(hash(n, 304) * 6.28)
-      .translate(x, y + size * 0.12, z),
-    colours[Math.floor(hash(n, 305) * colours.length)],
-  );
+/** Bake an authored part into the scenery batch without changing the cached geometry. */
+function bakePart(source: THREE.BufferGeometry, color: string, x: number, y: number, z: number,
+  sx: number, sy: number, sz: number, yaw: number) {
+  const geometry = source.clone();
+  // Procedural shells and leaves in the same batch have no UVs.
+  for (const key of Object.keys(geometry.attributes)) {
+    if (!["position", "normal", "color", "uv"].includes(key)) geometry.deleteAttribute(key);
+  }
+  if (!geometry.hasAttribute("uv")) {
+    geometry.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(geometry.getAttribute("position").count * 2), 2));
+  }
+  const colors = geometry.getAttribute("color");
+  const tint = new THREE.Color(color);
+  const rgb = new Float32Array(colors.count * 3);
+  for (let i = 0; i < colors.count; i++) {
+    rgb[i * 3] = colors.getX(i) * tint.r;
+    rgb[i * 3 + 1] = colors.getY(i) * tint.g;
+    rgb[i * 3 + 2] = colors.getZ(i) * tint.b;
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+  return geometry.scale(sx, sy, sz).rotateY(yaw).translate(x, y, z);
+}
+
+function stone(x: number, y: number, z: number, size: number, n: number, colours: string[], source?: THREE.BufferGeometry) {
+  const color = colours[Math.floor(hash(n, 305) * colours.length)];
+  const scale: [number, number, number] = [1 + hash(n, 301) * 0.4, 0.5 + hash(n, 302) * 0.25, 0.85 + hash(n, 303) * 0.3];
+  const yaw = hash(n, 304) * 6.28;
+  if (source) return bakePart(source, color, x, y + size * 0.12, z, scale[0]*size, scale[1]*size, scale[2]*size, yaw);
+  return paint(new THREE.DodecahedronGeometry(size, 0)
+    .scale(...scale).rotateY(yaw).translate(x, y + size * 0.12, z), color);
 }
 
 /** Water-worn stones have a broad crown, a dark damp base and a slight lean to one side. */
-function riverStone(x: number, z: number, size: number, seed: number, boulder = false) {
+function riverStone(x: number, z: number, size: number, seed: number, boulder = false, models?: HallFallsMeshes | null) {
+  if (models) {
+    const source = boulder ? (seed % 2 ? models.Creek_Boulder_A : models.Creek_Boulder_B)
+      : (seed % 2 ? models.Creek_Cobble_A : models.Creek_Cobble_B);
+    // Water-worn cobbles are naturally low; shift the tiny wet edge stones just above the waterline.
+    const spread = boulder ? 1 : 1.17;
+    const vertical = boulder ? 0.93 : 0.69;
+    return bakePart(source, STONES[seed % STONES.length], x, STREAM_LEVEL + size * (boulder ? 0.12 : 0.18), z,
+      size * spread, size * vertical, size * 0.94, hash(seed, 304) * Math.PI * 2);
+  }
   const geometry = new THREE.IcosahedronGeometry(1, boulder ? 2 : 1);
   const positions = geometry.getAttribute("position");
   const colour = new THREE.Color(STONES[seed % STONES.length]);
@@ -76,11 +108,11 @@ function riverStone(x: number, z: number, size: number, seed: number, boulder = 
     .rotateY(yaw).translate(x, STREAM_LEVEL + size * 0.10, z);
 }
 
-function streamStones() {
+export function buildStreamStones(models: HallFallsMeshes | null) {
   const stones: THREE.BufferGeometry[] = [];
   STREAM_ROCKS.forEach((rock, i) => {
-    stones.push(riverStone(rock.x, rock.z, rock.r, i, true));
-    stones.push(riverStone(rock.x + rock.r * 0.9, rock.z + rock.r * 0.55, rock.r * 0.45, i + 40));
+    stones.push(riverStone(rock.x, rock.z, rock.r, i, true, models));
+    stones.push(riverStone(rock.x + rock.r * 0.9, rock.z + rock.r * 0.55, rock.r * 0.45, i + 40, false, models));
   });
   for (const side of [-1, 1]) {
     let group = side < 0 ? 0 : 100;
@@ -93,7 +125,7 @@ function streamStones() {
         if (Math.abs(bankZ) < 2.8) continue;
         const x = streamBankX(bankZ, side) + side * (hash(seed, 314) - 0.38) * 0.85;
         const size = i === 0 ? 0.28 + hash(seed, 315) * 0.24 : 0.08 + hash(seed, 316) ** 2 * 0.24;
-        stones.push(riverStone(x, bankZ, size, seed));
+        stones.push(riverStone(x, bankZ, size, seed, false, models));
       }
     }
   }
@@ -147,7 +179,7 @@ function starfish(x: number, z: number, n: number) {
   return paint(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).rotateY(hash(n, 331) * 6.28).translate(x, 0.02, z), "#f2946b");
 }
 
-function beach(parts: Parts) {
+function beach(parts: Parts, models: HallFallsMeshes | null) {
   const spanX = ISLAND_BOUNDS.x + 30;
   const z0 = ISLAND_BOUNDS.zMin - 30;
   const z1 = ISLAND_BOUNDS.zMax + 30;
@@ -159,12 +191,24 @@ function beach(parts: Parts) {
     if (sea > -7.2 && sea < -0.6) {
       // on the sand: mostly pebbles, gathering toward the tideline; now and then a shell, a starfish, a log
       if (hash(n, 344) > 0.35 + (sea + 7.2) * 0.09) continue;
-      if (pick < 0.74) parts.push({ x, geometry: stone(x, -0.02, z, 0.07 + hash(n, 345) ** 2 * 0.25, n, PEBBLES) });
+      if (pick < 0.74) parts.push({ x, geometry: stone(x, -0.02, z, 0.07 + hash(n, 345) ** 2 * 0.25, n, PEBBLES, models?.Coast_Pebble) });
       else if (pick < 0.93) {
+        if (models) {
+          parts.push({ x, geometry: bakePart(models.Coast_Scallop, SHELLS[n % SHELLS.length], x, 0.014, z,
+            0.116, 0.10, 0.11, hash(n, 346) * 6.28) });
+          continue;
+        }
         const shell = new THREE.SphereGeometry(0.1, 6, 4).scale(1.2, 0.45, 0.9).rotateY(hash(n, 346) * 6.28).translate(x, 0.01, z);
         parts.push({ x, geometry: paint(shell, SHELLS[n % SHELLS.length]) });
-      } else if (pick < 0.97) parts.push({ x, geometry: starfish(x, z, n) });
+      } else if (pick < 0.97) parts.push({ x, geometry: models
+        ? bakePart(models.Coast_Star, "#ffd4b8", x, 0.016, z, 0.225, 0.20, 0.225, hash(n, 331) * 6.28)
+        : starfish(x, z, n) });
       else {
+        if (models) {
+          const width = 0.74 + hash(n, 347) * 0.57;
+          parts.push({ x, geometry: bakePart(models.Coast_Driftwood, DRIFTWOOD, x, 0.026, z, width, 0.86, 0.94, hash(n, 348) * 6.28) });
+          continue;
+        }
         const log = new THREE.CylinderGeometry(0.1, 0.14, 1.4 + hash(n, 347) * 1.4, 6)
           .rotateZ(Math.PI / 2)
           .rotateY(hash(n, 348) * 6.28)
@@ -174,8 +218,32 @@ function beach(parts: Parts) {
     } else if (sea > 1.2 && sea < 13 && pick < 0.022) {
       // rocks standing in the surf, a few in a huddle
       const size = 0.6 + hash(n, 349) * 1.3;
-      parts.push({ x, geometry: stone(x, -0.45, z, size, n, SEA_ROCKS) });
-      parts.push({ x, geometry: stone(x + size * 0.9, -0.5, z + size * 0.5, size * 0.5, n + 7, SEA_ROCKS) });
+      parts.push({ x, geometry: stone(x, -0.45, z, size, n, SEA_ROCKS, models?.Coast_Surfrock) });
+      parts.push({ x, geometry: stone(x + size * 0.9, -0.5, z + size * 0.5, size * 0.5, n + 7, SEA_ROCKS, models?.Coast_Surfrock) });
+    }
+  }
+}
+
+/** Deliberate low clusters to either side of the piano's seaward sightline.
+ * Nothing is placed on the deck or in the straight approach to the gangway. */
+function frontTidePools(parts: Parts, models: HallFallsMeshes) {
+  const pools = [[-16.6, -1.2], [12.7, -0.5], [21, 2.2]] as const;
+  for (let p = 0; p < pools.length; p++) {
+    const [side, shore] = pools[p];
+    const cx = HALL_FRONT_PIER.x + side, cz = SEA.zMax + shore;
+    for (let i = 0; i < 11; i++) {
+      const seed = p * 21 + i;
+      const yaw = hash(seed, 541) * 6.28;
+      const distance = (i ? 0.54 + hash(seed, 542) * 1.76 : 0);
+      const x = cx + Math.cos(yaw) * distance * 1.26;
+      const z = cz + Math.sin(yaw) * distance * 0.81;
+      const swell = z > SEA.zMax;
+      const large = i <= 1;
+      const scale = large ? 0.85 + hash(seed, 543) * 0.48 : 0.11 + hash(seed, 543) * 0.26;
+      const source = large ? models.Coast_Surfrock : i % 5 === 0 ? models.Coast_Scallop : models.Coast_Pebble;
+      const tone = large ? "#a5aaa8" : i % 5 === 0 ? "#fff1dc" : "#ddd1b8";
+      const y = swell ? SEA.level + (large ? -0.03 : 0.025) : 0.006;
+      parts.push({ x, geometry: bakePart(source, tone, x, y, z, scale * 1.17, scale, scale * 0.91, yaw) });
     }
   }
 }
@@ -201,10 +269,11 @@ function mushrooms(parts: Parts) {
   });
 }
 
-function build() {
+export function buildIslandDressing(models: HallFallsMeshes | null) {
   const parts: Parts = [];
   streamReeds(parts);
-  beach(parts);
+  beach(parts, models);
+  if (models) frontTidePools(parts, models);
   mushrooms(parts);
   const bands = new Map<number, THREE.BufferGeometry[]>();
   for (const part of parts) {
@@ -221,16 +290,18 @@ function build() {
 }
 
 export function IslandDressing() {
-  const bands = useMemo(() => build(), []);
-  const stones = useBuilt(streamStones);
+  const models = useHallFallsMeshes();
+  const bands = useMemo(() => buildIslandDressing(models), [models]);
+  const stones = useMemo(() => buildStreamStones(models), [models]);
+  useEffect(() => () => stones.dispose(), [stones]);
   const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }), []);
   useEffect(
     () => () => {
       bands.forEach((g) => g.dispose());
-      material.dispose();
     },
-    [bands, material],
+    [bands],
   );
+  useEffect(() => () => material.dispose(), [material]);
   return (
     <group>
       <mesh geometry={stones} receiveShadow>

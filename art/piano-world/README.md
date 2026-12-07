@@ -51,3 +51,12 @@ materials to the exported surfaces.
 Rebuild the source and GLB with
 `blender -b -t 4 --python-exit-code 1 --python scripts/model-hall-falls.py`.
 Set `KORDI_FALLS_PREVIEW` or `KORDI_PIPES_PREVIEW` to render a model sheet.
+
+The Hall kit also includes water-worn creek boulders and cobbles, coastal
+stones, a scallop, a sea star, and washed-up wood. Use `KORDI_SHORE_PREVIEW`
+with the Hall script to render a study of those meshes.
+
+`travel-stones.blend` and `travel-stones.glb` hold the carved warp monument,
+its animated inlays and rune, and the openwork frame around visible portals.
+Rebuild both with `blender -b -t 4 --python-exit-code 1 --python scripts/model-travel-stones.py`.
+Use `KORDI_TRAVEL_PREVIEW` to render a model sheet.

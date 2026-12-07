@@ -143,6 +143,78 @@ def stones():
                     bands=[(-.57,.72),(-.26,1),(.12,1.06),(.47,.81),(.69,.46)])
         stone.object(name,("969486","83918c","918a79")[i])
 
+def stream_and_coast():
+    # Closed, asymmetrical shells. Large parts have rounded facets, small gravel keeps a low triangle count.
+    profiles = [
+        [(-.65,.48),(-.45,.81),(-.14,1),(.22,.94),(.48,.67),(.58,.32)],
+        [(-.62,.49),(-.35,.88),(-.03,1),(.35,.84),(.56,.44)],
+        [(-.42,.56),(-.29,.91),(.01,1),(.22,.85),(.31,.45)],
+        [(-.40,.61),(-.16,.96),(.08,1),(.24,.66),(.29,.28)],
+        [(-.37,.65),(-.15,1),(.12,.86),(.20,.46)],
+        [(-.45,.60),(-.18,1),(.04,.89),(.24,.65)],
+    ]
+    names=("Creek_Boulder_A","Creek_Boulder_B","Creek_Cobble_A","Creek_Cobble_B","Coast_Pebble","Coast_Surfrock")
+    for i,(name,profile) in enumerate(zip(names,profiles)):
+        rock=Mesh()
+        if i<4:
+            palette=[(.37,.43,.44),(.50,.54,.52),(.64,.67,.62),(.76,.77,.70),(.85,.84,.77),(.90,.89,.82)]
+        else:
+            palette=[(.55,.52,.48),(.63,.59,.53),(.78,.73,.66),(.90,.86,.76),(.96,.92,.81)]
+        rock.block((0,0,0),(1,.81+.06*sin(i),1),142+i*67,palette,sides=(12,11,9,8,7,9)[i],bands=profile)
+        obj=rock.object(name,("879691","a09988","aa9f87","969c94","cebea0","777e81")[i])
+        if i<5:
+            for polygon in obj.data.polygons:
+                polygon.use_smooth=True
+
+    shell=Mesh()
+    ridges=17
+    rings=[]
+    for j,r in enumerate((.10,.47,.79,1)):
+        row=[]
+        for i in range(ridges):
+            t=i/(ridges-1)
+            a=-1.15+2.3*t
+            fold=.84+.16*cos(i*pi)
+            x=.94*r*sin(a)
+            y=.93*r*cos(a)-.33
+            z=.40*sin(pi*(r*.89+.07))*fold+.055*cos(a)
+            col=(1,.78+.16*fold,.62+.24*fold)
+            row.append(shell.v((x,y,z),col))
+        rings.append(row)
+    for a,b in zip(rings,rings[1:]):
+        shell.f.extend((a[i],a[i+1],b[i+1],b[i]) for i in range(ridges-1))
+    shell.object("Coast_Scallop","f0cfb7")
+
+    star=Mesh()
+    center=star.v((0,0,.116),rgb("c86f52"))
+    ring=[]
+    for i in range(20):
+        a=i*TAU/20
+        r=(1,.63,.39,.61)[i%4]
+        ring.append(star.v((r*cos(a),r*sin(a),.026+.035*sin(i*.68)**2),rgb("f0a27b") if i%2 else rgb("d67c5d")))
+    star.f=[(center,ring[i],ring[(i+1)%20]) for i in range(20)]
+    star.object("Coast_Star","f09b79")
+
+    log=Mesh()
+    # Section rings along X, capped with warm exposed end grain.
+    colors=list(map(rgb,("76604a","978465","ad9878","b4a184","8d785e")))
+    rows=[]
+    for j,x in enumerate((-1,-.86,-.54,-.16,.19,.63,.91,1)):
+        ring=[]
+        for i in range(10):
+            a=TAU*i/10
+            r=(.15+.025*sin(i*3.1+j*.7))*(1-.25*abs(x))
+            ring.append(log.v((x,.08*sin(x*2)+r*cos(a),.055+.05*sin(j*.61)+r*sin(a)),colors[(i+j//2)%len(colors)]))
+        rows.append(ring)
+    for a,b in zip(rows,rows[1:]):
+        for i in range(10):
+            k=(i+1)%10
+            log.f.append((a[i],a[k],b[k],b[i]))
+    log.f.extend((tuple(reversed(rows[0])),tuple(rows[-1])))
+    for i,(x,y,z) in enumerate(((-.49,.14,.16),(.41,-.095,.19))):
+        log.block((x,y,z),(.082,.087,.18),981+i,colors,6)
+    log.object("Coast_Driftwood","a89475")
+
 # Cliff coordinates are local to the centre of the cave mouth, front at Y=0.
 # Fractures run up the rock, bend, and stop at different heights on either bank.
 def rock_bank(rock, anchors, seed):
@@ -351,90 +423,136 @@ def organ():
                      .086,angle2,rgb("80985a"),False)
     bed.object("Forest_Organ_Growth")
 
-plants();stones();gorge();organ()
-bpy.context.preferences.filepaths.save_version=0
-bpy.ops.export_scene.gltf(filepath=str(ROOT/"public/world/models/hall-falls.glb"),export_format="GLB",
-    export_materials="NONE",export_vertex_color="ACTIVE",export_all_vertex_colors=False)
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"art/piano-world/hall-falls.blend"),compress=True)
+if __name__ == '__main__':
+    plants();stones();gorge();organ();stream_and_coast()
+    bpy.context.preferences.filepaths.save_version=0
+    bpy.ops.export_scene.gltf(filepath=str(ROOT/"public/world/models/hall-falls.glb"),export_format="GLB",
+        export_materials="NONE",export_vertex_color="ACTIVE",export_all_vertex_colors=False)
+    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"art/piano-world/hall-falls.blend"),compress=True)
 
-if preview:=environ.get("KORDI_FALLS_PREVIEW"):
-    scene=bpy.context.scene
-    for obj in list(scene.objects):
-        if obj.name.endswith("_Low") or obj.name.startswith("Forest_Organ"):
+    if preview:=environ.get("KORDI_FALLS_PREVIEW"):
+        scene=bpy.context.scene
+        for obj in list(scene.objects):
+            if obj.name.endswith("_Low") or obj.name.startswith(("Forest_Organ","Creek_","Coast_")):
+                obj.hide_render=True
+        bpy.data.objects["Ravine_Pool"].location=(0,-1.6,.028)
+        bpy.data.objects["Cascade_Impact"].hide_render=True
+        obj=bpy.data.objects["Meadow_Grass"]
+        shrub=bpy.data.objects["Bramble"]
+        rock=bpy.data.objects["Shore_Stone"]
+        rock.location=(3.4,-2.8,.04)
+        shrub.location=(4.2,-3.21,0)
+        bpy.data.objects["Slate_Boulder"].location=(-3.0,-3.8,.08)
+        bpy.data.objects["Rubble_Chip"].location=(-4.3,-4.1,-.08)
+        obj.location=(-3.5,-4.4,0)
+        for i in range(30):
+            source=obj if i%4 else shrub if i%8 else rock
+            copy=source.copy();bpy.context.collection.objects.link(copy)
+            a=i*2.4
+            copy.location=(cos(a)*(3.35+i*.09),-2.1+sin(a)*2.1-i*.05,.03)
+            copy.rotation_euler.z=i*1.76
+            copy.scale=(.52,.52,.52) if source==rock else (.66,.66,.66)
+        bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.055))
+        floor=bpy.data.materials.new("Bank");floor.diffuse_color=(*rgb("777f57"),1)
+        bpy.context.object.data.materials.append(floor)
+        bpy.ops.object.camera_add(location=(13,-26,14))
+        camera=bpy.context.object
+        camera.rotation_euler=(Vector((0,0,5.6))-camera.location).to_track_quat("-Z","Y").to_euler()
+        camera.data.type="ORTHO";camera.data.ortho_scale=24
+        scene.camera=camera
+        bpy.ops.object.light_add(type="AREA",location=(-6,-12,18))
+        lamp=bpy.context.object;lamp.data.energy=3500;lamp.data.size=10
+        lamp.rotation_euler=(Vector((0,0,4))-lamp.location).to_track_quat("-Z","Y").to_euler()
+        scene.world=bpy.data.worlds.new("Soft sky");scene.world.use_nodes=True
+        scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.55,.69,.78,1)
+        scene.world.node_tree.nodes["Background"].inputs[1].default_value=.62
+        scene.render.engine="CYCLES";scene.cycles.samples=12;scene.cycles.use_denoising=True
+        scene.render.resolution_x=1100;scene.render.resolution_y=760;scene.render.resolution_percentage=100
+        scene.render.filepath=preview
+        bpy.ops.render.render(write_still=True)
+
+    if preview:=environ.get("KORDI_PIPES_PREVIEW"):
+        scene=bpy.context.scene
+        for obj in list(scene.objects):
             obj.hide_render=True
-    bpy.data.objects["Ravine_Pool"].location=(0,-1.6,.028)
-    bpy.data.objects["Cascade_Impact"].hide_render=True
-    obj=bpy.data.objects["Meadow_Grass"]
-    shrub=bpy.data.objects["Bramble"]
-    rock=bpy.data.objects["Shore_Stone"]
-    rock.location=(3.4,-2.8,.04)
-    shrub.location=(4.2,-3.21,0)
-    bpy.data.objects["Slate_Boulder"].location=(-3.0,-3.8,.08)
-    bpy.data.objects["Rubble_Chip"].location=(-4.3,-4.1,-.08)
-    obj.location=(-3.5,-4.4,0)
-    for i in range(30):
-        source=obj if i%4 else shrub if i%8 else rock
-        copy=source.copy();bpy.context.collection.objects.link(copy)
-        a=i*2.4
-        copy.location=(cos(a)*(3.35+i*.09),-2.1+sin(a)*2.1-i*.05,.03)
-        copy.rotation_euler.z=i*1.76
-        copy.scale=(.52,.52,.52) if source==rock else (.66,.66,.66)
-    bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.055))
-    floor=bpy.data.materials.new("Bank");floor.diffuse_color=(*rgb("777f57"),1)
-    bpy.context.object.data.materials.append(floor)
-    bpy.ops.object.camera_add(location=(13,-26,14))
-    camera=bpy.context.object
-    camera.rotation_euler=(Vector((0,0,5.6))-camera.location).to_track_quat("-Z","Y").to_euler()
-    camera.data.type="ORTHO";camera.data.ortho_scale=24
-    scene.camera=camera
-    bpy.ops.object.light_add(type="AREA",location=(-6,-12,18))
-    lamp=bpy.context.object;lamp.data.energy=3500;lamp.data.size=10
-    lamp.rotation_euler=(Vector((0,0,4))-lamp.location).to_track_quat("-Z","Y").to_euler()
-    scene.world=bpy.data.worlds.new("Soft sky");scene.world.use_nodes=True
-    scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.55,.69,.78,1)
-    scene.world.node_tree.nodes["Background"].inputs[1].default_value=.62
-    scene.render.engine="CYCLES";scene.cycles.samples=12;scene.cycles.use_denoising=True
-    scene.render.resolution_x=1100;scene.render.resolution_y=760;scene.render.resolution_percentage=100
-    scene.render.filepath=preview
-    bpy.ops.render.render(write_still=True)
+        seed=Random(144)
+        for x,y,h,r in [(-4,1,5.5,.43),(-2,2.5,7.5,.60),(.5,2,5.3,.42),
+                        (3,1.5,8,.61),(4.8,3.5,6.4,.49),(0,5,9,.68),(-4,5,8,.56)]:
+            for name,at,size in [
+              ("Forest_Organ",(x,y,h/2),(r,r,h)),("Forest_Organ_Mouth",(x,y,.9),(r,r,1)),
+              ("Forest_Organ_Growth",(x,y,0),(r,r,1))]:
+                source=bpy.data.objects[name]
+                copy=source.copy();bpy.context.collection.objects.link(copy)
+                copy.location=at;copy.scale=size;copy.hide_render=False
+            for j in range(7):
+                source=bpy.data.objects[("Meadow_Grass","Bramble","Rubble_Chip")[j%3]]
+                copy=source.copy();bpy.context.collection.objects.link(copy)
+                a=seed.uniform(0,TAU);distance=r+seed.uniform(.1,1)
+                copy.location=(x+distance*cos(a),y+distance*sin(a),-.016)
+                copy.rotation_euler.z=a
+                copy.scale=(.73,.73,.73) if j%3!=2 else (.18,.18,.18)
+                copy.hide_render=False
+        bpy.ops.mesh.primitive_plane_add(size=200)
+        floor=bpy.data.materials.new("Forest floor");floor.diffuse_color=(*rgb("747b50"),1)
+        bpy.context.object.data.materials.append(floor)
+        bpy.ops.object.camera_add(location=(9,-17,9))
+        cam=bpy.context.object
+        cam.rotation_euler=(Vector((0,2.2,4.4))-cam.location).to_track_quat("-Z","Y").to_euler()
+        cam.data.type="ORTHO";cam.data.ortho_scale=15.7
+        scene.camera=cam
+        for pos,energy,color in [((-5,-7,13),1500,(1,.88,.63)),((6,5,11),1400,(.72,.88,1))]:
+            bpy.ops.object.light_add(type="AREA",location=pos)
+            light=bpy.context.object;light.data.energy=energy;light.data.color=color;light.data.size=8
+            light.rotation_euler=(Vector((0,2.2,3))-light.location).to_track_quat("-Z","Y").to_euler()
+        scene.world=bpy.data.worlds.new("Canopy sky");scene.world.use_nodes=True
+        scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.55,.69,.78,1)
+        scene.world.node_tree.nodes["Background"].inputs[1].default_value=.48
+        scene.render.engine="CYCLES";scene.cycles.samples=12;scene.cycles.use_denoising=True
+        scene.render.resolution_x=1100;scene.render.resolution_y=760
+        scene.render.filepath=preview
+        bpy.ops.render.render(write_still=True)
 
-if preview:=environ.get("KORDI_PIPES_PREVIEW"):
-    scene=bpy.context.scene
-    for obj in list(scene.objects):
-        obj.hide_render=True
-    seed=Random(144)
-    for x,y,h,r in [(-4,1,5.5,.43),(-2,2.5,7.5,.60),(.5,2,5.3,.42),
-                    (3,1.5,8,.61),(4.8,3.5,6.4,.49),(0,5,9,.68),(-4,5,8,.56)]:
-        for name,at,size in [
-          ("Forest_Organ",(x,y,h/2),(r,r,h)),("Forest_Organ_Mouth",(x,y,.9),(r,r,1)),
-          ("Forest_Organ_Growth",(x,y,0),(r,r,1))]:
-            source=bpy.data.objects[name]
-            copy=source.copy();bpy.context.collection.objects.link(copy)
-            copy.location=at;copy.scale=size;copy.hide_render=False
-        for j in range(7):
-            source=bpy.data.objects[("Meadow_Grass","Bramble","Rubble_Chip")[j%3]]
-            copy=source.copy();bpy.context.collection.objects.link(copy)
-            a=seed.uniform(0,TAU);distance=r+seed.uniform(.1,1)
-            copy.location=(x+distance*cos(a),y+distance*sin(a),-.016)
-            copy.rotation_euler.z=a
-            copy.scale=(.73,.73,.73) if j%3!=2 else (.18,.18,.18)
-            copy.hide_render=False
-    bpy.ops.mesh.primitive_plane_add(size=200)
-    floor=bpy.data.materials.new("Forest floor");floor.diffuse_color=(*rgb("747b50"),1)
-    bpy.context.object.data.materials.append(floor)
-    bpy.ops.object.camera_add(location=(9,-17,9))
-    cam=bpy.context.object
-    cam.rotation_euler=(Vector((0,2.2,4.4))-cam.location).to_track_quat("-Z","Y").to_euler()
-    cam.data.type="ORTHO";cam.data.ortho_scale=15.7
-    scene.camera=cam
-    for pos,energy,color in [((-5,-7,13),1500,(1,.88,.63)),((6,5,11),1400,(.72,.88,1))]:
-        bpy.ops.object.light_add(type="AREA",location=pos)
-        light=bpy.context.object;light.data.energy=energy;light.data.color=color;light.data.size=8
-        light.rotation_euler=(Vector((0,2.2,3))-light.location).to_track_quat("-Z","Y").to_euler()
-    scene.world=bpy.data.worlds.new("Canopy sky");scene.world.use_nodes=True
-    scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.55,.69,.78,1)
-    scene.world.node_tree.nodes["Background"].inputs[1].default_value=.48
-    scene.render.engine="CYCLES";scene.cycles.samples=12;scene.cycles.use_denoising=True
-    scene.render.resolution_x=1100;scene.render.resolution_y=760
-    scene.render.filepath=preview
-    bpy.ops.render.render(write_still=True)
+    if preview:=environ.get("KORDI_SHORE_PREVIEW"):
+        scene=bpy.context.scene
+        for obj in list(scene.objects):
+            obj.hide_render=True
+        rng=Random(368)
+        def copy_part(name,x,y,z,scale,yaw):
+            obj=bpy.data.objects[name].copy()
+            bpy.context.collection.objects.link(obj)
+            obj.hide_render=False
+            obj.location=(x,y,z);obj.rotation_euler.z=yaw;obj.scale=(scale,)*3
+        for i in range(64):
+            x=rng.uniform(-6,6)
+            y=rng.uniform(-3,1.9)-.23*sin(x*.65)
+            n=("Creek_Cobble_A","Creek_Cobble_B","Coast_Pebble","Coast_Scallop","Coast_Star")[i%5]
+            size=rng.uniform(.06,.27) if i>=13 else rng.uniform(.24,.41)
+            copy_part(n,x,y,.01,size,rng.uniform(0,TAU))
+        for x,y in [(-3.4,1.05),(-4.6,.89),(2.15,1.32),(3.68,1.83),(4.45,1)]:
+            copy_part("Coast_Surfrock",x,y,.016,rng.uniform(.62,1.02),rng.uniform(0,TAU))
+        copy_part("Coast_Driftwood",.6,-1.7,.035,.87,-.44)
+        copy_part("Creek_Boulder_A",-2.8,-1.2,-.005,.89,.3)
+        copy_part("Creek_Boulder_B",3.1,-1.3,-.005,.65,1.58)
+        for x,y in [(-4,-2),(-3.8,-2.2),(-3.1,-2.56),(3.55,-1.93),(4.13,-2.05)]:
+            copy_part("Meadow_Grass",x,y,-.01,.58,rng.uniform(0,TAU))
+        bpy.ops.mesh.primitive_plane_add(size=150,location=(0,0,-.035))
+        sand=bpy.data.materials.new("Damp sand");sand.diffuse_color=(*rgb("beaa8a"),1)
+        bpy.context.object.data.materials.append(sand)
+        bpy.ops.mesh.primitive_plane_add(size=18,location=(0,10.45,.024))
+        surf=bpy.data.materials.new("Shallows");surf.diffuse_color=(*rgb("73a9a3"),1)
+        bpy.context.object.data.materials.append(surf)
+        bpy.ops.object.camera_add(location=(5,-9,8))
+        cam=bpy.context.object
+        cam.rotation_euler=(Vector((0,.20,0))-cam.location).to_track_quat("-Z","Y").to_euler()
+        cam.data.type="ORTHO";cam.data.ortho_scale=13.6
+        scene.camera=cam
+        bpy.ops.object.light_add(type="AREA",location=(-4,-4,10))
+        lamp=bpy.context.object;lamp.data.energy=2050;lamp.data.size=8
+        lamp.rotation_euler=(Vector((0,0,0))-lamp.location).to_track_quat("-Z","Y").to_euler()
+        scene.world=bpy.data.worlds.new("Shore sky");scene.world.use_nodes=True
+        scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.62,.74,.84,1)
+        scene.world.node_tree.nodes["Background"].inputs[1].default_value=.6
+        scene.render.engine="CYCLES";scene.cycles.samples=12;scene.cycles.use_denoising=True
+        scene.render.resolution_x=1060;scene.render.resolution_y=675
+        scene.render.filepath=preview
+        bpy.ops.render.render(write_still=True)
