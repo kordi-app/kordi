@@ -5,29 +5,39 @@ export interface RodAction {
   endAt: number;
   reelAt: number;
   caught: boolean;
+  dry?: boolean;
+  lure?: { x: number; z: number };
+  arcHeight?: number;
   target?: { x: number; z: number };
 }
 export interface FishingMotion extends RodAction {
   /** World controller converts its water target to Kordi's local model units. */
   distance: number;
   lateral?: number;
+  modelScale?: number;
   waterY: number;
   reduced: boolean;
 }
 export const IDLE_ROD: RodAction = { castAt: 0, biteAt: 0, endAt: 0, reelAt: 0, caught: false };
 
+export function nibbleOffsets(waitMs: number): readonly number[] {
+  if (waitMs >= 8800) return [930, 1960, 2990, 4020];
+  if (waitMs >= 7100) return [930, 1960, 2990];
+  if (waitMs >= 5900) return [930, 1960];
+  return [930];
+}
+
 export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const t = (now - state.castAt) / 1000,
     reel = (now - state.reelAt) / 1000;
   const landed = Math.min(1, Math.max(0, (t - 0.27) / 0.59));
-  const biting = !state.reelAt && state.biteAt > 0 && now >= state.biteAt && now <= state.endAt;
+  const biting = !state.dry && !state.reelAt && state.biteAt > 0 && now >= state.biteAt && now <= state.endAt;
   const wait = state.biteAt - state.castAt;
-  const taps = wait >= 4900 ? 3 : wait >= 3700 ? 2 : 1;
-  const beforeBite = (state.biteAt - now) / 1000;
+  const beforeBite = state.biteAt - now;
   let nibble = 0;
-  if (!state.reelAt && t > 0.86 && beforeBite > 0) {
-    for (let i = 0; i < taps; i++) {
-      nibble = Math.max(nibble, 1 - Math.abs(beforeBite - (0.84 + i * 0.78)) / 0.15);
+  if (!state.dry && !state.reelAt && t > 0.86 && beforeBite > 0) {
+    for (const offset of nibbleOffsets(wait)) {
+      nibble = Math.max(nibble, 1 - Math.abs(beforeBite - offset) / 150);
     }
   }
   const pulling = state.reelAt > 0 && reel >= 0 && reel < 0.94;

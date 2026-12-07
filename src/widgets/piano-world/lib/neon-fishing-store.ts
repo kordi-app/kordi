@@ -37,8 +37,9 @@ async function accountTransaction(action?: FishingAction) {
   });
   else {
     const command = action.type === "cast" || action.type === "reel"
-      ? { type: action.type, site: action.site, id: action.id, ...(action.type === "cast" ? { target: action.target } : {}) }
-      : action;
+      ? { type: action.type, site: action.site, id: action.id, ...(action.type === "cast" ? { target: action.target, hunt: action.hunt, useBait: action.useBait } : {}) }
+      : action.type === "startTourney" ? { type: action.type, site: action.site }
+      : action.type === "claimTourney" ? { type: action.type } : action;
     request = bffClient.post(endpoint, { json: command, retry: 0 });
   }
   const { ledger, receipt, receivedAt, serverTime } = await request.json<
@@ -52,8 +53,9 @@ async function accountTransaction(action?: FishingAction) {
   // A click has to reach the server inside [bite, end]. Match our send time to its
   // receipt time on this same route, including for a GET restoring an active cast.
   // Older harbor servers expose only their processing timestamp.
+  const offset = Math.round(Date.now() - serverTime - transit);
+  if (normalized.tourney) normalized.tourney = { ...normalized.tourney, end: normalized.tourney.end + offset };
   if (normalized.cast) {
-    const offset = Math.round(Date.now() - serverTime - transit);
     normalized.cast = { ...normalized.cast, started: normalized.cast.started == null ? undefined : normalized.cast.started + offset, bite: normalized.cast.bite + offset, end: normalized.cast.end + offset };
   }
   return { ledger: normalized, receipt, changed: Boolean(action && receipt) };

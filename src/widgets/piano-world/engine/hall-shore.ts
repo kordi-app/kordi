@@ -1,4 +1,4 @@
-import type { CastTarget } from "../fishing-target";
+import { CAST_DISTANCE, type CastTarget } from "../fishing-target";
 import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
 import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
 import { BRIDGE_DEPTH, streamSection } from "./island";
@@ -6,7 +6,7 @@ import { seaDistance, SEA, STREAM_LEVEL, STREAM_ROCKS, waterLevelAt } from "./wa
 
 export const HALL_WALK_BOUNDS = { x: SEA.halfX, zMin: HALL_PIER_EDGES.tipZ, zMax: HALL_FRONT_PIER_EDGES.tipZ };
 export const HALL_CAST_LENGTH = 4.6;
-export const HALL_AIM_RANGE = 9;
+export const HALL_AIM_RANGE = CAST_DISTANCE.max;
 const decks = [[HALL_PIER, HALL_PIER_EDGES], [HALL_FRONT_PIER, HALL_FRONT_PIER_EDGES]] as const;
 
 /** Stay on the actual sand or the planking over the water, including the northern and southern wings. */
@@ -58,14 +58,19 @@ export function nearXylophoneWater(x: number, y: number, z: number) {
     && (Math.abs(z) <= BRIDGE_DEPTH / 2 || cross >= halfWidth - 0.2);
 }
 
+export function isFishingWater(stream: boolean, target: CastTarget) {
+  if (!stream) return seaDistance(target.x, target.z) >= 0.55 && !onHallPierDeck(target.x, target.z);
+  if (Math.abs(target.z) < BRIDGE_DEPTH / 2 + 0.35 || Math.abs(target.z) > 19
+      || waterLevelAt(target.x, target.z) !== STREAM_LEVEL) return false;
+  const { x: center, halfWidth } = streamSection(target.z);
+  return Math.abs(target.x - center) <= halfWidth - 0.28
+      && !STREAM_ROCKS.some(rock => Math.hypot(target.x - rock.x, target.z - rock.z) < rock.r + 0.3);
+}
+
 export function streamFishingTargetAt(x: number, y: number, z: number, target: CastTarget) {
   const distance = Math.hypot(target.x - x, target.z - z);
   if (!nearXylophoneWater(x, y, z) || !Number.isFinite(distance) || distance < 1 || distance > HALL_AIM_RANGE
-      || Math.abs(target.z) < BRIDGE_DEPTH / 2 + 0.35 || Math.abs(target.z) > 19
-      || waterLevelAt(target.x, target.z) !== STREAM_LEVEL) return null;
-  const { x: center, halfWidth } = streamSection(target.z);
-  if (Math.abs(target.x - center) > halfWidth - 0.28
-      || STREAM_ROCKS.some(rock => Math.hypot(target.x - rock.x, target.z - rock.z) < rock.r + 0.3)) return null;
+      || !isFishingWater(true, target)) return null;
   return { site: "stream", targetX: target.x, targetZ: target.z, distance } as const;
 }
 

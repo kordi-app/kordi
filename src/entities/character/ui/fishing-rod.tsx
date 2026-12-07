@@ -124,7 +124,8 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
     const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress),
       fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);
     let fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress);
-    if (!m.reduced) fy += Math.sin(Math.PI * p.progress) * (p.pulling ? 0.47 : 0.59);
+    const arc = m.arcHeight === undefined ? 0.59 : m.arcHeight / (m.modelScale ?? 1);
+    if (!m.reduced) fy += 4 * p.progress * (1 - p.progress) * (p.pulling ? 0.47 : arc);
     float.current.position.set(fx, fy, fz);
     if (hook.current) {
       hook.current.visible = m.caught && p.reel >= 0 && p.reel < 1.6;

@@ -25,15 +25,15 @@ describe("neon fishing", () => {
     [0.34, "amberjack"],
   ] as const)("roll %f can land %s once", (roll, fish) => {
     const waiting = cast(emptyFishingLedger(), roll);
-    expect(reel(waiting, 3010, "old").ledger).toBe(waiting);
-    const landed = reel(waiting, 3010);
+    expect(reel(waiting, 5010, "old").ledger).toBe(waiting);
+    const landed = reel(waiting, 5010);
     expect(landed.ledger.basket[fish]).toBe(1);
-    expect(reel(landed.ledger, 3011).ledger).toBe(landed.ledger);
+    expect(reel(landed.ledger, 5011).ledger).toBe(landed.ledger);
   });
   it("misses both early and late reels and rejects replacing a live cast", () => {
     const waiting = cast();
     expect(cast(waiting)).toBe(waiting);
-    expect(reel(waiting, 3009).receipt).toEqual({ type: "early" });
+    expect(reel(waiting, 5009).receipt).toEqual({ type: "early" });
     expect(reel(waiting, waiting.cast!.end + 1).receipt).toEqual({ type: "late" });
   });
   it("pays a dispatch bonus once, including on saves made before the bonus existed", () => {
@@ -100,13 +100,13 @@ describe("the two Grand Hall fishing grounds", () => {
 
   it("allows either shore to cast after landing and never credits the wrong shore or a replay", () => {
     const north = cast();
-    expect(applyFishing(north, { type: "reel", site: "front", at: 3010, id: "cast-1" }).ledger).toBe(north);
-    const landed = reel(north, 3010);
+    expect(applyFishing(north, { type: "reel", site: "front", at: 5010, id: "cast-1" }).ledger).toBe(north);
+    const landed = reel(north, 5010);
     const front = applyFishing(landed.ledger, {
-      type: "cast", site: "front", at: 3020, id: "cast-2", waitRoll: 0, fishRoll: 0,
+      type: "cast", site: "front", at: 5020, id: "cast-2", waitRoll: 0, fishRoll: 0,
     }).ledger;
     expect(front.cast?.fish).toBe("clownfish");
-    const action = { type: "reel", site: "front", id: "cast-2", at: 6020 } as const;
+    const action = { type: "reel", site: "front", id: "cast-2", at: 10020 } as const;
     const caught = applyFishing(front, action);
     expect(caught.receipt).toEqual({ type: "caught", fish: "clownfish" });
     expect(applyFishing(caught.ledger, action).ledger).toBe(caught.ledger);
@@ -148,5 +148,50 @@ describe("harbor wardrobe", () => {
     expect(applyFishing(removed, { type: "wearFashion", item: "tide-sailor" }).ledger).toEqual(dressed);
     expect(applyFishing(removed, { type: "wearFashion", item: "aurora-mantle" }).ledger).toBe(removed);
     expect(applyFishing(removed, { type: "buyFashion", item: "aurora-mantle" }).receipt?.type).toBe("poor");
+  });
+});
+
+describe("habitat fishing and collecting", () => {
+  const aimed = { type: "cast", site: "stream", id: "new", at: 100, waitRoll: 0, fishRoll: 0,
+    target: { x: 52, z: 4 }, hunt: true } as const;
+  it("retracts a dry line without a catch and spends bait on only one cast", () => {
+    const empty = applyFishing(emptyFishingLedger(), aimed);
+    expect(empty.receipt).toEqual({ type: "dry" });
+    expect(applyFishing(empty.ledger, { type: "reel", site: "stream", id: "new", at: 5200 }).receipt)
+      .toEqual({ type: "retracted" });
+
+    const bought = applyFishing({ ...emptyFishingLedger(), coins: 9 }, { type: "buyBait" }).ledger;
+    expect(bought.bait).toBe(3);
+    const wet = applyFishing(bought, { ...aimed, useBait: true });
+    expect(wet.ledger.bait).toBe(2);
+    expect(wet.ledger.cast).toMatchObject({ dry: false, lure: aimed.target });
+    expect(applyFishing(wet.ledger, { ...aimed, useBait: true }).ledger.bait).toBe(2);
+  });
+
+  it("keeps discovery history after selling, donating once and making a replica from three", () => {
+    const saved = readFishingLedger({ ...emptyFishingLedger(), basket: { minnow: 5 } });
+    const gift = applyFishing(saved, { type: "donateFish", item: "minnow" });
+    expect(gift.ledger.donated).toEqual(["minnow"]);
+    const replica = applyFishing(gift.ledger, { type: "makeFishModel", item: "minnow" });
+    expect(replica.ledger.models).toEqual(["minnow"]);
+    const sale = applyFishing(replica.ledger, { type: "sell" }).ledger;
+    expect(sale.basket.minnow).toBe(0);
+    expect(sale.discovered.minnow).toBe(5);
+    expect(applyFishing(sale, { type: "makeFishModel", item: "minnow" }).ledger).toBe(sale);
+  });
+
+  it("scores a three-minute round once and only pays once per island day", () => {
+    let ledger = applyFishing(emptyFishingLedger(), { type: "startTourney", site: "stream", at: 0 }).ledger;
+    for (let i = 0; i < 3; i++) {
+      const id = String(i);
+      const waiting = applyFishing(ledger, { ...aimed, id, at: i * 6000, lure: { x: 50, z: 6 } }).ledger;
+      ledger = applyFishing(waiting, { type: "reel", site: "stream", id, at: i * 6000 + 5000 }).ledger;
+    }
+    expect(ledger.tourney?.count).toBe(3);
+    expect(applyFishing(ledger, { type: "claimTourney", at: 179999 }).receipt?.type).toBe("stale");
+    ledger = applyFishing(ledger, { type: "claimTourney", at: 180000 }).ledger;
+    expect(ledger.coins).toBe(6);
+    const replay = { ...ledger, tourney: { count: 3, end: 360000, day: 0, site: "stream" as const } };
+    expect(applyFishing(replay, { type: "claimTourney", at: 360000 }).ledger.coins).toBe(6);
   });
 });

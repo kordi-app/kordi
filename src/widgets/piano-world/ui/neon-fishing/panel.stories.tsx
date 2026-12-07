@@ -33,7 +33,7 @@ export const LineAtNorthPier: StoryObj<typeof meta> = {
     await expect(cast).toBeDisabled();
     await expect(screen.getByRole("status")).toHaveTextContent(/종탑 북쪽 바다 낚시터|North Shore Pier/);
     await expect(
-      await screen.findByText(/이전 낚시는 끝났어요|That cast has ended/, {}, { timeout: 10000 }),
+      await screen.findByText(/이전 낚시는 끝났어요|That cast has ended/, {}, { timeout: 14000 }),
     ).toBeVisible();
     await expect(cast).toBeEnabled();
   },
@@ -48,7 +48,7 @@ export const StreamReelsWithR: StoryObj<typeof meta> = {
       const old = (await fishingTransaction(streamOwner)).ledger.cast;
       if (old) await fishingTransaction(streamOwner, { type: "reel", site: old.site, id: old.id, at: old.end + 1 });
       await fishingTransaction(streamOwner, {
-        type: "cast", site: "stream", id: crypto.randomUUID(), at: Date.now() - 2600, waitRoll: 0, fishRoll: 0,
+        type: "cast", site: "stream", id: crypto.randomUUID(), at: Date.now() - 4600, waitRoll: 0, fishRoll: 0,
       });
       return {};
     },

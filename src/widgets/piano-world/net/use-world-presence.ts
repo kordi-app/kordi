@@ -257,7 +257,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             if (!peer || message.id === myId.current) break;
             const now = Date.now();
             if (message.phase === "cast" && Number.isInteger(message.wait) && Number.isInteger(message.window)
-              && message.wait >= 0 && message.wait <= 6500 && message.window >= 100 && message.window <= 4000) {
+              && message.wait >= 0 && message.wait <= 10000 && message.window >= 100 && message.window <= 4000) {
               const biteAt = now + message.wait;
               peer.rod = {
                 x: peer.x, z: peer.z,

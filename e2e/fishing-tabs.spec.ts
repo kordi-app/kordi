@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { HALL_FRONT_PIER, HALL_PIER } from "../src/widgets/piano-world/engine/hall-pier";
 import { streamSection } from "../src/widgets/piano-world/engine/island";
+import { emptyFishingLedger, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
 import { openWorld, teleport, walkUntilMoved } from "./world";
 
 async function openPier(page: Page, north: boolean) {
@@ -10,6 +11,36 @@ async function openPier(page: Page, north: boolean) {
   await walkUntilMoved(page, north ? "ArrowUp" : "ArrowDown", 0.7);
   await page.getByRole("button", { name: north ? /그랜드홀 바다낚시/ : /피아노 앞바다 낚시/ }).click();
   return page.getByRole("dialog");
+}
+
+async function clickFishingPoint(page: Page, point: { x: number; y: number; z: number }) {
+  const project = () => page.evaluate((p) => window.__kordi?.projectFishingPoint?.(p), point);
+  await expect.poll(async () => {
+    const screen = await project();
+    return Boolean(screen && await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) instanceof HTMLCanvasElement, screen));
+  }).toBe(true);
+  const screen = (await project())!;
+  await page.mouse.click(screen.x, screen.y);
+}
+
+/** This test begins with a committed line. The creek test exercises spatial casting. */
+async function seedGuestLine(page: Page, cast: FishingCast) {
+  await page.evaluate(async ({ ledger, cast }) => {
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open("kordi-neon-fishing-v1");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction("ledgers", "readwrite");
+        tx.objectStore("ledgers").put({ ...ledger, cast }, "guest");
+        tx.onerror = () => reject(tx.error);
+        tx.oncomplete = () => { db.close(); resolve(); };
+      };
+    });
+    const channel = new BroadcastChannel("kordi-harbor-update");
+    channel.postMessage("guest");
+    channel.close();
+  }, { ledger: emptyFishingLedger(), cast });
 }
 
 test("two guest tabs share one line across shores and only the successful reel earns a catch", async ({
@@ -25,8 +56,12 @@ test("two guest tabs share one line across shores and only the successful reel e
   async function clock(time: number) {
     await Promise.all([page.clock.setFixedTime(time), second.clock.setFixedTime(time)]);
   }
+  await expect(north.getByRole("button", cast)).toBeEnabled();
   await clock(start);
-  await north.getByRole("button", cast).click();
+  await seedGuestLine(page, {
+    id: "north-fixture", site: "north", fish: "smelt", started: start,
+    bite: start + 5000, end: start + 6100, target: { x: 18, z: -86 },
+  });
   const elsewhere = front.getByText(/종탑 북쪽 바다 낚시터에 줄을/);
   await expect(elsewhere).toBeVisible();
   await expect(front.getByRole("button", cast)).toBeDisabled();
@@ -55,33 +90,22 @@ test("two guest tabs share one line across shores and only the successful reel e
   await front.getByRole("button", { name: "다시 시도" }).click();
   await expect(elsewhere).toBeVisible();
   await expect(front.getByRole("button", cast)).toBeDisabled();
-  await clock(start + 7500);
+  await clock(start + 60_000);
   await expect(front.getByText(/이전 낚시는 끝났어요/)).toBeVisible();
   await expect(front.getByRole("button", cast)).toBeEnabled();
-  await front.getByRole("button", cast).click();
+  const frontBite = start + 65_000;
+  await seedGuestLine(second, {
+    id: "front-fixture", site: "front", fish: "clownfish", started: start + 60_000,
+    bite: frontBite, end: frontBite + 1100, target: { x: -2, z: 58 },
+  });
+  await expect(front.getByText(/찌가 조금 흔들려도/)).toBeVisible();
   await expect(north.getByText(/피아노 앞바다 낚시터에 줄을/)).toBeVisible();
 
   await north.getByRole("button", { name: "닫기" }).click();
   const otherFront = await openPier(page, false);
   await expect(otherFront.getByRole("button", reel)).toBeEnabled();
 
-  // Read the committed random bite time so a slow rendering machine can exercise the actual reel window.
-  const bite = await page.evaluate(
-    () =>
-      new Promise<number>((resolve, reject) => {
-        const request = indexedDB.open("kordi-neon-fishing-v1");
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const db = request.result;
-          const transaction = db.transaction("ledgers");
-          const read = transaction.objectStore("ledgers").get("guest");
-          read.onsuccess = () => resolve(read.result.cast.bite);
-          read.onerror = () => reject(read.error);
-          transaction.oncomplete = () => db.close();
-        };
-      }),
-  );
-  await clock(bite);
+  await clock(frontBite);
   await Promise.all(
     [otherFront, front].map((dialog) => expect(dialog.getByText("입질이다! 지금 감으세요!")).toBeVisible()),
   );
@@ -112,21 +136,23 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await page.getByRole("button", { name: "실로폰 다리에서 낚시" }).click();
 
   const dialog = page.getByRole("dialog", { name: "실로폰 다리 개울" });
-  const project = (point: { x: number; y: number; z: number }) =>
-    page.evaluate((p) => window.__kordi?.projectFishingPoint?.(p), point);
-  const clickPoint = async (point: { x: number; y: number; z: number }) => {
-    await expect.poll(async () => {
-      const screen = await project(point);
-      return Boolean(screen && await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) instanceof HTMLCanvasElement, screen));
-    }).toBe(true);
-    const screen = (await project(point))!;
-    await page.mouse.click(screen.x, screen.y);
-  };
-  await clickPoint({ x: 49, y: 0.46, z: 0 });
+  await clickFishingPoint(page, { x: 49, y: 0.46, z: 0 });
   await expect(dialog.getByText(/바위, 땅, 다리에는/)).toBeVisible();
 
+  await dialog.getByRole("slider", { name: /방향/ }).press("ArrowRight");
+  await dialog.getByRole("slider", { name: /높이/ }).press("End");
+  await dialog.getByRole("slider", { name: /거리/ }).press("ArrowUp");
+  await expect(dialog.getByRole("slider", { name: /방향/ })).toHaveValue("1");
+  await expect(dialog.getByRole("slider", { name: /높이/ })).toHaveValue("2.25");
+  await expect(dialog.getByRole("slider", { name: /거리/ })).toHaveValue("4.7");
+
+  await clickFishingPoint(page, { x: 52, y: 0.02, z: 4 });
+  await expect(dialog.getByText(/찌를 본 물고기가 없어요/)).toBeVisible();
+  await page.keyboard.press("r");
+  await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
+
   const water = { x: streamSection(5).x, y: 0.02, z: 5 };
-  await clickPoint(water);
+  await clickFishingPoint(page, water);
   await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
 
   const line = await page.evaluate(() => new Promise<{ bite: number; started: number; site: string; target: { x: number; z: number } }>((resolve, reject) => {
@@ -144,10 +170,12 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   expect(line.site).toBe("stream");
   expect(line.target.x).toBeCloseTo(water.x, 0);
   expect(line.target.z).toBeCloseTo(water.z, 0);
-  expect(line.bite - line.started).toBeGreaterThanOrEqual(3000);
+  expect(line.bite - line.started).toBeGreaterThanOrEqual(5000);
   await page.clock.setFixedTime(line.bite);
   await expect(dialog.getByText(/입질이다/)).toBeVisible();
   await page.keyboard.press("r");
   await expect(page.locator("[data-fishing-catch]")).toContainText(/피라미|송어|민물가재/);
   await expect(page.locator("[data-fishing-catch] img")).toBeVisible();
+  await dialog.getByRole("button", { name: /이곳의 어종/ }).click();
+  await expect(dialog.getByText(/발견 1\/3/)).toBeVisible();
 });
