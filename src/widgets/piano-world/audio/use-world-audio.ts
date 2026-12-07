@@ -26,7 +26,7 @@ import { useCallbackRef } from "@/shared/lib/react/use-callback-ref";
 import { createValueStore, type ValueStore } from "@/shared/lib/react/value-store";
 import { midiToNoteName } from "@/shared/lib/music";
 import { isLoungeBandPlaying, playLoungeStep, startLoungeBand, stopLoungeBand } from "./lounge-band";
-import { playFootfall, stopFootfalls } from "./footfalls";
+import { playFootfall, preloadPlazaFootfalls, stopFootfalls } from "./footfalls";
 import type { Footstep } from "../engine/footsteps";
 import { debugSeam } from "../lib/debug-seam";
 import type { RegionDef } from "../engine/regions";
@@ -120,7 +120,9 @@ export function useWorldAudio(regionRef: RefObject<RegionDef>, onStep: (midi: nu
    * resumes a context iOS suspended, and retries a start or load that got stuck).
    */
   const startAudio = useCallback(() => {
-    void ensureAudioStarted().catch(() => {});
+    void ensureAudioStarted().then(() => {
+      if (regionRef.current.island) return preloadPlazaFootfalls();
+    }).catch(() => {});
     if (audioRef.current === "off") {
       switchInstrument(regionRef.current.instrument);
     } else if (audioReadiness.get() === "failed") {

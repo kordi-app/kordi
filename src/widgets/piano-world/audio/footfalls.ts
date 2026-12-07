@@ -16,6 +16,25 @@ const RATE = 22050;
 const buffers = new Map<FootMaterial, AudioBuffer>();
 const active = new Map<AudioBufferSourceNode, boolean>();
 
+const PLAZA_TAKES = ["L1", "R1", "L2", "R2"];
+let plazaBuffers: AudioBuffer[] = [];
+let plazaLoad: Promise<void> | undefined;
+let nextPlazaTake = 0;
+
+/** Decode once through the same context used for playback. A missing take is nonfatal. */
+export function preloadPlazaFootfalls() {
+  return plazaLoad ??= Promise.all(PLAZA_TAKES.map(async (take) => {
+    try {
+      const reply = await fetch(`/audio/footsteps/stone-${take}.wav`);
+      if (reply.ok) return await Tone.getContext().decodeAudioData(await reply.arrayBuffer());
+    } catch {
+      // Keep the other takes if one request fails or a browser can't decode it.
+    }
+  })).then((takes) => {
+    plazaBuffers = takes.filter((take): take is AudioBuffer => take !== undefined);
+  });
+}
+
 function sample(material: FootMaterial) {
   const cached = buffers.get(material);
   if (cached) return cached;
@@ -48,10 +67,15 @@ export function playFootfall(hit: Footstep) {
   let count = 0;
   for (const local of active.values()) if (local === hit.local) count++;
   if (count >= (hit.local ? 1 : REMOTE_FOOT_VOICES)) return;
+  const recorded = hit.plaza && hit.local && !hit.landing;
+  if (recorded && !plazaBuffers.length) {
+    void preloadPlazaFootfalls();
+    return;
+  }
   const source = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
-  source.buffer = sample(hit.material);
-  source.playbackRate.value = (hit.landing ? 0.91 : 1.02) * (0.94 + Math.random() * 0.12);
-  gain.gain.value = hit.volume * (hit.landing ? 0.7 : 0.85);
+  source.buffer = recorded ? plazaBuffers[nextPlazaTake++ % plazaBuffers.length] : sample(hit.material);
+  source.playbackRate.value = recorded ? 1 : (hit.landing ? 0.91 : 1.02) * (0.94 + Math.random() * 0.12);
+  gain.gain.value = hit.volume * (recorded ? 0.55 : hit.landing ? 0.7 : 0.85);
   pan.pan.value = hit.pan;
   source.connect(gain); gain.connect(pan); Tone.connect(pan, Tone.getDestination());
   active.set(source, hit.local);

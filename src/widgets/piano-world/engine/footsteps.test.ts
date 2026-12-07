@@ -19,6 +19,18 @@ describe("material footsteps", () => {
     expect(footMaterial(REGIONS.musicbox, 0.8, 5, groundAt(REGIONS.musicbox, 0.8, 5, 0))).toBe("cloth");
   });
 
+  it("uses recorded samples only for local walking on the plaza stone", () => {
+    for (const [x, z, recorded] of [[-17, 8, true], [-21, 25, false]] as const) {
+      const state = createFootsteps(), hits: Footstep[] = [];
+      for (let i = 0; i <= 20; i++) {
+        const point = { x: x + i * 0.1, z, y: 0 };
+        stepFootsteps(state, i / 60, hall, point, true, ground(point.x, z), new Map(), hit => hits.push(hit));
+      }
+      expect(hits).toHaveLength(1);
+      expect(Boolean(hits[0].plaza)).toBe(recorded);
+    }
+  });
+
   it("synchronizes quiet feet to motion, quickens on a run, and only sounds once on landing", () => {
     function seconds(speed: number) {
       const state = createFootsteps(), remotes = new Map(), heard: Footstep[] = [];

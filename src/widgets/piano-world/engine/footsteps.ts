@@ -8,10 +8,14 @@ export type FootMaterial = "grass" | "sand" | "water" | "wood" | "stone" | "meta
 export interface Footstep {
   material: FootMaterial;
   local: boolean;
+  /** This local walking step uses the recorded plaza footsteps. */
+  plaza?: boolean;
   landing: boolean;
   volume: number;
   pan: number;
 }
+
+const onPlaza = (x: number, z: number) => Math.abs(x) < 34 && z > -9 && z < 15;
 
 export function footMaterial(region: RegionDef, x: number, z: number, ground: Ground): FootMaterial {
   if (ground.midi !== null) return "key";
@@ -21,7 +25,7 @@ export function footMaterial(region: RegionDef, x: number, z: number, ground: Gr
     const water = waterLevelAt(x, z);
     if (water !== null && ground.height <= Math.max(water, 0) + 0.12) return "water";
     if (seaDistance(x, z) > -6) return "sand";
-    if ((Math.abs(x) < 34 && z > -9 && z < 15) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8.6
+    if (onPlaza(x, z) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8.6
         || PATHS.some(p => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2)) return "stone";
     return "grass";
   }
@@ -70,8 +74,12 @@ export function stepFootsteps(state: ReturnType<typeof createFootsteps>, now: nu
   own: Point, grounded: boolean, ground: Ground, remotes: ReadonlyMap<string, Point>, play: (hit: Footstep) => void, rightX = 1, rightZ = 0) {
   if (!state.local) state.local = seeded(own, now, grounded);
   const local = contact(state.local, own, now, grounded);
-  if (local) play({ material: footMaterial(region, own.x, own.z, ground), local: true, landing: local === 2,
-    volume: local === 2 ? 0.52 : 0.35, pan: 0 });
+  if (local) {
+    const material = footMaterial(region, own.x, own.z, ground);
+    const plaza = local === 1 && region.island && material === "stone" && ground.solid === null && onPlaza(own.x, own.z);
+    play({ material, local: true, landing: local === 2, ...(plaza ? { plaza: true } : {}),
+      volume: local === 2 ? 0.52 : 0.35, pan: 0 });
+  }
 
   const candidates: { distance: number; material: FootMaterial; landing: boolean; lateral: number }[] = [];
   for (const [id, p] of remotes) {

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { playFootfall, stopFootfalls } from "./footfalls";
+import { playFootfall, preloadPlazaFootfalls, stopFootfalls } from "./footfalls";
 import type { Footstep } from "../engine/footsteps";
 
 const output = vi.hoisted(() => {
@@ -8,6 +8,7 @@ const output = vi.hoisted(() => {
   const master = { mute: false };
   const ctx = {
     state: "running",
+    decodeAudioData: vi.fn(async (bytes: ArrayBuffer) => ({ getChannelData: () => new Float32Array([bytes.byteLength]) })),
     createBuffer: (_channels: number, count: number) => {
       const pcm = new Float32Array(count);
       return { getChannelData: () => pcm };
@@ -73,5 +74,32 @@ it("rounds off the first milliseconds and fades the sample to silence", () => {
     expect(peak(attack)).toBeLessThan(0.008);
     expect(peak(pcm)).toBeGreaterThan(0.015);
     expect(Math.abs(pcm[pcm.length - 1])).toBe(0);
+  }
+});
+
+it("loads the plaza recordings once and rotates takes without changing other footsteps", async () => {
+  const fetchTake = vi.fn(async () => new Response(new ArrayBuffer(4)));
+  vi.stubGlobal("fetch", fetchTake);
+  const plaza = { ...step, local: true, plaza: true };
+  try {
+    playFootfall(plaza);
+    expect(output.sources).toHaveLength(0);
+    await preloadPlazaFootfalls();
+    expect(fetchTake.mock.calls).toEqual(
+      ["L1", "R1", "L2", "R2"].map(take => [`/audio/footsteps/stone-${take}.wav`]),
+    );
+    const played = [];
+    for (let i = 0; i < 5; i++) {
+      playFootfall(plaza);
+      played.push(output.sources[i].buffer);
+      output.sources[i].stop();
+    }
+    expect(new Set(played.slice(0, 4)).size).toBe(4);
+    expect(played[4]).toBe(played[0]);
+    playFootfall({ ...plaza, landing: true });
+    expect(played).not.toContain(output.sources[5].buffer);
+    expect(fetchTake).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
