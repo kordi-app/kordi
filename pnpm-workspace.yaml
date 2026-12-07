@@ -2,11 +2,15 @@ packages:
   - apps/*
   - packages/*
 
+overrides:
+  # Kordi renders scores as SVG in the browser and doesn't use OSMD's native headless backend.
+  "opensheetmusicdisplay@2.2.1>gl": "-"
+  # Storybook 10's docgen plugin still requests the unpatched glob 13 range.
+  "@joshwooding/vite-plugin-react-docgen-typescript@0.7.0>glob": "^14.0.7"
+
 allowBuilds:
   electron: true
   esbuild: true
-  # opensheetmusicdisplay pulls in headless-gl for server-side rendering; the browser never needs it built
-  gl: false
   "@parcel/watcher": false
   "@suspensive/react-query": false
   "@swc/core": false
