@@ -6,7 +6,7 @@ const textures: Record<FootMaterial, { color: number; body: number; scuff: numbe
   stone: { color: 0.14, body: 0.38, scuff: 0.22, tail: 0.032 },
   wood:  { color: 0.10, body: 0.56, scuff: 0.18, tail: 0.037 },
   metal: { color: 0.20, body: 0.34, scuff: 0.22, tail: 0.030 },
-  grass: { color: 0.14, body: 0.22, scuff: 0.48, tail: 0.058 },
+  grass: { color: 0.13, body: 0.24, scuff: 0.34, tail: 0.046 },
   sand:  { color: 0.20, body: 0.23, scuff: 0.43, tail: 0.053 },
   water: { color: 0.22, body: 0.27, scuff: 0.50, tail: 0.060 },
   cloth: { color: 0.09, body: 0.34, scuff: 0.19, tail: 0.040 },
