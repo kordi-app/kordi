@@ -44,10 +44,10 @@ export function roundedRect(x0: number, x1: number, z0: number, z1: number, radi
 }
 
 /** Hides its children when Kordi is far away. */
-export function Zone({ x, z, player, children }: { x: number; z: number; player: THREE.Vector3; children: ReactNode }) {
+export function Zone({ x, z, player, children, uncull = false }: { x: number; z: number; player: THREE.Vector3; children: ReactNode; uncull?: boolean }) {
   const group = useRef<THREE.Group>(null);
   useFrame(() => {
-    if (group.current) group.current.visible = Math.hypot(player.x - x, player.z - z) < DRAW_DISTANCE;
+    if (group.current) group.current.visible = uncull || Math.hypot(player.x - x, player.z - z) < DRAW_DISTANCE;
   });
   return <group ref={group}>{children}</group>;
 }

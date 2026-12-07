@@ -539,12 +539,10 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
   );
 }
 
-const SLAB_WHITE = new THREE.Color("#f3ecdc");
-const SLAB_BLACK = new THREE.Color("#2c2620");
 /** steps high enough to need a stone bracket under them */
 const BRACKETED = STAIRS.filter((stair) => stair.top > 0.8);
 
-/** The stairs as four instanced meshes: piano-key slabs, stone brackets, handrails and their posts. */
+/** The stairs as four instanced meshes: stone treads, brackets, handrails and posts. */
 function TowerStairs({ player }: { player: THREE.Vector3 }) {
   const cutaway = useRef(new Set<Stair>());
   const slabs = useRef<THREE.InstancedMesh>(null);
@@ -562,11 +560,9 @@ function TowerStairs({ player }: { player: THREE.Vector3 }) {
     let slabCount = 0;
     let bracketCount = 0;
     let railCount = 0;
-    for (const [i, stair] of STAIRS.entries()) {
+    for (const stair of STAIRS) {
       if (cutaway.current.has(stair)) continue;
-      slabs.current.setMatrixAt(slabCount, m.makeTranslation(stair.x, stair.top - STAIR_THICKNESS / 2, stair.z));
-      slabs.current.setColorAt(slabCount, i % 2 ? SLAB_WHITE : SLAB_BLACK);
-      slabCount++;
+      slabs.current.setMatrixAt(slabCount++, m.makeTranslation(stair.x, stair.top - STAIR_THICKNESS / 2, stair.z));
     }
     for (const stair of BRACKETED) {
       if (cutaway.current.has(stair)) continue;
@@ -585,7 +581,6 @@ function TowerStairs({ player }: { player: THREE.Vector3 }) {
     rails.current.count = posts.current.count = railCount;
     for (const mesh of [slabs.current, brackets.current, rails.current, posts.current]) {
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       // The first layout includes the full stairway, so this bound covers every subsequent subset.
       if (!mesh.boundingSphere) mesh.computeBoundingSphere();
     }
@@ -627,8 +622,8 @@ function TowerStairs({ player }: { player: THREE.Vector3 }) {
 
   return (
     <group>
-      <instancedMesh ref={slabs} args={[tread, undefined, STAIRS.length]} castShadow receiveShadow>
-        <meshStandardMaterial roughness={0.5} />
+      <instancedMesh ref={slabs} name="Bell tower stair treads" args={[tread, undefined, STAIRS.length]} castShadow receiveShadow>
+        <meshStandardMaterial color={TRIM} roughness={0.78} />
       </instancedMesh>
       <instancedMesh ref={brackets} args={[bracket, undefined, BRACKETED.length]} castShadow>
         <meshStandardMaterial color={STONE_DARK} roughness={0.9} />

@@ -7,6 +7,9 @@ import { KordiModel, type KordiMotion } from "@/entities/character/three";
 import { CASE_H, KEYS, SPAWN, keyAt } from "../engine/layout";
 import type { InteractableDef } from "../engine/interactables";
 import { CAT_HOME, CAT_WALK_SPEED, catPlan } from "../engine/cat-walk";
+import type { CatPose } from "./piano-cat-model";
+import { PianoCatAsset, type CatPreviewMotion } from "./piano-cat-asset";
+import { CAT_STRIDE } from "./piano-cat-shape";
 
 const INK = "#221d19";
 
@@ -289,25 +292,9 @@ export function DiscoBall({ item, party }: { item: InteractableDef; party: boole
   );
 }
 
-const CAT_FUR = "#c8a27a";
-const CAT_DARK = "#7a5a3c";
-const CAT_CREAM = "#f1e2cc";
-const CAT_PINK = "#e89a9a";
-/** where each leg sits under the body: [x, z] */
-const CAT_LEGS = [
-  [-0.14, 0.26],
-  [0.14, 0.26],
-  [-0.14, -0.26],
-  [0.14, -0.26],
-] as const;
-
 /**
- * A little cat that wanders the keys near the spawn point, playing them as it
- * walks. Reports its live position every frame so the scene can offer "pet
- * the cat" when you're close. Freezes while being petted. Every so often it
- * goes for a walk out to its secret spot in the meadow (cat-walk.ts), sits
- * there gazing up at the sky for a while (`onSignal` as it sits down), then
- * trots back.
+ * The cat reports the same live position, key and secret-walk signal as other
+ * world interactions. Its rig handles the look and planted paws separately.
  */
 export function PianoCat({
   petting,
@@ -315,32 +302,28 @@ export function PianoCat({
   onKey,
   onPosition,
   onSignal,
+  inspect = false,
+  modelUrl,
+  previewMotion,
 }: {
   petting: boolean;
-  /** when it set out to show you the spot (Date.now() ms), or null: it stays on the keys */
   walkedAt: number | null;
   onKey: (midi: number | null) => void;
   onPosition: (position: THREE.Vector3) => void;
   onSignal?: (position: THREE.Vector3) => void;
+  inspect?: boolean;
+  modelUrl?: string;
+  previewMotion?: CatPreviewMotion;
 }) {
   const group = useRef<THREE.Group>(null);
-  const tail = useRef<THREE.Group>(null);
-  const tailTip = useRef<THREE.Group>(null);
-  const head = useRef<THREE.Group>(null);
-  const body = useRef<THREE.Mesh>(null);
-  const legs = useRef<(THREE.Group | null)[]>([]);
+  const pose = useRef<CatPose>({ phase: 0, walking: 0, sitting: false, petting: false });
   const state = useRef({
-    /** walk-cycle phase and how much it's walking (0–1, eased) */
-    stride: 0,
-    walking: 0,
     position: new THREE.Vector3(SPAWN.x, 0, 1.2),
     target: new THREE.Vector3(SPAWN.x, 0, 1.2),
-    /** scratch for the step towards the target (no per-frame allocation) */
     toTarget: new THREE.Vector3(),
     wait: 1,
     heading: 0,
     key: null as number | null,
-    /** out on (or coming back from) its walk to the secret spot */
     outing: false,
     sitting: false,
   });
@@ -349,17 +332,22 @@ export function PianoCat({
     return { min: near[0].x, max: near[near.length - 1].x };
   }, []);
 
-  useFrame(({ clock }, rawDt) => {
+  useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
+    const rig = pose.current;
+    rig.petting = petting;
+    if (inspect) {
+      const motion = previewMotion ?? (petting ? "pet" : "walk");
+      rig.sitting = motion === "sit";
+      rig.petting = motion === "pet";
+      rig.walking = THREE.MathUtils.damp(rig.walking, motion === "walk" ? 1 : 0, 12, dt);
+      if (motion === "walk") rig.phase = (rig.phase + 1.3 * dt / CAT_STRIDE) % 1;
+      return;
+    }
+
     const s = state.current;
     const p = s.position;
-    const t = clock.getElapsedTime();
-    if (tail.current) tail.current.rotation.z = Math.sin(t * (petting ? 9 : 3)) * 0.35;
-    // the tip lags the base, so the tail curls rather than swinging stiffly
-    if (tailTip.current) tailTip.current.rotation.z = Math.sin(t * (petting ? 9 : 3) - 0.9) * 0.5;
-    let moving = false;
-
-    // the walk to the secret spot: only once you've won it over (see use-interactions)
+    let traveled = 0;
     const plan = catPlan(walkedAt, Date.now());
     if (plan.kind === "out") {
       s.outing = true;
@@ -378,36 +366,20 @@ export function PianoCat({
       if (distance < 0.1 && !s.outing) {
         s.wait -= dt;
         if (s.wait <= 0) {
-          // pick a new spot on the keys (frame-time randomness, not render)
           s.target.set(range.min + Math.random() * (range.max - range.min), 0, 0.4 + Math.random() * 1.8);
           s.wait = 1 + Math.random() * 2.5;
         }
-      } else {
-        toTarget.normalize();
-        p.addScaledVector(toTarget, Math.min((s.outing ? CAT_WALK_SPEED * 1.2 : 1.3) * dt, distance));
+      } else if (distance > 1e-5) {
+        toTarget.divideScalar(distance);
+        traveled = Math.min((s.outing ? CAT_WALK_SPEED * 1.2 : 1.3) * dt, distance);
+        p.addScaledVector(toTarget, traveled);
         s.heading = Math.atan2(toTarget.x, toTarget.z);
-        moving = true;
       }
     }
 
-    // trot: diagonal legs swing together; idle: slow breathing; petted: head tilts up into it
-    s.walking += ((moving ? 1 : 0) - s.walking) * Math.min(1, dt * 8);
-    s.stride += dt * 12 * s.walking;
-    legs.current.forEach((leg, i) => {
-      if (leg) leg.rotation.x = Math.sin(s.stride + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55 * s.walking;
-    });
-    if (body.current) {
-      const breathe = 1 + Math.sin(t * 2.4) * 0.025 * (1 - s.walking);
-      body.current.scale.set(0.32 * breathe, 0.26 * breathe, 0.5);
-      body.current.position.y = (sitting ? 0.34 : 0.4) + Math.abs(Math.sin(s.stride)) * 0.03 * s.walking;
-      // sitting: rump down, chest up
-      body.current.rotation.x = sitting ? -0.45 : 0;
-    }
-    if (head.current) {
-      // on its spot it gazes up at the sky, ears twitching now and then
-      head.current.rotation.x = petting ? -0.25 : sitting ? -0.6 + Math.sin(t * 0.8) * 0.05 : Math.sin(s.stride * 2) * 0.05 * s.walking;
-      head.current.rotation.z = petting ? Math.sin(t * 3) * 0.12 : sitting && Math.sin(t * 0.37) > 0.97 ? 0.08 : 0;
-    }
+    rig.sitting = sitting;
+    rig.walking = THREE.MathUtils.damp(rig.walking, traveled > 0 ? 1 : 0, 12, dt);
+    rig.phase = (rig.phase + traveled / CAT_STRIDE) % 1;
 
     const key = keyAt(p.x, p.z);
     const midi = key?.midi ?? null;
@@ -420,95 +392,12 @@ export function PianoCat({
 
     if (group.current) {
       group.current.position.copy(p);
-      group.current.rotation.y = s.heading;
+      const angle = s.heading - group.current.rotation.y;
+      group.current.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-16 * dt));
     }
-  });
+  }, -1);
 
-  return (
-    <group ref={group}>
-      <mesh ref={body} position={[0, 0.4, 0]} scale={[0.32, 0.26, 0.5]} castShadow>
-        <sphereGeometry args={[1, 20, 14]} />
-        <meshStandardMaterial color={CAT_FUR} roughness={0.8} />
-      </mesh>
-      {/* a darker saddle stripe down the back */}
-      <mesh position={[0, 0.56, -0.04]} scale={[0.16, 0.1, 0.36]}>
-        <sphereGeometry args={[1, 14, 10]} />
-        <meshStandardMaterial color={CAT_DARK} roughness={0.85} />
-      </mesh>
-      {/* legs, pivoting at the hip so they swing */}
-      {CAT_LEGS.map(([x, z], i) => (
-        <group
-          key={i}
-          ref={(el) => {
-            legs.current[i] = el;
-          }}
-          position={[x, 0.28, z]}
-        >
-          <mesh position={[0, -0.14, 0]}>
-            <cylinderGeometry args={[0.05, 0.045, 0.28, 8]} />
-            <meshStandardMaterial color={CAT_FUR} roughness={0.8} />
-          </mesh>
-          <mesh position={[0, -0.27, 0.02]} scale={[1, 0.6, 1.3]}>
-            <sphereGeometry args={[0.05, 8, 6]} />
-            <meshStandardMaterial color={CAT_CREAM} roughness={0.85} />
-          </mesh>
-        </group>
-      ))}
-      <group ref={head} position={[0, 0.66, 0.42]}>
-        <mesh castShadow>
-          <sphereGeometry args={[0.24, 20, 14]} />
-          <meshStandardMaterial color={CAT_FUR} roughness={0.8} />
-        </mesh>
-        {/* muzzle and nose */}
-        <mesh position={[0, -0.06, 0.17]} scale={[1.2, 0.8, 0.8]}>
-          <sphereGeometry args={[0.09, 14, 10]} />
-          <meshStandardMaterial color={CAT_CREAM} roughness={0.85} />
-        </mesh>
-        <mesh position={[0, -0.02, 0.24]} scale={[1.3, 0.8, 0.8]}>
-          <sphereGeometry args={[0.022, 8, 6]} />
-          <meshStandardMaterial color={CAT_PINK} />
-        </mesh>
-        {[-0.12, 0.12].map((x) => (
-          <group key={x} position={[x, 0.24, 0]} rotation={[0, 0, x > 0 ? -0.3 : 0.3]}>
-            <mesh>
-              <coneGeometry args={[0.08, 0.16, 4]} />
-              <meshStandardMaterial color={CAT_DARK} />
-            </mesh>
-            <mesh position={[0, -0.01, 0.03]} scale={[0.55, 0.7, 0.4]}>
-              <coneGeometry args={[0.08, 0.16, 4]} />
-              <meshStandardMaterial color={CAT_PINK} />
-            </mesh>
-          </group>
-        ))}
-        {[-0.08, 0.08].map((x) => (
-          <group key={x} position={[x, 0.04, 0.21]}>
-            <mesh scale={[1, 1.15, 0.4]}>
-              <sphereGeometry args={[0.032, 10, 8]} />
-              <meshStandardMaterial color={INK} roughness={0.3} />
-            </mesh>
-            {/* a catchlight so the eyes read as alive */}
-            <mesh position={[0.01, 0.012, 0.012]}>
-              <sphereGeometry args={[0.009, 6, 4]} />
-              <meshBasicMaterial color="#ffffff" />
-            </mesh>
-          </group>
-        ))}
-      </group>
-      {/* two-part tail: base sways, the tip follows a beat behind */}
-      <group ref={tail} position={[0, 0.48, -0.45]}>
-        <group rotation={[-0.9, 0, 0]}>
-          <mesh position={[0, 0.16, 0]}>
-            <cylinderGeometry args={[0.04, 0.035, 0.32, 8]} />
-            <meshStandardMaterial color={CAT_DARK} />
-          </mesh>
-          <group ref={tailTip} position={[0, 0.31, 0]} rotation={[0.7, 0, 0]}>
-            <mesh position={[0, 0.13, 0]}>
-              <cylinderGeometry args={[0.035, 0.025, 0.26, 8]} />
-              <meshStandardMaterial color={CAT_DARK} />
-            </mesh>
-          </group>
-        </group>
-      </group>
-    </group>
-  );
+  return <group ref={group} position={inspect ? [0, 0, 0] : [SPAWN.x, 0, 1.2]}>
+    <PianoCatAsset pose={pose} modelUrl={modelUrl} />
+  </group>;
 }

@@ -6,10 +6,10 @@ import { RotateCcw, RotateCw } from "lucide-react";
 import type { Fish } from "../../lib/neon-fishing";
 import type { SpecimenStudio } from "./models/specimen";
 
-export function FishPlate({ fish, className }: { fish: Fish; className: string }) {
+export function FishPlate({ fish, className, src }: { fish: Fish; className: string; src?: string }) {
   return (
     <picture className={className}>
-      <img alt="" className="size-full object-contain" src={`/world/fish/${fish}.webp`} width={420} height={232} />
+      <img alt="" className="size-full object-contain" src={src ?? `/world/fish/${fish}.webp`} width={420} height={232} />
     </picture>
   );
 }

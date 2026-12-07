@@ -15,15 +15,17 @@ const PUBLIC_API = {
     "@/entities/*/**",
     "!@/entities/*/server",
     "!@/entities/*/three",
+    "!@/entities/character/catalog",
     "@/features/*/**",
     "!@/features/chord-practice/drill",
     "@/widgets/*/**",
+    "!@/widgets/piano-world/asset-studio",
     "@/views/*/**",
     "!@/views/accompaniment/screen",
     "!@/views/chord-practice/screen",
   ],
   message:
-    'FSD: import a slice through its public API ("@/entities/user"), not its internals. Server-only entities APIs ("@/entities/user/server") and three.js models ("@/entities/character/three") are the exceptions.',
+    'FSD: import a slice through its public API ("@/entities/user") or a documented split entry point, not its internals.',
 };
 
 // A layer may import only from layers below it, and never from a sibling

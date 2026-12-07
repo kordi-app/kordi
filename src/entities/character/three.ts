@@ -5,3 +5,4 @@ export { CrownMesh } from "./ui/crown-mesh";
 // a single wearable on its own (the cave shows its necklace floating over the altar)
 export { Accessory } from "./ui/character-parts";
 export { WhaleSculpt } from "./ui/whale-sculpt";
+export { FishingRod } from "./ui/fishing-rod";

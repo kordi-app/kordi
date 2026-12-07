@@ -158,6 +158,43 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@20.19.37)(msw@2.12.14(@types/node@20.19.37)(typescript@5.9.3))(vite@7.3.8(@types/node@20.19.37)(jiti@2.6.1)(lightningcss@1.32.0))
 
+  apps/asset-studio:
+    dependencies:
+      next-intl:
+        specifier: ^4.16.3
+        version: 4.16.3(@swc/helpers@0.5.24)(@types/react@19.2.14)(next@16.5.0(@babel/core@7.29.17(supports-color@10.2.2))(@playwright/test@1.65.1)(@types/node@20.19.37)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+      react:
+        specifier: 19.2.4
+        version: 19.2.4
+      react-dom:
+        specifier: 19.2.4
+        version: 19.2.4(react@19.2.4)
+    devDependencies:
+      '@tailwindcss/postcss':
+        specifier: ^4
+        version: 4.2.2
+      '@types/node':
+        specifier: ^20
+        version: 20.19.37
+      '@types/react':
+        specifier: ^19
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.14)
+      next:
+        specifier: 16.5.0
+        version: 16.5.0(@babel/core@7.29.17(supports-color@10.2.2))(@playwright/test@1.65.1)(@types/node@20.19.37)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      tailwindcss:
+        specifier: ^4
+        version: 4.2.2
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vite:
+        specifier: ^7.3.8
+        version: 7.3.8(@types/node@20.19.37)(jiti@2.6.1)(lightningcss@1.32.0)
+
   apps/desktop:
     dependencies:
       '@kordi/music':

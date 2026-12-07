@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { equippedHeadwear } from "@/entities/character";
+import { equippedHeadwear } from "@/entities/character/catalog";
 import { Accessory } from "@/entities/character/three";
 import {
   ABYSS_FLOOR,

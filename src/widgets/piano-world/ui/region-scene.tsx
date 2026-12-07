@@ -32,6 +32,7 @@ export interface RegionSceneProps {
   awake: ReadonlySet<WarpStoneId>;
   skyFound: boolean;
   dreamFound: boolean;
+  inspect?: boolean;
 }
 
 /**
@@ -47,7 +48,7 @@ export function RegionScene(props: RegionSceneProps) {
       {region.id === "neon" ? <NeonCity player={player} /> : null}
       {region.island ? (
         <>
-          <IslandScene player={player} awake={props.awake} skyFound={props.skyFound} dreamFound={props.dreamFound} />
+          <IslandScene player={player} awake={props.awake} skyFound={props.skyFound} dreamFound={props.dreamFound} inspect={props.inspect} />
           <IllusoryWall player={player} crowned={props.cosmicCrown} />
         </>
       ) : null}

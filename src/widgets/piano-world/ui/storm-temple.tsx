@@ -289,7 +289,7 @@ const DRAKE_MATERIAL = new THREE.MeshStandardMaterial({
 const EYE_MATERIAL = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
 /** Each wing pivots around its shoulder and the jaw opens on the course's warning and sweep. */
-function Dragon({ course }: { course: CourseDef }) {
+export function Dragon({ course, inspect = false }: { course: CourseDef; inspect?: boolean }) {
   const body = useRef<THREE.Group>(null);
   const jaw = useRef<THREE.Mesh>(null);
   const wings = useRef<(THREE.Mesh | null)[]>([]);
@@ -305,7 +305,7 @@ function Dragon({ course }: { course: CourseDef }) {
     if (!g) return;
     const t = clock.getElapsedTime();
     const dt = Math.min(rawDt, 0.1);
-    const breath = courseRuntime.breath;
+    const breath = inspect ? null : courseRuntime.breath;
     const aspect = size.width / size.height;
     let heading: number;
     if (breath) {
@@ -319,11 +319,13 @@ function Dragon({ course }: { course: CourseDef }) {
       target.set(-3 + Math.cos(a) * 17, patrolHeight + Math.sin(t * 0.32) * 1.5, -25 + Math.sin(a) * 7);
       heading = Math.atan2(-7 * Math.cos(a), -17 * Math.sin(a));
     }
-    g.position.lerp(target, 1 - Math.exp(-dt * (breath ? 3.1 : 0.85)));
-    const turn = Math.atan2(Math.sin(heading - g.rotation.y), Math.cos(heading - g.rotation.y));
-    g.rotation.y += turn * (1 - Math.exp(-dt * 3.4));
-    g.rotation.x = THREE.MathUtils.damp(g.rotation.x, breath ? 0 : -0.13, 3, dt);
-    const sweep = fireX(course, courseRuntime.time) !== null;
+    if (!inspect) {
+      g.position.lerp(target, 1 - Math.exp(-dt * (breath ? 3.1 : 0.85)));
+      const turn = Math.atan2(Math.sin(heading - g.rotation.y), Math.cos(heading - g.rotation.y));
+      g.rotation.y += turn * (1 - Math.exp(-dt * 3.4));
+      g.rotation.x = THREE.MathUtils.damp(g.rotation.x, breath ? 0 : -0.13, 3, dt);
+    }
+    const sweep = !inspect && fireX(course, courseRuntime.time) !== null;
     g.rotation.z = THREE.MathUtils.damp(g.rotation.z, breath ? (sweep ? -0.17 : 0.04) : 0, 5, dt);
     if (jaw.current) jaw.current.rotation.z = THREE.MathUtils.damp(jaw.current.rotation.z, sweep ? -0.48 : breath ? -0.23 : -0.045, 7, dt);
 
@@ -335,7 +337,7 @@ function Dragon({ course }: { course: CourseDef }) {
   });
 
   return (
-    <group name="Storm dragon" ref={body} position={[14, 13, -25]} scale={1.3}>
+    <group name="Storm dragon" ref={body} position={inspect ? [0, 1, 0] : [14, 13, -25]} scale={1.3}>
       <mesh geometry={hull} material={DRAKE_MATERIAL} />
       <mesh geometry={eyes} material={EYE_MATERIAL} />
       <mesh ref={jaw} geometry={mandible} material={DRAKE_MATERIAL} position={[2.19, 0.92, 0]} />

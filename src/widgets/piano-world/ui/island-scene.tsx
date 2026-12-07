@@ -37,44 +37,47 @@ export const IslandScene = memo(function IslandScene({
   awake,
   skyFound,
   dreamFound,
+  inspect = false,
 }: {
   /** Kordi's live position (mutated in place), for drawing only what's near */
   player: THREE.Vector3;
   awake: ReadonlySet<WarpStoneId>;
   skyFound: boolean;
   dreamFound: boolean;
+  /** The model inspector shows distant assets without running the player simulation. */
+  inspect?: boolean;
 }) {
   return (
     <group>
       {/* the water's soft mirror draws the scene a second time: only where there is power to spare */}
-      {quality.tier === "high" ? <WaterReflection /> : null}
+      {!inspect && quality.tier === "high" ? <WaterReflection /> : null}
       <Ground />
       <NatureScene />
       <PlayerMarker player={player} />
       <IslandDressing />
       <IslandLife />
       <NightLights />
-      <Zone x={HALL_TAILOR.x} z={HALL_TAILOR.z} player={player}><TailorStall /></Zone>
+      <Zone x={HALL_TAILOR.x} z={HALL_TAILOR.z} player={player} uncull={inspect}><TailorStall /></Zone>
       {HALL_PIERS.map(pier => (
-        <Zone key={pier.z} x={pier.x} z={pier.z} player={player}><HallFishingPier pier={pier} /></Zone>
+        <Zone key={pier.z} x={pier.x} z={pier.z} player={player} uncull={inspect}><HallFishingPier pier={pier} /></Zone>
       ))}
-      <Zone x={STREAM.x + 2} z={0} player={player}>
+      <Zone x={STREAM.x + 2} z={0} player={player} uncull={inspect}>
         <XyloBridge />
       </Zone>
-      <Zone x={72} z={0} player={player}>
+      <Zone x={72} z={0} player={player} uncull={inspect}>
         <DrumValley />
       </Zone>
       {/* the tower is the landmark: always drawn, so it's there on the horizon */}
       <BellTower player={player} />
       <SkyIsland found={skyFound} />
       <CatSpot found={dreamFound} />
-      <Zone x={-60} z={0} player={player}>
+      <Zone x={-60} z={0} player={player} uncull={inspect}>
         <PipeForest />
       </Zone>
-      <Zone x={(CAVE.x0 + CAVE.x1) / 2} z={CLIFF.front} player={player}>
+      <Zone x={(CAVE.x0 + CAVE.x1) / 2} z={CLIFF.front} player={player} uncull={inspect}>
         <HarpFalls />
       </Zone>
-      <Zone x={STATUE.x} z={STATUE.z} player={player}>
+      <Zone x={STATUE.x} z={STATUE.z} player={player} uncull={inspect}>
         <DreamingStatue />
       </Zone>
       {WARP_STONES.map((stone) => (

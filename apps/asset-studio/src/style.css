@@ -1,0 +1,4 @@
+@import "../../../src/app/globals.css";
+@source "../../../src/shared/ui";
+@source "../../../src/widgets/piano-world/ui/asset-studio";
+@source "../../../src/widgets/piano-world/ui/neon-fishing/specimen-view.tsx";
