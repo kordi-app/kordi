@@ -155,6 +155,8 @@ def stream_and_coast():
     ]
     names=("Creek_Boulder_A","Creek_Boulder_B","Creek_Cobble_A","Creek_Cobble_B","Coast_Pebble","Coast_Surfrock")
     for i,(name,profile) in enumerate(zip(names,profiles)):
+        if i<2:
+            continue
         rock=Mesh()
         if i<4:
             palette=[(.37,.43,.44),(.50,.54,.52),(.64,.67,.62),(.76,.77,.70),(.85,.84,.77),(.90,.89,.82)]
@@ -214,6 +216,108 @@ def stream_and_coast():
     for i,(x,y,z) in enumerate(((-.49,.14,.16),(.41,-.095,.19))):
         log.block((x,y,z),(.082,.087,.18),981+i,colors,6)
     log.object("Coast_Driftwood","a89475")
+
+def carved_strata(mesh, name, rings, color, seed, sides=11, shoreline=False, vein=None):
+    """Sculpt a distinct silhouette from hand-placed sections, with chipped mineral faces."""
+    rng=Random(seed)
+    phases=[rng.uniform(-.17,.16) for _ in range(sides)]
+    fracture=[rng.uniform(.83,1.14) for _ in range(sides)]
+    tint=rgb(color)
+    mesh_rings=[]
+    for j,(z,x,y,rx,ry,twist) in enumerate(rings):
+        ring=[]
+        for i in range(sides):
+            a=i*TAU/sides+phases[i]+twist
+            erosion=fracture[i]*(1+.05*sin(j*2.17+i*1.6))
+            height=z+.095*rx*sin(a*2.8+j*.79)+.07*ry*cos(a*4.2+j*.93)
+            wet=max(0,1-max(0,height)/(0.62 if shoreline else .26))
+            shade=(.84+.18*sin(i*2.72+j*.81)**2)*(1-.39*wet)
+            # Short continuous veins climb one face and fade as they cross the shoulders.
+            seam=1+.19*max(0,cos(a+seed*.31))*(1 if j in (2,4) else 0)
+            pigment=tuple(k*shade*seam*v for k,v in zip(tint,(1-wet*.06,1,1+wet*.12)))
+            point=(x+rx*erosion*cos(a),y+ry*erosion*sin(a),height)
+            ring.append(mesh.v(point,pigment))
+        mesh_rings.append(ring)
+    if vein:
+        band=min(2,len(mesh_rings)-2)
+        lo,hi=mesh_rings[band:band+2]
+        band_color=rgb(vein)
+        slips=[]
+        for offset in (-.133,-.080,.064,.132):
+            seam_ring=[]
+            for i,(a,b) in enumerate(zip(lo,hi)):
+                angle=i*TAU/sides
+                t=.49+offset+.22*sin(angle+seed*.1)+.08*sin(angle*2.9)
+                point=tuple(x+(y-x)*t for x,y in zip(mesh.p[a],mesh.p[b]))
+                color=tuple(x+(y-x)*t for x,y in zip(mesh.c[a],mesh.c[b]))
+                show=max(.12,min(1,.62+.48*cos(angle-seed*.19)))
+                if abs(offset)<.10:
+                    color=tuple(c+(v-c)*show*.78 for c,v in zip(color,band_color))
+                seam_ring.append(mesh.v(point,color))
+            slips.append(seam_ring)
+        mesh_rings[band+1:band+1]=slips
+    for j,(low,high) in enumerate(zip(mesh_rings,mesh_rings[1:])):
+        for i in range(sides):
+            k=(i+1)%sides
+            if (j+i)%3:
+                mesh.f.extend(((low[i],low[k],high[k]),(low[i],high[k],high[i])))
+            else:
+                mesh.f.extend(((low[i],low[k],high[i]),(low[k],high[k],high[i])))
+    mesh.f.extend((tuple(reversed(mesh_rings[0])),tuple(mesh_rings[-1])))
+    if name:
+        mesh.object(name)
+
+def creek_character_stones():
+    # height, offset x/y, two radii, twist. Each upstream boulder gets a different profile.
+    entries=[
+        ("Creek_Boulder_A","9b9985", [(-.49,0,0,.66,.73),(-.18,0,0,.96,.77),(.06,0,0,.99,.78),(.24,.02,0,.91,.7),(.29,-.06,0,.60,.54)]),
+        ("Creek_Boulder_B","75898a",[(-.48,0,0,.56,.62),(-.25,0,0,.82,.78),(.04,-.06,0,.95,.83),(.27,-.18,.03,.65,.62),(.54,-.35,.08,.38,.42),(.58,-.48,.09,.22,.28)]),
+        ("Creek_Boulder_C","9b8977",[(-.46,0,0,.56,.66),(-.25,.08,0,.94,.72),(.04,.04,-.06,.92,.76),(.26,.13,-.08,.75,.58),(.40,.39,-.12,.44,.38),(.43,.47,-.19,.22,.25)]),
+        ("Creek_Boulder_D","8e9690",[(-.46,0,0,.68,.68),(-.19,.05,.02,.88,.84),(.07,.07,0,.94,.86),(.30,-.02,-.02,.84,.74),(.44,-.12,0,.55,.53),(.52,-.21,.05,.30,.24)]),
+        ("Creek_Boulder_E","767b83",[(-.47,0,0,.59,.55),(-.28,0,0,.95,.72),(-.02,0,0,1,.69),(.12,0,.06,.86,.6),(.32,.23,.18,.51,.39),(.38,.39,.23,.28,.32)]),
+        ("Creek_Boulder_F","a2a28b",[(-.47,0,0,.56,.61),(-.22,-.04,.03,.89,.93),(.08,-.07,0,.89,.89),(.24,-.16,-.04,.76,.75),(.45,-.31,-.12,.46,.38)]),
+    ]
+    for i,(name,tone,profile) in enumerate(entries):
+        mesh=Mesh()
+        rings=[(*params,.12*sin(j*.8+i)) for j,params in enumerate(profile)]
+        carved_strata(mesh,None,rings,tone,37+i*8,10+i%3,vein={0:"c4bda2",2:"ba8c68",4:"d0c4aa"}.get(i))
+        if i in (0,4):
+            carved_strata(mesh,None,[(-.37,.42,.31,.4,.24,0),(-.10,.49,.35,.41,.29,.1),
+                                     (.11,.52,.41,.32,.26,.2),(.16,.54,.45,.2,.16,.24)],
+                          "abb0a1" if i==4 else "81938a",481+i,8)
+        stone=mesh.object(name)
+        if i==3:
+            for polygon in stone.data.polygons:
+                polygon.use_smooth=True
+
+    for name,tone,profile,seed in [
+        ("Creek_Cobble_Slate","747e86",[(-.31,0,0,.65,.53),(-.12,0,0,.98,.72),(.1,.12,.03,.9,.72),(.19,.23,.05,.61,.42)],53),
+        ("Creek_Cobble_Quartz","ad9f84",[(-.38,0,0,.54,.63),(-.1,0,0,.86,.77),(.15,-.06,0,.93,.7),(.37,-.28,.04,.52,.36)],65),
+    ]:
+        mesh=Mesh()
+        carved_strata(mesh,name,[(*row,i*.048) for i,row in enumerate(profile)],tone,seed,8,
+                      vein="e0d1ab" if name.endswith("Quartz") else None)
+
+def piano_reefs():
+    ridge=Mesh()
+    # The west reef is a tilted slab. Its toe shelves below the water before the ridge rears up.
+    carved_strata(ridge,None,[(-.50,0,0,2.65,1.38,.13),(-.08,0,0,3.02,1.58,.13),
+        (.35,-.41,.09,2.75,1.44,.17),(.79,-.93,.16,2.14,1.30,.20),
+        (1.42,-1.27,.35,1.52,1.02,.21),(2.16,-1.66,.43,1.02,.74,.13),
+        (2.42,-1.93,.43,.63,.51,.10)],"747b77",681,15,True,vein="9aa398")
+    carved_strata(ridge,None,[(-.48,1.72,-.35,1.48,1.17,-.21),(-.05,1.62,-.36,1.68,1.13,-.17),
+        (.16,1.63,-.39,1.4,1.03,-.18),(.49,1.97,-.37,1.07,.78,-.17),(.67,2.17,-.38,.63,.50,-.15)],"969487",621,11,True)
+    ridge.object("Piano_Reef_Ridge")
+
+    crown=Mesh()
+    # The east reef is a cleft stack with a low apron and a second separate shoulder.
+    carved_strata(crown,None,[(-.61,-.17,0,2.32,1.55,-.06),(-.12,-.1,0,2.78,1.61,-.06),
+        (.28,-.23,0,2.43,1.42,-.08),(.54,-.6,.08,1.95,1.08,-.12),(.76,-.63,.17,1.23,.85,-.15)],"868a81",731,13,True)
+    carved_strata(crown,None,[(-.14,-1.08,.18,1.24,1.25,.17),(.23,-1.12,.20,1.22,1.13,.18),
+        (.85,-1.24,.22,1.05,.94,.19),(1.37,-1.43,.25,.79,.75,.23),(1.69,-1.45,.29,.6,.49,.23)],"717b7c",772,11,True)
+    carved_strata(crown,None,[(-.49,1.49,.03,1.03,1.14,.19),(-.09,1.66,.02,1.15,1.15,.18),
+        (.34,1.73,.06,1.0,.94,.10),(.62,1.92,.1,.79,.72,.09),(1.02,2.02,.1,.47,.53,.09)],"8e9184",801,12,True)
+    crown.object("Piano_Reef_Cleft")
 
 # Cliff coordinates are local to the centre of the cave mouth, front at Y=0.
 # Fractures run up the rock, bend, and stop at different heights on either bank.
@@ -424,7 +528,7 @@ def organ():
     bed.object("Forest_Organ_Growth")
 
 if __name__ == '__main__':
-    plants();stones();gorge();organ();stream_and_coast()
+    plants();stones();gorge();organ();stream_and_coast();creek_character_stones();piano_reefs()
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.export_scene.gltf(filepath=str(ROOT/"public/world/models/hall-falls.glb"),export_format="GLB",
         export_materials="NONE",export_vertex_color="ACTIVE",export_all_vertex_colors=False)
@@ -433,7 +537,7 @@ if __name__ == '__main__':
     if preview:=environ.get("KORDI_FALLS_PREVIEW"):
         scene=bpy.context.scene
         for obj in list(scene.objects):
-            if obj.name.endswith("_Low") or obj.name.startswith(("Forest_Organ","Creek_","Coast_")):
+            if obj.name.endswith("_Low") or obj.name.startswith(("Forest_Organ","Creek_","Coast_","Piano_Reef")):
                 obj.hide_render=True
         bpy.data.objects["Ravine_Pool"].location=(0,-1.6,.028)
         bpy.data.objects["Cascade_Impact"].hide_render=True
@@ -528,7 +632,9 @@ if __name__ == '__main__':
             n=("Creek_Cobble_A","Creek_Cobble_B","Coast_Pebble","Coast_Scallop","Coast_Star")[i%5]
             size=rng.uniform(.06,.27) if i>=13 else rng.uniform(.24,.41)
             copy_part(n,x,y,.01,size,rng.uniform(0,TAU))
-        for x,y in [(-3.4,1.05),(-4.6,.89),(2.15,1.32),(3.68,1.83),(4.45,1)]:
+        copy_part("Piano_Reef_Ridge",-3.88,1.85,.003,.66,.17)
+        copy_part("Piano_Reef_Cleft",3.63,2.41,.006,.72,-.22)
+        for x,y in [(-4.6,.89),(2.15,1.32),(4.45,1)]:
             copy_part("Coast_Surfrock",x,y,.016,rng.uniform(.62,1.02),rng.uniform(0,TAU))
         copy_part("Coast_Driftwood",.6,-1.7,.035,.87,-.44)
         copy_part("Creek_Boulder_A",-2.8,-1.2,-.005,.89,.3)

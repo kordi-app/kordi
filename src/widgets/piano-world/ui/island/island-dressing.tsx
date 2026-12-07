@@ -7,7 +7,7 @@ import { TREES, woodland } from "../../engine/nature";
 import { HALL_FRONT_PIER } from "../../engine/hall-pier";
 import { SEA, STREAM_LEVEL, STREAM_ROCKS } from "../../engine/water";
 import { quality } from "../quality";
-import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
+import { CREEK_BOULDER_PARTS, CREEK_COBBLE_PARTS, useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
 import { mergeParts, paint } from "./shared";
 
 /**
@@ -49,7 +49,7 @@ const toSea = (x: number, z: number) => roundBox(x, z, ISLAND_BOUNDS.x + 9, ISLA
 function bakePart(source: THREE.BufferGeometry, color: string, x: number, y: number, z: number,
   sx: number, sy: number, sz: number, yaw: number) {
   const geometry = source.clone();
-  // Procedural shells and leaves in the same batch have no UVs.
+  // Keep a common UV attribute even on meshes that do not sample textures.
   for (const key of Object.keys(geometry.attributes)) {
     if (!["position", "normal", "color", "uv"].includes(key)) geometry.deleteAttribute(key);
   }
@@ -80,12 +80,12 @@ function stone(x: number, y: number, z: number, size: number, n: number, colours
 /** Water-worn stones have a broad crown, a dark damp base and a slight lean to one side. */
 function riverStone(x: number, z: number, size: number, seed: number, boulder = false, models?: HallFallsMeshes | null) {
   if (models) {
-    const source = boulder ? (seed % 2 ? models.Creek_Boulder_A : models.Creek_Boulder_B)
-      : (seed % 2 ? models.Creek_Cobble_A : models.Creek_Cobble_B);
+    const choices = boulder ? CREEK_BOULDER_PARTS : CREEK_COBBLE_PARTS;
+    const source = models[choices[seed % choices.length]];
     // Water-worn cobbles are naturally low; shift the tiny wet edge stones just above the waterline.
     const spread = boulder ? 1 : 1.17;
     const vertical = boulder ? 0.93 : 0.69;
-    return bakePart(source, STONES[seed % STONES.length], x, STREAM_LEVEL + size * (boulder ? 0.12 : 0.18), z,
+    return bakePart(source, boulder ? "#f3eee2" : "#e6e1d4", x, STREAM_LEVEL + size * (boulder ? 0.12 : 0.18), z,
       size * spread, size * vertical, size * 0.94, hash(seed, 304) * Math.PI * 2);
   }
   const geometry = new THREE.IcosahedronGeometry(1, boulder ? 2 : 1);
@@ -224,6 +224,22 @@ function beach(parts: Parts, models: HallFallsMeshes | null) {
   }
 }
 
+export const PIANO_REEFS = [
+  { part: "Piano_Reef_Ridge", offsetX: -19.4, fromShore: 3.25, yaw: 0.23, scale: 1.16 },
+  { part: "Piano_Reef_Cleft", offsetX: 17.6, fromShore: 3.85, yaw: -0.46, scale: 1.23 },
+] as const;
+
+function pianoReefs(parts: Parts, models: HallFallsMeshes) {
+  for (const reef of PIANO_REEFS) {
+    const x = HALL_FRONT_PIER.x + reef.offsetX;
+    parts.push({
+      x,
+      geometry: bakePart(models[reef.part], "#ffffff", x, SEA.level - 0.09, SEA.zMax + reef.fromShore,
+        reef.scale, reef.scale, reef.scale, reef.yaw),
+    });
+  }
+}
+
 /** Deliberate low clusters to either side of the piano's seaward sightline.
  * Nothing is placed on the deck or in the straight approach to the gangway. */
 function frontTidePools(parts: Parts, models: HallFallsMeshes) {
@@ -273,7 +289,10 @@ export function buildIslandDressing(models: HallFallsMeshes | null) {
   const parts: Parts = [];
   streamReeds(parts);
   beach(parts, models);
-  if (models) frontTidePools(parts, models);
+  if (models) {
+    frontTidePools(parts, models);
+    pianoReefs(parts, models);
+  }
   mushrooms(parts);
   const bands = new Map<number, THREE.BufferGeometry[]>();
   for (const part of parts) {
