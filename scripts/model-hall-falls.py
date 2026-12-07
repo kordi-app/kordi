@@ -144,68 +144,119 @@ def stones():
         stone.object(name,("969486","83918c","918a79")[i])
 
 # Cliff coordinates are local to the centre of the cave mouth, front at Y=0.
-# World mounting puts the origin at (POOL.x, 0, CLIFF.front).
-def gorge():
-    rock=Mesh()
-    colors=list(map(rgb,("4d5855","646962","777c73","8f9285","a0a092")))
-    for left,right in [(-22,-2),(2,20)]:
-        rock.box(((left+right)/2,4.41,5.85),(right-left,7.64,11.7),rgb("656b62"))
-        count=round((right-left)/1.4)+1
-        heights=[0,.57,1.46,2.71,3.06,4.15,5.33,6.10,6.62,8.03,8.62,9.77,10.41,11.27,12.04]
-        ridges=[.02,-.33,.12,-.27,.09,.10,-.18,.37,-.25,-.11,.21,-.22,.34,.02,.18]
+# Fractures run up the rock, bend, and stop at different heights on either bank.
+def rock_bank(rock, anchors, seed):
+    rng=Random(seed)
+    left,right=anchors[0],anchors[-1]
+    cool=rgb("575e58")
+    pale=rgb("a6a28f")
+    moss=rgb("68794b")
+    wet=rgb("333e3c")
+    shades=list(map(rgb,("535852","77796b","77766a","919083","a4a18b")))
+    stations=(0,.89,2.31,3.71,5.18,6.87,8.35,9.72,11.07,12.05)
+
+    def tint(c,d,k):
+        return tuple(i+(j-i)*k for i,j in zip(c,d))
+
+    def terrain_color(x,z,y,stone):
+        light=.34+.13*sin(x*.57+z*.23)+.11*cos(z*1.05-x*.26)
+        color=tint(stone,pale,light)
+        spill=max(0,1-(abs(x)-2)/4.6)
+        streak=.5+.36*sin(x*3.5+z*.46)+.13*sin(x*6.1-z*.67)
+        soak=spill*streak*(.87-.037*z)+max(0,1-z/2.9)*.21
+        color=tint(color,wet,max(0,min(.82,soak)))
+        fleck=.54+.32*sin(x*1.37-z*.38)+.16*cos(x*2.8+z*1.6)
+        growth=max(0,(z-8.3)/3.9)*max(0,fleck+.28)*.48
+        return tint(color,moss,min(.77,growth))
+
+    # Common boundaries between the ribs make a solid continuous surface.
+    ridges=[]
+    for j,x0 in enumerate(anchors):
+        at_edge=j==0 or j==len(anchors)-1
+        phase=rng.uniform(0,TAU)
+        trace=[]
+        for level,z0 in enumerate(stations):
+            x=x0 if at_edge else x0+.29*sin(z0*.57+phase)+.10*sin(z0*1.41+phase)
+            z=z0 if level in (0,len(stations)-1) else z0+.46*sin(phase+level*1.74)
+            y=.53+.18*cos(z*.69+phase)
+            trace.append((x,y,z))
+        ridges.append(trace)
+    for k,(left_rib,right_rib) in enumerate(zip(ridges,ridges[1:])):
         skin=[]
-        sea=list(map(rgb,("565f58","636a61","74796e","858777","929283")))
-        for row,h in enumerate(heights):
+        # Broad slabs alternate with narrower cracks. A tilted shoulder separates their facets.
+        nose=rng.uniform(.28,.84); phase=rng.uniform(0,TAU)
+        stone=shades[k%len(shades)]
+        for row,(left_pt,right_pt) in enumerate(zip(left_rib,right_rib)):
+            x0,y0,z0=left_pt; x1,y1,z1=right_pt
             ring=[]
-            for i in range(count):
-                frac=i/(count-1)
-                edge=sin(pi*frac)**.5
-                x=left+(right-left)*frac+.34*sin(row*2.7+i*3.1)*edge
-                z=h + (.28*sin(i*.88+row*.29)+.14*cos(i*2.64-row*.4))*edge*max(0,sin(pi*h/12))**.5
-                y=.34+ridges[row]+(.27*sin(i*1.72+row*.23)+.10*cos(i*2.3-row*2.9))*edge
-                col=sea[(row+row//3)%len(sea)]
-                shade=.89+.12*cos(i*1.77+row*2.6)
-                ring.append(rock.v((x,y,z),tuple(c*shade for c in col)))
+            for col,t in enumerate((0,.23,.58,.86,1)):
+                x=x0+(x1-x0)*t
+                h=z0+(z1-z0)*t
+                depth=y0+(y1-y0)*t
+                crest=sin(t*pi)**.65
+                if col in (1,2,3):
+                    h+=.29*sin(phase+t*4.3+row*1.19)*crest if row not in (0,len(stations)-1) else 0
+                    gouge=(.62+.32*sin(row*.93+phase)+.15*cos(row*1.8+t*3.7))
+                    depth-=crest*nose*gouge
+                    depth+=.15*sin(col*2.3+row*1.6+phase)
+                # Fold local shelves into the wall itself rather than pasting rocks onto it.
+                for cx, cz, span, lean in ((-6.8,2.65,2.2,.24),(-11.0,7.28,1.8,-.2),(5.9,6.24,1.42,-.31)):
+                    rise=h-cz-lean*(x-cx)
+                    depth-=.52*exp(-((x-cx)/span)**2-(rise/.85)**2)
+                base=tint(cool,stone,.45+.22*crest)
+                ring.append(rock.v((x,depth,h),terrain_color(x,h,depth,base)))
             skin.append(ring)
         for row,(lo,hi) in enumerate(zip(skin,skin[1:])):
-            for i in range(count-1):
-                if (i+row)%2:
+            for i in range(4):
+                if rng.random()<.55:
                     rock.f.extend(((lo[i],lo[i+1],hi[i+1]),(lo[i],hi[i+1],hi[i])))
                 else:
                     rock.f.extend(((lo[i],lo[i+1],hi[i]),(lo[i+1],hi[i+1],hi[i])))
-            if row < len(skin)-1:
-                for side,x in ((0,left),(-1,right)):
-                    a,b=lo[side],hi[side]
-                    ia=rock.v((x,1,rock.p[a][2]),sea[1])
-                    ib=rock.v((x,1,rock.p[b][2]),sea[1])
-                    rock.f.append((a,b,ib,ia) if side==0 else (ia,ib,b,a))
+        front=skin[-1]
         cap=[]
-        moss=list(map(rgb,("66794d","788952","89985c","718448")))
-        for row,y in enumerate((.30,1.32,3.84,6.03,8.25)):
-            cap.append([rock.v((left+(right-left)*i/(count-1),y,11.99+.10*sin(i*1.41+row)*sin(row*.44)),
-                               moss[(i*3+row)%len(moss)]) for i in range(count)])
-        for front,back in zip(cap,cap[1:]):
-            rock.f.extend((front[i],front[i+1],back[i+1],back[i]) for i in range(count-1))
-        for i in range(0,count,3):
-            x=left+.51+(right-left-1.02)*i/(count-1)
-            rock.block((x,.24,.47),(min(x-left+.14,right-x+.14,.96),.54,.78),325+i*9,colors,8)
-            rock.block((x,.62,11.92),(.57,.73,.24),823+i*13,moss,7)
+        for depth in (1.44,3.19,5.31,8.24):
+            row=[]
+            for index in front:
+                x=rock.p[index][0]
+                z=12.05+.09*sin(x*.9+depth)*sin(min(1,depth))
+                col=tint(moss,rgb("8c985d"),.44+.32*sin(x*.89+depth))
+                row.append(rock.v((x,depth,z),col))
+            for i in range(len(row)-1):
+                rock.f.append((front[i],front[i+1],row[i+1],row[i]))
+            front=row
+    for edge,trace in enumerate((ridges[0],ridges[-1])):
+        for a,b in zip(trace,trace[1:]):
+            ids=[rock.v(v,terrain_color(v[0],v[2],v[1],cool)) for v in (a,b,(a[0],1.0,a[2]),(b[0],1.0,b[2]))]
+            rock.f.append((ids[0],ids[1],ids[3],ids[2]) if edge==0 else (ids[2],ids[3],ids[1],ids[0]))
+    rock.box(((left+right)/2,4.54,5.97),(right-left,7.43,11.94),cool)
+    for i,x in enumerate(anchors[1:-1]):
+        if (i+seed)%3==1: continue
+        palette=[cool,rgb("646c60"),rgb("747b69"),rgb("8a8e7a"),moss]
+        rock.block((x,.20+rng.uniform(-.21,.33),.30),(.54+rng.random()*.48,.54+rng.random()*.27,.50+rng.random()*.45),
+                   seed*13+i*29,palette,7)
+
+def gorge():
+    rock=Mesh()
+    colors=list(map(rgb,("4d5751","5d655a","73796c","858977","969986")))
+    rock_bank(rock,(-22,-18.92,-16.74,-12.5,-11.04,-8.07,-5.52,-4.11,-2),17)
+    rock_bank(rock,(2,3.68,5.68,9.27,10.53,13.45,17.85,20),81)
     # Recessed arch, custom asymmetric voussoirs, and dark interior walls.
     dark=rgb("312b3a")
     rock.box((0,11.8,5.7),(11,1.55,11.4),dark)
     rock.box((-3.9,7.95,4.98),(3.7,8.4,9.95),rgb("716f64"))
     rock.box((3.9,7.95,4.98),(3.7,8.4,9.95),rgb("615e58"))
     rock.box((0,5.99,.025),(4.1,12,.052),rgb("4a4560"))
-    rock.box((0,4.17,11.88),(4.24,8.5,.88),rgb("77786a"))
+    rock.box((0,4.67,11.55),(4.14,7.09,.86),rgb("686e61"))
+    for i, x in enumerate((-1.54,-.56,.52,1.52)):
+        rock.block((x,.95,11.91),(.74,.49,.37),964+i*19,colors,7)
     # Stone behind the cascade closes the high cleft, but leaves the walk-through arch open.
     for j in range(5):
         z=4.25+j*1.61
-        rock.block((.09*sin(j*2),.82+.10*cos(j),z),(2.29,1.24,1.31),184+j*21,colors,9)
-    for i in range(15):
-        a=pi*i/14
-        x=2.15*cos(a)
-        z=1.25+1.90*sin(a)
-        rock.block((x,.012,z),(.39,.53,.51),77+i*9,colors,7)
+        rock.block((.09*sin(j*2),1.22+.10*cos(j),z),(2.29,.76,1.31),184+j*21,colors,9)
+    for i,a in enumerate((0,.19,.52,.88,1.22,1.71,2.03,2.48,2.80,3.10)):
+        x=(2.13+.09*sin(i*2.5))*cos(a)
+        z=1.19+(1.97+.15*sin(i*2.1))*sin(a)
+        rock.block((x,.024+.12*sin(i*1.7),z),(.52+.105*sin(i*3),.52,.56+.08*cos(i)),77+i*9,colors,7)
     for s in [-1,1]:
         for j in range(3):
             rock.block((s*(2.18+.085*j),-.025,j*.52+.23),(.46,.48,.49),300+j+12*s,colors,7)

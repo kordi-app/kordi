@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Box3, Mesh } from "three";
+import { Box3, Mesh, Raycaster, Vector3 } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { expect, it } from "vitest";
 import { CLIFF } from "../../engine/island";
@@ -26,6 +26,12 @@ it("loads the Blender landscape kits with correct placement, detail levels and w
   expect(cliff.min.x + POOL.x).toBeCloseTo(CLIFF.x0, 0);
   expect(cliff.max.x + POOL.x).toBeCloseTo(CLIFF.x1, 0);
   expect(cliff.max.y).toBeGreaterThan(CLIFF.top);
+  // At player height the center ray goes to the back wall, but the banks still meet the face.
+  const towardCave = new Vector3(0, 0, -1);
+  const ray = (x: number) => new Raycaster(new Vector3(x, 1.5, 2), towardCave)
+    .intersectObject(meshes.Ravine_Cliff, false)[0]?.point.z;
+  expect(ray(0)).toBeLessThan(-9);
+  expect(ray(3.1)).toBeGreaterThan(-2);
   const pool = meshes.Ravine_Pool.geometry.attributes.position;
   for (let i = 0; i < pool.count; i++) {
     const x = pool.getX(i), z = pool.getZ(i), radius = Math.hypot(x, z);
