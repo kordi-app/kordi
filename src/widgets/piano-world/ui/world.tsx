@@ -43,6 +43,7 @@ import { debugSeam } from "../lib/debug-seam";
 import type { KordiMotion, FishingMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { Portal } from "./portal";
+import { NeonAlley } from "./neon-alley";
 import { NeonStreetProps } from "./neon-street-props";
 import { NeonFishingMarket } from "./neon-fishing/market";
 import { RegionDecor } from "./region-decor";
@@ -586,7 +587,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         dreamFound={dreamFound}
       />
       <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />
-      {region.id === "neon" ? <><NeonStreetProps /><NeonFishingMarket /></> : null}
+      {region.id === "neon" ? <><NeonStreetProps /><NeonAlley /><NeonFishingMarket /></> : null}
       {items.map((item) => {
         switch (item.id) {
           case "cat":

@@ -120,3 +120,13 @@ __kordi.teleport = { x: 76, y: 0.14, z: -39.4 }; // 꿈꾸는 석상 앞 거울 
 __kordi.night = true;                         // 자정의 종이 밤으로 친다
 localStorage.setItem("kordi:v1:world.course-best.night", "90000"); // 손님에게 우주의 왕관
 ```
+
+## 레코드숍 뒷골목 (네온 거리)
+
+가게 앞 보도 건반은 어떤 음이든 한 번 밟으면 된다. 레코드가 돌고 왼쪽 셔터가 열린다.
+문 앞 고양이는 플레이어가 가까이 올 때까지 기다렸다가 옥상 계단을 오른다.
+옥상에 올라가면 불빛이 따뜻해지고 짧은 화음이 울린다. 시간 제한이나 저장 보상은 없고,
+네온 거리에 다시 들어오면 처음부터 볼 수 있다.
+
+동선, 상태, 충돌은 `engine/neon-alley.ts`, 소리와 효과는 `ui/frame/neon-alley-frame.ts`,
+장면은 `ui/neon-alley.tsx`에 둔다. 옥상 가구는 `art/piano-world/neon-rooftop.blend`에서 편집한다.

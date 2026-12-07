@@ -32,6 +32,8 @@ export interface Solid {
    * and the sky island appear one by one when the midnight bell tolls.
    */
   gate?: number;
+  /** Optional scene-owned collider that can be removed without rebuilding the terrain grid. */
+  isPresent?: () => boolean;
 }
 
 /**
@@ -40,7 +42,7 @@ export interface Solid {
  * every query below — the same shared-runtime pattern as the course's clock.
  */
 export const terrainGates = { open: 0 };
-const absent = (s: Solid) => s.gate !== undefined && s.gate >= terrainGates.open;
+const absent = (s: Solid) => (s.gate !== undefined && s.gate >= terrainGates.open) || s.isPresent?.() === false;
 
 /** Same body as everywhere else in the world. */
 const BODY_RADIUS = 0.42;
