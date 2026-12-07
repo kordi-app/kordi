@@ -50,7 +50,6 @@ export type LibraryItem = { kind: "character" } | { kind: "pet" } | { kind: "fis
   | { kind: "region"; id: RegionId } | { kind: "prop"; id: PropId } | { kind: "portal"; id: string };
 export type ModelGroup = "characters" | "creatures" | "props";
 export type WorldFolder = RegionId | "common";
-export const modelGroups = ["characters", "creatures", "props"] as const;
 
 /** The folders describe where an asset is used, not how the renderer loads it. */
 export const PLACEMENT: Record<PropId, WorldFolder | "characters" | "creatures"> = {

@@ -10,8 +10,8 @@ import { FISH_BY_SITE, SPECIES, type Fish } from "../../lib/neon-fishing";
 import { FishPlate } from "../neon-fishing/specimen-view";
 import type { StudioCopy } from "./copy";
 import {
-  characterModels, creatureModels, libraryKey, modelGroup, modelGroups, worldFolderFor, worldFolders, worldModels,
-  type LibraryItem, type ModelGroup,
+  characterModels, creatureModels, libraryKey, modelGroup, worldFolderFor, worldFolders, worldModels,
+  type LibraryItem,
 } from "./world-library";
 
 export type FishPlateSource = (fish: Fish) => string | undefined;
@@ -32,26 +32,10 @@ export function AssetLibrary({ copy, item, gallery, onPick, onGallery, name, reg
   const creatures = item.kind === "fish" ? [item, ...creatureModels] : creatureModels;
   const candidates = group === "characters" ? characterModels : group === "creatures" ? creatures : [...props, ...portals];
 
-  function chooseGroup(next: ModelGroup) {
-    if (next === group) return;
-    onPick(next === "characters" ? { kind: "character" } : next === "creatures" ? { kind: "pet" } : { kind: "prop", id: "tower" });
-  }
-
-  return <MonoCard role="region" aria-label={copy.asset} className="min-w-0 self-start space-y-3 p-3.5 lg:col-start-1 lg:row-start-1">
+  return <MonoCard role="region" aria-label={copy.asset} className="min-w-0 self-start space-y-3 p-3.5">
     <SectionHeader size="sm">{copy.asset}</SectionHeader>
-    <div role="group" aria-label={copy.scope} className="grid grid-cols-2 gap-1.5">
-      <Button size="sm" className="min-h-9 px-1.5 pointer-coarse:min-h-11" variant={group ? "default" : "outline"} aria-pressed={group !== null}
-        onClick={() => { if (!group) onPick({ kind: "character" }); }}>{copy.models}</Button>
-      <Button size="sm" className="min-h-9 px-1.5 pointer-coarse:min-h-11" variant={group ? "outline" : "default"} aria-pressed={group === null}
-        onClick={() => { if (group) onPick({ kind: "region", id: "hall" }); }}>{copy.scenes}</Button>
-    </div>
     {item.kind === "region" ? <ChoiceField label={copy.map} value={item.id}
       onChange={(id) => onPick({ kind: "region", id })} options={REGION_IDS.map((id) => ({ value: id, label: regionName(id) }))} /> : <>
-      <div role="group" aria-label={copy.category} className="grid grid-cols-3 gap-1 lg:grid-cols-1">
-        {modelGroups.map((entry) => <Button key={entry} size="sm" variant={group === entry ? "secondary" : "ghost"}
-          className="h-auto min-h-8 px-1.5 py-1 text-center whitespace-normal lg:justify-start lg:px-3 lg:text-start pointer-coarse:min-h-11"
-          aria-pressed={group === entry} onClick={() => chooseGroup(entry)}>{copy[entry]}</Button>)}
-      </div>
       {group === "props" && <ChoiceField label={copy.worldFolder} value={folder} options={worldFolders.map((id) => ({
         value: id, label: id === "common" ? copy.common : regionName(id),
       }))} onChange={(next) => {
@@ -82,7 +66,7 @@ export function FishGallery({ copy, name, plateSource, onPick, onBack }: {
   const title = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { title.current?.focus(); }, []);
 
-  return <MonoCard role="region" aria-label={copy.fishGuide} className="min-w-0 self-start space-y-5 p-3.5 sm:p-5 lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+  return <MonoCard role="region" aria-label={copy.fishGuide} className="min-w-0 self-start space-y-5 p-3.5 sm:p-5 lg:col-start-2 lg:row-start-1">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div ref={title} tabIndex={-1}>
         <SectionHeader size="md">{copy.fishGuide} · {copy.fishSpecies.replace("{count}", String(SPECIES.length))}</SectionHeader>
@@ -92,7 +76,7 @@ export function FishGallery({ copy, name, plateSource, onPick, onBack }: {
     </div>
     {(["north", "front"] as const).map((site) => <section key={site} aria-label={copy[site]} className="space-y-2.5">
       <SectionHeader as="h3" size="sm">{copy[site]}</SectionHeader>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-10">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 2xl:grid-cols-10">
         {FISH_BY_SITE[site].map((fish) => <li key={fish} className="min-w-0">
           <Button variant="outline" className="h-auto w-full min-w-0 flex-col gap-2 px-1.5 py-2 text-xs whitespace-normal"
             onClick={() => onPick(fish)}>

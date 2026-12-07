@@ -1,9 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { propAiPlugin } from "./prop-ai-server";
 
 export default defineConfig({
   base: "./",
   publicDir: false,
+  plugins: [propAiPlugin()],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("../../src", import.meta.url)),
@@ -13,6 +15,8 @@ export default defineConfig({
   },
   // Lazy region previews must not trigger a full page reload on their first selection in dev.
   optimizeDeps: { include: [
+    "three/examples/jsm/controls/OrbitControls.js",
+    "three/examples/jsm/controls/TransformControls.js",
     "three/examples/jsm/exporters/GLTFExporter.js",
     "three/examples/jsm/geometries/ParametricGeometry.js",
     "three/examples/jsm/geometries/RoundedBoxGeometry.js",

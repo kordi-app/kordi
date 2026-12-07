@@ -1,0 +1,41 @@
+const ko = {
+  builder: "직접 조립", preset: "가로등 프리셋", canvas: "소품 3D 미리보기",
+  design: "내 소품", parts: "부품", add: "도형 추가", empty: "도형을 추가해 만들어 보세요.",
+  box: "상자", cylinder: "원기둥", sphere: "구", cone: "원뿔", ring: "링",
+  name: "이름", partName: "부품 이름", group: "그룹", multi: "다중 선택", combine: "그룹으로 묶기", remove: "삭제",
+  selectionHint: "다중 선택을 켜고 같은 목록의 부품을 두 개 이상 고르세요.",
+  combined: "선택한 부품을 묶었어요.", tooWide: "원래 위치를 유지하려면 서로 더 가까운 부품을 선택해 주세요.",
+  attributes: "선택한 부품", unselected: "부품을 선택하면 좌표와 재질을 바꿀 수 있어요.",
+  position: "이동", rotation: "회전", scale: "크기", modes: "조작 모드", fit: "화면 맞춤", snap: "간격 맞춤",
+  guide: "부품을 클릭하고 축을 드래그하거나 X/Y/Z 값을 입력하세요. 빈 공간을 드래그하면 시점이 돌아가요.",
+  finish: "재질", color: "색", matte: "무광", metal: "금속", glow: "발광",
+  undo: "실행 취소", redo: "다시 실행", startOver: "새로 시작",
+  files: "파일", glb: "GLB 내보내기", exporting: "GLB 만드는 중…", save: "설정 저장", open: "설정 불러오기",
+  filesHint: "GLB는 완성 모델이에요. 설정 JSON을 불러오면 부품을 계속 수정할 수 있어요.",
+  exported: "GLB를 내보냈어요.", saved: "설정을 저장했어요.", opened: "소품 설정을 불러왔어요.",
+  invalid: "소품 제작기에서 저장한 설정 JSON을 선택해 주세요. 현재 작업은 그대로예요.",
+  failed: "GLB를 저장하지 못했어요. 다시 시도해 주세요.",
+  count: (value: number) => `${value}개`,
+};
+
+const en: typeof ko = {
+  builder: "Build by hand", preset: "Streetlamp preset", canvas: "3D prop preview",
+  design: "My prop", parts: "Parts", add: "Add a shape", empty: "Add a shape to get started.",
+  box: "Box", cylinder: "Cylinder", sphere: "Sphere", cone: "Cone", ring: "Ring",
+  name: "Name", partName: "Part name", group: "Group", multi: "Multi-select", combine: "Group selection", remove: "Delete",
+  selectionHint: "Turn on multi-select and pick at least two sibling parts.",
+  combined: "Selected parts grouped.", tooWide: "Select parts closer together to preserve their positions.",
+  attributes: "Selected part", unselected: "Select a part to change its transform and material.",
+  position: "Move", rotation: "Rotate", scale: "Scale", modes: "Transform mode", fit: "Fit view", snap: "Snap",
+  guide: "Select a part and drag an axis, or enter X/Y/Z values. Drag empty space to orbit.",
+  finish: "Material", color: "Color", matte: "Matte", metal: "Metal", glow: "Emissive",
+  undo: "Undo", redo: "Redo", startOver: "Start over",
+  files: "Files", glb: "Export GLB", exporting: "Building GLB…", save: "Save recipe", open: "Open recipe",
+  filesHint: "The GLB is the finished model. Reopen the JSON recipe to continue editing the parts.",
+  exported: "GLB exported.", saved: "Recipe saved.", opened: "Prop recipe opened.",
+  invalid: "Choose a JSON file saved by the prop workshop. Your current design was not changed.",
+  failed: "Could not export the GLB. Try again.",
+  count: (value: number) => `${value} ${value === 1 ? "item" : "items"}`,
+};
+
+export const PROP_COPY = { ko, en };

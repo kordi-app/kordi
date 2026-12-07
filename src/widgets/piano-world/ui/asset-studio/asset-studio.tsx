@@ -15,11 +15,18 @@ import type { CatPreviewMotion } from "../piano-cat-asset";
 import { AssetLibrary, FishGallery, type FishPlateSource } from "./asset-library";
 import { LampWorkshop } from "./lamp-workshop";
 import { LAMP_PRESETS } from "./lamp-recipe";
+import type { PropAiClient } from "./prop-ai-client";
+import { PROP_AI_COPY } from "./prop-ai-copy";
+import { PropAiWorkshop, type AiWorkspace } from "./prop-ai-workshop";
+import { PropBuilder } from "./prop-builder";
+import { PROP_COPY } from "./prop-copy";
+import { changeProp, newPropHistory } from "./prop-recipe";
 import { AssetStage, CROWNS, HOME_VIEW, LIGHTS, isWorldAsset, type Asset, type CrownId, type Light, type StageHandle } from "./asset-stage";
 import { FRAME_COUNT, type Clip } from "./motion";
 import { STUDIO_COPY } from "./copy";
 import { ObjectInspector, SceneList } from "./object-editor";
-import { PORTALS, PROPS, libraryKey, type LibraryItem } from "./world-library";
+import { StudioNavigation, isCreationPage, type StudioCreationPage, type StudioPage } from "./studio-navigation";
+import { PORTALS, PROPS, libraryKey, modelGroup, type LibraryItem } from "./world-library";
 import type { NodeRow, Selection, Transform, XYZ } from "./scene-editor";
 
 const MODES = ["camera", "select", "move", "rotate", "scale"] as const;
@@ -38,10 +45,13 @@ const optionsFor = <Value extends string,>(values: readonly Value[], labelFor: (
 const optionalOptions = <Value extends string,>(none: string, values: readonly Value[], labelFor: (value: Value) => string) =>
   [{ value: "" as const, label: none }, ...optionsFor(values, labelFor)];
 
-export function AssetStudio({ fishPlateSource, catModelUrl, startWorkshop = false }: {
+export function AssetStudio({ fishPlateSource, catModelUrl, startWorkshop = false, startPreset = false, startBuilder = false, aiClient }: {
   fishPlateSource?: FishPlateSource;
   catModelUrl?: string;
   startWorkshop?: boolean;
+  startPreset?: boolean;
+  startBuilder?: boolean;
+  aiClient?: PropAiClient;
 } = {}) {
   const copy = STUDIO_COPY[useLocale() === "ko" ? "ko" : "en"];
   const character = useTranslations("character");
@@ -49,10 +59,22 @@ export function AssetStudio({ fishPlateSource, catModelUrl, startWorkshop = fals
   const fishing = useTranslations("neonFishing");
   const world = useTranslations("home.world.regions");
   const korean = useLocale() === "ko";
-  const [workshop, setWorkshop] = useState(startWorkshop);
+  const propCopy = PROP_COPY[korean ? "ko" : "en"];
+  const aiCopy = PROP_AI_COPY[korean ? "ko" : "en"];
+  const [creation, setCreation] = useState<StudioCreationPage | null>(
+    startWorkshop ? (startPreset ? "preset" : startBuilder ? "builder" : "ai") : null,
+  );
+  const [aiWorkspace, setAiWorkspace] = useState<AiWorkspace>({ prompt: "" });
   const [lampRecipe, setLampRecipe] = useState(() => ({ ...LAMP_PRESETS.hall }));
+  const [propHistory, setPropHistory] = useState(newPropHistory);
   const [item, setItem] = useState<LibraryItem>({ kind: "character" });
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const inspectPage = modelGroup(item) ?? "maps";
+  const page = creation ?? inspectPage;
+  const labels: Record<StudioPage, string> = {
+    ai: aiCopy.tab, builder: propCopy.builder, preset: propCopy.preset,
+    characters: copy.characters, creatures: copy.creatures, maps: copy.scenes, props: copy.props,
+  };
   const kind = item.kind;
   const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
   const [tailoring, setTailoring] = useState(EMPTY_TAILOR_LOOK);
@@ -76,6 +98,14 @@ export function AssetStudio({ fishPlateSource, catModelUrl, startWorkshop = fals
   const drag = useRef<Drag | null>(null);
   const previewHeading = useRef<HTMLDivElement>(null);
   const focusPreview = useRef(false);
+  const builderTitle = useRef<HTMLHeadingElement>(null);
+  const focusBuilder = useRef(false);
+
+  useLayoutEffect(() => {
+    if (creation !== "builder" || !focusBuilder.current) return;
+    focusBuilder.current = false;
+    builderTitle.current?.focus();
+  }, [creation]);
 
   useLayoutEffect(() => {
     if (galleryOpen || !focusPreview.current) return;
@@ -148,6 +178,21 @@ export function AssetStudio({ fishPlateSource, catModelUrl, startWorkshop = fals
     seek(0);
   }
 
+  function choosePage(next: StudioPage) {
+    if (next === page) return;
+    if (isCreationPage(next)) {
+      setPlaying(false);
+      setCreation(next);
+      return;
+    }
+    setCreation(null);
+    if (next === inspectPage) return;
+    chooseItem(next === "characters" ? { kind: "character" }
+      : next === "creatures" ? { kind: "pet" }
+      : next === "maps" ? { kind: "region", id: "hall" }
+      : { kind: "prop", id: "tower" });
+  }
+
   function toggleGallery() {
     if (galleryOpen) {
       focusPreview.current = true;
@@ -206,26 +251,32 @@ export function AssetStudio({ fishPlateSource, catModelUrl, startWorkshop = fals
 
   return (
     <main className="mx-auto min-h-dvh max-w-[1600px] bg-background px-4 py-5 text-foreground sm:px-6 lg:py-6">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div>
-          <SectionHeader as="h1" size="lg">{copy.title}</SectionHeader>
-          <p className="mt-1 text-sm text-muted-foreground">{workshop ? copy.workshopIntro : copy.intro}</p>
-        </div>
-        <div role="group" aria-label={copy.workspace} className="flex flex-wrap gap-1.5">
-          <Button size="sm" className="min-h-9 pointer-coarse:min-h-11" variant={toggleVariant(!workshop)}
-            aria-pressed={!workshop} onClick={() => setWorkshop(false)}>{copy.inspectWorkspace}</Button>
-          <Button size="sm" className="min-h-9 pointer-coarse:min-h-11" variant={toggleVariant(workshop)}
-            aria-pressed={workshop} onClick={() => { setPlaying(false); setWorkshop(true); }}>{copy.workshop}</Button>
-        </div>
+      <header className="mb-4 border-b border-border pb-4">
+        <SectionHeader as="h1" size="lg">{copy.title}</SectionHeader>
+        <p className="mt-1 text-sm text-muted-foreground">{creation ? copy.workshopIntro : copy.intro}</p>
       </header>
-      {workshop ? <LampWorkshop recipe={lampRecipe} onRecipe={setLampRecipe} /> :
-      <div className="grid gap-4 lg:grid-cols-[12rem_minmax(0,1fr)_15rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[14rem_minmax(0,1fr)_17rem]">
-        <AssetLibrary copy={copy} item={item} gallery={galleryOpen} onPick={chooseItem} onGallery={toggleGallery} name={itemName} regionName={world} />
-        {galleryOpen ? <FishGallery copy={copy} name={fishing} plateSource={fishPlateSource} onBack={toggleGallery} onPick={(id) => {
+      <div className={`grid items-start gap-4 ${creation || galleryOpen
+        ? "lg:grid-cols-[12rem_minmax(0,1fr)]"
+        : "lg:grid-cols-[12rem_minmax(0,1fr)_15rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[12rem_minmax(0,1fr)_17rem]"}`}>
+        <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
+          <StudioNavigation copy={copy} labels={labels} page={page} onChoose={choosePage} />
+          {!creation && <AssetLibrary copy={copy} item={item} gallery={galleryOpen} onPick={chooseItem}
+            onGallery={toggleGallery} name={itemName} regionName={world} />}
+        </div>
+        {creation ? <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+          {creation === "ai"
+            ? <PropAiWorkshop client={aiClient} workspace={aiWorkspace} setWorkspace={setAiWorkspace} onEdit={(recipe) => {
+              setPropHistory((previous) => changeProp(previous, recipe));
+              focusBuilder.current = true;
+              setCreation("builder");
+            }} />
+            : creation === "builder" ? <PropBuilder history={propHistory} setHistory={setPropHistory} titleRef={builderTitle} />
+            : <LampWorkshop recipe={lampRecipe} onRecipe={setLampRecipe} />}
+        </div> : galleryOpen ? <FishGallery copy={copy} name={fishing} plateSource={fishPlateSource} onBack={toggleGallery} onPick={(id) => {
           focusPreview.current = true;
           chooseItem({ kind: "fish", id });
         }} /> : <>
-        <MonoCard role="region" aria-label={copy.viewport} className="min-w-0 self-start overflow-hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <MonoCard role="region" aria-label={copy.viewport} className="@container min-w-0 self-start overflow-hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3">
             <div ref={previewHeading} tabIndex={-1} className="min-w-0">
               <p className="text-xs text-muted-foreground">{isolatedCrown ? copy.crownPreview : copy.viewport}</p>
@@ -311,7 +362,7 @@ export function AssetStudio({ fishPlateSource, catModelUrl, startWorkshop = fals
             <Button variant={toggleVariant(active)} size="sm" className="pointer-coarse:min-h-11" aria-pressed={active} onClick={() => setActive(!active)}>{copy.active}</Button>
           </div>}
           {hasMotion && (
-            <section aria-label={copy.timeline} className="grid items-end gap-3 border-t border-border p-3.5 sm:grid-cols-[minmax(7.5rem,1fr)_minmax(8rem,2fr)_auto]">
+            <section aria-label={copy.timeline} className="grid items-end gap-3 border-t border-border p-3.5 @min-[28rem]:grid-cols-[minmax(7.5rem,1fr)_minmax(8rem,2fr)_auto]">
               <ChoiceField<Clip> label={copy.motion} value={clip} onChange={(next) => { setClip(next); seek(0); }}
                 options={optionsFor(kind === "pet" || kind === "fish" ? ["idle", "swim"] : CLIPS, (item) => copy[item])} />
               <RangeField label={copy.frame} value={displayFrame + 1} min={1} max={FRAME_COUNT} disabled={clip === "idle"}
@@ -386,7 +437,7 @@ export function AssetStudio({ fishPlateSource, catModelUrl, startWorkshop = fals
           </MonoCard>
         </div>
         </>}
-      </div>}
+      </div>
     </main>
   );
 }

@@ -1,7 +1,7 @@
 const ko = {
   title: "3D 검수실", intro: "게임 모델을 그대로 불러와 각도, 조명, 동작을 확인합니다.",
-  workspace: "작업 공간", inspectWorkspace: "에셋 검수", workshop: "소품 제작", workshopIntro: "프리셋을 바탕으로 소품을 만들고 3D 파일로 내보냅니다.",
-  asset: "에셋 라이브러리", models: "개별 모델", scenes: "맵 전체", scope: "검수 범위", category: "모델 유형",
+  workspace: "작업 공간", menu: "작업 메뉴", inspectWorkspace: "에셋 검수", workshop: "소품 제작", workshopIntro: "소품을 설명해 3D 초안을 만들고, 부품을 직접 다듬어 보세요.",
+  asset: "에셋 라이브러리", scenes: "맵 전체",
   characters: "캐릭터·NPC", creatures: "생물", props: "월드 소품", worldFolder: "배치 지역", common: "공용 모델",
   fishGuide: "물고기 도감", fishGuideHint: "모습을 비교하고, 한 종을 선택해 3D로 움직여 보세요.",
   fishSpecies: "{count}종", north: "종탑 북쪽 바다", front: "피아노 앞바다", model: "모델", map: "맵 선택",
@@ -27,8 +27,8 @@ const ko = {
 
 const en: Record<keyof typeof ko, string> = {
   title: "3D asset studio", intro: "Inspect the game models at different angles, in different light, and in motion.",
-  workspace: "Workspace", inspectWorkspace: "Inspect assets", workshop: "Prop workshop", workshopIntro: "Create props from presets and export them as 3D models.",
-  asset: "Asset library", models: "Models", scenes: "Full map", scope: "Preview scope", category: "Model type",
+  workspace: "Workspace", menu: "Studio menu", inspectWorkspace: "Inspect assets", workshop: "Prop workshop", workshopIntro: "Describe a prop, preview the 3D draft, and refine the parts.",
+  asset: "Asset library", scenes: "Full map",
   characters: "Characters & NPCs", creatures: "Creatures", props: "World props", worldFolder: "Region", common: "Shared models",
   fishGuide: "Fish catalog", fishGuideHint: "Compare specimens, then choose a species to animate and inspect in 3D.",
   fishSpecies: "{count} species", north: "North shore", front: "Piano beach", model: "Model", map: "Choose a map",

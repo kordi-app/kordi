@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, RefAttributes } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/shared/lib/utils";
 
@@ -21,7 +21,7 @@ const sectionHeader = cva(
 );
 
 interface SectionHeaderProps
-  extends HTMLAttributes<HTMLHeadingElement>,
+  extends HTMLAttributes<HTMLHeadingElement>, RefAttributes<HTMLHeadingElement>,
     VariantProps<typeof sectionHeader> {
   as?: "h1" | "h2" | "h3";
 }

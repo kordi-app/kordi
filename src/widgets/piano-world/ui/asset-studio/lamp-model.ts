@@ -1,7 +1,7 @@
 import {
-  BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Group, LatheGeometry, Mesh,
+  CatmullRomCurve3, Color, CylinderGeometry, Group, LatheGeometry, Mesh,
   MeshStandardMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
-  type Material,
+  type BufferGeometry, type Material,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { LAMP_COLORS, type LampRecipe } from "./lamp-recipe";
@@ -153,14 +153,4 @@ export function buildLamp(recipe: LampRecipe) {
   return root;
 }
 
-export function disposeLamp(model: Group) {
-  const materials = new Set<Material>(), geometries = new Set<BufferGeometry>();
-  model.traverse((node) => {
-    const mesh = node as Mesh;
-    if (!mesh.isMesh) return;
-    geometries.add(mesh.geometry);
-    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material);
-  });
-  geometries.forEach((geometry) => geometry.dispose());
-  materials.forEach((material) => material.dispose());
-}
+export { disposeGeneratedModel as disposeLamp } from "./model-export";
