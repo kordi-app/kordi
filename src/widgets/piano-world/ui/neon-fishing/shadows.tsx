@@ -9,6 +9,58 @@ import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
 import { shadowOpacity, shadowsNear, type FishShadow } from "../../fishing-water";
 
+const shadowVertex = /* glsl */ `
+  uniform float uTime;
+  uniform float uStream;
+  attribute float fishOpacity;
+  varying vec2 vUv;
+  varying float vFishOpacity;
+  varying vec2 vWaterXZ;
+  void main() {
+    vUv = uv;
+    vFishOpacity = fishOpacity;
+    vec4 instancePosition = instanceMatrix * vec4(position, 1.0);
+    vec4 world = modelMatrix * instancePosition;
+    vWaterXZ = world.xz;
+    // Follow the sea surface from water.tsx so crests don't swallow the decal.
+    float wave = sin(world.x * 0.18 + uTime * 0.9) * 0.12
+               + sin(world.z * 0.23 - uTime * 1.1) * 0.10
+               + sin((world.x + world.z) * 0.4 + uTime * 1.7) * 0.04;
+    world.y += wave * (1.0 - uStream);
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+
+const shadowFragment = /* glsl */ `
+  uniform float uTime;
+  uniform float uMotion;
+  uniform float uStream;
+  uniform vec3 uInk;
+  varying vec2 vUv;
+  varying float vFishOpacity;
+  varying vec2 vWaterXZ;
+
+  void main() {
+    vec2 p = (vUv - 0.5) * vec2(0.62, 1.12);
+    float phase = dot(vWaterXZ, vec2(2.4, 4.1));
+    float ripple = sin(phase - uTime * 2.1) * uMotion;
+    float tail = smoothstep(0.02, 0.4, -p.y);
+    p.x += ripple * 0.014 + tail * sin(uTime * 6.0 + phase) * 0.038 * uMotion;
+
+    float body = length((p - vec2(0.0, 0.11)) / vec2(0.112, 0.28));
+    float peduncle = length((p - vec2(0.0, -0.16)) / vec2(0.046, 0.16));
+    float finWidth = mix(0.025, 0.110, smoothstep(0.20, 0.40, -p.y));
+    float fin = max(abs(p.x) / finWidth, max((p.y + 0.19) / 0.055,
+      (-p.y - abs(p.x) * 0.45) / 0.36));
+    float edge = min(min(body, peduncle), fin);
+    float silhouette = 1.0 - smoothstep(0.64, 1.20, edge);
+    float opacity = mix(0.34, 0.46, uStream) * (0.93 + 0.07 * ripple);
+    gl_FragColor = vec4(uInk, silhouette * opacity * vFishOpacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 const SHADOW_CAP = 80;
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -46,27 +98,20 @@ export function FishingShadows({ position, stream, fishing }: {
   }, []);
   const pose = useRef(new THREE.Object3D());
   const assets = useMemo(() => {
-    const shape = new THREE.Shape();
-    shape.moveTo(0, .42);
-    shape.bezierCurveTo(.19, .33, .18, .06, .055, -.19);
-    shape.lineTo(.15, -.37);
-    shape.lineTo(0, -.29);
-    shape.lineTo(-.15, -.37);
-    shape.lineTo(-.055, -.19);
-    shape.bezierCurveTo(-.18, .06, -.19, .33, 0, .42);
-    const geometry = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+    const geometry = new THREE.PlaneGeometry(.62, 1.12).rotateX(Math.PI / 2);
     const opacity = new THREE.InstancedBufferAttribute(new Float32Array(SHADOW_CAP), 1).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute("fishOpacity", opacity);
-    const material = new THREE.MeshBasicMaterial({
-      color: "#163643", transparent: true, opacity: .7, depthWrite: false, side: THREE.DoubleSide,
+    const material = new THREE.ShaderMaterial({
+      vertexShader: shadowVertex,
+      fragmentShader: shadowFragment,
+      uniforms: {
+        uTime: { value: 0 },
+        uMotion: { value: 0 },
+        uStream: { value: 0 },
+        uInk: { value: new THREE.Color("#164055") },
+      },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
     });
-    material.onBeforeCompile = (shader) => {
-      shader.vertexShader = "attribute float fishOpacity; varying float vFishOpacity;\n"
-        + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvFishOpacity = fishOpacity;");
-      shader.fragmentShader = "varying float vFishOpacity;\n"
-        + shader.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= vFishOpacity;");
-    };
-    material.customProgramCacheKey = () => "hall-fish-opacity";
     return { geometry, material };
   }, []);
   useEffect(() => () => {
@@ -74,7 +119,7 @@ export function FishingShadows({ position, stream, fishing }: {
     assets.material.dispose();
   }, [assets]);
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const layer = mesh.current;
     if (!layer) return;
     const creek = stream ?? (Math.abs(position.z) < 26 && Math.abs(position.x - streamSection(position.z).x) < 18);
@@ -92,7 +137,12 @@ export function FishingShadows({ position, stream, fishing }: {
     const transform = pose.current;
     const now = Date.now(), state = fishing?.current;
     const reduced = state?.reduced ?? reduceMotion.current;
-    const y = (creek ? STREAM_LEVEL : SEA.level) + .035;
+    const time = clock.getElapsedTime();
+    const shader = layer.material as THREE.ShaderMaterial;
+    shader.uniforms.uTime.value = time;
+    shader.uniforms.uMotion.value = reduced ? 0 : 1;
+    shader.uniforms.uStream.value = creek ? 1 : 0;
+    const y = (creek ? STREAM_LEVEL : SEA.level) + .012;
     if (state?.castAt && state.target && state.lure && lastCue.current?.castAt !== state.castAt) {
       lastCue.current = {
         castAt: state.castAt, biteAt: state.biteAt, endAt: state.endAt,
@@ -125,12 +175,14 @@ export function FishingShadows({ position, stream, fishing }: {
       const matched = cue && Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01;
       const approach = cue ? smooth(now, cue.castAt + 700, cue.castAt + 1500) : 0;
       const alpha = !matched ? 1 : leave ? smooth(elapsed, 800, 2400) : 1 - approach;
-      const phase = now * (.0013 + fish.size * .00045) + fish.x * 2.1 + fish.z;
-      const glide = reduced ? 0 : Math.sin(phase) * (.24 + fish.size * .21);
-      const drift = reduced ? 0 : Math.sin(phase * .71 + 1.4) * .16;
-      const heading = fish.facing + (reduced ? 0 : Math.cos(phase) * .22);
-      const x = fish.x + Math.sin(heading) * glide + Math.cos(heading) * drift;
-      const z = fish.z + Math.cos(heading) * glide - Math.sin(heading) * drift;
+      const phase = time * (creek ? .54 : .40) + fish.x * .83 + fish.z * .37;
+      const radius = reduced ? 0 : (creek ? .43 : .68) * fish.size;
+      const along = radius * Math.sin(phase), across = radius * .55 * Math.cos(phase);
+      const axis = creek ? 0 : fish.facing;
+      const sin = Math.sin(axis), cos = Math.cos(axis);
+      const heading = reduced ? fish.facing : axis + Math.atan2(-.55 * Math.sin(phase), Math.cos(phase));
+      const x = fish.x + sin * along + cos * across;
+      const z = fish.z + cos * along - sin * across;
       const swim = stayInWater(creek, fish, { x, z });
       place(swim.x, swim.z, heading, fish.size, alpha);
     }
