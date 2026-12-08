@@ -7,8 +7,10 @@ import { HALL_FRONT_PIER } from "../../engine/hall-pier";
 import { SEA, STREAM_ROCKS } from "../../engine/water";
 import { streamSection } from "../../engine/island";
 import { TRAVEL_STONE_PARTS } from "../travel-stone-assets";
-import { CREEK_BOULDER_PARTS, HALL_FALLS_PARTS, type HallFallsMeshes } from "./hall-falls-assets";
-import { PIANO_REEFS, buildIslandDressing, buildStreamStones } from "./island-dressing";
+import { CREEK_BOULDER_PARTS, HALL_FALLS_PARTS, PIANO_SURFROCK_PARTS, type HallFallsMeshes } from "./hall-falls-assets";
+import { COAST_ROCKS, PIANO_REEFS, shoreRockModel, shoreRockPose } from "./coast-rocks";
+import { buildIslandDressing, buildStreamStones } from "./island-dressing";
+import { buildSurfContact, SURF_ATLAS, waterlineEdges } from "./surf-contact";
 
 function load(file: string) {
   const source = new URL(`../../../../../public/world/models/${file}`, import.meta.url);
@@ -24,12 +26,63 @@ it("merges all authored creek and coast parts with the live scenery batches", as
   const coast = buildIslandDressing(models);
   const creek = buildStreamStones(models);
   expect(coast.length).toBeGreaterThan(3);
+  // The detailed rocks keep their Blender normals in a dedicated front-shore batch.
+  const smooth = coast.filter((band) => band.smooth);
+  expect(smooth.length).toBeGreaterThan(0);
+  expect(smooth.length).toBeLessThanOrEqual(2);
   expect(creek.getAttribute("position").count).toBeGreaterThan(1000);
-  for (const part of [...coast, creek]) {
+  for (const part of [...coast.map((band) => band.geometry), creek]) {
     expect(part.getAttribute("color").count).toBe(part.getAttribute("position").count);
     expect(part.getAttribute("uv").count).toBe(part.getAttribute("position").count);
     part.dispose();
   }
+});
+
+it("exports distinct wet-footed front surf rocks at a small runtime mesh budget", async () => {
+  const { scene } = await load("hall-falls.glb");
+  const profiles = PIANO_SURFROCK_PARTS.map((name) => {
+    const rock = scene.getObjectByName(name) as Mesh;
+    const { index, attributes: { position, color, normal } } = rock.geometry;
+    const triangles = (index?.count ?? position.count) / 3;
+    expect(triangles).toBeGreaterThan(300);
+    expect(triangles).toBeLessThan(500);
+    expect(normal.count).toBe(position.count);
+    const size = new Box3().setFromObject(rock).getSize(new Vector3());
+    expect(size.x).toBeLessThan(2.55);
+    const bands = { dry: { sum: 0, count: 0 }, wet: { sum: 0, count: 0 } };
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i);
+      if (y >= -0.08 && y <= 0.28) continue;
+      const band = y > 0.28 ? bands.dry : bands.wet;
+      band.sum += color.getX(i) + color.getY(i) + color.getZ(i);
+      band.count++;
+    }
+    expect(bands.wet.sum / bands.wet.count).toBeLessThan((bands.dry.sum / bands.dry.count) * 0.85);
+    return size.toArray().map((n) => n.toFixed(1)).join(",");
+  });
+  expect(new Set(profiles).size).toBe(PIANO_SURFROCK_PARTS.length);
+});
+
+it("places the surf contacts on the same GLB rock outlines used in game", async () => {
+  const { scene } = await load("hall-falls.glb");
+  const models = Object.fromEntries(HALL_FALLS_PARTS.map((name) => [
+    name, (scene.getObjectByName(name) as Mesh).geometry,
+  ])) as HallFallsMeshes;
+  const { data, impacts } = buildSurfContact(models, 1);
+  const pixel = (x: number, z: number) => {
+    const { x: x0, z: z0, columns, rows, width, depth } = SURF_ATLAS;
+    return (Math.floor((z - z0) * rows / depth) * columns + Math.floor((x - x0) * columns / width)) * 4;
+  };
+  for (const seed of [2098, 4906]) {
+    const rock = COAST_ROCKS.find(({ scatter }) => scatter === seed)!.large;
+    const edges = waterlineEdges(shoreRockModel(rock, models), shoreRockPose(rock));
+    expect(edges.length).toBeGreaterThan(10);
+    for (const [ax, az, bx, bz] of edges) expect(data[pixel((ax + bx) / 2, (az + bz) / 2)]).toBeLessThan(16);
+    const impact = impacts.find(({ x, z }) => Math.abs(x - rock.x) < 3 && Math.abs(z - rock.z) < 3)!;
+    expect(impact.z).toBeCloseTo(Math.max(...edges.flatMap(([, az, , bz]) => [az, bz])));
+  }
+  expect(data[pixel(HALL_FRONT_PIER.x, HALL_FRONT_PIER.z)]).toBe(255);
+  expect(buildSurfContact(models, 3).impacts.length).toBeLessThan(impacts.length);
 });
 
 it("leaves a spare margin along the creek and at the bridge approaches", () => {

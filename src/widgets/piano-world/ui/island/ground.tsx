@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BLOSSOMS, BUSHES, FLOWER_BEDS, ROCKS, TREES, bloom, woodland } from "../../engine/nature";
 import { BRIDGE_DEPTH, DRUMS, ISLAND_BOUNDS, LAMPS, PATHS, STREAM_SECTIONS, TOWER, XYLO_BARS, XYLO_BAR_WIDTH, hash, streamBankX, streamSection } from "../../engine/island";
 import { WHITE_L, keySpan } from "../../engine/layout";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
+import { SEA_SURFACE_GLSL } from "./sea-surface";
+import { PIANO_SURF_PHASE_GLSL } from "./piano-surf";
 import { SAND, roundedRect } from "./shared";
 import { Water } from "./water";
 
@@ -426,15 +429,17 @@ function streamSurface() {
  * waterline, and a faint grain — all from world position, no texture.
  */
 function beachMaterial() {
+  const surfTime = { value: 0 };
   const material = new THREE.MeshStandardMaterial({ color: SAND, roughness: 1 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBeach = { value: new THREE.Vector4(...SEA_SHORE) };
+    shader.uniforms.uSurfTime = surfTime;
     shader.vertexShader = `varying vec2 vBeach;\n${shader.vertexShader}`.replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
       vBeach = (modelMatrix * vec4(transformed, 1.0)).xz;`,
     );
-    shader.fragmentShader = `uniform vec4 uBeach;\nvarying vec2 vBeach;\n${BEACH_SHORE_GLSL}\n${shader.fragmentShader}`.replace(
+    shader.fragmentShader = `uniform vec4 uBeach;\nuniform float uSurfTime;\nvarying vec2 vBeach;\n${BEACH_SHORE_GLSL}\n${SEA_SURFACE_GLSL}\n${PIANO_SURF_PHASE_GLSL}\n${shader.fragmentShader}`.replace(
       "#include <color_fragment>",
       `#include <color_fragment>
       {
@@ -449,14 +454,27 @@ function beachMaterial() {
         float wash = ripple * wet * 0.036;
         diffuseColor.rgb *= mix(1.0, 0.69, wet) * (0.98 + grain * 0.035 + wash);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.35, 0.23), wrack * grain * 0.10);
+        float bay = pianoBay(vBeach);
+        if (bay > 0.0 && inland < 2.0) {
+          // A narrow front runs onto the sand, then recedes and leaves it damp.
+          float phase = surfPhase(vBeach, uSurfTime);
+          float pulse = surfSet(vBeach, uSurfTime);
+          float runUp = (0.5 + 0.5 * cos(phase - 0.58)) * 0.92 * pulse;
+          float sheet = (1.0 - smoothstep(runUp - 0.16, runUp + 0.34, inland)) * bay;
+          diffuseColor.rgb *= 1.0 - sheet * 0.22;
+          float lace = smoothstep(0.12, 0.82, 0.5 + 0.30 * sin(vBeach.x * 4.2) + 0.12 * cos(vBeach.x * 11.5));
+          float edge = 1.0 - smoothstep(0.015, 0.145, abs(inland - runUp));
+          float foam = edge * smoothstep(0.52, 0.91, cos(phase - 0.18)) * lace * bay * pulse;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.81, 0.89, 0.91), foam * 0.46);
+        }
       }`,
     );
   };
   material.customProgramCacheKey = () => "island-beach";
-  return material;
+  return { material, setTime: (time: number) => { surfTime.value = time; }, dispose: () => material.dispose() };
 }
 
-export function Ground() {
+export function Ground({ surfAtlas }: { surfAtlas?: THREE.DataTexture } = {}) {
   const assets = useMemo(() => {
     const { x, zMin, zMax } = ISLAND_BOUNDS;
     return {
@@ -469,11 +487,12 @@ export function Ground() {
     };
   }, []);
   useEffect(() => () => Object.values(assets).forEach((a) => a.dispose()), [assets]);
+  useFrame(({ clock }) => { assets.sand.setTime(clock.getElapsedTime()); });
 
   return (
     <group>
-      <Water kind="sea" geometry={assets.sea} shore={SEA_SHORE} position={[0, SEA.level, 0]} />
-      <mesh position={[0, -0.02, 0]} geometry={assets.beach} material={assets.sand} receiveShadow />
+      <Water kind="sea" geometry={assets.sea} shore={SEA_SHORE} position={[0, SEA.level, 0]} surfAtlas={surfAtlas} />
+      <mesh position={[0, -0.02, 0]} geometry={assets.beach} material={assets.sand.material} receiveShadow />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} geometry={assets.grass} receiveShadow>
         <meshStandardMaterial map={assets.painted} roughness={1} />
       </mesh>

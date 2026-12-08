@@ -4,6 +4,8 @@ import { streamSection } from "../../engine/island";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { POOL_PROFILE_GLSL } from "./pool-shore";
 import { SEA_SURFACE_GLSL } from "./sea-surface";
+import { PIANO_SURF_PHASE_GLSL } from "./piano-surf";
+import { SURF_ATLAS } from "./surf-contact";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -82,6 +84,10 @@ const FRAGMENT = /* glsl */ `
   uniform vec4 uSeaCoast;
   /** the sand under the shallows */
   uniform vec3 uBed;
+#ifdef SEA_SURF
+  uniform sampler2D uSurfAtlas;
+  uniform float uSurfOn;
+#endif
   /** rings from someone wading: x, z, start time, strength */
   uniform vec4 uRipples[RIPPLES];
 #ifndef MINIMAL
@@ -115,6 +121,49 @@ const FRAGMENT = /* glsl */ `
   }
   ${BEACH_SHORE_GLSL}
   ${SEA_SURFACE_GLSL}
+#ifdef SEA_SURF
+  ${PIANO_SURF_PHASE_GLSL}
+
+  float pianoFoam(vec2 p, float shore) {
+    vec2 uv = (p - vec2(${SURF_ATLAS.x.toFixed(2)}, ${SURF_ATLAS.z.toFixed(2)}))
+      / vec2(${SURF_ATLAS.width.toFixed(2)}, ${SURF_ATLAS.depth.toFixed(2)});
+    vec4 contact = vec4(1.0, 0.5, 0.5, 0.5);
+    if (uSurfOn > 0.5 && all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
+      contact = texture2D(uSurfAtlas, uv);
+    }
+    float edge = contact.r * ${SURF_ATLAS.reach.toFixed(2)};
+    if (shore >= 5.3 && edge >= 2.10) return 0.0;
+
+    float phase = surfPhase(p, uTime);
+    float pulse = surfSet(p, uTime);
+    // Broken crests start in the shallows, lift into fine lace, then leave a soft backwash.
+    float seams = noise(p * vec2(1.25, 2.8) + vec2(uTime * 0.032, uTime * 0.23));
+    float breaks = smoothstep(0.27, 0.74, noise(vec2(p.x * 0.57, shore * 0.81 + uTime * 0.16)));
+    float crest = smoothstep(0.80, 0.99, cos(phase + (seams - 0.5) * 0.29));
+    float whiteWater = crest * breaks * (0.37 + 0.63 * seams) * (1.0 - smoothstep(2.2, 5.3, shore));
+    float tail = smoothstep(0.45, 0.96, cos(phase - 0.68)) * (1.0 - smoothstep(0.12, 2.3, shore));
+    float rim = (1.0 - smoothstep(0.03, 0.22 + 0.38 * crest, shore)) * (0.09 + tail * 0.27);
+    float backwash = tail * breaks * smoothstep(0.43, 0.82, seams) * 0.24;
+    float foam = max(whiteWater * 0.62, max(rim, backwash)) * pulse;
+
+    if (edge < 2.10) {
+      vec2 relative = (contact.bg - 0.5) * 9.0;
+      float facingSea = smoothstep(-0.65, 0.85, relative.y);
+      float rockPhase = surfPhase(p - vec2(relative.x * 0.6, (contact.a - 0.5) * 9.0), uTime);
+      // Reach the seaward face first, sweep around the sides, then split into two short wakes.
+      float impact = pow(max(0.0, cos(rockPhase - (1.0 - facingSea) * 0.78 - edge * 0.62)), 5.0);
+      float foamWidth = 0.25 + 0.44 * impact;
+      float collar = 1.0 - smoothstep(0.06, foamWidth, edge);
+      float leeward = (1.0 - smoothstep(-2.0, 0.18, relative.y)) * smoothstep(0.22, 0.78, abs(relative.x));
+      float spread = pow(max(0.0, cos(rockPhase - 0.97 - edge * 0.71)), 5.0);
+      float leaflet = smoothstep(0.13, 0.48, edge) * (1.0 - smoothstep(0.73, 1.88, edge));
+      float textureMask = mix(0.38, 1.0, smoothstep(0.24, 0.82, seams));
+      float wrap = collar * (0.09 + impact * mix(0.43, 0.91, facingSea)) + leeward * leaflet * spread * 0.55;
+      foam = max(foam, wrap * textureMask * pulse);
+    }
+    return foam;
+  }
+#endif
 
   vec2 bayNormalOffset(vec2 p, float e) {
     // A little wind ripple over the slow, landward swells.
@@ -137,6 +186,16 @@ const FRAGMENT = /* glsl */ `
       slope = vec2(h - ripples(p + vec2(e, 0.0)), h - ripples(p + vec2(0.0, e))) * (strength / e);
     }
     if (bay > 0.0) slope = mix(slope, bayNormalOffset(p, e), bay);
+#ifdef SEA_SURF
+    float depthInBay = p.y - ${SEA.zMax.toFixed(2)};
+    if (bay > 0.0 && depthInBay > -0.3 && depthInBay < 14.0) {
+      // The advancing crest has a slightly steeper face. Its light travels with the foam.
+      float phase = surfPhase(p, uTime);
+      float crestFace = sin(phase) + 0.46 * sin(2.0 * phase);
+      float shoaling = (1.0 - smoothstep(3.4, 14.0, depthInBay)) * surfSet(p, uTime) * bay;
+      slope += surfPhaseSlope(p) * (crestFace * shoaling * 0.078);
+    }
+#endif
     vec3 n = normalize(vec3(slope.x, 1.0, slope.y));
 
     // rings spreading from wading feet: a bright crest, a fainter one trailing inside, a push on the ripples
@@ -243,11 +302,11 @@ const FRAGMENT = /* glsl */ `
       float rolling = 0.5 + 0.5 * sin(shore * 2.2 + uTime * 1.65 + churn * 1.3);
       float streak = smoothstep(0.82, 0.97, rolling) * (1.0 - smoothstep(1.3, 7.0, shore)) * churn;
       foam = max(rim, streak * 0.65);
+#ifdef SEA_SURF
       if (bay > 0.0) {
-        float calmWash = 0.5 + 0.5 * sin(uTime * 0.34 + p.x * 0.10);
-        float calmRim = (1.0 - smoothstep(0.03, 0.62 + calmWash * 0.30, shore)) * 0.57;
-        foam = mix(foam, calmRim, bay);
+        foam = mix(foam, pianoFoam(p, shore), bay);
       }
+#endif
     } else if (uMode < 1.5) {
       // the current: long streaks running downstream (−z), quick ones midstream, lazy ones by the banks
       float mid = clamp(shore / vChannel.y, 0.0, 1.0);
@@ -339,6 +398,7 @@ function tierDefines(kind: WaterKind) {
     ROCKS: STREAM_ROCKS.length,
   };
   if (kind === "stream") defines.STREAM_BED = "";
+  if (kind === "sea") defines.SEA_SURF = "";
   // phones skip the caustics, sparkles and lacy foam (three fewer noise lookups per pixel)
   if (quality.tier !== "high") defines.LOW_QUALITY = "";
   // the CPU renderer also skips the pebbles on the bed and the boulders' wakes
@@ -358,12 +418,14 @@ export function Water({
   shore,
   position = [0, 0, 0],
   opacity = 1,
+  surfAtlas,
 }: {
   kind: WaterKind;
   geometry: THREE.BufferGeometry;
   shore: [number, number, number, number];
   position?: [number, number, number];
   opacity?: number;
+  surfAtlas?: THREE.DataTexture;
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const last = useRef(-Infinity);
@@ -399,9 +461,11 @@ export function Water({
     // the rings are written in place by the frame loop, the mirror by its own pass
     built.uniforms.uRipples = { value: waterRipples.data };
     built.uniforms.uRocks = { value: ROCKS };
+    built.uniforms.uSurfAtlas = { value: surfAtlas ?? null };
+    built.uniforms.uSurfOn = { value: surfAtlas ? 1 : 0 };
     Object.assign(built.uniforms, reflectionUniforms);
     return built;
-  }, [kind, shore, opacity]);
+  }, [kind, shore, opacity, surfAtlas]);
   useEffect(() => () => material.dispose(), [material]);
 
   useFrame(({ clock }) => {

@@ -9,6 +9,7 @@ from random import Random
 from os import environ
 import bpy
 from mathutils import Vector
+from mathutils.noise import noise
 
 ROOT = Path(__file__).resolve().parents[1]
 TAU = 2*pi
@@ -319,6 +320,94 @@ def piano_reefs():
         (.34,1.73,.06,1.0,.94,.10),(.62,1.92,.1,.79,.72,.09),(1.02,2.02,.1,.47,.53,.09)],"8e9184",801,12,True)
     crown.object("Piano_Reef_Cleft")
 
+PIANO_SURFROCKS = ("Piano_Surfrock_Ledge", "Piano_Surfrock_Fracture", "Piano_Surfrock_Worn")
+
+def piano_surfrocks():
+    """Build the small rocks in front of the pier as distinct weathered stone volumes."""
+    # Sections: height, centre X/Y, radii, and the recess/darker pigment at fault lines.
+    profiles = [
+        [(-.40,.04,0,.68,.50,0),(-.24,.02,0,.99,.69,0),(-.10,0,.01,1.06,.71,0),
+         (.01,-.04,.02,1.03,.71,0),(.09,-.07,.02,.95,.65,.8),(.14,-.04,.02,.99,.68,.1),
+         (.27,-.12,.05,.91,.65,0),(.37,-.23,.09,.73,.56,0),(.43,-.27,.10,.62,.51,.65),
+         (.48,-.29,.12,.60,.48,0),(.55,-.35,.12,.41,.31,0),(.57,-.39,.10,.21,.14,0)],
+        [(-.41,.04,.03,.64,.55,0),(-.21,0,0,.93,.74,0),(-.04,-.01,.03,.95,.77,0),
+         (.07,-.05,.02,.91,.72,.48),(.16,-.02,.02,.89,.69,0),(.28,-.10,-.04,.84,.65,0),
+         (.37,-.15,-.10,.75,.55,.70),(.43,-.14,-.11,.75,.53,0),(.53,-.24,-.13,.64,.47,0),
+         (.61,-.32,-.15,.45,.39,0),(.66,-.37,-.18,.26,.25,0)],
+        [(-.41,0,0,.64,.53,0),(-.25,.01,.02,.94,.71,0),(-.09,.01,.01,1.01,.80,0),
+         (.01,0,.01,1.00,.81,0),(.11,.01,.01,.90,.75,.26),(.17,.01,.02,.88,.73,0),
+         (.23,-.02,.04,.80,.66,0),(.31,-.07,.05,.62,.57,0),(.37,-.14,.05,.46,.43,0),
+         (.41,-.17,.02,.29,.25,0)],
+    ]
+    tones = [("918b7d","62665a","4e504a"),("858888","626b66","4e5354"),("989287","6e7162","595953")]
+    for variant,(name,profile,(dry_hex,wet_hex,fault_hex)) in enumerate(zip(PIANO_SURFROCKS,profiles,tones)):
+        mesh=Mesh()
+        rnd=Random(731+variant*83)
+        sides=18
+        angle_step=TAU/sides
+        perimeter=[(i*angle_step+rnd.uniform(-.08,.08),rnd.uniform(.94,1.06)) for i in range(sides)]
+        dry,wet,fault=map(Vector,map(rgb,(dry_hex,wet_hex,fault_hex)))
+        phase=rnd.uniform(0,TAU)
+        stain=Vector((phase,2.6,1.8))
+
+        def pigment(p,a,split=0):
+            broad=noise(p*2.7+stain)
+            grain=noise(p*8.0-stain)
+            wet_line=max(0,min(1,(.15-p.z+broad*.055)/.38))**1.25
+            section=p.z-.09*p.x+.06*p.y
+            vein=exp(-4.4*sin(section*19+1.7*broad)**2)*max(0,sin(a+phase-.45))**2
+            color=dry.lerp(wet,wet_line*.85)
+            color=color.lerp(fault,split*max(0,cos(a-phase))*.68)
+            color=color.lerp(dry*1.4,vein*(1-wet_line)*.27)
+            return tuple(color*(1+.29*broad+.23*grain))
+
+        rings=[]
+        for j,(z,cx,cy,rx,ry,split) in enumerate(profile):
+            ring=[]
+            for a,edge in perimeter:
+                c,s=cos(a),sin(a)
+                # Tilt the bedding and chip chosen faces, instead of evenly stacking rings.
+                region=max(0,cos(a-phase))
+                chips=.038*sin(4*a+phase)+.025*cos(7*a-.51*j+phase)
+                cut=(.08,.24,.04)[variant]*max(0,cos(a+phase*.61))**5*max(0,z+.19)
+                radial=edge+chips-cut-split*.048*region
+                x,y=cx+c*rx*radial,cy+s*ry*radial
+                height=z+.095*x-.065*y+.03*sin(a*3+phase+j*.21)
+                p=Vector((x,y,height))
+                ring.append(mesh.v(p,pigment(p,a,split)))
+            rings.append(ring)
+        # A shallow chipped crown, with actual surface vertices for the mineral color.
+        z,cx,cy,*_=profile[-1]
+        crest=Vector((cx+.02,cy-.035,z+.035))
+        crown=[]
+        for i,(a,_) in enumerate(perimeter):
+            p=Vector(mesh.p[rings[-1][i]]).lerp(crest,.59+.08*sin(3*a+phase))
+            p.z+=.021*sin(5*a+.5*phase)
+            crown.append(mesh.v(p,pigment(p,a)))
+        rings.append(crown)
+        for j,(lo,hi) in enumerate(zip(rings,rings[1:])):
+            for i in range(sides):
+                k=(i+1)%sides
+                if (i+j)%2:
+                    mesh.f.extend(((lo[i],lo[k],hi[k]),(lo[i],hi[k],hi[i])))
+                else:
+                    mesh.f.extend(((lo[i],lo[k],hi[i]),(lo[k],hi[k],hi[i])))
+        center=mesh.v(crest,pigment(crest,phase))
+        mesh.f.extend((crown[i],crown[(i+1)%sides],center) for i in range(sides))
+        mesh.f.append(tuple(reversed(rings[0])))
+        obj=mesh.object(name)
+        for face in obj.data.polygons:
+            face.use_smooth=True
+        # Split only the occasional fracture edge; the rest reads as water-worn stone.
+        breaks={frozenset((ring[i],ring[(i+1)%sides])) for j,ring in enumerate(rings[:-1])
+                if profile[j][-1]>=.45 for i,(a,_) in enumerate(perimeter) if cos(a-phase)>.28}
+        if variant==1:
+            for j in range(7,len(profile)-1):
+                breaks.update(frozenset((rings[j][i],rings[j+1][i]))
+                              for i,(a,_) in enumerate(perimeter) if .63<cos(a+phase*.61)<.91)
+        for edge in obj.data.edges:
+            edge.use_edge_sharp=frozenset(edge.vertices) in breaks
+
 # Cliff coordinates are local to the centre of the cave mouth, front at Y=0.
 # Fractures run up the rock, bend, and stop at different heights on either bank.
 def rock_bank(rock, anchors, seed):
@@ -528,7 +617,7 @@ def organ():
     bed.object("Forest_Organ_Growth")
 
 if __name__ == '__main__':
-    plants();stones();gorge();organ();stream_and_coast();creek_character_stones();piano_reefs()
+    plants();stones();gorge();organ();stream_and_coast();creek_character_stones();piano_reefs();piano_surfrocks()
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.export_scene.gltf(filepath=str(ROOT/"public/world/models/hall-falls.glb"),export_format="GLB",
         export_materials="NONE",export_vertex_color="ACTIVE",export_all_vertex_colors=False)
@@ -537,7 +626,7 @@ if __name__ == '__main__':
     if preview:=environ.get("KORDI_FALLS_PREVIEW"):
         scene=bpy.context.scene
         for obj in list(scene.objects):
-            if obj.name.endswith("_Low") or obj.name.startswith(("Forest_Organ","Creek_","Coast_","Piano_Reef")):
+            if obj.name.endswith("_Low") or obj.name.startswith(("Forest_Organ","Creek_","Coast_","Piano_Reef","Piano_Surfrock")):
                 obj.hide_render=True
         bpy.data.objects["Ravine_Pool"].location=(0,-1.6,.028)
         bpy.data.objects["Cascade_Impact"].hide_render=True
@@ -634,8 +723,8 @@ if __name__ == '__main__':
             copy_part(n,x,y,.01,size,rng.uniform(0,TAU))
         copy_part("Piano_Reef_Ridge",-3.88,1.85,.003,.66,.17)
         copy_part("Piano_Reef_Cleft",3.63,2.41,.006,.72,-.22)
-        for x,y in [(-4.6,.89),(2.15,1.32),(4.45,1)]:
-            copy_part("Coast_Surfrock",x,y,.016,rng.uniform(.62,1.02),rng.uniform(0,TAU))
+        for name,(x,y) in zip(PIANO_SURFROCKS,[(-4.6,.89),(2.15,1.32),(4.45,1)]):
+            copy_part(name,x,y,.016,rng.uniform(.80,1.2),rng.uniform(0,TAU))
         copy_part("Coast_Driftwood",.6,-1.7,.035,.87,-.44)
         copy_part("Creek_Boulder_A",-2.8,-1.2,-.005,.89,.3)
         copy_part("Creek_Boulder_B",3.1,-1.3,-.005,.65,1.58)

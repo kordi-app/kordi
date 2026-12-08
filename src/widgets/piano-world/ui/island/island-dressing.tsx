@@ -8,6 +8,7 @@ import { HALL_FRONT_PIER } from "../../engine/hall-pier";
 import { SEA, STREAM_LEVEL, STREAM_ROCKS } from "../../engine/water";
 import { quality } from "../quality";
 import { CREEK_BOULDER_PARTS, CREEK_COBBLE_PARTS, useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
+import { atPianoShore, COAST_ROCKS, COAST_ROCK_STRIDE, PIANO_REEFS, reefPose, shoreRockModel, shoreRockPose, type CoastRock } from "./coast-rocks";
 import { mergeParts, paint } from "./shared";
 
 /**
@@ -16,8 +17,8 @@ import { mergeParts, paint } from "./shared";
  * line), pebbles, shells and driftwood on the beach, rocks in the surf, and
  * mushrooms at the feet of the woodland trees.
  *
- * Everything is vertex-coloured and merged into a few meshes by longitude
- * (one material; the renderer culls the bands that are off screen).
+ * Everything is vertex-coloured and merged into a few meshes by longitude.
+ * The front surf rocks are batched separately to keep their authored normals.
  */
 
 const BAND = 50;
@@ -31,10 +32,11 @@ const REEDS = ["#7fa85a", "#8fb765", "#73994f"];
 const CATTAIL = "#7a5a3c";
 const DRIFTWOOD = "#b89b78";
 const SEA_ROCKS = ["#8d8a86", "#9a9690", "#7f7c79"];
+const PIANO_SURF_TONES = ["#d9d7d0", "#cfd4d0", "#d6d4ca"];
 const CAPS = ["#e0604f", "#d9a066", "#e8785c"];
 const STEM = "#f3ead8";
 
-type Parts = { x: number; geometry: THREE.BufferGeometry }[];
+type Parts = { x: number; geometry: THREE.BufferGeometry; smooth?: boolean }[];
 
 /** Signed distance to a rounded rectangle centred on (0, cz): negative inside */
 function roundBox(x: number, z: number, halfX: number, z0: number, z1: number, r: number) {
@@ -179,6 +181,19 @@ function starfish(x: number, z: number, n: number) {
   return paint(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).rotateY(hash(n, 331) * 6.28).translate(x, 0.02, z), "#f2946b");
 }
 
+function surfrock(parts: Parts, models: HallFallsMeshes | null, rock: CoastRock) {
+  const { x, y, z, size, seed } = rock;
+  if (!models) {
+    parts.push({ x, geometry: stone(x, y, z, size, seed, SEA_ROCKS) });
+    return;
+  }
+  const smooth = atPianoShore(rock);
+  const tones = smooth ? PIANO_SURF_TONES : SEA_ROCKS;
+  const pose = shoreRockPose(rock);
+  parts.push({ x, smooth, geometry: bakePart(shoreRockModel(rock, models), tones[Math.floor(hash(seed, 305) * tones.length)],
+    pose.x, pose.y, pose.z, pose.sx, pose.sy, pose.sz, pose.yaw) });
+}
+
 function beach(parts: Parts, models: HallFallsMeshes | null) {
   const spanX = ISLAND_BOUNDS.x + 30;
   const z0 = ISLAND_BOUNDS.zMin - 30;
@@ -215,28 +230,19 @@ function beach(parts: Parts, models: HallFallsMeshes | null) {
           .translate(x, 0.08, z);
         parts.push({ x, geometry: paint(log, DRIFTWOOD) });
       }
-    } else if (sea > 1.2 && sea < 13 && pick < 0.022) {
-      // rocks standing in the surf, a few in a huddle
-      const size = 0.6 + hash(n, 349) * 1.3;
-      parts.push({ x, geometry: stone(x, -0.45, z, size, n, SEA_ROCKS, models?.Coast_Surfrock) });
-      parts.push({ x, geometry: stone(x + size * 0.9, -0.5, z + size * 0.5, size * 0.5, n + 7, SEA_ROCKS, models?.Coast_Surfrock) });
     }
+  }
+  for (const { scatter, large, small } of COAST_ROCKS) {
+    if (scatter % COAST_ROCK_STRIDE !== 0) continue;
+    surfrock(parts, models, large);
+    surfrock(parts, models, small);
   }
 }
 
-export const PIANO_REEFS = [
-  { part: "Piano_Reef_Ridge", offsetX: -19.4, fromShore: 3.25, yaw: 0.23, scale: 1.16 },
-  { part: "Piano_Reef_Cleft", offsetX: 17.6, fromShore: 3.85, yaw: -0.46, scale: 1.23 },
-] as const;
-
 function pianoReefs(parts: Parts, models: HallFallsMeshes) {
   for (const reef of PIANO_REEFS) {
-    const x = HALL_FRONT_PIER.x + reef.offsetX;
-    parts.push({
-      x,
-      geometry: bakePart(models[reef.part], "#ffffff", x, SEA.level - 0.09, SEA.zMax + reef.fromShore,
-        reef.scale, reef.scale, reef.scale, reef.yaw),
-    });
+    const { x, y, z, sx, sy, sz, yaw } = reefPose(reef);
+    parts.push({ x, geometry: bakePart(models[reef.part], "#ffffff", x, y, z, sx, sy, sz, yaw) });
   }
 }
 
@@ -294,17 +300,18 @@ export function buildIslandDressing(models: HallFallsMeshes | null) {
     pianoReefs(parts, models);
   }
   mushrooms(parts);
-  const bands = new Map<number, THREE.BufferGeometry[]>();
+  const bands = new Map<string, { smooth: boolean; list: THREE.BufferGeometry[] }>();
   for (const part of parts) {
-    const band = Math.floor(part.x / BAND);
-    const list = bands.get(band);
-    if (list) list.push(part.geometry);
-    else bands.set(band, [part.geometry]);
+    const smooth = part.smooth ?? false;
+    const key = `${Math.floor(part.x / BAND)}:${smooth}`;
+    const band = bands.get(key);
+    if (band) band.list.push(part.geometry);
+    else bands.set(key, { smooth, list: [part.geometry] });
   }
-  return [...bands.values()].map((list) => {
-    const merged = mergeParts(list);
-    merged.computeBoundingSphere();
-    return merged;
+  return [...bands.entries()].map(([key, { list, smooth }]) => {
+    const geometry = mergeParts(list);
+    geometry.computeBoundingSphere();
+    return { key, smooth, geometry };
   });
 }
 
@@ -314,20 +321,22 @@ export function IslandDressing() {
   const stones = useMemo(() => buildStreamStones(models), [models]);
   useEffect(() => () => stones.dispose(), [stones]);
   const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }), []);
+  const surfMaterial = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), []);
   useEffect(
     () => () => {
-      bands.forEach((g) => g.dispose());
+      bands.forEach(({ geometry }) => geometry.dispose());
     },
     [bands],
   );
   useEffect(() => () => material.dispose(), [material]);
+  useEffect(() => () => surfMaterial.dispose(), [surfMaterial]);
   return (
     <group>
       <mesh geometry={stones} receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.72} />
       </mesh>
-      {bands.map((geometry, i) => (
-        <mesh key={i} geometry={geometry} material={material} receiveShadow />
+      {bands.map(({ key, geometry, smooth }) => (
+        <mesh key={key} geometry={geometry} material={smooth ? surfMaterial : material} receiveShadow />
       ))}
     </group>
   );

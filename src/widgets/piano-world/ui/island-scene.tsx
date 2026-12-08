@@ -8,7 +8,7 @@ import { CAVE, CLIFF, STREAM, WARP_STONES, type WarpStoneId } from "../engine/is
 import { STATUE } from "../engine/statue";
 import { BellTower } from "./island/bell-tower";
 import { DrumValley } from "./island/drum-valley";
-import { Ground } from "./island/ground";
+import { Coast } from "./island/coast";
 import { HarpFalls } from "./island/harp-falls";
 import { IslandDressing } from "./island/island-dressing";
 import { IslandLife } from "./island/island-life";
@@ -55,7 +55,7 @@ export const IslandScene = memo(function IslandScene({
     <group>
       {/* the water's soft mirror draws the scene a second time: only where there is power to spare */}
       {!inspect && quality.tier === "high" ? <WaterReflection /> : null}
-      <Ground />
+      <Coast />
       <NatureScene inspect={inspect} />
       <PlayerMarker player={player} />
       <IslandDressing />

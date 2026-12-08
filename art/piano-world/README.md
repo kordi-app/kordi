@@ -53,8 +53,10 @@ Rebuild the source and GLB with
 Set `KORDI_FALLS_PREVIEW` or `KORDI_PIPES_PREVIEW` to render a model sheet.
 
 The Hall kit also includes water-worn creek boulders and cobbles, coastal
-stones, a scallop, a sea star, and washed-up wood. Use `KORDI_SHORE_PREVIEW`
-with the Hall script to render a study of those meshes.
+stones, a scallop, a sea star, and washed-up wood. The small surf rocks off
+the piano pier use three `Piano_Surfrock_*` profiles with sculpted bedding,
+wet-foot vertex colors, and smooth normals split along selected fractures.
+Use `KORDI_SHORE_PREVIEW` with the Hall script to render a study of those meshes.
 
 `travel-stones.blend` and `travel-stones.glb` hold the carved warp monument,
 its animated inlays and rune, and the openwork frame around visible portals.
