@@ -24,6 +24,14 @@ export function shadowCell(key: string) {
   return { cellX, cellZ };
 }
 
+/** A bait visitor gets its own stable silhouette even if the local school was empty. */
+export function baitSpecies(site: FishingSite, target: CastTarget, at: number): Fish {
+  return shadowSpecies(site, {
+    cellX: Math.floor(target.x / SHADOW_SPACING) + 7919,
+    cellZ: Math.floor(target.z / SHADOW_SPACING) + 104729,
+  }, at);
+}
+
 /** Silhouettes hint at species without spelling out the answer. Scale is in marker mesh units. */
 export const SHADOW_PROFILES: Readonly<Record<Fish, readonly [shape: number, scale: number]>> = {
   smelt: [1, .77], wrasse: [0, 1.0], amberjack: [1, 1.24], cod: [0, 1.18], halibut: [3, 1.29],

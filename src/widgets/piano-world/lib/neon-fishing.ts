@@ -2,7 +2,7 @@ import type { CastTarget } from "../fishing-target";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, tailorSlot, tryTailorItem, type TailorItemId, type TailorLook, type TailorSlot } from "@/entities/character/catalog";
 
 import { FISH, SPECIES, fishingDay, fishAt, seasonalFishAt, type Fish, type FishingSite } from "./fishing-catalog";
-import { shadowForCast, shadowSpecies, schoolTime, SHADOW_COOLDOWN_MS } from "../fishing-water";
+import { baitSpecies, shadowForCast, shadowSpecies, schoolTime, SHADOW_COOLDOWN_MS } from "../fishing-water";
 
 export * from "./fishing-catalog";
 export const REEL_PRICE = 18;
@@ -132,6 +132,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
         : 5000 + Math.round(action.waitRoll * 4500));
       const school = schoolTime(action.at);
       const fish = shadow ? shadowSpecies(action.site, shadow, school) : dry ? undefined
+        : baited && action.target ? baitSpecies(action.site, action.target, school)
         : action.hunt ? seasonalFishAt(action.site, action.fishRoll, action.at) : fishAt(action.site, action.fishRoll);
       const end = bite + (ledger.upgraded ? REEL_WINDOW.upgraded : REEL_WINDOW.standard);
       return result({ type: dry ? "dry" : "cast" }, {

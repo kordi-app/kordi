@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shadowForCast, shadowSpecies, shadowsNear } from "../fishing-water";
+import { baitSpecies, shadowForCast, shadowSpecies, shadowsNear } from "../fishing-water";
 import {
   applyFishing,
   emptyFishingLedger,
@@ -168,6 +168,18 @@ describe("habitat fishing and collecting", () => {
     expect(wet.ledger.bait).toBe(2);
     expect(wet.ledger.cast).toMatchObject({ dry: false, lure: expect.objectContaining({ x: expect.any(Number) }) });
     expect(applyFishing(wet.ledger, { ...aimed, useBait: true }).ledger.bait).toBe(2);
+  });
+
+  it("shows the species a bait visitor will yield without a visible local fish", () => {
+    const target = { x: 52, z: 3 };
+    const at = Date.UTC(2026, 11, 8, 3);
+    const bait = { ...aimed, at, target, useBait: true, localWater: () => false };
+    const waiting = applyFishing({ ...emptyFishingLedger(), bait: 1 }, bait).ledger;
+    const fish = baitSpecies("stream", target, at);
+    expect(waiting.cast?.fish).toBe(fish);
+    expect(waiting.cast?.shadow).toBeUndefined();
+    expect(applyFishing(waiting, { type: "reel", site: "stream", id: bait.id, at: waiting.cast!.bite }).receipt)
+      .toEqual({ type: "caught", fish });
   });
 
   it("lands the selected shadow's species independently of the reel roll and clears that slot temporarily", () => {
