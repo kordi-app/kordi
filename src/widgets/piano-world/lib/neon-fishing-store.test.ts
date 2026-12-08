@@ -71,7 +71,8 @@ it.each([
 ])("a click 200ms before the displayed deadline reaches the server in time (%j)", async (path) => {
   const transport = link(path);
   const cast = (await transport.cast()).ledger.cast!;
-  expect(cast.end - cast.bite).toBe(path.window);
+  expect(cast.end - cast.bite).toBeGreaterThan(200);
+  expect(cast.end - cast.bite).toBeLessThan(path.window);
   const { receipt } = await transport.reel(cast.end - 200);
   expect(receipt?.type).toBe("caught");
   expect(api.post).toHaveBeenLastCalledWith("harbor/me", {
@@ -80,7 +81,7 @@ it.each([
 });
 
 it.each([
-  ["bite", -1, "early"], ["bite", 0, "caught"], ["end", 0, "caught"], ["end", 1, "late"],
+  ["bite", -601, "early"], ["bite", 0, "caught"], ["end", 0, "caught"], ["end", 1, "late"],
 ] as const)("restored cast at %s %+ims gets %s", async (edge, delta, expected) => {
   const transport = link({ work: 225 });
   const original = (await transport.cast()).ledger.cast!;
@@ -104,6 +105,13 @@ it("a long token renewal inside a single request does not move a new cast second
   const cast = (await transport.cast()).ledger.cast!;
   expect(cast.bite - Date.now()).toBeGreaterThan(1000);
   expect((await transport.reel(cast.end - 200)).receipt?.type).toBe("caught");
+});
+
+it("an unusually slow cast must not announce a bite before a fast reel would count", async () => {
+  const transport = link({ up: 12, down: 18, proxyWait: 500, window: 1100 });
+  const cast = (await transport.cast()).ledger.cast!;
+  expect(cast.end - cast.bite).toBeGreaterThan(500);
+  expect((await transport.reel(cast.bite)).receipt?.type).toBe("caught");
 });
 
 it("the world, inventory and fishing panel share one member GET and the committed POST ledger", async () => {

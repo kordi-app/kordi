@@ -50,16 +50,22 @@ async function accountTransaction(action?: FishingAction) {
   const transit = Math.min(MAX_TRANSIT_ESTIMATE_MS, Math.max(0, elapsed - serverWork));
   const normalized = readFishingLedger(ledger);
   normalized.wardrobe.look = { ...EMPTY_TAILOR_LOOK, ...normalized.wardrobe.look };
-  // A click has to reach the server inside [bite, end]. Match our send time to its
-  // receipt time on this same route, including for a GET restoring an active cast.
-  // Older harbor servers expose only their processing timestamp.
-  const offset = Math.round(Date.now() - serverTime - transit);
-  const schoolOffset = Math.round(Date.now() - serverTime - transit / 2);
+  // The cast request may be much slower than the reel that follows it. Don't
+  // show a bite based on that earlier request's latency: the API might still
+  // consider an immediate click early. Reserve transit at the deadline instead.
+  const arrivalOffset = Date.now() - serverTime;
+  const offset = Math.round(arrivalOffset - transit);
+  const schoolOffset = Math.round(arrivalOffset - transit / 2);
   normalized.clockOffset = schoolOffset;
   normalized.shy = Object.fromEntries(Object.entries(normalized.shy).map(([key, until]) => [key, until + schoolOffset]));
   if (normalized.tourney) normalized.tourney = { ...normalized.tourney, end: normalized.tourney.end + offset };
   if (normalized.cast) {
-    normalized.cast = { ...normalized.cast, started: normalized.cast.started == null ? undefined : normalized.cast.started + offset, bite: normalized.cast.bite + offset, end: normalized.cast.end + offset };
+    normalized.cast = {
+      ...normalized.cast,
+      started: normalized.cast.started == null ? undefined : normalized.cast.started + schoolOffset,
+      bite: normalized.cast.bite + arrivalOffset,
+      end: normalized.cast.end + offset,
+    };
   }
   return { ledger: normalized, receipt, changed: Boolean(action && receipt) };
 }
