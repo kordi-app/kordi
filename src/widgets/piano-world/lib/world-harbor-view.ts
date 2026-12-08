@@ -1,0 +1,32 @@
+import type { TailorLook } from "@/entities/character";
+import type { FishingLedger } from "./neon-fishing";
+
+type FishCollection = Pick<FishingLedger, "donated" | "models" | "shy" | "clockOffset">;
+type WorldHarbor = { look: TailorLook; collection: FishCollection };
+
+const sameList = <T,>(a: readonly T[], b: readonly T[]) =>
+  a === b || (a.length === b.length && a.every((item, i) => item === b[i]));
+
+function sameLook(a: TailorLook, b: TailorLook) {
+  return a.garment === b.garment && a.headwear === b.headwear && a.trinket === b.trinket;
+}
+
+function sameCooldowns(a: FishingLedger["shy"], b: FishingLedger["shy"]) {
+  if (a === b) return true;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((id) => Math.abs(a[id] - b[id]) < 200);
+}
+
+/** Only visual data reaches the 3D scene. Wallet and basket receipts belong to their panels. */
+export function selectWorldHarbor(ledger: FishingLedger | null, previous?: WorldHarbor | null): WorldHarbor | null {
+  if (!ledger) return null;
+  const { wardrobe, donated, models, shy } = ledger;
+  // Small differences in request timing are noise for an hourly school and a 48s cooldown.
+  const clockOffset = Math.round((ledger.clockOffset ?? 0) / 250) * 250;
+  const look = previous && sameLook(previous.look, wardrobe.look) ? previous.look : wardrobe.look;
+  const old = previous?.collection;
+  const collection = old && clockOffset === old.clockOffset
+    && sameList(donated, old.donated) && sameList(models, old.models) && sameCooldowns(shy, old.shy)
+    ? old : { donated, models, shy, clockOffset };
+  return previous?.look === look && previous?.collection === collection ? previous : { look, collection };
+}

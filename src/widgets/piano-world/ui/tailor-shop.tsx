@@ -8,6 +8,7 @@ import { CharacterPreview } from "@/features/character-customize";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { fishingTransaction } from "../lib/neon-fishing-store";
 import type { FishingLedger } from "../lib/neon-fishing";
+import { useHarborLedger } from "./hooks/use-harbor-ledger";
 import styles from "./tailor-shop.module.css";
 
 interface Props {
@@ -17,6 +18,11 @@ interface Props {
   onClose: () => void;
 }
 const slots = Object.keys(TAILOR_STOCK) as TailorSlot[];
+
+export function LiveTailorShop(props: Omit<Props, "snapshot">) {
+  const snapshot = useHarborLedger(props.owner);
+  return <TailorShop {...props} snapshot={snapshot} />;
+}
 
 export function TailorShop({ owner, appearance, snapshot, onClose }: Props) {
   const t = useTranslations("tailor");

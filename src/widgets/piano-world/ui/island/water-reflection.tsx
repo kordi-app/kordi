@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
+import { mirrorTick, waterInView } from "./reflection-budget";
 
 /**
  * A soft mirror for the water, on capable devices only: the scene drawn once
@@ -48,6 +49,8 @@ const plane = new THREE.Plane();
 const clip = new THREE.Vector4();
 const q = new THREE.Vector4();
 const clearColour = new THREE.Color();
+const view = new THREE.Matrix4();
+const frustum = new THREE.Frustum();
 const UP = new THREE.Vector3(0, 1, 0);
 /**
  * What the picture leaves out: everything under the lowest water, not under
@@ -111,6 +114,7 @@ function drawMirror(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.C
 }
 
 export function WaterReflection() {
+  const last = useRef(-Infinity);
   const target = useMemo(() => {
     const t = new THREE.WebGLRenderTarget(256, 160, { depthBuffer: true, stencilBuffer: false });
     t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
@@ -129,7 +133,6 @@ export function WaterReflection() {
 
   useEffect(() => {
     reflectionUniforms.uRefl.value = target.texture;
-    reflectionUniforms.uReflOn.value = 1;
     return () => {
       reflectionUniforms.uRefl.value = null;
       reflectionUniforms.uReflOn.value = 0;
@@ -140,14 +143,26 @@ export function WaterReflection() {
   // Before the frame is drawn. (This runs ahead of the world's own frame, so the
   // mirror is one frame behind the camera: its picture and its matrix agree with
   // each other, which is what the water needs.)
-  useFrame(({ gl, scene, camera, size }) => {
+  useFrame(({ gl, scene, camera, size, clock }) => {
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(view);
+    if (!waterInView(frustum)) {
+      reflectionUniforms.uReflOn.value = 0;
+      last.current = -Infinity;
+      return;
+    }
     const width = Math.max(64, Math.round(size.width * SCALE));
     const height = Math.max(64, Math.round(size.height * SCALE));
-    if (target.width !== width || target.height !== height) {
+    const resized = target.width !== width || target.height !== height;
+    const now = clock.elapsedTime;
+    if (!mirrorTick(now, last.current, true, resized)) return;
+    if (resized) {
       target.setSize(width, height);
       reflectionUniforms.uReflTexel.value.set(1 / width, 1 / height);
     }
     drawMirror(gl, scene, camera, target);
+    last.current = now;
+    reflectionUniforms.uReflOn.value = 1;
   });
 
   return null;

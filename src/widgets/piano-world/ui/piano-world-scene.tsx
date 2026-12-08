@@ -30,8 +30,8 @@ import { readRegionLink, resolveRegionLink, useRegionTravel } from "./hooks/use-
 import { VenueGuide } from "./venue-guide";
 import { useWorldAudio } from "../audio/use-world-audio";
 import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit";
-import { TailorShop } from "./tailor-shop";
-import { useHarborLedger } from "./hooks/use-harbor-ledger";
+import { LiveTailorShop } from "./tailor-shop";
+import { useWorldHarbor } from "./hooks/use-harbor-ledger";
 import { WorldInventory } from "./hud/world-inventory";
 import { useWorldControls } from "./hooks/use-world-controls";
 import type { CaveReplyMessage, CourseRecordMessage, MusicBoxReplyMessage } from "../net/protocol";
@@ -139,8 +139,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const interactions = useInteractions(copy, audioApi, bumpCelebrate);
   const { interact, nearbyRef, panelRef, setPanel, setNearby, say, reset: resetInteractions } = interactions;
 
-  const harbor = useHarborLedger(owner);
-  const tailoring = harbor?.ledger?.wardrobe.look;
+  const harbor = useWorldHarbor(owner);
+  const tailoring = harbor?.look;
 
   /** how each region's events answer the player (sounds, a line, confetti) */
   const feedback = useMemo<WorldFeedback>(
@@ -519,7 +519,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
             arrival={arrival}
             caughtFish={atWater ? hookFish : null}
             fishing={atWater ? fishing : undefined}
-            fishCollection={harbor?.ledger ?? undefined}
+            fishCollection={harbor?.collection}
             streamFishing={atStream}
             fishingAim={atWater ? aim : undefined}
             fishingReady={atWater && fishingCanMove}
@@ -579,7 +579,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       ) : warpNearby && region.island ? (
         <WarpPrompt onUse={openWarp} copy={copy} />
       ) : null}
-      {panel?.kind === "tailor" && <TailorShop owner={owner} appearance={appearance} snapshot={harbor} onClose={() => setPanel(null)} />}
+      {panel?.kind === "tailor" && <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />}
       {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "neonMarket" ? <NeonFishingPanel onMovementChange={atWater ? setFishingCanMove : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "chordCard" ? (

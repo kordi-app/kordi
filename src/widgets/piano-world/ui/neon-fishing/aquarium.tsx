@@ -3,12 +3,13 @@
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { HALL_AQUARIUM } from "../../engine/hall-aquarium";
 import { FISH_BY_SITE, type Fish, type FishingSite } from "../../lib/fishing-catalog";
 import { SHADOW_PROFILES } from "../../fishing-water";
 import { debugSeam } from "../../lib/debug-seam";
+import { mergeParts, paint, useBuilt } from "../island/shared";
 import { buildFishModel } from "./models/specimen";
 
 const { x, z, width, depth } = HALL_AQUARIUM;
@@ -21,17 +22,31 @@ const HABITATS = [
   { site: "north", x: 2.27, gravel: "#8d8f9b", water: "#81b4c9", stone: "#668095" },
 ] as const;
 
-function Box({ position, size, color, metalness = 0 }: {
-  position: [number, number, number]; size: [number, number, number]; color: string; metalness?: number;
-}) {
-  return <mesh position={position} receiveShadow>
-    <boxGeometry args={size} />
-    <meshStandardMaterial color={color} roughness={.63} metalness={metalness} />
-  </mesh>;
+type XYZ = [number, number, number];
+const beam = (position: XYZ, size: XYZ, color: string) =>
+  paint(new THREE.BoxGeometry(...size).translate(...position), color);
+
+function Cabinet() {
+  const solid = useBuilt(() => mergeParts([
+    beam([0, .28, 0], [width + .18, .56, depth + .24], "#58594a"),
+    beam([0, 2.27, 0], [width, .16, depth + .03], FRAME),
+    ...[-3.42, -1.135, 1.135, 3.42].flatMap(dx => [-.86, .86].map(dz =>
+      beam([dx, 1.42, dz], [.10, 1.68, .095], FRAME))),
+  ]));
+  const trim = useBuilt(() => mergeParts([
+    beam([0, .57, 0], [width, .12, depth + .08], BRASS),
+    beam([0, 2.36, 0], [width + .08, .042, depth + .09], BRASS),
+  ]));
+  return <>
+    <mesh geometry={solid} receiveShadow><meshStandardMaterial vertexColors roughness={.63} /></mesh>
+    <mesh geometry={trim} receiveShadow><meshStandardMaterial vertexColors roughness={.63} metalness={.36} /></mesh>
+  </>;
 }
 
-function ExhibitFish({ fish, index, replica = false, displayX = 0 }: {
-  fish: Fish; index: number; replica?: boolean; displayX?: number;
+type SwimRegistration = (mesh: THREE.Mesh, index: number, half: number) => () => void;
+
+function ExhibitFish({ fish, index, replica = false, displayX = 0, join }: {
+  fish: Fish; index: number; replica?: boolean; displayX?: number; join?: SwimRegistration;
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const geometry = useMemo(() => {
@@ -43,18 +58,10 @@ function ExhibitFish({ fish, index, replica = false, displayX = 0 }: {
     return model.scale(scale, scale, scale);
   }, [fish, replica]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  useFrame(({ clock }) => {
-    const node = mesh.current;
-    if (!node || replica) return;
-    const time = clock.getElapsedTime();
-    const t = time * (.43 + (index % 4) * .047) + index * 2.39996;
-    const layer = index % 3;
-    const vx = -.72 * Math.sin(t), vz = .52 * Math.cos(t);
-    const half = (geometry.boundingBox!.max.y - geometry.boundingBox!.min.y) / 2;
-    const y = THREE.MathUtils.clamp(1.05 + layer * .32 + Math.sin(t * 1.47) * .12, .79 + half, 2.02 - half);
-    node.position.set(.72 * Math.cos(t), y, .53 * Math.sin(t));
-    node.rotation.set(.08 * Math.sin(t * 1.73), Math.atan2(-vz, vx), .075 * Math.cos(t * 1.52));
-  });
+  useEffect(() => {
+    if (!join || !mesh.current || !geometry.boundingBox) return;
+    return join(mesh.current, index, (geometry.boundingBox.max.y - geometry.boundingBox.min.y) / 2);
+  }, [geometry, index, join]);
   return replica ? (
     <group position={[displayX, .47, .99]} name={`replica-${fish}`}>
       <mesh position={[0, -.033, 0]}>
@@ -66,35 +73,34 @@ function ExhibitFish({ fish, index, replica = false, displayX = 0 }: {
   ) : <mesh ref={mesh} name={`donated-${fish}`} geometry={geometry} material={FISH_SKIN} position={[0, 1.15, 0]} />;
 }
 
-function Habitat({ theme, donated }: { theme: typeof HABITATS[number]; donated: readonly Fish[] }) {
+function Habitat({ theme, donated, join }: { theme: typeof HABITATS[number]; donated: readonly Fish[]; join: SwimRegistration }) {
   const species = FISH_BY_SITE[theme.site] as readonly Fish[];
+  const bed = useBuilt(() => mergeParts([-.72, -.14, .57].flatMap((dx, i) => {
+    const pose = new THREE.Matrix4().makeRotationY(i * .9).setPosition(dx, .78, -.34 + i * .13);
+    const rock = new THREE.DodecahedronGeometry(1, 0).scale(.29 - i * .039, .19 + i * .042, .25);
+    rock.computeVertexNormals();
+    const sprouts = [0, 1, 2].map((j) => paint(new THREE.SphereGeometry(1, 6, 6)
+      .scale(.053, .25 + j * .078, .032).rotateZ((j - 1) * .24).rotateX(.12)
+      .translate(j * .073 - .03, .14 + j * .06, 0),
+    theme.site === "front" && i === 1 ? "#db927d" : i % 2 ? "#548e65" : "#507a70"));
+    return [paint(rock, theme.stone), ...sprouts].map(part => part.applyMatrix4(pose));
+  })));
   return <group position={[theme.x, 0, 0]} name={`aquarium-${theme.site}`}>
-    <Box position={[0, .66, 0]} size={[2.17, .15, 1.6]} color={theme.gravel} />
+    <mesh position={[0, .66, 0]} receiveShadow>
+      <boxGeometry args={[2.17, .15, 1.6]} /><meshStandardMaterial color={theme.gravel} roughness={.63} />
+    </mesh>
     {[-1.073, 1.073].map(dx => (
       <mesh key={dx} position={[dx, 1.45, 0]} rotation={[0, Math.PI / 2, 0]} renderOrder={3}>
         <planeGeometry args={[1.68, 1.48]} />
         <meshStandardMaterial color={theme.water} side={THREE.DoubleSide} transparent opacity={.21} depthWrite={false} roughness={.45} />
       </mesh>
     ))}
-    {[-.72, -.14, .57].map((dx, i) => (
-      <group key={dx} position={[dx, .78, -.34 + i * .13]} rotation={[0, i * .9, 0]}>
-        <mesh scale={[.29 - i * .039, .19 + i * .042, .25]}>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={theme.stone} roughness={.97} flatShading />
-        </mesh>
-        {[0, 1, 2].map(j => (
-          <mesh key={j} position={[j * .073 - .03, .14 + j * .06, 0]} rotation={[.12, 0, (j - 1) * .24]} scale={[.053, .25 + j * .078, .032]}>
-            <sphereGeometry args={[1, 6, 6]} />
-            <meshStandardMaterial color={theme.site === "front" && i === 1 ? "#db927d" : i % 2 ? "#548e65" : "#507a70"} roughness={.9} />
-          </mesh>
-        ))}
-      </group>
-    ))}
+    <mesh geometry={bed}><meshStandardMaterial vertexColors roughness={.9} /></mesh>
     <mesh position={[0, 2.09, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
       <planeGeometry args={[2.13, 1.51]} />
       <meshStandardMaterial color={theme.water} transparent opacity={.24} depthWrite={false} roughness={.32} />
     </mesh>
-    {donated.filter(fish => species.includes(fish)).map((fish, index) => <ExhibitFish key={fish} fish={fish} index={index} />)}
+    {donated.filter(fish => species.includes(fish)).map((fish, index) => <ExhibitFish key={fish} fish={fish} index={index} join={join} />)}
   </group>;
 }
 
@@ -102,6 +108,22 @@ function Habitat({ theme, donated }: { theme: typeof HABITATS[number]; donated: 
 export function HallAquarium({ donated, models }: { donated: readonly Fish[]; models: readonly Fish[] }) {
   const t = useTranslations("neonFishing");
   const root = useRef<THREE.Group>(null);
+  const fish = useRef(new Map<THREE.Mesh, { index: number; half: number }>());
+  const join = useCallback<SwimRegistration>((mesh, index, half) => {
+    const tank = fish.current;
+    tank.set(mesh, { index, half });
+    return () => { tank.delete(mesh); };
+  }, []);
+  useFrame(({ clock }) => {
+    if (!root.current?.parent?.visible) return; // the surrounding exhibit zone is out of range
+    for (const [mesh, { index, half }] of fish.current) {
+      const t = clock.elapsedTime * (.43 + (index % 4) * .047) + index * 2.39996;
+      const sin = Math.sin(t), cos = Math.cos(t);
+      const y = THREE.MathUtils.clamp(1.05 + (index % 3) * .32 + Math.sin(t * 1.47) * .12, .79 + half, 2.02 - half);
+      mesh.position.set(.72 * cos, y, .53 * sin);
+      mesh.rotation.set(.08 * Math.sin(t * 1.73), Math.atan2(-.52 * cos, -.72 * sin), .075 * Math.cos(t * 1.52));
+    }
+  });
   useEffect(() => {
     const debug = debugSeam;
     if (!debug) return;
@@ -114,20 +136,14 @@ export function HallAquarium({ donated, models }: { donated: readonly Fish[]; mo
     return () => { delete debug.aquarium; };
   }, []);
   return <group ref={root} position={[x, 0, z]} name="hall-aquarium">
-    <Box position={[0, .28, 0]} size={[width + .18, .56, depth + .24]} color="#58594a" />
-    <Box position={[0, .57, 0]} size={[width, .12, depth + .08]} color={BRASS} metalness={.35} />
-    <Box position={[0, 2.27, 0]} size={[width, .16, depth + .03]} color={FRAME} />
-    <Box position={[0, 2.36, 0]} size={[width + .08, .042, depth + .09]} color={BRASS} metalness={.38} />
-    {[-3.42, -1.135, 1.135, 3.42].flatMap(dx => [-.86, .86].map(dz => (
-      <Box key={`${dx}:${dz}`} position={[dx, 1.42, dz]} size={[.10, 1.68, .095]} color={FRAME} />
-    )))}
+    <Cabinet />
     {[-.855, .855].map((dz, i) => (
       <mesh key={dz} position={[0, 1.42, dz]} renderOrder={i === 0 ? 1 : 4}>
         <planeGeometry args={[6.87, 1.65]} />
         <meshStandardMaterial color={i === 0 ? "#74aaa4" : "#b2e2de"} side={THREE.DoubleSide} transparent opacity={i === 0 ? .3 : .11} roughness={.3} depthWrite={false} />
       </mesh>
     ))}
-    {HABITATS.map(theme => <Habitat key={theme.site} theme={theme} donated={donated} />)}
+    {HABITATS.map(theme => <Habitat key={theme.site} theme={theme} donated={donated} join={join} />)}
     {models.map((fish, i) => <ExhibitFish key={fish} fish={fish} replica index={i}
       displayX={(i - (models.length - 1) / 2) * Math.min(.55, 6.25 / Math.max(1, models.length - 1))} />)}
     <Html position={[0, 2.79, 0]} center distanceFactor={11} pointerEvents="none" zIndexRange={[20, 0]}>

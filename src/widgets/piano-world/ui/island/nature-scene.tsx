@@ -11,17 +11,18 @@ import { grassTuft, shrubSprigs } from "./ground-plants";
 import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
 import { weatheredStone } from "./weathered-stone";
 import { hash } from "../../engine/island";
+import { spatialBatches } from "../../engine/spatial-batches";
 import { BED_FLOWERS, BLOSSOMS, BUSHES, GRASS as ALL_GRASS, WILD_FLOWERS, ROCKS, TREES, woodland, type Tree } from "../../engine/nature";
 
 /**
- * Woods, bushes, rocks, grass and flowers: one instanced mesh per kind (a
- * few draw calls for thousands of plants). Leaves, grass and flowers sway in
- * a shared breeze.
+ * Woods and grass share models and wind, but their local instance batches
+ * also let the main, shadow and mirror cameras reject offscreen plants.
  */
 
 /** Lighter devices draw every n-th tuft and flower */
 const thin = <T,>(items: readonly T[]) => items.filter((_, i) => i % quality.undergrowthStride === 0);
 const GRASS = thin(ALL_GRASS);
+const GRASS_CELLS = spatialBatches(GRASS, 24);
 // the plaza's beds are planted to look full: a bed thinned like the meadow would be bare soil
 const FLOWERS = [...thin(WILD_FLOWERS), ...BED_FLOWERS.filter((_, i) => i % Math.min(2, quality.undergrowthStride) === 0)];
 
@@ -209,6 +210,7 @@ function useInstances(
   items: readonly Placed[],
   color?: (i: number, out: THREE.Color) => void,
   pose: Poser = upright,
+  indices?: readonly number[],
 ) {
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -222,20 +224,23 @@ function useInstances(
     const p: Pose = { sink: 0, tiltX: 0, tiltZ: 0, sx: 1, sy: 1, sz: 1 };
     items.forEach((item, i) => {
       upright(item, i, p);
-      pose(item, i, p);
+      const seed = indices?.[i] ?? i;
+      pose(item, seed, p);
       q.setFromEuler(euler.set(p.tiltX, item.turn, p.tiltZ));
       at.set(item.x, -p.sink, item.z);
       size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
       mesh.setMatrixAt(i, matrix.compose(at, q, size));
       if (color) {
-        color(i, tone);
+        color(seed, tone);
         mesh.setColorAt(i, tone);
       }
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [ref, items, color, pose]);
+    // Vertex shader sway can move tips just outside the rest-pose bounds.
+    if (mesh.boundingSphere) mesh.boundingSphere.radius += .5;
+  }, [ref, items, color, pose, indices]);
 }
 
 /** Blend smoothly along a palette at `t` (0–1). */
@@ -353,84 +358,101 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
   canopy: THREE.Material;
   inspect: boolean;
 }) {
-  const farTrunks = useRef<THREE.InstancedMesh>(null);
-  const farLeaves = useRef<THREE.InstancedMesh>(null);
-  const nearTrunks = useRef<THREE.InstancedMesh>(null);
-  const nearLeaves = useRef<THREE.InstancedMesh>(null);
   const camera = useThree((state) => state.camera);
   const last = useRef(new THREE.Vector2(Infinity, Infinity));
-
-  const placement = useMemo(() => {
+  const [lowTrunk, lowLeaf] = low;
+  const [highTrunk, highLeaf] = high ?? [];
+  const batches = useMemo(() => {
+    const localBounds = new THREE.Box3();
+    for (const geometry of [lowTrunk, lowLeaf, highTrunk, highLeaf]) {
+      if (!geometry) continue;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      localBounds.union(geometry.boundingBox!);
+    }
     const tone = new THREE.Color();
     const q = new THREE.Quaternion();
     const euler = new THREE.Euler(0, 0, 0, "YXZ");
     const at = new THREE.Vector3(), size = new THREE.Vector3();
     const p: Pose = { sink: 0, tiltX: 0, tiltZ: 0, sx: 1, sy: 1, sz: 1 };
-    return items.map((item, i) => {
-      upright(item, i, p);
-      pose(item, i, p);
-      q.setFromEuler(euler.set(p.tiltX, item.turn, p.tiltZ));
-      at.set(item.x, -p.sink, item.z);
-      size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
-      const matrix = new THREE.Matrix4().compose(at, q, size);
-      color(i, tone);
-      const leaf = tone.clone();
-      trunkColor(i, tone);
-      return { matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z };
+    const scratch = new THREE.Box3();
+    return spatialBatches(items, 28).map(({ key, items, indices }) => {
+      const bounds = new THREE.Box3();
+      const cells = items.map((item, localIndex) => {
+        const i = indices[localIndex];
+        upright(item, i, p);
+        pose(item, i, p);
+        q.setFromEuler(euler.set(p.tiltX, item.turn, p.tiltZ));
+        at.set(item.x, -p.sink, item.z);
+        size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
+        const matrix = new THREE.Matrix4().compose(at, q, size);
+        bounds.union(scratch.copy(localBounds).applyMatrix4(matrix));
+        color(i, tone);
+        const leaf = tone.clone();
+        trunkColor(i, tone);
+        return { matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z };
+      });
+      return {
+        key,
+        cells,
+        bounds: bounds.expandByScalar(.5).getBoundingSphere(new THREE.Sphere()),
+        meshes: Array.from({ length: 4 }, () => ({ current: null as THREE.InstancedMesh | null })),
+      };
     });
-  }, [items, color, pose]);
+  }, [items, color, pose, lowTrunk, lowLeaf, highTrunk, highLeaf]);
 
-  const detailed = Boolean(high);
+  const detailed = Boolean(highTrunk && highLeaf);
   const shortRange = !inspect && quality.tier === "minimal";
-  const lowCanopy = low[1];
   const update = ({ x, z }: THREE.Vector3Like) => {
-    const farA = farTrunks.current, farB = farLeaves.current;
-    const nearA = nearTrunks.current, nearB = nearLeaves.current;
-    if (!farA || !farB) return;
     const range = quality.tier === "high" ? 35 : 25;
-    let nearCount = 0, farCount = 0;
-    for (const item of placement) {
-      const distance = (item.x - x) ** 2 + (item.z - z) ** 2;
-      if (shortRange && distance > 68 ** 2) continue; // beyond the low tier's Hall fog
-      const near = nearA && nearB && distance < range ** 2;
-      const trunk = near ? nearA! : farA, leaf = near ? nearB! : farB;
-      const i = near ? nearCount++ : farCount++;
-      trunk.setMatrixAt(i, item.matrix);
-      leaf.setMatrixAt(i, item.matrix);
-      trunk.setColorAt(i, item.trunk);
-      leaf.setColorAt(i, item.leaf);
-    }
-    farA.count = farB.count = farCount;
-    if (nearA && nearB) nearA.count = nearB.count = nearCount;
-    for (const mesh of [farA, farB, nearA, nearB]) {
-      if (!mesh) continue;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    for (const { cells, bounds, meshes } of batches) {
+      const farA = meshes[0].current, farB = meshes[1].current;
+      const nearA = meshes[2].current, nearB = meshes[3].current;
+      if (!farA || !farB) continue;
+      let nearCount = 0, farCount = 0;
+      for (const item of cells) {
+        const distance = (item.x - x) ** 2 + (item.z - z) ** 2;
+        if (shortRange && distance > 68 ** 2) continue; // beyond the minimal-tier Hall fog
+        const near = nearA && nearB && distance < range ** 2;
+        const trunk = near ? nearA! : farA, leaf = near ? nearB! : farB;
+        const i = near ? nearCount++ : farCount++;
+        trunk.setMatrixAt(i, item.matrix);
+        leaf.setMatrixAt(i, item.matrix);
+        trunk.setColorAt(i, item.trunk);
+        leaf.setColorAt(i, item.leaf);
+      }
+      farA.count = farB.count = farCount;
+      if (nearA && nearB) nearA.count = nearB.count = nearCount;
+      for (const ref of meshes) {
+        const mesh = ref.current;
+        if (!mesh) continue;
+        mesh.visible = mesh.count > 0;
+        mesh.boundingSphere = bounds; // valid for every potential LOD split in this cell
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
     }
     last.current.set(x, z);
   };
   useLayoutEffect(() => {
-    // The entire stand is batched. Only repartition when the camera moves appreciably.
-    last.current.set(Infinity, Infinity);
     update(camera.position);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, detailed, lowCanopy, placement, shortRange]);
+  }, [camera, batches, shortRange]);
   useFrame(({ camera }) => {
     if ((detailed || shortRange) && (camera.position.x - last.current.x) ** 2 + (camera.position.z - last.current.y) ** 2 > 16) {
       update(camera.position);
     }
   });
 
-  return (
-    <>
-      <instancedMesh ref={farTrunks} args={[low[0], bark, items.length]} frustumCulled={false} castShadow receiveShadow />
-      <instancedMesh ref={farLeaves} args={[low[1], canopy, items.length]} frustumCulled={false} castShadow receiveShadow />
-      {high && <>
-        <instancedMesh ref={nearTrunks} name="detailed-tree-bark" args={[high[0], bark, items.length]} frustumCulled={false} castShadow receiveShadow />
-        <instancedMesh ref={nearLeaves} name="detailed-tree-canopy" args={[high[1], canopy, items.length]} frustumCulled={false} castShadow receiveShadow />
+  return batches.map(({ key, cells, meshes }) => (
+    <group key={key}>
+      <instancedMesh ref={meshes[0]} args={[lowTrunk, bark, cells.length]} castShadow receiveShadow />
+      <instancedMesh ref={meshes[1]} args={[lowLeaf, canopy, cells.length]} castShadow receiveShadow />
+      {highTrunk && highLeaf && <>
+        <instancedMesh ref={meshes[2]} name="detailed-tree-bark" args={[highTrunk, bark, cells.length]} castShadow receiveShadow />
+        <instancedMesh ref={meshes[3]} name="detailed-tree-canopy" args={[highLeaf, canopy, cells.length]} castShadow receiveShadow />
       </>}
-    </>
-  );
+    </group>
+  ));
 }
 
 function Trees({ inspect }: { inspect: boolean }) {
@@ -464,10 +486,19 @@ function Undergrowth() {
   return <UndergrowthBatch key={models ? "blender" : "fallback"} models={models} />;
 }
 
+function GrassBatch({ cell, geometry, material }: {
+  cell: typeof GRASS_CELLS[number];
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+}) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  useInstances(mesh, cell.items, grassColor, grassPose, cell.indices);
+  return <instancedMesh ref={mesh} args={[geometry, material, cell.items.length]} receiveShadow />;
+}
+
 function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
   const bushes = useRef<THREE.InstancedMesh>(null);
   const rocks = useRef<THREE.InstancedMesh>(null);
-  const grass = useRef<THREE.InstancedMesh>(null);
   const stems = useRef<THREE.InstancedMesh>(null);
   const petals = useRef<THREE.InstancedMesh>(null);
   const assets = useMemo(
@@ -490,14 +521,15 @@ function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
   useEffect(() => () => Object.values(assets).forEach((a) => a.dispose()), [assets]);
   useInstances(bushes, BUSHES, bushColor, bushPose);
   useInstances(rocks, ROCKS, rockColor, rockPose);
-  useInstances(grass, GRASS, grassColor, grassPose);
   useInstances(stems, FLOWERS, undefined, flowerPose);
   useInstances(petals, FLOWERS, petalColor, flowerPose);
   return (
     <group name={models ? "Blender meadow and shrubs" : "Fallback meadow and shrubs"}>
       <instancedMesh ref={bushes} args={[models?.[quality.tier === "high" ? "Bramble" : "Bramble_Low"] ?? assets.bush, assets.bushMaterial, BUSHES.length]} castShadow receiveShadow />
       <instancedMesh name="nature-rocks" ref={rocks} args={[models?.Slate_Boulder ?? assets.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
-      <instancedMesh ref={grass} args={[models?.[quality.tier === "high" ? "Meadow_Grass" : "Meadow_Grass_Low"] ?? assets.tuft, assets.grassMaterial, GRASS.length]} receiveShadow />
+      {GRASS_CELLS.map((cell) => <GrassBatch key={cell.key} cell={cell}
+        geometry={models?.[quality.tier === "high" ? "Meadow_Grass" : "Meadow_Grass_Low"] ?? assets.tuft}
+        material={assets.grassMaterial} />)}
       <instancedMesh ref={stems} args={[assets.stem, assets.stemMaterial, FLOWERS.length]} />
       <instancedMesh ref={petals} args={[assets.bloom, assets.petalMaterial, FLOWERS.length]} />
     </group>

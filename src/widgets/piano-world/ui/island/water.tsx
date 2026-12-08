@@ -366,7 +366,7 @@ const FRAGMENT = /* glsl */ `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 #ifdef REFLECT
-    {
+    if (uReflOn > 0.0 && vRefl.w > 0.0) {
       // the mirror: a small picture of the scene, blurred and wobbled by the ripples, laid in weakly
       // (it is already tone-mapped, so it goes in here; where it is empty the sky colour above stays)
       vec2 uv = vRefl.xy / vRefl.w + n.xz * 0.03;
@@ -374,7 +374,7 @@ const FRAGMENT = /* glsl */ `
       vec4 mirrored = texture2D(uRefl, uv) * 0.3
         + (texture2D(uRefl, uv + vec2(t.x, t.y)) + texture2D(uRefl, uv + vec2(-t.x, t.y))
         + texture2D(uRefl, uv + vec2(t.x, -t.y)) + texture2D(uRefl, uv - vec2(t.x, t.y))) * 0.175;
-      float k = uReflOn * (0.24 + 0.5 * fresnel) * (1.0 - foam) * step(0.0, vRefl.w);
+      float k = (0.24 + 0.5 * fresnel) * (1.0 - foam);
       gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - mirrored.a * k) + mirrored.rgb * k;
     }
 #endif

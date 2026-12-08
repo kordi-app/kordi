@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useRef, useState } from "react";
-import { expect, fn, screen, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import type { Appearance } from "@/entities/character";
 import { WorldInventory } from "./world-inventory";
 
@@ -34,7 +34,7 @@ export const ChangeEquipment: StoryObj<typeof meta> = {
   play: async () => {
     const category = await screen.findByRole("button", { name: /^(펫|Pet)$/ });
     await userEvent.click(category);
-    const pet = screen.getByRole("button", { name: /달고래|Whale/i });
+    const pet = within(screen.getByRole("region", { name: /^(펫|Pet)$/ })).getByRole("button", { name: /달고래|Whale/i });
     await expect(pet).toHaveAttribute("aria-pressed", "true");
     pet.focus();
     await userEvent.keyboard("{Enter}");
