@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
 import { X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
+import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
 import {
   BAIT_PRICE,
   BAIT_PACK,
@@ -24,25 +25,29 @@ import {
 import { shadowForCast } from "../../fishing-water";
 import { isFishingWater } from "../../engine/hall-shore";
 import { fishingTransaction, subscribeHarbor } from "../../lib/neon-fishing-store";
-import type { CastTarget } from "../../fishing-target";
 import type { RefObject } from "react";
 import type { MarketStop } from "../../engine/neon-stops";
 import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 import { playFishingBite } from "../../audio/fishing-bite";
 import { FishingArt } from "./art";
+import { isAimArrow, type AimResult, type FishingAim } from "./aim";
 
 type PanelProps = {
   kind: MarketStop;
   owner: string;
   onClose: () => void;
   onMovementChange?: (enabled: boolean) => void;
-  aim?: RefObject<((event: MouseEvent | null) => CastTarget | null) | null>;
+  aim?: RefObject<FishingAim | null>;
   onRod?: (action: RodAction, fish?: Fish) => void;
 };
 const primary =
   "min-h-11 w-full rounded-lg border border-[#e7ca8a] bg-[#f4d792] px-4 font-bold text-[#24313c] hover:bg-[#ffe7b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9be5df] disabled:cursor-default disabled:border-[#506169] disabled:bg-[#364850] disabled:text-[#ced8d3]";
 const plate = "rounded-lg border border-[#52696f] bg-[#20333c]";
+
+function isFishingCanvas(target: EventTarget | null) {
+  return target instanceof HTMLCanvasElement && target.closest("[data-fishing-world]") !== null;
+}
 
 function restoredRod(cast: FishingCast | null, site: FishingSite): RodAction {
   return cast?.site === site && cast.end >= Date.now()
@@ -62,6 +67,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
   const [bait, setBait] = useState(false);
   const [guide, setGuide] = useState(false);
   const [receipt, setReceipt] = useState<FishingReceipt | null>(null);
+  const [recentCatch, setRecentCatch] = useState<Fish | undefined>();
+  const [aimStatus, setAimStatus] = useState<AimResult | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -111,6 +118,10 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
     onMovementChange?.(canReposition);
     return () => onMovementChange?.(false);
   }, [canReposition, onMovementChange]);
+  useEffect(() => {
+    if (!canReposition) return;
+    return aim?.current?.clear;
+  }, [aim, canReposition]);
   const round = ledger?.tourney;
   const remaining = round ? Math.max(0, Math.ceil((round.end - now) / 1000)) : 0;
   const roundRunning = remaining > 0;
@@ -187,6 +198,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
         onRod?.(restoredRod(change.ledger.cast, site));
       }
       if (action?.type === "cast" && change.receipt?.type !== "stale") setBait(false);
+      if (change.receipt?.type === "caught") setRecentCatch(change.receipt.fish);
       setReceipt(change.receipt);
       setNow(Date.now());
       setFailed(false);
@@ -210,11 +222,13 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
     const at = Date.now();
     if (cast && (phase !== "late" || !event)) void run({ type: "reel", site, id: cast.id, at });
     else {
-      const point = aim?.current?.(event);
+      const point = aim?.current?.target(event);
       if (aim && !point) {
         setInvalidAim(true);
         return;
       }
+      aim?.current?.clear();
+      setAimStatus(null);
       const hunt = Boolean(point);
       const lure = point && shadowForCast(point, candidate => isFishingWater(site === "stream", candidate));
       void run({ type: "cast", site, id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random(),
@@ -223,24 +237,46 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
     }
   }
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
-    const field = event.target;
-    const typing = field instanceof HTMLElement && (field.isContentEditable || field.matches("input:not([type=range]), textarea, select"));
-    if (guide || !ledger || failed || event.code !== "KeyR" || event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing) return;
-    event.preventDefault();
-    fish();
+    if (event.defaultPrevented || event.isComposing || shouldIgnoreKey(event) || guide || !ledger || failed) return;
+    const focusedDialog = event.target instanceof Element && event.target.closest('[role="dialog"]');
+    if (focusedDialog && !focusedDialog.hasAttribute("data-fishing-panel")) return;
+    if (isAimArrow(event.code) && canReposition && aim?.current) {
+      event.preventDefault();
+      setInvalidAim(false);
+      setAimStatus(aim.current.steer(event.code));
+    } else if (event.code === "KeyR" && !event.repeat) {
+      event.preventDefault();
+      fish();
+    }
   });
   const castFromCanvas = useEffectEvent((event: MouseEvent) => {
-    if (aim && event.target instanceof HTMLCanvasElement && event.target.closest("[data-fishing-world]")) fish(event);
+    if (aim && isFishingCanvas(event.target)) fish(event);
+  });
+  const previewFromCanvas = useEffectEvent((event: PointerEvent) => {
+    if (canReposition && aim?.current && event.pointerType !== "touch" && isFishingCanvas(event.target)) {
+      setAimStatus(null);
+      aim.current.preview(event);
+    }
+  });
+  const leaveCanvas = useEffectEvent((event: PointerEvent) => {
+    if (isFishingCanvas(event.target)) aim?.current?.leave();
   });
   useEffect(() => {
     if (!site) return;
     const key = (event: KeyboardEvent) => keyboard(event);
     const click = (event: MouseEvent) => castFromCanvas(event);
-    window.addEventListener("keydown", key);
+    const preview = (event: PointerEvent) => previewFromCanvas(event);
+    const leave = (event: PointerEvent) => leaveCanvas(event);
+    // Aim arrows belong to the dock first. The world's movement listener skips prevented events.
+    window.addEventListener("keydown", key, true);
     window.addEventListener("click", click);
+    window.addEventListener("pointermove", preview, { passive: true });
+    window.addEventListener("pointerout", leave);
     return () => {
-      window.removeEventListener("keydown", key);
+      window.removeEventListener("keydown", key, true);
       window.removeEventListener("click", click);
+      window.removeEventListener("pointermove", preview);
+      window.removeEventListener("pointerout", leave);
     };
   }, [site]);
   const caught = receipt?.type === "caught" ? receipt.fish : null;
@@ -276,6 +312,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
       }}
     >
       <DialogContent
+        data-fishing-panel=""
         showCloseButton={false}
         initialFocus={closeButton}
         backdropClassName={docked ? "pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#0a1220]/60"}
@@ -319,7 +356,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
               {site ? (
                 <>
                   {guide ? (
-                    <FishGuide site={site} ledger={ledger}
+                    <FishGuide site={site} ledger={ledger} initialFish={recentCatch}
                       onDonate={(fish) => void run({ type: "donateFish", item: fish })}
                       onModel={(fish) => void run({ type: "makeFishModel", item: fish })}
                       busy={busy} now={now} />
@@ -337,7 +374,14 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
                         {t(cast ? "reel" : "cast")}
                         <kbd aria-hidden className="ms-2 rounded border border-current px-1 text-xs">R</kbd>
                       </button>
-                      {aim && phase !== "waiting" && phase !== "bite" && <p className="text-xs text-[#d1ded8]">{t("aimHint")}</p>}
+                      {aim && !cast && !otherShore && (
+                        <>
+                          <p className="text-xs text-[#d1ded8]">{t("aimHint")}</p>
+                          <span aria-live="polite" className="sr-only">
+                            {canReposition && aimStatus ? t(aimStatus === "valid" ? "aimValid" : "aimInvalid") : ""}
+                          </span>
+                        </>
+                      )}
                       {aim && !cast && !otherShore && (
                         <label className="flex min-h-8 items-center gap-2 text-xs text-[#d1ded8]">
                           <input type="checkbox" checked={bait} disabled={!ledger.bait || busy}
@@ -366,7 +410,11 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
                     type="button"
                     aria-expanded={guide}
                     disabled={busy || (!guide && (phase === "bite" || phase === "waiting" || phase === "dry"))}
-                    onClick={() => setGuide((open) => !open)}
+                    onClick={() => {
+                      setAimStatus(null);
+                      setInvalidAim(false);
+                      setGuide((open) => !open);
+                    }}
                     className="min-h-11 rounded-lg border border-[#66808a] bg-[#20353f] px-3 text-sm font-semibold text-[#e1eae7] hover:bg-[#2d4752] focus-visible:outline-2 focus-visible:outline-[#a9e5d6] disabled:opacity-50"
                   >
                     {t(guide ? "backToFishing" : "guide")}

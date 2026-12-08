@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { HALL_FRONT_PIER, HALL_PIER } from "../src/widgets/piano-world/engine/hall-pier";
 import { emptyFishingLedger, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
-import { openWorld, teleport, walkUntilMoved } from "./world";
+import { openWorld, teleport, walkUntilMoved, where } from "./world";
 
 async function openPier(page: Page, north: boolean) {
   const pier = north ? HALL_PIER : HALL_FRONT_PIER;
@@ -12,14 +12,40 @@ async function openPier(page: Page, north: boolean) {
   return page.getByRole("dialog");
 }
 
-async function clickFishingPoint(page: Page, point: { x: number; y: number; z: number }) {
+async function hoverFishingPoint(page: Page, point: { x: number; y: number; z: number }) {
   const project = () => page.evaluate((p) => window.__kordi?.projectFishingPoint?.(p), point);
   await expect.poll(async () => {
     const screen = await project();
     return Boolean(screen && await page.evaluate(({ x, y }) => document.elementFromPoint(x, y) instanceof HTMLCanvasElement, screen));
   }).toBe(true);
   const screen = (await project())!;
-  await page.mouse.click(screen.x, screen.y);
+  await page.mouse.move(screen.x, screen.y);
+  return screen;
+}
+
+async function waitForCreekCamera(page: Page) {
+  let previous: { x: number; y: number } | undefined;
+  await expect.poll(async () => {
+    const current = await page.evaluate(() => window.__kordi?.projectFishingPoint?.({ x: 49, y: 0.02, z: 4.6 }));
+    const shift = current && previous ? Math.hypot(current.x - previous.x, current.y - previous.y) : Infinity;
+    previous = current;
+    return shift;
+  }, { intervals: [150] }).toBeLessThan(0.5);
+}
+
+function readGuestCast(page: Page) {
+  return page.evaluate(() => new Promise<FishingCast>((resolve, reject) => {
+    const request = indexedDB.open("kordi-neon-fishing-v1");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("ledgers");
+      const read = tx.objectStore("ledgers").get("guest");
+      read.onsuccess = () => resolve(read.result.cast);
+      read.onerror = () => reject(read.error);
+      tx.oncomplete = () => db.close();
+    };
+  }));
 }
 
 /** This test begins with a committed line. The creek test exercises spatial casting. */
@@ -135,12 +161,21 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await page.getByRole("button", { name: "실로폰 다리에서 낚시" }).click();
 
   const dialog = page.getByRole("dialog", { name: "실로폰 다리 개울" });
-  await clickFishingPoint(page, { x: 49, y: 0.46, z: 0 });
+  const aim = page.locator("[data-fishing-aim]");
+  await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
+  await waitForCreekCamera(page);
+  const bridge = await hoverFishingPoint(page, { x: 49, y: 0.46, z: 0 });
+  await expect(aim).toBeVisible();
+  await expect(aim).toHaveAttribute("data-state", "invalid");
+  await page.mouse.click(bridge.x, bridge.y);
   await expect(dialog.getByText(/바위, 땅, 다리에는/)).toBeVisible();
 
   await expect(dialog.getByRole("slider")).toHaveCount(0);
-  await clickFishingPoint(page, { x: 52, y: 0.02, z: 3 });
+  const water = await hoverFishingPoint(page, { x: 52, y: 0.02, z: 3 });
+  await expect(aim).toHaveAttribute("data-state", "valid");
+  await page.mouse.click(water.x, water.y);
   await expect(dialog.getByText(/입질이 없어요/)).toBeVisible();
+  await expect(aim).toBeHidden();
   await page.keyboard.press("r");
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
 
@@ -148,22 +183,11 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await page.keyboard.press("r");
   await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
 
-  const line = await page.evaluate(() => new Promise<{ bite: number; started: number; site: string; target: { x: number; z: number } }>((resolve, reject) => {
-    const request = indexedDB.open("kordi-neon-fishing-v1");
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction("ledgers");
-      const read = tx.objectStore("ledgers").get("guest");
-      read.onsuccess = () => resolve(read.result.cast);
-      read.onerror = () => reject(read.error);
-      tx.oncomplete = () => db.close();
-    };
-  }));
+  const line = await readGuestCast(page);
   expect(line.site).toBe("stream");
-  expect(line.target.x).toBeCloseTo(49, 1);
-  expect(line.target.z).toBeCloseTo(4.6, 1);
-  expect(line.bite - line.started).toBeGreaterThanOrEqual(5000);
+  expect(line.target?.x).toBeCloseTo(49, 1);
+  expect(line.target?.z).toBeCloseTo(4.6, 1);
+  expect(line.bite - line.started!).toBeGreaterThanOrEqual(5000);
   await page.clock.setFixedTime(line.bite);
   await expect(dialog.getByText(/입질이다/)).toBeVisible();
   await page.keyboard.press("r");
@@ -171,4 +195,34 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(page.locator("[data-fishing-catch] img")).toBeVisible();
   await dialog.getByRole("button", { name: /이곳의 어종/ }).click();
   await expect(dialog.getByText(/발견 1\/3/)).toBeVisible();
+  await expect(dialog.getByRole("button", { pressed: true, name: /피라미|송어|민물가재/ })).toBeVisible();
+});
+
+test("arrow keys steer the reticle and R casts to the keyboard target", async ({ page }) => {
+  await openWorld(page, "hall");
+  await teleport(page, { x: 49, y: 0.5, z: 0 });
+  await expect(page.getByRole("button", { name: "실로폰 다리에서 낚시" })).toBeVisible();
+  await page.keyboard.press("e");
+  const dialog = page.getByRole("dialog", { name: "실로폰 다리 개울" });
+  await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
+  await waitForCreekCamera(page);
+  const before = await where(page);
+
+  const aim = page.locator("[data-fishing-aim]");
+  await expect(aim).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await expect(aim).toBeVisible();
+  await expect(aim).toHaveAttribute("data-state", "valid");
+  const first = await aim.boundingBox();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await aim.boundingBox())?.x).toBeGreaterThan(first!.x + 8);
+  await expect(aim).toHaveAttribute("data-state", "valid");
+  expect(await where(page)).toMatchObject({ x: before.x, z: before.z });
+
+  await page.keyboard.press("r");
+  await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
+  await expect(aim).toBeHidden();
+  const line = await readGuestCast(page);
+  expect(line.site).toBe("stream");
+  expect(Math.abs(line.target!.x - 49)).toBeGreaterThan(0.2);
 });

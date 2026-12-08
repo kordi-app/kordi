@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { fn } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import { emptyFishingLedger } from "../../lib/neon-fishing";
 import { FishGuide } from "./fish-guide";
 
@@ -33,5 +33,17 @@ export const CreekCollection: Story = {
     },
     onDonate: fn(),
     onModel: fn(),
+  },
+};
+
+export const LastCatchSelected: Story = {
+  args: { ...CreekCollection.args, site: "stream", initialFish: "trout" },
+  play: async ({ canvas }) => {
+    const trout = canvas.getByRole("button", { name: /^(송어|Trout)$/ });
+    const minnow = canvas.getByRole("button", { name: /^(피라미|Minnow)$/ });
+    await expect(trout).toHaveAttribute("aria-pressed", "true");
+    minnow.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(minnow).toHaveAttribute("aria-pressed", "true");
   },
 };

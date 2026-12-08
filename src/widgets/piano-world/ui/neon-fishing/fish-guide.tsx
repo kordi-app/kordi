@@ -5,9 +5,10 @@ import { useFormatter, useTranslations } from "next-intl";
 import { catchWeight, FISH, FISH_BY_SITE, fishPeriod, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 
-export function FishGuide({ site, ledger, now, busy, onDonate, onModel }: {
+export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onModel }: {
   site: FishingSite;
   ledger?: FishingLedger;
+  initialFish?: Fish;
   now?: number;
   busy?: boolean;
   onDonate?: (fish: Fish) => void;
@@ -17,9 +18,13 @@ export function FishGuide({ site, ledger, now, busy, onDonate, onModel }: {
   const format = useFormatter();
   const [started] = useState(Date.now);
   const weightsAt = now ?? started;
-  const species = FISH_BY_SITE[site];
-  const [selected, setSelected] = useState<Fish>(species[0]);
+  const species: readonly Fish[] = FISH_BY_SITE[site];
   const known = (id: Fish) => !ledger || Boolean(ledger.discovered[id]);
+  const [selected, setSelected] = useState<Fish>(() =>
+    initialFish && species.includes(initialFish) && known(initialFish)
+      ? initialFish
+      : species.find(known) ?? species[0],
+  );
   const discovered = species.filter(known).length;
   const donated = species.filter((id) => ledger?.donated.includes(id)).length;
   const modeled = species.filter((id) => ledger?.models.includes(id)).length;

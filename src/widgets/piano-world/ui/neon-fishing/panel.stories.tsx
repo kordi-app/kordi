@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, screen, userEvent } from "storybook/test";
 import { fishingTransaction } from "../../lib/neon-fishing-store";
+import type { FishingAim } from "./aim";
 import { NeonFishingPanel } from "./panel";
 
 const owner = "storybook-fishing-other-shore";
@@ -57,5 +58,24 @@ export const StreamReelsWithR: StoryObj<typeof meta> = {
     await screen.findByText(/입질이다|A bite/);
     await userEvent.keyboard("r");
     await expect(await screen.findByRole("img", { name: /피라미|Minnow/ })).toBeVisible();
+  },
+};
+
+const steer = fn<FishingAim["steer"]>((arrow) => arrow === "ArrowUp" ? "valid" : "invalid");
+export const KeyboardAim: StoryObj<typeof meta> = {
+  args: {
+    kind: "hallStreamFishing",
+    owner: "storybook-fishing-aim",
+    aim: { current: { steer, preview: fn(), leave: fn(), target: fn(() => null), clear: fn() } },
+  },
+  play: async () => {
+    await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ });
+    await userEvent.keyboard("{ArrowUp}");
+    await expect(steer).toHaveBeenLastCalledWith("ArrowUp");
+    await expect(screen.getByText(/던질 수 있는 물 위|Aiming at water/)).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(screen.getByText(/이곳에는 던질 수 없어요|You can't cast here/)).toBeInTheDocument();
+    await userEvent.keyboard("r");
+    await expect(screen.getByRole("status")).toHaveTextContent(/바위, 땅, 다리에는|nearby open water/);
   },
 };

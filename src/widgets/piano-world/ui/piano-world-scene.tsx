@@ -1,6 +1,5 @@
 "use client";
 
-import type { CastTarget } from "../fishing-target";
 import type { Fish } from "../lib/neon-fishing";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +11,7 @@ import type { NeonRelayEvent } from "../engine/neon-relay";
 import { NeonMap, NeonMapButton } from "./neon-district";
 import { FishPlate } from "./neon-fishing/specimen-view";
 import { NeonFishingPanel } from "./neon-fishing/panel";
+import type { FishingAim } from "./neon-fishing/aim";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -442,7 +442,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
 
   const { panel } = interactions;
   const fishingCopy = useTranslations("neonFishing");
-  const aim = useRef<((event: MouseEvent | null) => CastTarget | null) | null>(null);
+  const aim = useRef<FishingAim | null>(null);
+  const aimMarker = useRef<HTMLDivElement>(null);
   const [catchCard, setCatchCard] = useState<Fish | null>(null);
   useEffect(() => {
     if (!catchCard) return;
@@ -520,7 +521,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
             caughtFish={atWater ? hookFish : null}
             fishing={atWater ? fishing : undefined}
             streamFishing={atStream}
-            pickCast={atWater ? aim : undefined}
+            fishingAim={atWater ? aim : undefined}
+            aimMarker={atWater ? aimMarker : undefined}
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
@@ -532,6 +534,17 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         </Suspense>
       </Canvas>
 
+      {atWater && (
+        <div ref={aimMarker} hidden aria-hidden data-fishing-aim
+          className="group pointer-events-none absolute top-0 left-0 z-10">
+          <svg viewBox="0 0 32 32" className="size-8 -translate-x-1/2 -translate-y-1/2 text-[#b6fff1] group-data-[state=invalid]:text-[#ffd2a8]">
+            <circle cx="16" cy="16" r="10" fill="#15232c" fillOpacity="0.65" stroke="#15232c" strokeWidth="5" />
+            <circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" strokeWidth="2" />
+            <circle cx="16" cy="16" r="2" fill="currentColor" className="group-data-[state=invalid]:hidden" />
+            <path d="m13 13 6 6m0-6-6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="hidden group-data-[state=invalid]:block" />
+          </svg>
+        </div>
+      )}
       {atWater && catchCard && (
         <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[17%] z-[60] w-56 -translate-x-1/2 rounded-xl border border-[#e7ca8a] bg-[#182932]/95 p-3 text-center text-[#ffe1a3] shadow-xl sm:w-64" aria-hidden>
           <FishPlate fish={catchCard} className="block h-24 w-full sm:h-28" />

@@ -1,16 +1,15 @@
 "use client";
 
-import type { CastTarget } from "../fishing-target";
 import type { Fish } from "../lib/neon-fishing";
 
-import { lazy, Suspense, useEffect, useMemo, useRef, type RefObject } from "react";
+import { lazy, Suspense, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BOUNDS, SPAWN } from "../engine/layout";
 import { SEA, STREAM_LEVEL } from "../engine/water";
 import { createFootsteps, stepFootsteps } from "../engine/footsteps";
 import { HALL_FRONT_PIER } from "../engine/hall-pier";
-import { HALL_WALK_BOUNDS, hallFishingCastAt, hallFishingTargetAt, nearXylophoneWater, streamFishingDefault, streamFishingTargetAt } from "../engine/hall-shore";
+import { HALL_WALK_BOUNDS, hallFishingCastAt, nearXylophoneWater, streamFishingDefault } from "../engine/hall-shore";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
@@ -45,6 +44,8 @@ import { KordiModel } from "@/entities/character/three";
 import { Portal } from "./portal";
 import { NeonWorldDressing } from "./neon-world-dressing";
 import { FishingShadows } from "./neon-fishing/shadows";
+import type { FishingAim } from "./neon-fishing/aim";
+import { useFishingAim } from "./neon-fishing/use-fishing-aim";
 import { RegionDecor } from "./region-decor";
 import { RemoteKordi } from "./remote-kordi";
 import { StepEffects, type StepEffectsApi } from "./step-effects";
@@ -85,7 +86,8 @@ const HookedFish = lazy(() => import("./neon-fishing/hooked-fish"));
 interface WorldProps {
   caughtFish?: Fish | null;
   streamFishing?: boolean;
-  pickCast?: RefObject<((event: MouseEvent | null) => CastTarget | null) | null>;
+  fishingAim?: RefObject<FishingAim | null>;
+  aimMarker?: RefObject<HTMLDivElement | null>;
   fishing?: RefObject<FishingMotion>;
   region: RegionDef;
   /** changes identity on every region entry; the player is placed here */
@@ -105,7 +107,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish, pickCast, streamFishing }: WorldProps) {
+export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish, fishingAim, aimMarker, streamFishing }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -115,7 +117,6 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const frames = useRef({ balls: createBallsFrame() });
   const camera = useThree((state) => state.camera);
   const scene = useThree((state) => state.scene);
-  const canvasElement = useThree((state) => state.gl.domElement);
   const hemi = useRef<THREE.HemisphereLight>(null);
 
   const kordi = useRef<THREE.Group>(null);
@@ -126,44 +127,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   const sim = useRef(createPlayerSim(playerPos));
-  useEffect(() => {
-    if (!pickCast) return;
-    const ray = new THREE.Raycaster();
-    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(streamFishing ? STREAM_LEVEL : SEA.level));
-    const point = new THREE.Vector3();
-    pickCast.current = (event) => {
-      const { pos, heading, airborne } = sim.current;
-      if (airborne || (!streamFishing && pos.y >= 0.2)) return null;
-      if (!event) {
-        const aim = streamFishing ? streamFishingDefault(pos.x, pos.y, pos.z, heading) : hallFishingCastAt(pos.x, pos.z, heading);
-        return aim ? { x: aim.targetX, z: aim.targetZ } : null;
-      }
-      if (!(event.target instanceof HTMLCanvasElement)) return null;
-      const rect = event.target.getBoundingClientRect();
-      ray.setFromCamera(new THREE.Vector2(
-        (event.clientX - rect.left) / rect.width * 2 - 1,
-        1 - (event.clientY - rect.top) / rect.height * 2,
-      ), camera);
-      if (!ray.ray.intersectPlane(plane, point)) return null;
-      const target = { x: point.x, z: point.z };
-      const valid = streamFishing ? streamFishingTargetAt(pos.x, pos.y, pos.z, target) : hallFishingTargetAt(pos.x, pos.z, target);
-      if (!valid) return null;
-      // Clicking a visible rock does not select the water behind it.
-      const splashDistance = ray.ray.origin.distanceTo(point);
-      const blockers = [scene.getObjectByName("nature-rocks"), ...scene.getObjectsByProperty("name", "fishing-deck")];
-      if (blockers.some(blocker => blocker && ray.intersectObject(blocker, true).some(hit => hit.distance < splashDistance))) return null;
-      return target;
-    };
-    if (debugSeam) debugSeam.projectFishingPoint = ({ x, y, z }) => {
-      const screen = new THREE.Vector3(x, y, z).project(camera);
-      const rect = canvasElement.getBoundingClientRect();
-      return { x: rect.left + (screen.x + 1) * rect.width / 2, y: rect.top + (1 - screen.y) * rect.height / 2 };
-    };
-    return () => {
-      pickCast.current = null;
-      if (debugSeam) delete debugSeam.projectFishingPoint;
-    };
-  }, [camera, canvasElement, pickCast, scene, streamFishing]);
+  const updateAim = useFishingAim(sim, fishingAim, aimMarker, streamFishing);
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
@@ -548,6 +512,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     camera.position.lerp(wantCamera, follow);
     lookTarget.current.lerp(look, follow);
     camera.lookAt(lookTarget.current);
+    updateAim.current?.();
   });
 
   return (
