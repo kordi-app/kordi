@@ -51,15 +51,15 @@ function readGuestCast(page: Page) {
 }
 
 /** This test begins with a committed line. The creek test exercises spatial casting. */
-async function seedGuestLine(page: Page, cast: FishingCast) {
-  await page.evaluate(async ({ ledger, cast }) => {
+async function seedGuestLine(page: Page, cast: FishingCast | null, bait = 0) {
+  await page.evaluate(async ({ ledger, cast, bait }) => {
     await new Promise<void>((resolve, reject) => {
       const open = indexedDB.open("kordi-neon-fishing-v1");
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
         const tx = db.transaction("ledgers", "readwrite");
-        tx.objectStore("ledgers").put({ ...ledger, cast }, "guest");
+        tx.objectStore("ledgers").put({ ...ledger, cast, bait }, "guest");
         tx.onerror = () => reject(tx.error);
         tx.oncomplete = () => { db.close(); resolve(); };
       };
@@ -67,7 +67,7 @@ async function seedGuestLine(page: Page, cast: FishingCast) {
     const channel = new BroadcastChannel("kordi-harbor-update");
     channel.postMessage("guest");
     channel.close();
-  }, { ledger: emptyFishingLedger(), cast });
+  }, { ledger: emptyFishingLedger(), cast, bait });
 }
 
 test("two guest tabs share one line across shores and only the successful reel earns a catch", async ({
@@ -260,4 +260,28 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
   expect(line.site).toBe("stream");
   expect(line.target).toEqual(selected);
   await expect.poll(async () => Math.abs((await view())!.heading - bearing(selected))).toBeLessThan(0.03);
+});
+
+test("the arrow keys and R still aim and cast with the bait checkbox focused", async ({ page }) => {
+  await page.setViewportSize({ width: 1320, height: 850 });
+  await openWorld(page, "hall");
+  await seedGuestLine(page, null, 1);
+  await teleport(page, { x: HALL_FRONT_PIER.x, y: .067, z: 50.9 });
+  await page.getByRole("button", { name: /피아노 앞바다 낚시/ }).click();
+  const dock = page.getByRole("dialog", { name: "피아노 앞바다 낚시터" });
+  const bait = dock.getByRole("checkbox");
+  await expect(dock.getByText("방향키 조준")).toBeVisible();
+  await expect.poll(landing.bind(null, page)).not.toBeNull();
+  const initial = (await landing(page))!;
+
+  await bait.focus();
+  await page.keyboard.press("Space");
+  await expect(bait).toBeChecked();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => Math.abs(((await landing(page))?.x ?? initial.x) - initial.x)).toBeGreaterThan(.2);
+  await expect(bait).toBeFocused();
+  const target = await landing(page);
+  await page.keyboard.press("r");
+  await expect(dock.getByRole("button", { name: "줄 감기" })).toBeEnabled();
+  expect((await readGuestCast(page)).target).toEqual(target);
 });

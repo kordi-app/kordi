@@ -107,6 +107,16 @@
 }
 .bait input { width: 16px; height: 16px; accent-color: #275a57; }
 .hint { color: #4b5e52; font-size: .72rem; line-height: 1.43; }
+.aimLegend { display: flex; align-items: baseline; gap: 7px; }
+.keyBadge {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid #b5c6a9;
+  border-radius: 6px;
+  background: #edf2de;
+  color: #294c40;
+  font-size: .68rem;
+}
 .catchMount { color: #fff8e8; }
 .touchHint { display: none; }
 @media (pointer: coarse) {

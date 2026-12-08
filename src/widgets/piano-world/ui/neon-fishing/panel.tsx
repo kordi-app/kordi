@@ -258,14 +258,21 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
     }
   }
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || shouldIgnoreKey(event) || guide || !ledger || failed) return;
+    if (event.defaultPrevented || event.isComposing || guide || !ledger || failed) return;
     const focusedDialog = event.target instanceof Element && event.target.closest('[role="dialog"]');
     if (focusedDialog && !focusedDialog.hasAttribute("data-fishing-panel")) return;
-    if (isAimArrow(event.code) && canReposition && aim?.current) {
+    const { code } = event;
+    const arrow = isAimArrow(code);
+    const reel = code === "KeyR" && !event.repeat;
+    if (!arrow && !reel) return;
+    // The bait checkbox needs Space and Tab, not arrows or R. Other form fields keep their keys.
+    const baitCheck = focusedDialog && event.target instanceof HTMLInputElement && event.target.type === "checkbox";
+    if (shouldIgnoreKey(event) && !(baitCheck && !event.metaKey && !event.ctrlKey && !event.altKey)) return;
+    if (arrow && canReposition && aim?.current) {
       event.preventDefault();
       setInvalidAim(false);
-      setAimStatus(aim.current.steer(event.code));
-    } else if (event.code === "KeyR" && !event.repeat) {
+      setAimStatus(aim.current.steer(code));
+    } else if (reel) {
       event.preventDefault();
       fish();
     }
@@ -335,6 +342,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
       <DialogContent
         data-fishing-panel=""
         data-waterside={site ? "" : undefined}
+        aria-keyshortcuts={canReposition && aim ? "ArrowUp ArrowDown ArrowLeft ArrowRight" : undefined}
         showCloseButton={false}
         initialFocus={closeButton}
         backdropClassName={docked ? "pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#142b29]/50"}
@@ -393,7 +401,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
                       </button>
                       {aim && !cast && !otherShore && (
                         <>
-                          <p className={journal.hint}>
+                          <p className={cn(journal.hint, journal.aimLegend)}>
+                            <strong className={journal.keyBadge}>{t("aimKeyboard")}</strong>
                             <span className={journal.keyHint}>{t("aimHint")}</span>
                             <span className={journal.touchHint}>{t("aimTouchHint")}</span>
                           </p>
