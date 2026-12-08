@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { NEON_STOPS, type NeonLandmark } from "../engine/neon-stops";
 import { mergeParts, paint, useBuilt } from "./island/shared";
+import { useWorldModelUrl } from "./world-model-url";
 
 /** Sculpted fixtures share just a painted shell and a luminous inlay across the street. */
 function streetProps() {
@@ -133,7 +134,8 @@ function ProceduralStreetProps() {
 const PROP_IDS = ["neonDispatch", "neonArcade", "neonNoodles", "neonRecords", "neonPier"] as const;
 
 function BlenderStreetProps() {
-  const { scene } = useLoader(GLTFLoader, "/world/models/neon-street.glb");
+  const url = useWorldModelUrl("neon-street.glb");
+  const { scene } = useLoader(GLTFLoader, url);
   const props = useMemo(() => PROP_IDS.map((id) => {
     const source = scene.getObjectByName(id);
     if (!source) throw new Error(`Missing neon street model: ${id}`);

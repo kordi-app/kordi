@@ -11,14 +11,14 @@ import {
 import { NEON_STOPS } from "../engine/neon-stops";
 import { decorFor } from "../engine/decor";
 import type { RegionId } from "../engine/regions";
-import type { MusicVenueMeshes } from "./music-venue-assets";
+import { useNeonVenueMeshes, type MusicVenueMeshes } from "./music-venue-assets";
 
 type Meshes = MusicVenueMeshes;
 type Venue = Extract<RegionId, "neon" | "cathedral" | "lounge">;
 type Spot = { x: number; z: number };
 
-export function BatchedFixture({ geometry, spots, shade }: {
-  geometry: THREE.BufferGeometry; spots: readonly Spot[]; shade?: number;
+export function BatchedFixture({ geometry, spots, shade, name = "blender-venue-fixtures" }: {
+  geometry: THREE.BufferGeometry; spots: readonly Spot[]; shade?: number; name?: string;
 }) {
   const batch = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -32,7 +32,7 @@ export function BatchedFixture({ geometry, spots, shade }: {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [geometry, spots]);
-  return <instancedMesh name="blender-venue-fixtures" ref={batch} args={[geometry, undefined, spots.length]} castShadow receiveShadow>
+  return <instancedMesh name={name} ref={batch} args={[geometry, undefined, spots.length]} castShadow receiveShadow>
     <meshStandardMaterial vertexColors roughness={shade ?? 0.78} />
   </instancedMesh>;
 }
@@ -49,12 +49,17 @@ export function MusicVenueDecor({ region, models }: { region: Venue; models: Mes
     <ChapelBells models={models} /><EchoAlcove models={models} />
   </>;
   return <>
-    {models?.Jazz_Lamp && <BatchedFixture geometry={models.Jazz_Lamp} spots={LOUNGE_LAMPS} shade={0.6} />}
-    {models && <mesh geometry={models.Jazz_Backdrop} position={[0, 0, -14.4]} receiveShadow>
+    {models?.Jazz_Lamp && <BatchedFixture name="Jazz_Lamp" geometry={models.Jazz_Lamp} spots={LOUNGE_LAMPS} shade={0.6} />}
+    {models && <mesh name="Jazz_Backdrop" geometry={models.Jazz_Backdrop} position={[0, 0, -14.4]} receiveShadow>
       <meshStandardMaterial vertexColors roughness={0.75} />
     </mesh>}
     <JazzTrio models={models} />
   </>;
+}
+
+export function NeonVenuePropPreview({ piece }: { piece: "sequencer" | "mural" }) {
+  const models = useNeonVenueMeshes();
+  return piece === "sequencer" ? <SidewalkSequencer models={models} /> : <PixelMural models={models} />;
 }
 
 function SidewalkSequencer({ models }: { models: Meshes | null }) {
@@ -100,7 +105,7 @@ function SidewalkSequencer({ models }: { models: Meshes | null }) {
     }
   });
   return <group name="Sidewalk loop">
-    {models && <mesh geometry={models.Neon_Sequencer_Bed} position={[NEON_SEQUENCE.x, -0.10, NEON_SEQUENCE.z]} receiveShadow>
+    {models && <mesh name="Neon_Sequencer_Bed" geometry={models.Neon_Sequencer_Bed} position={[NEON_SEQUENCE.x, -0.10, NEON_SEQUENCE.z]} receiveShadow>
       <meshStandardMaterial vertexColors roughness={0.7} />
     </mesh>}
     <instancedMesh ref={pads} args={[undefined, undefined, 24]} renderOrder={1}>
@@ -165,7 +170,7 @@ function PixelMural({ models }: { models: Meshes | null }) {
   });
   return <group name="Pixel mural">
     <group position={[NEON_MURAL_WALL.x, 0, NEON_MURAL_WALL.z]}>
-      {models && <mesh geometry={models.Neon_Mural_Bevel}>
+      {models && <mesh name="Neon_Mural_Bevel" geometry={models.Neon_Mural_Bevel}>
         <meshStandardMaterial vertexColors roughness={0.63} />
       </mesh>}
       <instancedMesh ref={board} args={[undefined, undefined, 200]}>
@@ -288,6 +293,8 @@ function EchoAlcove({ models }: { models: Meshes | null }) {
   </group>;
 }
 
+const TRIO_PARTS = ["Jazz_Bass", "Jazz_Drums", "Jazz_Rhodes"] as const;
+
 function JazzTrio({ models }: { models: Meshes | null }) {
   const lights = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   const answer = useRef<THREE.MeshBasicMaterial>(null);
@@ -308,8 +315,8 @@ function JazzTrio({ models }: { models: Meshes | null }) {
     {JAZZ_SPOTS.map((spot) => <ContactMedallion key={spot.id} at={spot} color={spot.color} radius={spot.r * 0.79} />)}
     {JAZZ_TRIO.map((spot, i) => <group key={i} position={[spot.x, 0, spot.z]}>
       {models && <>
-        <mesh geometry={models.Jazz_Stage} receiveShadow><meshStandardMaterial vertexColors roughness={0.84} /></mesh>
-        <mesh geometry={[models.Jazz_Bass, models.Jazz_Drums, models.Jazz_Rhodes][i]} position={[0, 0.12, 0]}
+        <mesh name="Jazz_Stage" geometry={models.Jazz_Stage} receiveShadow><meshStandardMaterial vertexColors roughness={0.84} /></mesh>
+        <mesh name={TRIO_PARTS[i]} geometry={models[TRIO_PARTS[i]]} position={[0, 0.12, 0]}
           castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.53} /></mesh>
       </>}
       <mesh position={[0, 0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -320,12 +327,12 @@ function JazzTrio({ models }: { models: Meshes | null }) {
     {LOUNGE_RECORDS.map((record, i) => (
       <group key={record.style} name={`Records: ${record.style}`}>
         <ContactMedallion at={record} color={record.color} radius={record.r * 0.9} />
-        {models && <mesh geometry={models.Jazz_Record_Crate} position={[LOUNGE_CRATES[i].x, 0, LOUNGE_CRATES[i].z]} castShadow receiveShadow>
+        {models && <mesh name="Jazz_Record_Crate" geometry={models.Jazz_Record_Crate} position={[LOUNGE_CRATES[i].x, 0, LOUNGE_CRATES[i].z]} castShadow receiveShadow>
           <meshStandardMaterial vertexColors roughness={0.78} />
         </mesh>}
       </group>
     ))}
-    {models && <mesh geometry={models.Jazz_Bar} position={[LOUNGE_COUNTER.x, 0, LOUNGE_COUNTER.z]} castShadow receiveShadow>
+    {models && <mesh name="Jazz_Bar" geometry={models.Jazz_Bar} position={[LOUNGE_COUNTER.x, 0, LOUNGE_COUNTER.z]} castShadow receiveShadow>
       <meshStandardMaterial vertexColors roughness={0.62} />
     </mesh>}
     <ContactMedallion at={LOUNGE_REPLY} color="#c37979" radius={1} />

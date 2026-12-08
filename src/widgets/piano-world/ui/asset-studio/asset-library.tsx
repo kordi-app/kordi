@@ -6,13 +6,15 @@ import { ChoiceField } from "@/shared/ui/choice-field";
 import { MonoCard } from "@/shared/ui/mono-card";
 import { SectionHeader } from "@/shared/ui/section-header";
 import { REGION_IDS, type RegionId } from "../../engine/regions";
-import { FISH_BY_SITE, SPECIES, type Fish } from "../../lib/neon-fishing";
+import { FISH_BY_SITE, SPECIES, type Fish, type FishingSite } from "../../lib/neon-fishing";
 import { FishPlate } from "../neon-fishing/specimen-view";
 import type { StudioCopy } from "./copy";
 import {
   characterModels, creatureModels, libraryKey, modelGroup, worldFolderFor, worldFolders, worldModels,
   type LibraryItem,
 } from "./world-library";
+
+const FISHING_SITES = Object.keys(FISH_BY_SITE) as FishingSite[];
 
 export type FishPlateSource = (fish: Fish) => string | undefined;
 
@@ -74,7 +76,7 @@ export function FishGallery({ copy, name, plateSource, onPick, onBack }: {
       </div>
       <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={onBack}>{copy.viewport}</Button>
     </div>
-    {(["north", "front"] as const).map((site) => <section key={site} aria-label={copy[site]} className="space-y-2.5">
+    {FISHING_SITES.map((site) => <section key={site} aria-label={copy[site]} className="space-y-2.5">
       <SectionHeader as="h3" size="sm">{copy[site]}</SectionHeader>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 2xl:grid-cols-10">
         {FISH_BY_SITE[site].map((fish) => <li key={fish} className="min-w-0">

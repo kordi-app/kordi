@@ -10,6 +10,6 @@ export const VENUE_MODEL_PARTS = {
   lounge: ["Jazz_Stage", "Jazz_Bass", "Jazz_Drums", "Jazz_Rhodes", "Jazz_Bar", "Jazz_Lamp", "Jazz_Record_Crate", "Jazz_Backdrop"],
 } as const;
 export type MusicVenueMeshes = Partial<Record<(typeof VENUE_MODEL_PARTS)[keyof typeof VENUE_MODEL_PARTS][number], BufferGeometry>>;
-export const useNeonVenueMeshes = makeSceneMeshesHook("/world/models/music-neon.glb", VENUE_MODEL_PARTS.neon);
-export const useCathedralVenueMeshes = makeSceneMeshesHook("/world/models/music-cathedral.glb", VENUE_MODEL_PARTS.cathedral);
-export const useLoungeVenueMeshes = makeSceneMeshesHook("/world/models/music-lounge.glb", VENUE_MODEL_PARTS.lounge);
+export const useNeonVenueMeshes = makeSceneMeshesHook("music-neon.glb", VENUE_MODEL_PARTS.neon);
+export const useCathedralVenueMeshes = makeSceneMeshesHook("music-cathedral.glb", VENUE_MODEL_PARTS.cathedral);
+export const useLoungeVenueMeshes = makeSceneMeshesHook("music-lounge.glb", VENUE_MODEL_PARTS.lounge);

@@ -303,7 +303,6 @@ export function PianoCat({
   onPosition,
   onSignal,
   inspect = false,
-  modelUrl,
   previewMotion,
 }: {
   petting: boolean;
@@ -312,7 +311,6 @@ export function PianoCat({
   onPosition: (position: THREE.Vector3) => void;
   onSignal?: (position: THREE.Vector3) => void;
   inspect?: boolean;
-  modelUrl?: string;
   previewMotion?: CatPreviewMotion;
 }) {
   const group = useRef<THREE.Group>(null);
@@ -398,6 +396,6 @@ export function PianoCat({
   }, -1);
 
   return <group ref={group} position={inspect ? [0, 0, 0] : [SPAWN.x, 0, 1.2]}>
-    <PianoCatAsset pose={pose} modelUrl={modelUrl} />
+    <PianoCatAsset pose={pose} />
   </group>;
 }

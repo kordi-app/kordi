@@ -4,15 +4,32 @@ import { CAVE_ARRIVAL } from "../engine/cave";
 import { goalSpots } from "../engine/course";
 import { DREAM_ARRIVAL } from "../engine/dream-sea";
 import { MUSICBOX_HOME } from "../engine/music-box";
+import type { BufferGeometry } from "three";
 import type { RegionDef } from "../engine/regions";
 import { makeSceneMeshesHook } from "./scene-mesh-kit";
 
 export const WAYPOINT_MESHES = ["Cloud_Chimes", "Night_Orrery", "Ruins_Wingstone", "Dream_Coral", "Cave_Geode", "Comb_Relief", "Hall_Milepost"] as const;
-const useWaypoints = makeSceneMeshesHook("/world/models/world-waypoints.glb", WAYPOINT_MESHES);
+type WaypointPart = (typeof WAYPOINT_MESHES)[number];
+const useWaypoints = makeSceneMeshesHook("world-waypoints.glb", WAYPOINT_MESHES);
 const COURSE_MODELS = { clouds: "Cloud_Chimes", night: "Night_Orrery", ruins: "Ruins_Wingstone" } as const;
 
 type Point = { x: number; y?: number; z: number };
-type Accent = { key: typeof WAYPOINT_MESHES[number]; at: Point; scale?: number; glow?: string };
+type Accent = { key: WaypointPart; at: Point; scale?: number; glow?: string };
+const previewGlow: Partial<Record<WaypointPart, string>> = { Dream_Coral: "#8f76c6", Cave_Geode: "#9c75d8" };
+
+function WaypointMesh({ part, geometry, at, scale, glow }: {
+  part: WaypointPart; geometry: BufferGeometry; at?: Point; scale?: number; glow?: string;
+}) {
+  return <mesh name={part} geometry={geometry} position={at ? [at.x, at.y ?? 0, at.z] : undefined}
+    scale={scale} receiveShadow>
+    <meshStandardMaterial vertexColors roughness={0.76} emissive={glow} emissiveIntensity={glow ? 0.16 : 0} />
+  </mesh>;
+}
+
+export function WaypointPreview({ part }: { part: WaypointPart }) {
+  const models = useWaypoints();
+  return models ? <WaypointMesh part={part} geometry={models[part]} glow={previewGlow[part]} /> : null;
+}
 
 export function WaypointDecor({ region }: { region: RegionDef }) {
   const models = useWaypoints();
@@ -42,8 +59,6 @@ export function WaypointDecor({ region }: { region: RegionDef }) {
     decorations.push({ key: "Comb_Relief", at: { x: MUSICBOX_HOME.x + 2.28, z: MUSICBOX_HOME.z - 1.3 }, scale: 0.82 });
   }
   return <group name="Blender landmarks">{decorations.map(({ key, at, scale, glow }, i) => (
-    <mesh key={i} geometry={models[key]} position={[at.x, at.y ?? 0, at.z]} scale={scale} receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.76} emissive={glow} emissiveIntensity={glow ? 0.16 : 0} />
-    </mesh>
+    <WaypointMesh key={i} part={key} geometry={models[key]} at={at} scale={scale} glow={glow} />
   ))}</group>;
 }

@@ -20,4 +20,4 @@ export const HALL_FALLS_PARTS = [
 ] as const;
 export type HallFallsMeshes = Record<(typeof HALL_FALLS_PARTS)[number], BufferGeometry>;
 
-export const useHallFallsMeshes = makeSceneMeshesHook("/world/models/hall-falls.glb", HALL_FALLS_PARTS);
+export const useHallFallsMeshes = makeSceneMeshesHook("hall-falls.glb", HALL_FALLS_PARTS);

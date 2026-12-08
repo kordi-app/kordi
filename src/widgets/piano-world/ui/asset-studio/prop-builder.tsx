@@ -8,6 +8,7 @@ import { Input } from "@/shared/ui/input";
 import { MonoCard } from "@/shared/ui/mono-card";
 import { SectionHeader } from "@/shared/ui/section-header";
 import { STUDIO_COPY } from "./copy";
+import { downloadStudioFile } from "./studio-ui";
 import { disposeGeneratedModel, encodeModel } from "./model-export";
 import { PROP_COPY } from "./prop-copy";
 import { buildPropObject } from "./prop-model";
@@ -23,15 +24,6 @@ import type { Transform, XYZ } from "./scene-editor";
 const TRANSFORM_FIELDS = [["position", "translate"], ["rotation", "rotate"], ["scale", "scale"]] as const;
 const AXES = ["X", "Y", "Z"] as const;
 const mobile = "pointer-coarse:min-h-11";
-
-function saveFile(blob: Blob, filename: string) {
-  const local = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = local;
-  anchor.download = filename;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(local), 1000);
-}
 
 export function PropBuilder({ history, setHistory, titleRef }: {
   history: PropHistory;
@@ -101,7 +93,7 @@ export function PropBuilder({ history, setHistory, titleRef }: {
     setExporting(true);
     const model = buildPropObject(recipe);
     try {
-      saveFile(await encodeModel(model), `${filename}.glb`);
+      downloadStudioFile(await encodeModel(model), `${filename}.glb`);
       setStatus({ text: copy.exported });
     } catch {
       setStatus({ text: copy.failed, error: true });
@@ -255,7 +247,7 @@ export function PropBuilder({ history, setHistory, titleRef }: {
           onClick={() => void downloadGlb()}>{exporting ? copy.exporting : copy.glb}</Button>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="sm" className={`px-1.5 ${mobile}`} onClick={() => {
-            saveFile(new Blob([JSON.stringify(recipe, null, 2) + "\n"], { type: "application/json" }), `${filename}.json`);
+            downloadStudioFile(new Blob([JSON.stringify(recipe, null, 2) + "\n"], { type: "application/json" }), `${filename}.json`);
             setStatus({ text: copy.saved });
           }}>{copy.save}</Button>
           <Button variant="outline" size="sm" className={`px-1.5 ${mobile}`} onClick={() => file.current?.click()}>{copy.open}</Button>

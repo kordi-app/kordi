@@ -33,6 +33,9 @@ export const PROPS = {
   market: ["마라의 어시장", "Mara’s fish market"],
   relay: ["네온 배달 거점", "Neon relay stops"],
   neonStage: ["네온 무대", "Neon stage"],
+  neonAlley: ["레코드숍 뒷골목·옥상", "Record shop alley and rooftop"],
+  neonSequencer: ["네온 발판 시퀀서", "Neon sidewalk sequencer"],
+  neonMural: ["네온 픽셀 벽화", "Neon pixel mural"],
   discoBall: ["디스코 볼", "Disco ball"],
   cathedral: ["대성당 창문과 기둥", "Cathedral windows and columns"],
   musicBox: ["오르골 입구 모델", "Music box entrance"],
@@ -41,6 +44,13 @@ export const PROPS = {
   dragon: ["폭풍의 신전 용", "Storm Temple dragon"],
   dreamIsles: ["꿈의 바다 섬", "Dream Sea isles"],
   adultWhale: ["꿈의 바다 큰 고래", "Dream Sea whale"],
+  Hall_Milepost: ["그랜드홀 길목 표석", "Grand Hall milepost"],
+  Cloud_Chimes: ["구름 건반 차임", "Cloud Steps chimes"],
+  Night_Orrery: ["밤의 건반 천체 모형", "Night Keys orrery"],
+  Ruins_Wingstone: ["폭풍의 신전 날개석", "Storm Temple wingstone"],
+  Dream_Coral: ["달고래 바다 산호", "Dream Sea coral"],
+  Cave_Geode: ["동굴 결정 암석", "Cave geode"],
+  Comb_Relief: ["오르골 빗살 부조", "Music Box comb relief"],
 } as const;
 
 export type PropId = keyof typeof PROPS;
@@ -59,8 +69,11 @@ export const PLACEMENT: Record<PropId, WorldFolder | "characters" | "creatures">
   hallDressing: "hall", hallLife: "hall", tailor: "hall", frontPier: "hall", northPier: "hall",
   warp: "hall", statue: "hall", skyIsland: "hall", catPaws: "hall", caveWall: "hall",
   city: "neon", street: "neon", market: "neon", relay: "neon", neonStage: "neon",
+  neonAlley: "neon", neonSequencer: "neon", neonMural: "neon",
   discoBall: "neon", cathedral: "cathedral", musicBox: "cathedral", lounge: "lounge", jukebox: "lounge",
   dragon: "creatures", dreamIsles: "whale", adultWhale: "creatures",
+  Hall_Milepost: "hall", Cloud_Chimes: "clouds", Night_Orrery: "night", Ruins_Wingstone: "ruins",
+  Dream_Coral: "whale", Cave_Geode: "cave", Comb_Relief: "musicbox",
 };
 
 export const PORTALS = REGION_IDS.flatMap((from) => REGIONS[from].portals.flatMap((portal, index) =>

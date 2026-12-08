@@ -15,6 +15,7 @@ import {
   type LampColor, type LampRecipe,
 } from "./lamp-recipe";
 import { STUDIO_COPY } from "./copy";
+import { downloadStudioFile } from "./studio-ui";
 
 const ko = {
   title: "가로등 제작기", preview: "가로등 미리보기", design: "가로등 설계", style: "프리셋",
@@ -50,15 +51,6 @@ const COLORS = Object.keys(LAMP_COLORS) as LampColor[];
 const wrap = (yaw: number) => ((Math.round(yaw) + 180) % 360 + 360) % 360 - 180;
 const noop = () => {};
 
-function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function LampWorkshop({ recipe, onRecipe }: { recipe: LampRecipe; onRecipe: (recipe: LampRecipe) => void }) {
   const isKo = useLocale() === "ko";
   const copy = isKo ? ko : en;
@@ -89,7 +81,7 @@ export function LampWorkshop({ recipe, onRecipe }: { recipe: LampRecipe; onRecip
     setExporting(true);
     setStatus(undefined);
     try {
-      saveBlob(await exportLamp(recipe), `${filename}.glb`);
+      downloadStudioFile(await exportLamp(recipe), `${filename}.glb`);
       setStatus({ message: copy.exported });
     } catch {
       setStatus({ message: copy.failed, error: true });
@@ -198,7 +190,7 @@ export function LampWorkshop({ recipe, onRecipe }: { recipe: LampRecipe; onRecip
         </Button>
         <div className="grid grid-cols-2 gap-2">
           <Button size="sm" variant="outline" className="px-1.5 pointer-coarse:min-h-11" onClick={() => {
-            saveBlob(new Blob([serializeLampRecipe(recipe)], { type: "application/json" }), `${filename}.json`);
+            downloadStudioFile(new Blob([serializeLampRecipe(recipe)], { type: "application/json" }), `${filename}.json`);
             setStatus({ message: copy.saved });
           }}>{copy.save}</Button>
           <Button size="sm" variant="outline" className="px-1.5 pointer-coarse:min-h-11" onClick={() => fileInput.current?.click()}>{copy.load}</Button>

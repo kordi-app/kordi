@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
+import { useWorldModelUrl } from "../world-model-url";
 import { grassTuft, shrubSprigs } from "./ground-plants";
 import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
 import { weatheredStone } from "./weathered-stone";
@@ -312,11 +313,12 @@ const TREE_MESHES = [
 type TreeMeshes = Record<(typeof TREE_MESHES)[number], THREE.BufferGeometry>;
 
 function useTreeMeshes() {
+  const url = useWorldModelUrl("hall-trees.glb");
   const [models, setModels] = useState<TreeMeshes | null>(null);
   useEffect(() => {
     let released = false;
     const dispose = new Set<THREE.BufferGeometry | THREE.Material>();
-    new GLTFLoader().load("/world/models/hall-trees.glb", ({ scene }) => {
+    new GLTFLoader().load(url, ({ scene }) => {
       scene.traverse((child) => {
         if (!(child instanceof THREE.Mesh)) return;
         dispose.add(child.geometry);
@@ -337,11 +339,11 @@ function useTreeMeshes() {
       released = true;
       for (const asset of dispose) asset.dispose();
     };
-  }, []);
+  }, [url]);
   return models;
 }
 
-function TreeStand({ items, color, pose, low, high, bark, canopy }: {
+function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
   items: readonly Tree[];
   color: (index: number, out: THREE.Color) => void;
   pose: Poser;
@@ -349,6 +351,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
   high?: readonly [THREE.BufferGeometry, THREE.BufferGeometry];
   bark: THREE.Material;
   canopy: THREE.Material;
+  inspect: boolean;
 }) {
   const farTrunks = useRef<THREE.InstancedMesh>(null);
   const farLeaves = useRef<THREE.InstancedMesh>(null);
@@ -378,7 +381,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
   }, [items, color, pose]);
 
   const detailed = Boolean(high);
-  const shortRange = quality.tier === "minimal";
+  const shortRange = !inspect && quality.tier === "minimal";
   const lowCanopy = low[1];
   const update = ({ x, z }: THREE.Vector3Like) => {
     const farA = farTrunks.current, farB = farLeaves.current;
@@ -430,9 +433,9 @@ function TreeStand({ items, color, pose, low, high, bark, canopy }: {
   );
 }
 
-function Trees() {
+function Trees({ inspect }: { inspect: boolean }) {
   const models = useTreeMeshes();
-  const detailed = quality.tier !== "minimal" ? models : null;
+  const detailed = inspect || quality.tier !== "minimal" ? models : null;
   const assets = useMemo(
     () => ({
       oakTrunk: oakBark(),
@@ -447,10 +450,10 @@ function Trees() {
   );
   useEffect(() => () => Object.values(assets).forEach((asset) => asset.dispose()), [assets]);
   return (
-    <group>
-      <TreeStand items={oaks} color={oakColor} pose={oakPose} low={[assets.oakTrunk, models?.Oak_Canopy_Low ?? assets.oakCanopy]}
+    <group name={models ? "Blender trees" : "Fallback trees"}>
+      <TreeStand inspect={inspect} items={oaks} color={oakColor} pose={oakPose} low={[assets.oakTrunk, models?.Oak_Canopy_Low ?? assets.oakCanopy]}
         high={detailed ? [detailed.Oak_Bark, detailed.Oak_Canopy] : undefined} bark={assets.bark} canopy={assets.leaves} />
-      <TreeStand items={pines} color={pineColor} pose={pinePose} low={[assets.pineTrunk, models?.Pine_Canopy_Low ?? assets.pineFoliage]}
+      <TreeStand inspect={inspect} items={pines} color={pineColor} pose={pinePose} low={[assets.pineTrunk, models?.Pine_Canopy_Low ?? assets.pineFoliage]}
         high={detailed ? [detailed.Pine_Bark, detailed.Pine_Canopy] : undefined} bark={assets.bark} canopy={assets.needles} />
     </group>
   );
@@ -491,7 +494,7 @@ function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
   useInstances(stems, FLOWERS, undefined, flowerPose);
   useInstances(petals, FLOWERS, petalColor, flowerPose);
   return (
-    <group>
+    <group name={models ? "Blender meadow and shrubs" : "Fallback meadow and shrubs"}>
       <instancedMesh ref={bushes} args={[models?.[quality.tier === "high" ? "Bramble" : "Bramble_Low"] ?? assets.bush, assets.bushMaterial, BUSHES.length]} castShadow receiveShadow />
       <instancedMesh name="nature-rocks" ref={rocks} args={[models?.Slate_Boulder ?? assets.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
       <instancedMesh ref={grass} args={[models?.[quality.tier === "high" ? "Meadow_Grass" : "Meadow_Grass_Low"] ?? assets.tuft, assets.grassMaterial, GRASS.length]} receiveShadow />
@@ -501,13 +504,13 @@ function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
   );
 }
 
-export const NatureScene = memo(function NatureScene() {
+export const NatureScene = memo(function NatureScene({ inspect = false }: { inspect?: boolean }) {
   useFrame(({ clock }) => {
     wind.value = clock.getElapsedTime();
   });
   return (
     <group>
-      <Trees />
+      <Trees inspect={inspect} />
       <Undergrowth />
     </group>
   );

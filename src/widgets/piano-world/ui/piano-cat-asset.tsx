@@ -6,8 +6,8 @@ import { AnimationMixer, MathUtils, type AnimationAction, type Mesh } from "thre
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { PianoCatModel, type CatPose } from "./piano-cat-model";
+import { useWorldModelUrl } from "./world-model-url";
 
-const MODEL_PATH = "/world/models/piano-tabby.glb";
 const CLIPS = ["Idle", "Walk", "Sit", "Pet"] as const;
 export type CatPreviewMotion = "idle" | "walk" | "sit" | "pet";
 
@@ -77,7 +77,8 @@ class CatLoadBoundary extends Component<{ children: ReactNode; fallback: ReactNo
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export function PianoCatAsset({ modelUrl = MODEL_PATH, pose }: { modelUrl?: string; pose: RefObject<CatPose> }) {
+export function PianoCatAsset({ pose }: { pose: RefObject<CatPose> }) {
+  const modelUrl = useWorldModelUrl("piano-tabby.glb");
   return <CatLoadBoundary key={modelUrl} fallback={<PianoCatModel pose={pose} />}>
     <Suspense fallback={null}><RiggedTabby url={modelUrl} pose={pose} /></Suspense>
   </CatLoadBoundary>;

@@ -43,12 +43,9 @@ import { debugSeam } from "../lib/debug-seam";
 import type { KordiMotion, FishingMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { Portal } from "./portal";
-import { NeonAlley } from "./neon-alley";
-import { NeonStreetProps } from "./neon-street-props";
+import { NeonWorldDressing } from "./neon-world-dressing";
 import { FishingShadows } from "./neon-fishing/shadows";
-import { NeonFishingMarket } from "./neon-fishing/market";
 import { RegionDecor } from "./region-decor";
-import { NeonRelay } from "./neon-relay";
 import { RemoteKordi } from "./remote-kordi";
 import { StepEffects, type StepEffectsApi } from "./step-effects";
 import { TargetBeam } from "./target-beam";
@@ -575,7 +572,6 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       />
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
 
-      {region.id === "neon" ? <NeonRelay /> : null}
       <RegionScene
         region={region}
         player={playerPos}
@@ -591,7 +587,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         dreamFound={dreamFound}
       />
       <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />
-      {region.id === "neon" ? <><NeonStreetProps /><NeonAlley /><NeonFishingMarket /></> : null}
+      {region.id === "neon" ? <NeonWorldDressing /> : null}
       {items.map((item) => {
         switch (item.id) {
           case "cat":

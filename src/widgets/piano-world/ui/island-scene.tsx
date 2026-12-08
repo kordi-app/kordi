@@ -56,7 +56,7 @@ export const IslandScene = memo(function IslandScene({
       {/* the water's soft mirror draws the scene a second time: only where there is power to spare */}
       {!inspect && quality.tier === "high" ? <WaterReflection /> : null}
       <Ground />
-      <NatureScene />
+      <NatureScene inspect={inspect} />
       <PlayerMarker player={player} />
       <IslandDressing />
       <IslandLife />

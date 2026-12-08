@@ -3,36 +3,45 @@
 import { useEffect, useState } from "react";
 import { Mesh, type BufferGeometry } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { useWorldModelUrl } from "./world-model-url";
 
 /** Reuse immutable geometries between their consumers without suspending the world scene. */
-export function makeSceneMeshesHook<const Parts extends readonly string[]>(url: string, names: Parts) {
+export function makeSceneMeshesHook<const Parts extends readonly string[]>(file: string, names: Parts) {
   type Kit = Record<Parts[number], BufferGeometry>;
-  let loaded: Kit | null = null;
-  let inFlight: Promise<Kit> | null = null;
+  const loaded = new Map<string, Kit>();
+  const pending = new Map<string, Promise<Kit>>();
 
-  function load() {
-    if (loaded) return Promise.resolve(loaded);
-    inFlight ??= new GLTFLoader().loadAsync(url).then(({ scene }) => {
+  function load(url: string) {
+    const cached = loaded.get(url);
+    if (cached) return Promise.resolve(cached);
+    const request = pending.get(url);
+    if (request) return request;
+    const next = new GLTFLoader().loadAsync(url).then(({ scene }) => {
       const entries = names.map((name) => {
         const mesh = scene.getObjectByName(name);
         if (!(mesh instanceof Mesh)) throw new Error(`Missing model part ${name} in ${url}`);
         return [name, mesh.geometry] as const;
       });
-      loaded = Object.fromEntries(entries) as Kit;
-      return loaded;
-    }).finally(() => { inFlight = null; });
-    return inFlight;
+      const kit = Object.fromEntries(entries) as Kit;
+      loaded.set(url, kit);
+      return kit;
+    }).finally(() => { pending.delete(url); });
+    pending.set(url, next);
+    return next;
   }
 
   return function useSceneMeshes() {
-    const [meshes, setMeshes] = useState(loaded);
+    const url = useWorldModelUrl(file);
+    const [result, setResult] = useState(() => ({ url, kit: loaded.get(url) ?? null }));
     useEffect(() => {
       let active = true;
-      load().then((value) => { if (active) setMeshes(value); }).catch(() => {
+      load(url).then((kit) => {
+        if (active) setResult((current) => current.url === url && current.kit === kit ? current : { url, kit });
+      }).catch(() => {
         // Fallback meshes remain in the scene if the download is interrupted.
       });
       return () => { active = false; };
-    }, []);
-    return meshes;
+    }, [url]);
+    return result.url === url ? result.kit : loaded.get(url) ?? null;
   };
 }

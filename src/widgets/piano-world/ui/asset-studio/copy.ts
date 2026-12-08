@@ -1,10 +1,11 @@
 const ko = {
   title: "3D 검수실", intro: "게임 모델을 그대로 불러와 각도, 조명, 동작을 확인합니다.",
+  loading: "작업 화면을 불러오는 중…",
   workspace: "작업 공간", menu: "작업 메뉴", inspectWorkspace: "에셋 검수", workshop: "소품 제작", workshopIntro: "소품을 설명해 3D 초안을 만들고, 부품을 직접 다듬어 보세요.",
   asset: "에셋 라이브러리", scenes: "맵 전체",
   characters: "캐릭터·NPC", creatures: "생물", props: "월드 소품", worldFolder: "배치 지역", common: "공용 모델",
   fishGuide: "물고기 도감", fishGuideHint: "모습을 비교하고, 한 종을 선택해 3D로 움직여 보세요.",
-  fishSpecies: "{count}종", north: "종탑 북쪽 바다", front: "피아노 앞바다", model: "모델", map: "맵 선택",
+  fishSpecies: "{count}종", north: "종탑 북쪽 바다", front: "피아노 앞바다", stream: "실로폰 다리 개울", model: "모델", map: "맵 선택",
   appearance: "장착 조합", headwear: "머리장식", trinket: "재단소 장신구",
   hatsAndCrowns: "모자와 왕관", tailorHeadwear: "재단소 머리장식", crownOnly: "왕관만 보기", crownPreview: "왕관 단독 미리보기",
   viewport: "3D 미리보기", viewSettings: "카메라와 조명", angle: "보기 각도", drag: "드래그해서 둘러보세요. 객체를 조작하려면 위에서 도구를 고르세요.",
@@ -27,11 +28,12 @@ const ko = {
 
 const en: Record<keyof typeof ko, string> = {
   title: "3D asset studio", intro: "Inspect the game models at different angles, in different light, and in motion.",
+  loading: "Loading workspace…",
   workspace: "Workspace", menu: "Studio menu", inspectWorkspace: "Inspect assets", workshop: "Prop workshop", workshopIntro: "Describe a prop, preview the 3D draft, and refine the parts.",
   asset: "Asset library", scenes: "Full map",
   characters: "Characters & NPCs", creatures: "Creatures", props: "World props", worldFolder: "Region", common: "Shared models",
   fishGuide: "Fish catalog", fishGuideHint: "Compare specimens, then choose a species to animate and inspect in 3D.",
-  fishSpecies: "{count} species", north: "North shore", front: "Piano beach", model: "Model", map: "Choose a map",
+  fishSpecies: "{count} species", north: "North shore", front: "Piano beach", stream: "Xylophone Creek", model: "Model", map: "Choose a map",
   appearance: "Equipment", headwear: "Headwear", trinket: "Tailor trinket",
   hatsAndCrowns: "Hats and crowns", tailorHeadwear: "Tailor headwear", crownOnly: "Preview crown only", crownPreview: "Isolated crown preview",
   viewport: "3D preview", viewSettings: "Camera and lighting", angle: "Camera angle", drag: "Drag to orbit. Choose a tool above to edit an object.",

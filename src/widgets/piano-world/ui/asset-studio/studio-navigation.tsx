@@ -5,11 +5,7 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuItem } from "@/shared/ui/sidebar";
 import type { StudioCopy } from "./copy";
-import type { ModelGroup } from "./world-library";
-
-export type StudioInspectPage = ModelGroup | "maps";
-export type StudioCreationPage = "ai" | "builder" | "preset";
-export type StudioPage = StudioInspectPage | StudioCreationPage;
+import type { StudioPage } from "./studio-pages";
 
 const INSPECT = [
   { id: "characters", icon: UserRound },
@@ -23,10 +19,6 @@ const CREATE = [
   { id: "builder", icon: Shapes },
   { id: "preset", icon: LampDesk },
 ] as const;
-
-export function isCreationPage(page: StudioPage): page is StudioCreationPage {
-  return CREATE.some(({ id }) => id === page);
-}
 
 export function StudioNavigation({ copy, labels, page, onChoose }: {
   copy: StudioCopy;

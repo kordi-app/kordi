@@ -20,11 +20,15 @@ import { PianoFloor } from "../piano-floor";
 import { NoteBall } from "../note-ball";
 import { TargetBeam } from "../target-beam";
 import { ChordCardStand, DiscoBall, Jukebox, MusicBox, PianoCat, Teacher } from "../world-props";
+import { NeonAlley } from "../neon-alley";
 import { NeonCity } from "../neon-city";
+import { NeonWorldDressing } from "../neon-world-dressing";
+import { NeonVenuePropPreview } from "../music-venue-decor";
 import { NeonRelay } from "../neon-relay";
 import { NeonStreetProps } from "../neon-street-props";
 import { HallFishingPier, NeonFishingMarket } from "../neon-fishing/market";
-import { LoungeDressing, NeonStage } from "../room-dressing";
+import { NeonStage } from "../room-dressing";
+import { WaypointPreview } from "../waypoint-decor";
 import { Dragon } from "../storm-temple";
 import { DreamIsles } from "../dream-isles";
 import { BellTower } from "../island/bell-tower";
@@ -43,6 +47,7 @@ import { SkyIsland } from "../island/sky-island";
 import { TailorStall } from "../island/tailor-stall";
 import { WarpStoneMesh } from "../island/warp-stones";
 import { XyloBridge } from "../island/xylo-bridge";
+import { LoungeModelPreview } from "./lounge-model-preview";
 import { PORTALS, PROPS, type PropId } from "./world-library";
 
 export type WorldAsset = { kind: "region"; id: RegionId } | { kind: "prop"; id: PropId } | { kind: "portal"; id: string };
@@ -50,11 +55,11 @@ const AWAKE = new Set(WARP_STONES.map((stone) => stone.id));
 const ORGANIZATION = { studioContainer: true };
 const noop = () => {};
 
-function Interactable({ id, active, catModelUrl }: { id: string; active: boolean; catModelUrl?: string }) {
+function Interactable({ id, active }: { id: string; active: boolean }) {
   const item = INTERACTABLES.find((entry) => entry.id === id);
   if (!item) return null;
   switch (item.id) {
-    case "cat": return <PianoCat petting={active} walkedAt={null} onKey={noop} onPosition={noop} modelUrl={catModelUrl} />;
+    case "cat": return <PianoCat petting={active} walkedAt={null} onKey={noop} onPosition={noop} />;
     case "chordCard": return <ChordCardStand item={item} />;
     case "teacher": return <Teacher item={item} />;
     case "musicBox": return <MusicBox item={item} playing={active} />;
@@ -64,7 +69,7 @@ function Interactable({ id, active, catModelUrl }: { id: string; active: boolean
   }
 }
 
-function RegionPreview({ id, active, catModelUrl }: { id: RegionId; active: boolean; catModelUrl?: string }) {
+function RegionPreview({ id, active }: { id: RegionId; active: boolean }) {
   const region = REGIONS[id];
   const spawn = region.entry ?? SPAWN;
   const player = useMemo(() => new Vector3(spawn.x, 0, spawn.z), [spawn]);
@@ -77,13 +82,9 @@ function RegionPreview({ id, active, catModelUrl }: { id: RegionId; active: bool
         hasNecklace={false} cosmicCrown skyFound dreamFound awake={AWAKE} inspect />
     </group>
     <group name="Region dressing" userData={ORGANIZATION}><RegionDecor region={id} party={active} pressed={pressed} /></group>
-    {id === "neon" && <>
-      <group name="Neon street props"><NeonStreetProps /></group>
-      <group name="Fish market"><NeonFishingMarket /></group>
-      <group name="Relay stops"><NeonRelay /></group>
-    </>}
+    {id === "neon" && <NeonWorldDressing alleyPreview={active} />}
     <group name="NPCs and interactable models" userData={ORGANIZATION}>
-      {interactablesIn(id).map((item) => <group key={item.id} name={item.id}><Interactable id={item.id} active={active} catModelUrl={catModelUrl} /></group>)}
+      {interactablesIn(id).map((item) => <group key={item.id} name={item.id}><Interactable id={item.id} active={active} /></group>)}
     </group>
     <group name="Portals" userData={ORGANIZATION}>
       {region.portals.filter(isDrawn).map((portal) => <group key={`${portal.to}-${portal.x}-${portal.y ?? 0}`} name={`Portal → ${portal.to}`}>
@@ -111,12 +112,12 @@ function RodPreview({ active }: { active: boolean }) {
   return <FishingRod state={state} />;
 }
 
-function PropPreview({ id, active, catModelUrl, catMotion }: { id: PropId; active: boolean; catModelUrl?: string; catMotion?: CatPreviewMotion }) {
+function PropPreview({ id, active, catMotion }: { id: PropId; active: boolean; catMotion?: CatPreviewMotion }) {
   const player = useMemo(() => new Vector3(-62, 0, -46), []);
   const pressed = useMemo(() => ({ current: new Set(active ? [60, 64, 67] : []) }), [active]);
   switch (id) {
     case "keyboard": return <PianoFloor theme={REGIONS.hall.theme} pressed={pressed} ground={false} />;
-    case "cat": return <PianoCat petting={false} walkedAt={null} onKey={noop} onPosition={noop} inspect modelUrl={catModelUrl} previewMotion={catMotion} />;
+    case "cat": return <PianoCat petting={false} walkedAt={null} onKey={noop} onPosition={noop} inspect previewMotion={catMotion} />;
     case "chordCard": case "teacher": case "musicBox": case "jukebox": case "discoBall": return <Interactable id={id} active={active} />;
     case "rod": return <RodPreview active={active} />;
     case "noteBall": return <group position-y={0.42}><NoteBall accent={REGIONS.hall.theme.accent} /></group>;
@@ -128,7 +129,7 @@ function PropPreview({ id, active, catModelUrl, catMotion }: { id: PropId; activ
     case "drums": return <DrumValley />;
     case "pipes": return <PipeForest />;
     case "lamps": return <group name={`${LAMPS.length} grouped lamp instances`}><NightLights /></group>;
-    case "greenery": return <NatureScene />;
+    case "greenery": return <NatureScene inspect />;
     case "hallDressing": return <IslandDressing />;
     case "hallLife": return <IslandLife />;
     case "tailor": return <TailorStall />;
@@ -144,17 +145,23 @@ function PropPreview({ id, active, catModelUrl, catMotion }: { id: PropId; activ
     case "market": return <NeonFishingMarket />;
     case "relay": return <NeonRelay />;
     case "neonStage": return <NeonStage />;
+    case "neonAlley": return <NeonAlley previewOpen={active} />;
+    case "neonSequencer": return <NeonVenuePropPreview piece="sequencer" />;
+    case "neonMural": return <NeonVenuePropPreview piece="mural" />;
     case "cathedral": return <RegionDecor region="cathedral" pressed={pressed} />;
-    case "lounge": return <LoungeDressing />;
+    case "lounge": return <LoungeModelPreview />;
     case "dragon": return <Dragon course={COURSES.ruins} inspect />;
     case "dreamIsles": return <DreamIsles />;
     case "adultWhale": return <SwimmingWhale active={active} />;
+    case "Hall_Milepost": case "Cloud_Chimes": case "Night_Orrery": case "Ruins_Wingstone":
+    case "Dream_Coral": case "Cave_Geode": case "Comb_Relief":
+      return <WaypointPreview part={id} />;
   }
 }
 
-export function WorldAssetView({ asset, active, catModelUrl, catMotion }: { asset: WorldAsset; active: boolean; catModelUrl?: string; catMotion?: CatPreviewMotion }) {
-  if (asset.kind === "region") return <group name={asset.id} userData={ORGANIZATION}><RegionPreview id={asset.id} active={active} catModelUrl={catModelUrl} /></group>;
-  if (asset.kind === "prop") return <group name={PROPS[asset.id][1]}><PropPreview id={asset.id} active={active} catModelUrl={catModelUrl} catMotion={catMotion} /></group>;
+export function WorldAssetView({ asset, active, catMotion }: { asset: WorldAsset; active: boolean; catMotion?: CatPreviewMotion }) {
+  if (asset.kind === "region") return <group name={asset.id} userData={ORGANIZATION}><RegionPreview id={asset.id} active={active} /></group>;
+  if (asset.kind === "prop") return <group name={PROPS[asset.id][1]}><PropPreview id={asset.id} active={active} catMotion={catMotion} /></group>;
   const entry = PORTALS.find((portal) => portal.id === asset.id);
   return entry ? <group name={`${entry.from} → ${entry.portal.to}`}><Portal portal={entry.portal} glow={active || REGIONS[entry.from].theme.dark} /></group> : null;
 }

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, waitFor, within } from "storybook/test";
 import { AssetStudio } from "./asset-studio";
-import { SPECIES } from "../../lib/neon-fishing";
+import { FISH_BY_SITE, SPECIES } from "../../lib/neon-fishing";
 
 const meta = {
   id: "kordi-asset-studio",
@@ -38,6 +38,8 @@ export const ControlsCheck: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /^물고기 도감/ }));
     const gallery = within(canvas.getByRole("region", { name: "물고기 도감" }));
     await expect(gallery.getAllByRole("listitem")).toHaveLength(SPECIES.length);
+    const stream = within(gallery.getByRole("region", { name: "실로폰 다리 개울" }));
+    await expect(stream.getAllByRole("listitem")).toHaveLength(FISH_BY_SITE.stream.length);
     await userEvent.click(gallery.getByRole("button", { name: "점박이 가오리" }));
     await expect(canvas.getByRole("img", { name: /점박이 가오리/ })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "동작 헤엄치기" })).toBeVisible();
@@ -102,7 +104,7 @@ export const LampWorkshopFlow: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole("button", { name: "가로등 프리셋" }));
-    await userEvent.click(canvas.getByRole("button", { name: "네온 거리" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "네온 거리" }));
     await expect(canvas.getByRole("slider", { name: "높이" })).toHaveValue("4.5");
     canvas.getByRole("button", { name: "갓 형태 슬림 바" }).focus();
     await userEvent.keyboard("{ArrowDown}");
@@ -119,7 +121,7 @@ export const BuildProp: Story = {
   globals: { locale: "ko" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "직접 조립" }));
-    await expect(canvas.getByText("도형을 추가해 만들어 보세요.")).toBeVisible();
+    await expect(await canvas.findByText("도형을 추가해 만들어 보세요.")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: /^원기둥$/ }));
     await userEvent.click(canvas.getByRole("button", { name: /^상자$/ }));
     const parts = within(canvas.getByRole("region", { name: "부품" }));
@@ -138,7 +140,7 @@ export const AiPropDraft: Story = {
   name: "Codex 초안에서 직접 수정",
   globals: { locale: "ko" },
   args: {
-    startWorkshop: true,
+    initialWorkshop: "ai",
     aiClient: {
       status: async () => "connected",
       generate: async () => ({
@@ -155,7 +157,7 @@ export const AiPropDraft: Story = {
     },
   },
   play: async ({ canvas, userEvent }) => {
-    const submit = canvas.getByRole("button", { name: "3D 초안 만들기" });
+    const submit = await canvas.findByRole("button", { name: "3D 초안 만들기" });
     await expect(submit).toBeDisabled();
     await expect(await canvas.findByText("Codex 연결됨")).toBeVisible();
     canvas.getByRole("button", { name: "부두 랜턴" }).focus();
@@ -166,10 +168,10 @@ export const AiPropDraft: Story = {
     await expect(await canvas.findByRole("img", { name: "3D 미리보기 · 부두 랜턴" })).toBeVisible();
     await expect(canvas.getByRole("textbox", { name: "바꾸고 싶은 부분" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "직접 수정" }));
-    await expect(canvas.getByRole("heading", { name: "부두 랜턴" })).toHaveFocus();
+    await expect(await canvas.findByRole("heading", { name: "부두 랜턴" })).toHaveFocus();
     await expect(canvas.getByRole("button", { name: "황동 받침" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "실행 취소" }));
-    await expect(canvas.getByText("도형을 추가해 만들어 보세요.")).toBeVisible();
+    await expect(await canvas.findByText("도형을 추가해 만들어 보세요.")).toBeVisible();
   },
 };
 
@@ -202,7 +204,66 @@ export const WorkspaceNavigation: Story = {
     await expect(maps).toHaveAttribute("aria-current", "page");
     navigation.getByRole("button", { name: "AI로 만들기" }).focus();
     await userEvent.keyboard("{Enter}");
-    await expect(canvas.getByRole("textbox", { name: "소품 설명" })).toBeVisible();
+    await expect(await canvas.findByRole("textbox", { name: "소품 설명" })).toBeVisible();
     if (menuToggle) await expect(menuToggle).toHaveAccessibleName("작업 메뉴 AI로 만들기");
+  },
+};
+
+export const HallVegetation: Story = {
+  name: "그랜드홀 Blender 식생 검수",
+  globals: { locale: "ko" },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "월드 소품" }));
+    await userEvent.click(canvas.getByRole("button", { name: /^모델 / }));
+    await userEvent.click(await page.findByRole("menuitemradio", { name: "그랜드홀 식생과 지형 소품" }));
+    const scene = within(canvas.getByRole("region", { name: "장면 객체" }));
+    await expect(await scene.findByRole("option", { name: /Blender trees/ }, { timeout: 15_000 })).toBeInTheDocument();
+    await expect(await scene.findByRole("option", { name: /Blender meadow and shrubs/ }, { timeout: 15_000 })).toBeInTheDocument();
+    await expect(scene.queryByRole("option", { name: /Fallback trees|Fallback meadow/ })).not.toBeInTheDocument();
+  },
+};
+
+export const AuthoredVenueProps: Story = {
+  name: "네온·라운지 Blender 소품 검수",
+  globals: { locale: "ko" },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    async function pick(label: RegExp, value: string) {
+      await userEvent.click(canvas.getByRole("button", { name: label }));
+      await userEvent.click(await page.findByRole("menuitemradio", { name: value }));
+    }
+
+    await userEvent.click(canvas.getByRole("button", { name: "월드 소품" }));
+    await pick(/^배치 지역 /, "네온 거리");
+    await pick(/^모델 /, "레코드숍 뒷골목·옥상");
+    const scene = () => within(canvas.getByRole("region", { name: "장면 객체" }));
+    await userEvent.type(scene().getByRole("searchbox"), "Rooftop furniture");
+    await expect(await scene().findByRole("option", { name: /Turntable[_ ]housing/ }, { timeout: 15_000 })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "작동 상태 표시" }));
+    await expect(canvas.getByRole("button", { name: "작동 상태 표시" })).toHaveAttribute("aria-pressed", "true");
+
+    await pick(/^모델 /, "네온 발판 시퀀서");
+    await expect(await scene().findByRole("option", { name: /Neon_Sequencer_Bed/ }, { timeout: 15_000 })).toBeInTheDocument();
+    await pick(/^모델 /, "네온 픽셀 벽화");
+    await expect(await scene().findByRole("option", { name: /Neon_Mural_Bevel/ }, { timeout: 15_000 })).toBeInTheDocument();
+
+    await pick(/^배치 지역 /, "라운지");
+    await expect(await scene().findByRole("option", { name: /Jazz_Rhodes/ }, { timeout: 15_000 })).toBeInTheDocument();
+    await expect(await scene().findByRole("option", { name: /Jazz_Record_Crate/ })).toBeInTheDocument();
+  },
+};
+
+export const AuthoredLandmark: Story = {
+  name: "지역 랜드마크 개별 검수",
+  globals: { locale: "ko" },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "월드 소품" }));
+    await userEvent.click(canvas.getByRole("button", { name: /^배치 지역 / }));
+    await userEvent.click(await page.findByRole("menuitemradio", { name: "구름 건반" }));
+    await expect(canvas.getByRole("img", { name: "3D 미리보기 · 구름 건반 차임" })).toBeVisible();
+    const scene = within(canvas.getByRole("region", { name: "장면 객체" }));
+    await expect(await scene.findByRole("option", { name: /Cloud_Chimes/ }, { timeout: 15_000 })).toBeInTheDocument();
   },
 };

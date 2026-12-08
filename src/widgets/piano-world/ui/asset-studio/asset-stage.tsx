@@ -57,7 +57,6 @@ type StageProps = {
   clip: Clip;
   playing: boolean;
   active?: boolean;
-  catModelUrl?: string;
   catMotion?: CatPreviewMotion;
   selection?: Selection | null;
   onNodes?: (rows: NodeRow[]) => void;
@@ -122,7 +121,7 @@ function LampModel({ recipe, light }: { recipe: LampRecipe; light: Light }) {
   </>;
 }
 
-function Scene({ asset, view, light, clip, playing, active = false, catModelUrl, catMotion, selection, frameRef, handleRef, onFrame, onReady, onNodes }: Omit<StageProps, "unavailable">) {
+function Scene({ asset, view, light, clip, playing, active = false, catMotion, selection, frameRef, handleRef, onFrame, onReady, onNodes }: Omit<StageProps, "unavailable">) {
   const stage = useRef<Group>(null);
   const root = useRef<Group>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
@@ -274,7 +273,7 @@ function Scene({ asset, view, light, clip, playing, active = false, catModelUrl,
           {asset.kind === "pet" && <group scale={1.8}><WhaleSculpt stroke={stroke} calf glow={rig.glow} /></group>}
           {asset.kind === "fish" && <StudioFish id={asset.id} motion={motion} swimming={clip === "swim"} />}
           {asset.kind === "lamp" && <LampModel recipe={asset.recipe} light={light} />}
-          {worldAsset && <Suspense fallback={null}><WorldAssetView asset={asset} active={active} catModelUrl={catModelUrl} catMotion={catMotion} /></Suspense>}
+          {worldAsset && <Suspense fallback={null}><WorldAssetView asset={asset} active={active} catMotion={catMotion} /></Suspense>}
         </group>
       </group>
     </>
