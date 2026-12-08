@@ -1,6 +1,7 @@
 import type { CastTarget } from "../fishing-target";
 import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
 import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
+import { onFishingReef } from "./hall-reefs";
 import { BRIDGE_DEPTH, streamSection } from "./island";
 import { seaDistance, SEA, STREAM_LEVEL, STREAM_ROCKS, waterLevelAt } from "./water";
 
@@ -35,7 +36,7 @@ export function hallFishingTargetAt(x: number, z: number, target: CastTarget) {
   if (!Number.isFinite(distance) || distance < 1 || distance > HALL_AIM_RANGE + 1e-6
       || shore < -HALL_CAST_LENGTH || (!onHallPierDeck(x, z) && shore > 0)) return null;
   const beyond = seaDistance(target.x, target.z);
-  if (beyond < 0.55 || beyond < shore - 0.1 || onHallPierDeck(target.x, target.z)
+  if (beyond < shore - 0.1 || !isFishingWater(false, target)
       || waterLevelAt(target.x, target.z) !== SEA.level) return null;
   if (!onHallPierDeck(x, z) && onHallPierDeck((x + target.x) / 2, (z + target.z) / 2)) return null;
   const site = z < (SEA.zMin + SEA.zMax) / 2 ? "north" : "front";
@@ -49,6 +50,18 @@ export function hallFishingCastAt(x: number, z: number, heading: number) {
   });
 }
 
+/** Facing an offshore rock is still facing the fishing ground, not the land. */
+export function hallFishingApproachAt(x: number, z: number, heading: number) {
+  const ahead = { x: x + HALL_CAST_LENGTH * Math.sin(heading), z: z + HALL_CAST_LENGTH * Math.cos(heading) };
+  const straight = hallFishingTargetAt(x, z, ahead);
+  if (straight || !onFishingReef(ahead)) return straight;
+  for (const angle of [-.35, .35, -.7, .7]) {
+    const water = hallFishingCastAt(x, z, heading + angle);
+    if (water) return water;
+  }
+  return null;
+}
+
 
 export function nearXylophoneWater(x: number, y: number, z: number) {
   if (y < -0.15 || y > 0.75 || Math.abs(z) > 14) return false;
@@ -59,7 +72,7 @@ export function nearXylophoneWater(x: number, y: number, z: number) {
 }
 
 export function isFishingWater(stream: boolean, target: CastTarget) {
-  if (!stream) return seaDistance(target.x, target.z) >= 0.55 && !onHallPierDeck(target.x, target.z);
+  if (!stream) return seaDistance(target.x, target.z) >= 0.55 && !onHallPierDeck(target.x, target.z) && !onFishingReef(target);
   if (Math.abs(target.z) < BRIDGE_DEPTH / 2 + 0.35 || Math.abs(target.z) > 19
       || waterLevelAt(target.x, target.z) !== STREAM_LEVEL) return false;
   const { x: center, halfWidth } = streamSection(target.z);

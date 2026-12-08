@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { emptyFishingLedger } from "./neon-fishing";
+import { castBlocksNewLine, emptyFishingLedger } from "./neon-fishing";
 import { fishingTransaction, subscribeHarbor } from "./neon-fishing-store";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -26,7 +26,7 @@ function link({ up = 300, down = 300, skew = 90000, work = 0, legacy = false, wi
   vi.stubGlobal("BroadcastChannel", undefined);
 
   function response(command?: { type: string }) {
-    elapsed += up + (command?.type === "reel" ? 0 : proxyWait);
+    elapsed += up + (command?.type === "reel" || command?.type === "claimTourney" ? 0 : proxyWait);
     const receivedAt = serverEpoch + elapsed;
     elapsed += work;
     const serverTime = serverEpoch + elapsed;
@@ -39,6 +39,11 @@ function link({ up = 300, down = 300, skew = 90000, work = 0, legacy = false, wi
       const judgeAt = legacy ? serverTime : receivedAt;
       receipt = { type: judgeAt < ledger.cast.bite ? "early" : judgeAt > ledger.cast.end ? "late" : "caught" };
       ledger.cast = null;
+    } else if (command?.type === "startTourney") {
+      ledger.tourney = { end: serverTime + 180_000, site: "north", count: 3, day: 0 };
+      receipt = { type: "tourneyStarted" };
+    } else if (command?.type === "claimTourney" && ledger.tourney) {
+      receipt = { type: receivedAt < ledger.tourney.end ? "stale" : "tourneyReward" };
     }
     elapsed += down;
     return { json: async () => ({ ledger, receipt, serverTime, ...(legacy ? {} : { receivedAt }) }) };
@@ -54,6 +59,11 @@ function link({ up = 300, down = 300, skew = 90000, work = 0, legacy = false, wi
   api.post.mockImplementation((_path, { json }) => response(json));
   return {
     cast: () => fishingTransaction(owner, { type: "cast", site: "north", id, at: Date.now(), fishRoll: 0, waitRoll: 0 }),
+    startRound: () => fishingTransaction(owner, { type: "startTourney", site: "north", at: Date.now() }),
+    claimRound: (localTime: number) => {
+      elapsed = localTime - serverEpoch - skew;
+      return fishingTransaction(owner, { type: "claimTourney", at: Date.now() });
+    },
     refresh: () => fishingTransaction(owner),
     reel: (localTime: number) => {
       elapsed = localTime - serverEpoch - skew;
@@ -112,6 +122,19 @@ it("an unusually slow cast must not announce a bite before a fast reel would cou
   const cast = (await transport.cast()).ledger.cast!;
   expect(cast.end - cast.bite).toBeGreaterThan(500);
   expect((await transport.reel(cast.bite)).receipt?.type).toBe("caught");
+});
+
+it("holds the old line until its safe replacement time, not the earlier reel deadline", async () => {
+  const cast = (await link({ up: 12, down: 18, proxyWait: 500 }).cast()).ledger.cast!;
+  expect(cast.recastAfter).toBeGreaterThan(cast.end);
+  expect(castBlocksNewLine(cast, cast.end + 1)).toBe(true);
+  expect(castBlocksNewLine(cast, cast.recastAfter! + 1)).toBe(false);
+});
+
+it("reports the challenge finished only once a fast claim will reach the server on time", async () => {
+  const transport = link({ up: 12, down: 18, proxyWait: 500 });
+  const round = (await transport.startRound()).ledger.tourney!;
+  expect((await transport.claimRound(round.end)).receipt?.type).toBe("tourneyReward");
 });
 
 it("the world, inventory and fishing panel share one member GET and the committed POST ledger", async () => {

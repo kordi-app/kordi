@@ -3,6 +3,7 @@ export interface RodAction {
   castAt: number;
   biteAt: number;
   endAt: number;
+  lureKey?: string | null;
   reelAt: number;
   caught: boolean;
   dry?: boolean;

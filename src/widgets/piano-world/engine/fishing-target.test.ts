@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hallFishingTargetAt, streamFishingDefault, streamFishingTargetAt } from "./hall-shore";
+import { hallFishingApproachAt, hallFishingTargetAt, isFishingWater, streamFishingDefault, streamFishingTargetAt } from "./hall-shore";
 import { streamSection } from "./island";
 import { STREAM_ROCKS } from "./water";
 
@@ -22,6 +22,14 @@ describe("fishing targets", () => {
     expect(streamFishingDefault(49, .5, 0, 0)).toMatchObject({ targetX: 49, targetZ: 4.6 });
     expect(streamFishingDefault(48, .5, 0, Math.PI)).toMatchObject({ targetZ: -4.6 });
     expect(streamFishingDefault(49, .5, 0, Math.PI / 2)).toBeNull();
+  });
+
+  it("rejects the reef itself but still lets the player open fishing and aim beside it", () => {
+    const core = { x: 15.1, z: 52.85 };
+    expect(isFishingWater(false, core)).toBe(false);
+    expect(hallFishingTargetAt(15.1, 48.25, core)).toBeNull();
+    expect(hallFishingApproachAt(15.1, 48.25, 0)?.site).toBe("front");
+    expect(hallFishingTargetAt(15.1, 48.25, { x: 12.5, z: 54.8 })?.site).toBe("front");
   });
 
   it("rejects splashes under the bridge, on banks and on the stream rocks", () => {

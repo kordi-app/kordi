@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isFishingWater } from "./engine/hall-shore";
-import { SHADOW_PROFILES, shadowAtCell, shadowForCast, shadowOpacity, shadowsNear, shadowSpecies } from "./fishing-water";
+import { oceanShadowPose, SHADOW_PROFILES, shadowAtCell, shadowForCast, shadowOpacity, shadowsNear, shadowSpecies } from "./fishing-water";
 
 describe("fishing habitats", () => {
   it("finds the fish in front of a selected spot but does not reward an empty splash", () => {
@@ -23,8 +23,9 @@ describe("fishing habitats", () => {
 
   it("only attracts a visible shadow from its face and matches the account school's species", () => {
     const fish = shadowAtCell(-1, 13)!;
-    const single = ({ x, z }: { x: number; z: number }) => x === fish.x && z === fish.z;
     const dx = Math.sin(fish.facing), dz = Math.cos(fish.facing);
+    const single = ({ x, z }: { x: number; z: number }) =>
+      [[fish.x, fish.z], [fish.x + dx, fish.z + dz], [fish.x - dx, fish.z - dz]].some(([px, pz]) => px === x && pz === z);
     expect(shadowForCast({ x: fish.x + dx, z: fish.z + dz }, single)?.key).toBe(fish.key);
     expect(shadowForCast({ x: fish.x - dx, z: fish.z - dz }, single)).toBeUndefined();
     const at = Date.UTC(2026, 11, 8, 3);
@@ -39,5 +40,19 @@ describe("fishing habitats", () => {
     expect(schools.length).toBeGreaterThan(2);
     expect(schools.every(point => creek(point) && Math.abs(point.z) > 2.15)).toBe(true);
     expect(shadowsNear({ x: Infinity, z: 0 }, 12, creek)).toEqual([]);
+  });
+
+  it("follows the same moving saltwater fish as the account server", () => {
+    const at = Date.UTC(2026, 11, 8, 3);
+    const water = isFishingWater.bind(null, false);
+    const home = shadowAtCell(-1, 13)!;
+    const pose = { x: 0, z: 0, facing: 0 };
+    const first = { ...oceanShadowPose(home, at, water, pose) };
+    expect(first.x).toBeCloseTo(-.8057696304118014, 7);
+    expect(first.z).toBeCloseTo(53.95102413130194, 7);
+    const target = { x: -.838, z: 53.733 };
+    expect(shadowForCast(target, water, { now: at, ocean: true })).toMatchObject({ key: home.key, ...first });
+    expect(oceanShadowPose(home, at + 5700, water, pose)).not.toEqual(first);
+    for (let step = 0; step < 160; step++) expect(water(oceanShadowPose(home, at + step * 700, water, pose))).toBe(true);
   });
 });

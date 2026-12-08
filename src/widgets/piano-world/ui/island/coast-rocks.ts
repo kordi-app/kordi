@@ -2,6 +2,7 @@ import { HALL_FRONT_PIER } from "../../engine/hall-pier";
 import { hash, ISLAND_BOUNDS } from "../../engine/island";
 import { SEA, seaDistance } from "../../engine/water";
 import { quality } from "../quality";
+export { PIANO_REEFS, reefPose } from "../../engine/hall-reefs";
 import { PIANO_SURFROCK_PARTS, type HallFallsMeshes } from "./hall-falls-assets";
 
 export type CoastRock = { seed: number; x: number; y: number; z: number; size: number };
@@ -27,11 +28,6 @@ export const COAST_ROCKS: readonly { scatter: number; large: CoastRock; small: C
   return rocks;
 })();
 
-export const PIANO_REEFS = [
-  { part: "Piano_Reef_Ridge", offsetX: -19.4, fromShore: 3.25, yaw: 0.23, scale: 1.16 },
-  { part: "Piano_Reef_Cleft", offsetX: 17.6, fromShore: 3.85, yaw: -0.46, scale: 1.23 },
-] as const;
-
 export function atPianoShore(rock: CoastRock) {
   return rock.z > SEA.zMax && Math.abs(rock.x - HALL_FRONT_PIER.x) < 26;
 }
@@ -49,9 +45,4 @@ export function shoreRockModel(rock: CoastRock, models: HallFallsMeshes) {
   return atPianoShore(rock)
     ? models[PIANO_SURFROCK_PARTS[Math.floor(hash(rock.seed, 549) * PIANO_SURFROCK_PARTS.length)]]
     : models.Coast_Surfrock;
-}
-
-export function reefPose(reef: (typeof PIANO_REEFS)[number]) {
-  return { x: HALL_FRONT_PIER.x + reef.offsetX, y: SEA.level - 0.09, z: SEA.zMax + reef.fromShore,
-    yaw: reef.yaw, sx: reef.scale, sy: reef.scale, sz: reef.scale };
 }

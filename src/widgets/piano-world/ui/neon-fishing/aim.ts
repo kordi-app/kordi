@@ -18,7 +18,9 @@ export interface FishingAim {
   /** Click the water, confirm a keyboard selection, or cast along the player's heading. */
   target: (pointer: AimPointer | null) => CastTarget | null;
   /** Keep facing the confirmed point while the cast is being saved. */
-  hold?: (target: CastTarget) => () => void;
+  hold?: (target: CastTarget, origin?: "pointer") => () => void;
+  /** Restore a confirmed point that came back from the ledger. */
+  remember?: (target: CastTarget) => void;
   clear: () => void;
 }
 

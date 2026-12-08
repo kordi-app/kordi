@@ -36,7 +36,7 @@ const PIANO_SURF_TONES = ["#d9d7d0", "#cfd4d0", "#d6d4ca"];
 const CAPS = ["#e0604f", "#d9a066", "#e8785c"];
 const STEM = "#f3ead8";
 
-type Parts = { x: number; geometry: THREE.BufferGeometry; smooth?: boolean }[];
+type Parts = { x: number; geometry: THREE.BufferGeometry; smooth?: boolean; fishingObstacle?: boolean }[];
 
 /** Signed distance to a rounded rectangle centred on (0, cz): negative inside */
 function roundBox(x: number, z: number, halfX: number, z0: number, z1: number, r: number) {
@@ -184,13 +184,13 @@ function starfish(x: number, z: number, n: number) {
 function surfrock(parts: Parts, models: HallFallsMeshes | null, rock: CoastRock) {
   const { x, y, z, size, seed } = rock;
   if (!models) {
-    parts.push({ x, geometry: stone(x, y, z, size, seed, SEA_ROCKS) });
+    parts.push({ x, fishingObstacle: true, geometry: stone(x, y, z, size, seed, SEA_ROCKS) });
     return;
   }
   const smooth = atPianoShore(rock);
   const tones = smooth ? PIANO_SURF_TONES : SEA_ROCKS;
   const pose = shoreRockPose(rock);
-  parts.push({ x, smooth, geometry: bakePart(shoreRockModel(rock, models), tones[Math.floor(hash(seed, 305) * tones.length)],
+  parts.push({ x, smooth, fishingObstacle: true, geometry: bakePart(shoreRockModel(rock, models), tones[Math.floor(hash(seed, 305) * tones.length)],
     pose.x, pose.y, pose.z, pose.sx, pose.sy, pose.sz, pose.yaw) });
 }
 
@@ -242,7 +242,7 @@ function beach(parts: Parts, models: HallFallsMeshes | null) {
 function pianoReefs(parts: Parts, models: HallFallsMeshes) {
   for (const reef of PIANO_REEFS) {
     const { x, y, z, sx, sy, sz, yaw } = reefPose(reef);
-    parts.push({ x, geometry: bakePart(models[reef.part], "#ffffff", x, y, z, sx, sy, sz, yaw) });
+    parts.push({ x, fishingObstacle: true, geometry: bakePart(models[reef.part], "#ffffff", x, y, z, sx, sy, sz, yaw) });
   }
 }
 
@@ -265,7 +265,7 @@ function frontTidePools(parts: Parts, models: HallFallsMeshes) {
       const source = large ? models.Coast_Surfrock : i % 5 === 0 ? models.Coast_Scallop : models.Coast_Pebble;
       const tone = large ? "#a5aaa8" : i % 5 === 0 ? "#fff1dc" : "#ddd1b8";
       const y = swell ? SEA.level + (large ? -0.03 : 0.025) : 0.006;
-      parts.push({ x, geometry: bakePart(source, tone, x, y, z, scale * 1.17, scale, scale * 0.91, yaw) });
+      parts.push({ x, fishingObstacle: large && swell, geometry: bakePart(source, tone, x, y, z, scale * 1.17, scale, scale * 0.91, yaw) });
     }
   }
 }
@@ -300,18 +300,20 @@ export function buildIslandDressing(models: HallFallsMeshes | null) {
     pianoReefs(parts, models);
   }
   mushrooms(parts);
-  const bands = new Map<string, { smooth: boolean; list: THREE.BufferGeometry[] }>();
+  const bands = new Map<string, { smooth: boolean; fishingObstacle: boolean; list: THREE.BufferGeometry[] }>();
   for (const part of parts) {
     const smooth = part.smooth ?? false;
-    const key = `${Math.floor(part.x / BAND)}:${smooth}`;
+    const fishingObstacle = part.fishingObstacle ?? false;
+    const key = `${Math.floor(part.x / BAND)}:${smooth}:${fishingObstacle}`;
     const band = bands.get(key);
     if (band) band.list.push(part.geometry);
-    else bands.set(key, { smooth, list: [part.geometry] });
+    else bands.set(key, { smooth, fishingObstacle, list: [part.geometry] });
   }
-  return [...bands.entries()].map(([key, { list, smooth }]) => {
+  return [...bands.entries()].map(([key, { list, smooth, fishingObstacle }]) => {
     const geometry = mergeParts(list);
     geometry.computeBoundingSphere();
-    return { key, smooth, geometry };
+    if (fishingObstacle) geometry.computeBoundingBox();
+    return { key, smooth, geometry, fishingObstacle };
   });
 }
 
@@ -332,11 +334,11 @@ export function IslandDressing() {
   useEffect(() => () => surfMaterial.dispose(), [surfMaterial]);
   return (
     <group>
-      <mesh geometry={stones} receiveShadow>
+      <mesh name="fishing-obstacle" geometry={stones} receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.72} />
       </mesh>
-      {bands.map(({ key, geometry, smooth }) => (
-        <mesh key={key} geometry={geometry} material={smooth ? surfMaterial : material} receiveShadow />
+      {bands.map(({ key, geometry, smooth, fishingObstacle }) => (
+        <mesh key={key} name={fishingObstacle ? "fishing-obstacle" : undefined} geometry={geometry} material={smooth ? surfMaterial : material} receiveShadow />
       ))}
     </group>
   );

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { skyAt } from "../../engine/day-night";
+import { aquariumSafeFlightRange } from "../../engine/hall-aquarium";
 import { STREAM, hash, streamBankX } from "../../engine/island";
 import { BLOSSOMS, BUSHES, FLOWERS } from "../../engine/nature";
 import { quality } from "../quality";
@@ -43,13 +44,16 @@ function creatures(): Creature[] {
   // butterflies keep to the flowers: one for every so many blooms, so the thick patches get a few each
   FLOWERS.forEach((flower, i) => {
     if (i % (9 * STRIDE) !== 0) return;
+    const size = .26 + hash(i, 202) * .12;
+    const range = aquariumSafeFlightRange(flower.x, flower.z, 1.2 + hash(i, 203) * 1.6, size * 1.12);
+    if (range < .3) return;
     out.push({
       kind: BUTTERFLY,
       x: flower.x,
       y: 0.9 + hash(i, 201) * 0.9,
       z: flower.z,
-      size: 0.26 + hash(i, 202) * 0.12,
-      range: 1.2 + hash(i, 203) * 1.6,
+      size,
+      range,
       colour: WINGS[Math.floor(hash(i, 204) * WINGS.length)],
     });
   });
@@ -74,7 +78,9 @@ function creatures(): Creature[] {
   // fireflies gather by the bushes and along the stream's banks
   BUSHES.forEach((bush, i) => {
     if (i % STRIDE !== 0) return;
-    out.push({ kind: FIREFLY, x: bush.x, y: 0.7 + hash(i, 221) * 1.3, z: bush.z, size: 0.3, range: 1.4 + hash(i, 222), colour: FIREFLY_GLOW });
+    const range = aquariumSafeFlightRange(bush.x, bush.z, 1.4 + hash(i, 222), .43);
+    if (range < .3) return;
+    out.push({ kind: FIREFLY, x: bush.x, y: 0.7 + hash(i, 221) * 1.3, z: bush.z, size: 0.3, range, colour: FIREFLY_GLOW });
   });
   for (let k = 0, z = STREAM.zMin + 8; z < STREAM.zMax - 6; k++, z += 2.6 * STRIDE) {
     const side = k % 2 === 0 ? 1 : -1;

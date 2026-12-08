@@ -4,6 +4,8 @@ import { seasonalFishAt, type Fish, type FishingSite } from "./lib/fishing-catal
 export type FishShadow = CastTarget & { facing: number; size: number; cellX: number; cellZ: number; key: string };
 export const SHADOW_SPACING = 4;
 export const SHADOW_COOLDOWN_MS = 48_000;
+const OCEAN_ROAM = 1.56;
+const OCEAN_PERIOD = 192_000;
 export const schoolTime = (at: number) => Math.floor(at / 3_600_000) * 3_600_000;
 
 function mixSeed(seed: number) {
@@ -74,17 +76,58 @@ export function shadowOpacity(distance: number) {
   return 1 - t * t * (3 - 2 * t);
 }
 
+export type ShadowPose = CastTarget & { facing: number };
+
+/** Softly varied, deterministic open-water routes. Java uses the same path at cast time. */
+export function oceanShadowPose(home: FishShadow, now: number, water: (point: CastTarget) => boolean, out: ShadowPose) {
+  const seed = mixSeed(Math.imul(home.cellX, 0x632be5ab) ^ Math.imul(home.cellZ, 0x9e3779b1));
+  const w = ((now % OCEAN_PERIOD + OCEAN_PERIOD) % OCEAN_PERIOD) / OCEAN_PERIOD * Math.PI * 2;
+  const start = ((seed >>> 8) & 255) / 255 * Math.PI * 2;
+  const du = 8 + (seed & 7), dv = 13 + ((seed >>> 4) & 3), dt = 10 + ((seed >>> 18) & 7);
+  const u = w * du + start, v = w * dv + start * 1.7, t = w * dt - start;
+  const along = .94 * Math.sin(u) + .28 * Math.sin(v);
+  const across = .76 * Math.sin(t) + .20 * Math.cos(v);
+  const s = Math.sin(home.facing), c = Math.cos(home.facing);
+  const dx = s * along + c * across, dz = c * along - s * across;
+  out.x = home.x + dx;
+  out.z = home.z + dz;
+  if (!water(out)) {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 5; i++) {
+      const part = (lo + hi) * .5;
+      out.x = home.x + dx * part;
+      out.z = home.z + dz * part;
+      if (water(out)) lo = part;
+      else hi = part;
+    }
+    out.x = home.x + dx * lo;
+    out.z = home.z + dz * lo;
+  }
+  const forward = .94 * du * Math.cos(u) + .28 * dv * Math.cos(v);
+  const sideways = .76 * dt * Math.cos(t) - .20 * dv * Math.sin(v);
+  out.facing = Math.atan2(s * forward + c * sideways, c * forward - s * sideways);
+  return out;
+}
+
 export function shadowForCast(point: CastTarget, water: (p: CastTarget) => boolean, options?: {
-  bait?: boolean; shy?: Readonly<Record<string, number>>; now?: number;
+  bait?: boolean; shy?: Readonly<Record<string, number>>; now?: number; ocean?: boolean;
 }) {
-  return shadowsNear(point, options?.bait ? 3.35 : 2.55, water)
-    .filter(shadow => (options?.shy?.[shadow.key] ?? -Infinity) <= (options?.now ?? 0))
-    .map(shadow => {
-      const dx = point.x - shadow.x, dz = point.z - shadow.z;
-      const reach = Math.hypot(dx, dz);
-      const forward = dx * Math.sin(shadow.facing) + dz * Math.cos(shadow.facing);
-      return { shadow, reach, sees: options?.bait || reach <= 0.56 || forward >= Math.max(0.10, reach * .20) };
-    })
-    .filter(candidate => candidate.sees)
-    .sort((a, b) => a.reach - b.reach)[0]?.shadow;
+  if (!water(point)) return undefined;
+  const radius = options?.bait ? 3.35 : 2.55;
+  const now = options?.now ?? 0;
+  let nearest: FishShadow | undefined, best = radius;
+  const scratch = { x: 0, z: 0, facing: 0 };
+  for (const home of shadowsNear(point, radius + (options?.ocean ? OCEAN_ROAM : 0), water)) {
+    if ((options?.shy?.[home.key] ?? -Infinity) > now) continue;
+    const pose = options?.ocean ? oceanShadowPose(home, now, water, scratch) : home;
+    const dx = point.x - pose.x, dz = point.z - pose.z;
+    const reach = Math.hypot(dx, dz);
+    const forward = dx * Math.sin(pose.facing) + dz * Math.cos(pose.facing);
+    if (reach <= best && (!nearest || reach < best)
+        && (options?.bait || reach <= .56 || forward >= Math.max(.10, reach * .20))) {
+      nearest = { ...home, x: pose.x, z: pose.z, facing: pose.facing };
+      best = reach;
+    }
+  }
+  return nearest;
 }

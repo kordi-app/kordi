@@ -9,7 +9,7 @@ import { BOUNDS, SPAWN } from "../engine/layout";
 import { SEA, STREAM_LEVEL } from "../engine/water";
 import { createFootsteps, stepFootsteps } from "../engine/footsteps";
 import { HALL_FRONT_PIER } from "../engine/hall-pier";
-import { HALL_CAST_LENGTH, HALL_WALK_BOUNDS, hallFishingCastAt, nearXylophoneWater, streamFishingDefault } from "../engine/hall-shore";
+import { HALL_CAST_LENGTH, HALL_WALK_BOUNDS, hallFishingApproachAt, hallFishingCastAt, nearXylophoneWater, streamFishingDefault } from "../engine/hall-shore";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
@@ -220,6 +220,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   }
 
   useFrame((state, rawDelta) => {
+    // Never advance a physics step backward when the frame clock is re-based.
+    if (!Number.isFinite(rawDelta) || rawDelta < 0) return;
     const dt = Math.min(rawDelta, 0.05);
     const s = sim.current;
     const keys = input.current;
@@ -398,7 +400,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     }
     if (!closest && island && !s.airborne && nearXylophoneWater(s.pos.x, s.pos.y, s.pos.z)) closest = "hallStreamFishing";
     if (!closest && island && !s.airborne && s.pos.y < 0.2) {
-      const cast = hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
+      const cast = hallFishingApproachAt(s.pos.x, s.pos.z, s.heading);
       if (cast) closest = cast.site === "front" ? "hallFrontFishing" : "hallFishing";
     }
     if (closest !== nearby.current) {
@@ -557,7 +559,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
 
   return (
     <>
-      {region.id === "hall" && <FishingShadows position={playerPos} stream={streamFishing} fishing={fishing} collection={fishCollection} />}
+      {region.id === "hall" && <FishingShadows position={playerPos} stream={fishing ? streamFishing : undefined} fishing={fishing} collection={fishCollection} />}
       <directionalLight
         ref={light}
         position={[SPAWN.x + 6, 12, SPAWN.z + 6]}

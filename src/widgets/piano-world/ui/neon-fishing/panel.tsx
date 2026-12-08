@@ -11,6 +11,7 @@ import {
   BAIT_PRICE,
   BAIT_PACK,
   basketValue,
+  castBlocksNewLine,
   daytimeFishing,
   FISH,
   REEL_PRICE,
@@ -71,7 +72,7 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
     : cast.shadow ? shadowSpecies(cast.site, shadowCell(cast.shadow), cast.school)
       : cast.lure && cast.target ? baitSpecies(cast.site, cast.target, cast.school) : undefined);
   return { ...IDLE_ROD, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
-    target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined,
+    target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
 
@@ -138,9 +139,11 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
   }, [owner, site, onRod]);
   const line = ledger?.cast;
   const cast = line?.site === site ? line : null;
-  const otherShore = site && line && line.site !== site && now <= line.end ? line.site : null;
+  const lineBlocksCast = castBlocksNewLine(line, now);
+  const otherShore = site && line && line.site !== site && lineBlocksCast ? line.site : null;
+  const showReel = Boolean(cast && lineBlocksCast);
   const phase = !cast ? "ready" : now > cast.end ? "late" : cast.dry ? "dry" : now < cast.bite ? "waiting" : "bite";
-  const canReposition = Boolean(site && !guide && ledger && !failed && !busy && !otherShore && !cast);
+  const canReposition = Boolean(site && !guide && ledger && !failed && !busy && !lineBlocksCast);
   useEffect(() => {
     onMovementChange?.(canReposition);
     return () => onMovementChange?.(false);
@@ -158,10 +161,11 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
     return () => window.clearInterval(timer);
   }, [roundRunning, site]);
   const drySettles = cast?.dry && cast.started != null ? cast.started + 1800 : 0;
-  const boundary = !line || now > line.end ? null
+  const boundary = !line || !lineBlocksCast ? null
     : now < drySettles ? drySettles
     : cast && !cast.dry && now < cast.bite ? cast.bite
-    : line.end + 1;
+    : now <= line.end ? line.end + 1
+    : (line.recastAfter ?? line.end) + 1;
   useEffect(() => {
     if (boundary === null) return;
     const deadline = boundary;
@@ -238,18 +242,22 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
 
   const [invalidAim, setInvalidAim] = useState(false);
   function fish(event: MouseEvent | null = null) {
-    if (!site || guide || !ledger || busy || failed || otherShore) return;
-    if (event && cast && phase !== "late") return;
-    setInvalidAim(false);
+    if (!site || guide || !ledger || busy || failed) return;
     const at = Date.now();
-    if (cast && (phase !== "late" || !event)) void run({ type: "reel", site, id: cast.id, at });
+    const active = castBlocksNewLine(line, at);
+    if (active && (event || !cast)) return;
+    setInvalidAim(false);
+    if (cast && active) {
+      if (cast.target) aim?.current?.remember?.(cast.target);
+      void run({ type: "reel", site, id: cast.id, at });
+    }
     else {
       const point = aim?.current?.target(event);
       if (aim && !point) {
         setInvalidAim(true);
         return;
       }
-      const release = point && aim?.current?.hold?.(point);
+      const release = point && aim?.current?.hold?.(point, event ? "pointer" : undefined);
       if (!release) aim?.current?.clear();
       setAimStatus(null);
       const hunt = Boolean(point);
@@ -261,9 +269,9 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
     if (event.defaultPrevented || event.isComposing || guide || !ledger || failed) return;
     const focusedDialog = event.target instanceof Element && event.target.closest('[role="dialog"]');
     if (focusedDialog && !focusedDialog.hasAttribute("data-fishing-panel")) return;
-    const { code } = event;
+    const code = isAimArrow(event.key) ? event.key : event.code;
     const arrow = isAimArrow(code);
-    const reel = code === "KeyR" && !event.repeat;
+    const reel = !event.repeat && (code === "KeyR" || ((!code || code === "Unidentified") && event.key?.toLowerCase() === "r"));
     if (!arrow && !reel) return;
     // The bait checkbox needs Space and Tab, not arrows or R. Other form fields keep their keys.
     const baitCheck = focusedDialog && event.target instanceof HTMLInputElement && event.target.type === "checkbox";
@@ -396,10 +404,10 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
                         <strong>{fishingStatus()}</strong>
                       </div>
                       <button type="button" className={journal.primary} data-bite={phase === "bite"} disabled={busy || Boolean(otherShore)} onClick={() => fish()} aria-keyshortcuts="R">
-                        {t(cast ? "reel" : "cast")}
+                        {t(showReel ? "reel" : "cast")}
                         <kbd aria-hidden>R</kbd>
                       </button>
-                      {aim && !cast && !otherShore && (
+                      {aim && !lineBlocksCast && (
                         <>
                           <p className={cn(journal.hint, journal.aimLegend)}>
                             <strong className={journal.keyBadge}>{t("aimKeyboard")}</strong>
@@ -411,7 +419,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
                           </span>
                         </>
                       )}
-                      {aim && !cast && !otherShore && ledger.bait > 0 && (
+                      {aim && !lineBlocksCast && ledger.bait > 0 && (
                         <label className={journal.bait}>
                           <input type="checkbox" checked={bait} disabled={!ledger.bait || busy}
                             onChange={(event) => setBait(event.currentTarget.checked)} />
@@ -433,7 +441,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
                           onClick={() => void run({ type: "claimTourney", at: Date.now() })}>{t("tourneyClaim")}</button>}
                       </div>
                     ) : (
-                      <button className={journal.secondary} type="button" disabled={busy || Boolean(cast && phase !== "late") || Boolean(otherShore)}
+                      <button className={journal.secondary} type="button" disabled={busy || lineBlocksCast}
                         onClick={() => void run({ type: "startTourney", site, at: Date.now() })}><Timer size={14} aria-hidden />{t("tourneyStart")}</button>
                     ))}
                     <button

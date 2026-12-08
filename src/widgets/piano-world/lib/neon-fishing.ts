@@ -28,7 +28,12 @@ export interface FishingCast {
   started?: number;
   bite: number;
   end: number;
+  /** Client-view time when replacement is safe even on a faster next request. */
+  recastAfter?: number;
 }
+
+export const castBlocksNewLine = (cast: FishingCast | null | undefined, now: number) =>
+  Boolean(cast && now <= (cast.recastAfter ?? cast.end));
 export interface FishingLedger {
   deviceOnly?: boolean;
   bait: number;
@@ -125,7 +130,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
       const baited = Boolean(action.hunt && action.useBait && ledger.bait);
       const shy = quietWater(ledger.shy, action.at, ledger.cast?.shadow);
       const shadow = action.hunt && action.target && action.localWater && shadowForCast(action.target, action.localWater,
-        { bait: baited, shy, now: action.at });
+        { bait: baited, shy, now: action.at, ocean: action.site !== "stream" });
       const lure = shadow ? { x: shadow.x, z: shadow.z } : baited ? action.target : undefined;
       const dry = Boolean(action.hunt && !lure);
       const bite = action.at + (action.hunt ? dry ? 6500 : 3200 + Math.round(action.waitRoll * 2200)

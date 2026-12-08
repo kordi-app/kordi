@@ -23,11 +23,13 @@ export function useFishingAim(
   const update = useRef<(() => void) | null>(null);
   const focusRef = useRef<AimFocus | null>(null);
   const landingRef = useRef<CastTarget | null>(null);
+  const lastCast = useRef<{ point: CastTarget; stream: boolean; source: "keyboard" | "pointer" } | null>(null);
 
   useEffect(() => {
     if (!apiRef) return;
     const y = stream ? STREAM_LEVEL : SEA.level;
     const ray = new THREE.Raycaster();
+    const down = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 11.99);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
     const point = new THREE.Vector3();
     const ndc = new THREE.Vector2();
@@ -38,6 +40,8 @@ export function useFishingAim(
     let lastPick = -Infinity;
     let blockersAt = -Infinity;
     let blockers: THREE.Object3D[] = [];
+    let rocks: THREE.Object3D[] = [];
+    let overhead: { x: number; z: number; blocked: boolean } | null = null;
 
     function screen(target: CastTarget, rect: DOMRect) {
       projected.set(target.x, y, target.z).project(camera);
@@ -71,7 +75,9 @@ export function useFishingAim(
       if (!standing()) return null;
       const { pos, heading } = sim.current;
       const aim = stream ? streamFishingDefault(pos.x, pos.y, pos.z, heading) : hallFishingCastAt(pos.x, pos.z, heading);
-      return aim ? { x: aim.targetX, z: aim.targetZ } : null;
+      if (!aim) return null;
+      const target = { x: aim.targetX, z: aim.targetZ };
+      return rockOver(target) ? null : target;
     }
 
     function valid(target: CastTarget | null) {
@@ -80,17 +86,34 @@ export function useFishingAim(
       return Boolean(stream ? streamFishingTargetAt(pos.x, pos.y, pos.z, target) : hallFishingTargetAt(pos.x, pos.z, target));
     }
 
-    function pick(x: number, y: number, rect: DOMRect) {
-      const target = waterPoint(x, y, rect);
-      if (!valid(target)) return null;
-      // A deck or rock under the reticle wins over water hidden behind it.
+    function refreshBlockers() {
       const now = performance.now();
       if (now - blockersAt > 250) {
         blockersAt = now;
-        blockers = scene.getObjectsByProperty("name", "fishing-deck");
-        const rocks = scene.getObjectByName("nature-rocks");
-        if (rocks) blockers.push(rocks);
+        rocks = scene.getObjectsByProperty("name", "fishing-obstacle");
+        const nature = scene.getObjectByName("nature-rocks");
+        if (nature) rocks.push(nature);
+        blockers = [...scene.getObjectsByProperty("name", "fishing-deck"), ...rocks];
+        overhead = null;
       }
+    }
+
+    function rockOver(target: CastTarget) {
+      refreshBlockers();
+      if (overhead && Math.abs(overhead.x - target.x) < .0001 && Math.abs(overhead.z - target.z) < .0001)
+        return overhead.blocked;
+      down.ray.origin.set(target.x, y + 12, target.z);
+      hits.length = 0;
+      down.intersectObjects(rocks, true, hits);
+      overhead = { ...target, blocked: hits.length > 0 };
+      return overhead.blocked;
+    }
+
+    function pick(x: number, y: number, rect: DOMRect) {
+      const target = waterPoint(x, y, rect);
+      if (!target || !valid(target) || rockOver(target)) return null;
+      // Reject water actually hidden by a deck or a rock, even when the ray
+      // reaches a valid water point farther away.
       ray.far = ray.ray.origin.distanceTo(point);
       hits.length = 0;
       ray.intersectObjects(blockers, true, hits);
@@ -99,6 +122,8 @@ export function useFishingAim(
 
     function keyboardStart(rect: DOMRect) {
       if (selection && "keyboard" in selection) return selection.keyboard;
+      const earlier = reachableCast();
+      if (earlier) return earlier;
       const { pos, heading } = sim.current;
       const forward = facing();
       if (forward) {
@@ -118,26 +143,39 @@ export function useFishingAim(
       return null;
     }
 
-    function selectedTarget(): CastTarget | null {
-      if (!selection) return facing();
+    function reachableCast() {
+      const prior = lastCast.current;
+      if (!prior || prior.stream !== Boolean(stream) || !standing()) return null;
+      if (valid(prior.point) && !rockOver(prior.point)) return prior.point;
+      lastCast.current = null;
+      return null;
+    }
+
+    function selectedTarget(remembered = !selection ? reachableCast() : null): CastTarget | null {
+      if (!selection && !remembered) return facing();
       camera.updateMatrixWorld();
       const rect = canvas.getBoundingClientRect();
-      if ("pointer" in selection) {
+      if (selection && "pointer" in selection) {
         const x = selection.pointer.clientX - rect.left;
         const y = selection.pointer.clientY - rect.top;
         return inCamera(x, y, rect) ? pick(x, y, rect) : null;
       }
-      const p = screen(selection.keyboard, rect);
-      return p.inFront && pick(p.x, p.y, rect) ? selection.keyboard : null;
+      const source = selection ? selection.keyboard : remembered;
+      // A confirmed world point doesn't turn into a different target just
+      // because the camera is easing around the deck. The water and overhead
+      // rock tests still apply to keyboard casts, independent of the view ray.
+      return source && valid(source) && !rockOver(source) ? source : null;
     }
 
     function refresh(): AimResult {
       lastPick = performance.now();
-      const target = held ? null : selectedTarget();
+      const remembered = !selection && !held ? reachableCast() : null;
+      const target = held ? null : selectedTarget(remembered);
       landingRef.current = target;
       focusRef.current = selection && "keyboard" in selection && standing()
         ? { point: selection.keyboard, source: "keyboard" }
-        : selection && target ? { point: target, source: "pointer" } : held;
+        : selection && target ? { point: target, source: "pointer" }
+          : remembered ? { point: remembered, source: lastCast.current?.source ?? "pointer" } : held;
       return target ? "valid" : "invalid";
     }
 
@@ -146,6 +184,13 @@ export function useFishingAim(
       focusRef.current = held;
       landingRef.current = null;
     };
+    function remember(point: CastTarget, source?: "keyboard" | "pointer") {
+      const previous = lastCast.current;
+      // A restored mouse target still guides the rod, without panning away
+      // from the stretch of water the player will click next.
+      const same = previous?.stream === Boolean(stream) && previous.point.x === point.x && previous.point.z === point.z;
+      lastCast.current = { point, stream: Boolean(stream), source: source ?? (same ? previous.source : "pointer") };
+    }
     apiRef.current = {
       preview: ({ clientX, clientY }) => {
         selection = { pointer: { clientX, clientY } };
@@ -178,8 +223,9 @@ export function useFishingAim(
         const y = pointer.clientY - rect.top;
         return inCamera(x, y, rect) ? pick(x, y, rect) : null;
       },
-      hold: (point) => {
+      hold: (point, origin) => {
         const locked: AimFocus = { point, source: "cast" };
+        remember(point, origin ?? (selection ? ("keyboard" in selection ? "keyboard" : "pointer") : undefined));
         held = locked;
         clear();
         return () => {
@@ -188,6 +234,7 @@ export function useFishingAim(
           if (focusRef.current === locked) focusRef.current = null;
         };
       },
+      remember,
       clear,
     };
     // A stationary mouse still needs feedback while the camera follows the player.

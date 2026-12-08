@@ -85,6 +85,24 @@ it("places the surf contacts on the same GLB rock outlines used in game", async 
   expect(buildSurfContact(models, 3).impacts.length).toBeLessThan(impacts.length);
 });
 
+it("places the rendered offshore rocks in the raycast obstacle batches", async () => {
+  const { scene } = await load("hall-falls.glb");
+  const models = Object.fromEntries(HALL_FALLS_PARTS.map((name) => [
+    name, (scene.getObjectByName(name) as Mesh).geometry,
+  ])) as HallFallsMeshes;
+  const bands = buildIslandDressing(models);
+  const blockers = bands.filter((band) => band.fishingObstacle).map(({ geometry }) => new Mesh(geometry));
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 12 + SEA.level);
+  const boulder = COAST_ROCKS.find(({ scatter }) => scatter === 2098)!.large;
+  for (const { x, z } of [boulder, { x: 15.1, z: 52.85 }]) {
+    ray.ray.origin.set(x, 12, z);
+    expect(ray.intersectObjects(blockers).length).toBeGreaterThan(0);
+  }
+  ray.ray.origin.set(HALL_FRONT_PIER.x, 12, 55.3);
+  expect(ray.intersectObjects(blockers)).toHaveLength(0);
+  for (const { geometry } of bands) geometry.dispose();
+});
+
 it("leaves a spare margin along the creek and at the bridge approaches", () => {
   for (const tuft of GRASS) {
     const channel = streamSection(tuft.z);

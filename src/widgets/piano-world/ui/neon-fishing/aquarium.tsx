@@ -5,7 +5,9 @@ import { Html } from "@react-three/drei";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { aquariumSwimPath, sampleAquariumSwim, type SwimPose } from "../../engine/aquarium-swim";
 import { HALL_AQUARIUM } from "../../engine/hall-aquarium";
+import { lerpAngle } from "../../engine/physics";
 import { FISH_BY_SITE, type Fish, type FishingSite } from "../../lib/fishing-catalog";
 import { SHADOW_PROFILES } from "../../fishing-water";
 import { debugSeam } from "../../lib/debug-seam";
@@ -43,10 +45,10 @@ function Cabinet() {
   </>;
 }
 
-type SwimRegistration = (mesh: THREE.Mesh, index: number, half: number) => () => void;
+type SwimRegistration = (mesh: THREE.Mesh, path: ReturnType<typeof aquariumSwimPath>) => () => void;
 
-function ExhibitFish({ fish, index, replica = false, displayX = 0, join }: {
-  fish: Fish; index: number; replica?: boolean; displayX?: number; join?: SwimRegistration;
+function ExhibitFish({ fish, replica = false, displayX = 0, join }: {
+  fish: Fish; replica?: boolean; displayX?: number; join?: SwimRegistration;
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const geometry = useMemo(() => {
@@ -60,8 +62,8 @@ function ExhibitFish({ fish, index, replica = false, displayX = 0, join }: {
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => {
     if (!join || !mesh.current || !geometry.boundingBox) return;
-    return join(mesh.current, index, (geometry.boundingBox.max.y - geometry.boundingBox.min.y) / 2);
-  }, [geometry, index, join]);
+    return join(mesh.current, aquariumSwimPath(fish, geometry.boundingBox.getSize(new THREE.Vector3())));
+  }, [fish, geometry, join]);
   return replica ? (
     <group position={[displayX, .47, .99]} name={`replica-${fish}`}>
       <mesh position={[0, -.033, 0]}>
@@ -100,7 +102,7 @@ function Habitat({ theme, donated, join }: { theme: typeof HABITATS[number]; don
       <planeGeometry args={[2.13, 1.51]} />
       <meshStandardMaterial color={theme.water} transparent opacity={.24} depthWrite={false} roughness={.32} />
     </mesh>
-    {donated.filter(fish => species.includes(fish)).map((fish, index) => <ExhibitFish key={fish} fish={fish} index={index} join={join} />)}
+    {donated.filter(fish => species.includes(fish)).map(fish => <ExhibitFish key={fish} fish={fish} join={join} />)}
   </group>;
 }
 
@@ -108,20 +110,22 @@ function Habitat({ theme, donated, join }: { theme: typeof HABITATS[number]; don
 export function HallAquarium({ donated, models }: { donated: readonly Fish[]; models: readonly Fish[] }) {
   const t = useTranslations("neonFishing");
   const root = useRef<THREE.Group>(null);
-  const fish = useRef(new Map<THREE.Mesh, { index: number; half: number }>());
-  const join = useCallback<SwimRegistration>((mesh, index, half) => {
+  const fish = useRef(new Map<THREE.Mesh, ReturnType<typeof aquariumSwimPath>>());
+  const swim = useRef<SwimPose>({ x: 0, y: 0, z: 0, yaw: null, pitch: 0, roll: 0 });
+  const join = useCallback<SwimRegistration>((mesh, path) => {
     const tank = fish.current;
-    tank.set(mesh, { index, half });
+    tank.set(mesh, path);
     return () => { tank.delete(mesh); };
   }, []);
-  useFrame(({ clock }) => {
-    if (!root.current?.parent?.visible) return; // the surrounding exhibit zone is out of range
-    for (const [mesh, { index, half }] of fish.current) {
-      const t = clock.elapsedTime * (.43 + (index % 4) * .047) + index * 2.39996;
-      const sin = Math.sin(t), cos = Math.cos(t);
-      const y = THREE.MathUtils.clamp(1.05 + (index % 3) * .32 + Math.sin(t * 1.47) * .12, .79 + half, 2.02 - half);
-      mesh.position.set(.72 * cos, y, .53 * sin);
-      mesh.rotation.set(.08 * Math.sin(t * 1.73), Math.atan2(-.52 * cos, -.72 * sin), .075 * Math.cos(t * 1.52));
+  useFrame(({ clock }, delta) => {
+    if (!root.current?.parent?.visible || !Number.isFinite(delta) || delta < 0) return;
+    const pose = swim.current;
+    const ease = 1 - Math.exp(-4.5 * delta);
+    for (const [mesh, path] of fish.current) {
+      sampleAquariumSwim(path, clock.elapsedTime, pose);
+      mesh.position.set(pose.x, pose.y, pose.z);
+      const yaw = pose.yaw == null ? mesh.rotation.y : lerpAngle(mesh.rotation.y, pose.yaw, ease);
+      mesh.rotation.set(pose.pitch, yaw, pose.roll);
     }
   });
   useEffect(() => {
@@ -144,7 +148,7 @@ export function HallAquarium({ donated, models }: { donated: readonly Fish[]; mo
       </mesh>
     ))}
     {HABITATS.map(theme => <Habitat key={theme.site} theme={theme} donated={donated} join={join} />)}
-    {models.map((fish, i) => <ExhibitFish key={fish} fish={fish} replica index={i}
+    {models.map((fish, i) => <ExhibitFish key={fish} fish={fish} replica
       displayX={(i - (models.length - 1) / 2) * Math.min(.55, 6.25 / Math.max(1, models.length - 1))} />)}
     <Html position={[0, 2.79, 0]} center distanceFactor={11} pointerEvents="none" zIndexRange={[20, 0]}>
       <span className="block rounded border border-[#c3a674] bg-[#233d40]/92 px-3 py-1 text-sm font-semibold whitespace-nowrap text-[#ffedc9]">

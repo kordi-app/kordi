@@ -58,13 +58,15 @@ async function accountTransaction(action?: FishingAction) {
   const schoolOffset = Math.round(arrivalOffset - transit / 2);
   normalized.clockOffset = schoolOffset;
   normalized.shy = Object.fromEntries(Object.entries(normalized.shy).map(([key, until]) => [key, until + schoolOffset]));
-  if (normalized.tourney) normalized.tourney = { ...normalized.tourney, end: normalized.tourney.end + offset };
+  // The reward may only be claimed after the server's end, like a replacement line.
+  if (normalized.tourney) normalized.tourney = { ...normalized.tourney, end: normalized.tourney.end + arrivalOffset };
   if (normalized.cast) {
     normalized.cast = {
       ...normalized.cast,
       started: normalized.cast.started == null ? undefined : normalized.cast.started + schoolOffset,
       bite: normalized.cast.bite + arrivalOffset,
       end: normalized.cast.end + offset,
+      recastAfter: normalized.cast.end + arrivalOffset,
     };
   }
   return { ledger: normalized, receipt, changed: Boolean(action && receipt) };
