@@ -1,0 +1,64 @@
+/* The island's field notes. Opaque paper keeps type legible over moving water. */
+.paper {
+  --field-paper: #fff8e8;
+  --field-ink: #2a3028;
+  --field-muted: #525d4b;
+  --field-line: #d5c8a6;
+  --field-mat: #e6e8cb;
+  --field-accent: #3b5c40;
+  --field-rim: #7b8061;
+  color: var(--field-ink);
+  border: 2px solid var(--field-rim);
+  border-radius: 26px 26px 24px 24px;
+  background: var(--field-paper);
+  box-shadow: 0 4px 0 #3c463ad9, 0 13px 29px #15282559, inset 0 0 0 2px #fffaf0;
+  font-variant-numeric: tabular-nums;
+}
+.paper[data-waterside] {
+  --field-accent: #275a57;
+  --field-muted: #4d6058;
+  --field-mat: #e2ede1;
+  --field-rim: #67877a;
+}
+.heading {
+  position: relative;
+  color: var(--field-ink);
+  border-bottom: 1px solid var(--field-line);
+  background-color: var(--field-mat);
+}
+.heading::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 4px;
+  background: repeating-linear-gradient(115deg, #53644412 0 2px, transparent 2px 5px);
+  pointer-events: none;
+}
+.kicker {
+  display: block;
+  color: var(--field-accent);
+  font-weight: 750;
+  font-size: .67rem;
+  line-height: 1.15;
+  letter-spacing: .065em;
+}
+.close {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  justify-self: end;
+  border: 1px solid #a8ad89;
+  border-radius: 50%;
+  background: #fff9e8;
+  color: var(--field-ink);
+  box-shadow: 0 2px 0 #5f6a4433;
+}
+.close:hover { background: #fffdf4; color: var(--field-ink); }
+.close:active { box-shadow: none; }
+.paper :is(button,input):focus-visible {
+  outline: 2px solid #185a56;
+  outline-offset: 2px;
+}

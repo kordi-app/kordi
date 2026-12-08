@@ -1,0 +1,43 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { useRef, useState } from "react";
+import { expect, fn, screen, userEvent } from "storybook/test";
+import type { Appearance } from "@/entities/character";
+import { WorldInventory } from "./world-inventory";
+
+type Props = React.ComponentProps<typeof WorldInventory>;
+
+function InventoryDemo(props: Props) {
+  const [open, setOpen] = useState(props.open);
+  const [appearance, setAppearance] = useState<Appearance>({
+    body: "mint", hat: "crown", face: "smile", accessory: null, pet: "moon-whale",
+  });
+  const focus = useRef<HTMLElement | null>(null);
+  return <div className="grid min-h-[80dvh] place-items-center bg-[#bacda0]">
+    <WorldInventory {...props} open={open} returnFocus={focus} guest={{
+      appearance, unlocked: ["crown", "moon-whale"], onEquip: setAppearance,
+    }} onOpenChange={(next, trigger) => {
+      if (next) focus.current = trigger ?? null;
+      setOpen(next);
+    }} />
+  </div>;
+}
+
+const meta = {
+  title: "Piano world/HUD/Field gear notebook",
+  component: WorldInventory,
+  args: { owner: "storybook-field-gear", open: true, disabled: false, closeLabel: "Close inventory", returnFocus: { current: null }, onOpenChange: fn() },
+  render: (args) => <InventoryDemo {...args} />,
+} satisfies Meta<typeof WorldInventory>;
+export default meta;
+
+export const ChangeEquipment: StoryObj<typeof meta> = {
+  play: async () => {
+    const category = await screen.findByRole("button", { name: /^(펫|Pet)$/ });
+    await userEvent.click(category);
+    const pet = screen.getByRole("button", { name: /달고래|Whale/i });
+    await expect(pet).toHaveAttribute("aria-pressed", "true");
+    pet.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(pet).toHaveAttribute("aria-pressed", "false");
+  },
+};

@@ -8,7 +8,7 @@ const meta = {
   component: FishGuide,
   decorators: [
     (Story) => (
-      <div className="max-w-sm rounded-xl bg-[#182932] p-4 text-[#f2eddf]">
+      <div className="max-w-sm rounded-3xl border border-[#67877a] bg-[#fff8e8] p-4 text-[#2a3028]">
         <Story />
       </div>
     ),

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
-import { X } from "lucide-react";
+import { BookOpen, Timer, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
+import { cn } from "@/shared/lib/utils";
 import {
   BAIT_PRICE,
   BAIT_PACK,
@@ -32,6 +33,8 @@ import { FishPlate, FishSpecimen } from "./specimen-view";
 import { playFishingBite } from "../../audio/fishing-bite";
 import { FishingArt } from "./art";
 import { isAimArrow, type AimResult, type FishingAim } from "./aim";
+import field from "../hud/field-notebook.module.css";
+import journal from "./journal.module.css";
 
 type PanelProps = {
   kind: MarketStop;
@@ -44,6 +47,20 @@ type PanelProps = {
 const primary =
   "min-h-11 w-full rounded-lg border border-[#e7ca8a] bg-[#f4d792] px-4 font-bold text-[#24313c] hover:bg-[#ffe7b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9be5df] disabled:cursor-default disabled:border-[#506169] disabled:bg-[#364850] disabled:text-[#ced8d3]";
 const plate = "rounded-lg border border-[#52696f] bg-[#20333c]";
+
+function FloatStamp({ submerged }: { submerged: boolean }) {
+  return <span className={journal.float} aria-hidden>
+    <svg viewBox="0 0 28 28" fill="none">
+      <path d="M4 21c3-2 6-2 10 0s7 2 10 0M8 24c2-1 4-1 6 0s4 1 6 0" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
+      {submerged
+        ? <path d="m10 8 4 4 4-4m-8 5 4 4 4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        : <g transform="rotate(17 14 13)"><path d="M14 4v4" stroke="#654837" strokeWidth="1.5" strokeLinecap="round" />
+          <ellipse cx="14" cy="13" rx="4.2" ry="5.7" fill="#fff2d7" stroke="#605244" strokeWidth="1.15" />
+          <path d="M10.2 12.9c0-2.8 1.7-5 3.8-5s3.8 2.2 3.8 5h-7.6Z" fill="#be6247" />
+        </g>}
+    </svg>
+  </span>;
+}
 
 function isFishingCanvas(target: EventTarget | null) {
   return target instanceof HTMLCanvasElement && target.closest("[data-fishing-world]") !== null;
@@ -75,6 +92,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
   const site: FishingSite | null = kind === "hallStreamFishing" ? "stream" : kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
   const [bait, setBait] = useState(false);
   const [guide, setGuide] = useState(false);
+  const guideId = useId();
   const [receipt, setReceipt] = useState<FishingReceipt | null>(null);
   const [recentCatch, setRecentCatch] = useState<Fish | undefined>();
   const [aimStatus, setAimStatus] = useState<AimResult | null>(null);
@@ -316,39 +334,37 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
     >
       <DialogContent
         data-fishing-panel=""
+        data-waterside={site ? "" : undefined}
         showCloseButton={false}
         initialFocus={closeButton}
-        backdropClassName={docked ? "pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#0a1220]/60"}
-        className={
-          "max-h-[90dvh] gap-0 overflow-y-auto overscroll-contain rounded-xl border border-[#708581] bg-[#182932] p-0 text-[#f2eddf] shadow-2xl sm:max-w-[25rem] " +
-          (docked
-            ? "top-auto bottom-[max(.45rem,env(safe-area-inset-bottom))] translate-y-0 max-sm:max-w-[calc(100%-1rem)] sm:right-4 sm:left-auto sm:translate-x-0 sm:max-w-[19rem]"
-            : "")
-        }
+        backdropClassName={docked ? "pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#142b29]/50"}
+        className={cn(
+          "max-h-[90dvh] gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-[25rem]",
+          site ? field.paper : "rounded-xl border border-[#708581] bg-[#182932] text-[#f2eddf] shadow-2xl",
+          docked && [journal.dock, "top-auto bottom-[max(.75rem,env(safe-area-inset-bottom))] translate-y-0 max-sm:max-w-[calc(100%-1rem)] sm:right-4 sm:left-auto sm:translate-x-0 sm:max-w-[19rem]"],
+        )}
       >
-        <div
-          className={
-            "flex items-center justify-between gap-4 border-b border-[#52696f] bg-[#263c43] px-3 " +
-            (docked ? "py-0.5" : "py-3")
-          }
-        >
-          <DialogTitle className="text-lg font-bold tracking-tight text-[#ffdfaa]">{t(title)}</DialogTitle>
+        <div className={cn("flex items-center justify-between gap-3 px-3.5", site ? [field.heading, "py-1.5"] : "border-b border-[#52696f] bg-[#263c43] py-3")}>
+          <div className="min-w-0">
+            {site && <span className={field.kicker} aria-hidden>{t("notebook")}</span>}
+            <DialogTitle className={cn("font-extrabold tracking-tight", site ? "mt-0.5 text-base leading-5" : "text-lg text-[#ffdfaa]")}>{t(title)}</DialogTitle>
+          </div>
           <DialogClose
             ref={closeButton}
             aria-label={t("close")}
-            className="grid size-10 shrink-0 place-items-center rounded-md border border-[#718782] hover:bg-[#3d5559] focus-visible:outline-2 focus-visible:outline-[#a4e7de]"
+            className={cn("shrink-0", site ? field.close : "grid size-10 place-items-center rounded-md border border-[#718782] hover:bg-[#3d5559] focus-visible:outline-2 focus-visible:outline-[#a4e7de]")}
           >
             <X aria-hidden size={18} />
           </DialogClose>
         </div>
-        <div className={docked ? "grid gap-1.5 px-3 py-2" : "grid gap-3 p-4"}>
-          <DialogDescription className={docked ? "sr-only" : "text-sm leading-relaxed text-[#d8e0d8]"}>
+        <div className={docked ? "grid gap-2 px-3 py-2.5" : "grid gap-3 p-4"}>
+          <DialogDescription className={docked ? "sr-only" : site ? journal.hint : "text-sm leading-relaxed text-[#d8e0d8]"}>
             {t(site ? "pierHint" : kind === "neonFishmonger" ? "marketHint" : "tackleHint")}
           </DialogDescription>
           {failed ? (
             <div className="grid gap-3">
               <p role="alert">{t("error")}</p>
-              <button type="button" className={primary} disabled={busy} onClick={() => void run()}>
+              <button type="button" className={site ? journal.primary : primary} disabled={busy} onClick={() => void run()}>
                 {t("retry")}
               </button>
             </div>
@@ -358,70 +374,75 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
             <>
               {site ? (
                 <>
-                  {guide ? (
-                    <FishGuide site={site} ledger={ledger} initialFish={recentCatch}
+                  <div id={guideId} hidden={!guide}>
+                    {guide && <FishGuide site={site} ledger={ledger} initialFish={recentCatch}
                       onDonate={(fish) => void run({ type: "donateFish", item: fish })}
                       onModel={(fish) => void run({ type: "makeFishModel", item: fish })}
-                      busy={busy} now={now} />
-                  ) : (
+                      busy={busy} now={now} />}
+                  </div>
+                  {!guide && (
                     <>
-                      <div className={plate + " overflow-hidden"}>
-                        {caught && !line ? <FishSpecimen fish={caught} /> : null}
-                        <div className="flex min-h-11 items-center border-t border-[#516c72] px-3 py-2" role="status">
-                          <strong className={phase === "bite" ? "text-[#ffe199]" : "text-[#f1efe3]"}>
-                            {fishingStatus()}
-                          </strong>
-                        </div>
+                      {caught && !line ? <div className={journal.catchMount}><FishSpecimen fish={caught} /></div> : null}
+                      <div className={journal.status} data-phase={caught && !line ? "caught" : phase} role="status">
+                        <FloatStamp submerged={phase === "bite"} />
+                        <strong>{fishingStatus()}</strong>
                       </div>
-                      <button type="button" className={primary} disabled={busy || Boolean(otherShore)} onClick={() => fish()} aria-keyshortcuts="R">
+                      <button type="button" className={journal.primary} data-bite={phase === "bite"} disabled={busy || Boolean(otherShore)} onClick={() => fish()} aria-keyshortcuts="R">
                         {t(cast ? "reel" : "cast")}
-                        <kbd aria-hidden className="ms-2 rounded border border-current px-1 text-xs">R</kbd>
+                        <kbd aria-hidden>R</kbd>
                       </button>
                       {aim && !cast && !otherShore && (
                         <>
-                          <p className="text-xs text-[#d1ded8]">{t("aimHint")}</p>
+                          <p className={journal.hint}>
+                            <span className={journal.keyHint}>{t("aimHint")}</span>
+                            <span className={journal.touchHint}>{t("aimTouchHint")}</span>
+                          </p>
                           <span aria-live="polite" className="sr-only">
                             {canReposition && aimStatus ? t(aimStatus === "valid" ? "aimValid" : "aimInvalid") : ""}
                           </span>
                         </>
                       )}
-                      {aim && !cast && !otherShore && (
-                        <label className="flex min-h-8 items-center gap-2 text-xs text-[#d1ded8]">
+                      {aim && !cast && !otherShore && ledger.bait > 0 && (
+                        <label className={journal.bait}>
                           <input type="checkbox" checked={bait} disabled={!ledger.bait || busy}
-                            onChange={(event) => setBait(event.currentTarget.checked)} className="accent-[#f4d792]" />
+                            onChange={(event) => setBait(event.currentTarget.checked)} />
                           {t("baitArm", { count: ledger.bait })}
                         </label>
                       )}
-                      <div className="flex flex-wrap justify-between gap-2 text-xs text-[#d1ded8]">
+                      <div className={journal.details}>
                         <span>{t(daytimeFishing(now) ? "periodDay" : "periodNight")}</span>
                         <span>{t("basket", { count: stock })}</span>
                         <span>{t(ledger.upgraded ? "brassRig" : "standardRig")}</span>
                       </div>
                     </>
                   )}
-                  {!guide && (round ? (
-                    <div className="flex min-h-9 items-center justify-between gap-2 text-xs text-[#efdca1]">
-                      <span>{t("tourneyTimer", { seconds: remaining, count: round.count, site: t(siteTitle(round.site)) })}</span>
-                      {!remaining && <button className="underline" type="button" disabled={busy}
-                        onClick={() => void run({ type: "claimTourney", at: Date.now() })}>{t("tourneyClaim")}</button>}
-                    </div>
-                  ) : (
-                    <button className="min-h-8 text-xs text-[#e6d4a4] underline disabled:opacity-45" type="button" disabled={busy || Boolean(cast && phase !== "late") || Boolean(otherShore)}
-                      onClick={() => void run({ type: "startTourney", site, at: Date.now() })}>{t("tourneyStart")}</button>
-                  ))}
-                  <button
-                    type="button"
-                    aria-expanded={guide}
-                    disabled={busy || (!guide && (phase === "bite" || phase === "waiting" || phase === "dry"))}
-                    onClick={() => {
-                      setAimStatus(null);
-                      setInvalidAim(false);
-                      setGuide((open) => !open);
-                    }}
-                    className="min-h-11 rounded-lg border border-[#66808a] bg-[#20353f] px-3 text-sm font-semibold text-[#e1eae7] hover:bg-[#2d4752] focus-visible:outline-2 focus-visible:outline-[#a9e5d6] disabled:opacity-50"
-                  >
-                    {t(guide ? "backToFishing" : "guide")}
-                  </button>
+                  <div className={journal.controls}>
+                    {!guide && (round ? (
+                      <div className={cn(journal.hint, "self-center")}>
+                        <p>{t("tourneyTimer", { seconds: remaining, count: round.count, site: t(siteTitle(round.site)) })}</p>
+                        {!remaining && <button className={journal.secondary} type="button" disabled={busy}
+                          onClick={() => void run({ type: "claimTourney", at: Date.now() })}>{t("tourneyClaim")}</button>}
+                      </div>
+                    ) : (
+                      <button className={journal.secondary} type="button" disabled={busy || Boolean(cast && phase !== "late") || Boolean(otherShore)}
+                        onClick={() => void run({ type: "startTourney", site, at: Date.now() })}><Timer size={14} aria-hidden />{t("tourneyStart")}</button>
+                    ))}
+                    <button
+                      type="button"
+                      aria-expanded={guide}
+                      aria-controls={guideId}
+                      disabled={busy || (!guide && (phase === "bite" || phase === "waiting" || phase === "dry"))}
+                      onClick={() => {
+                        setAimStatus(null);
+                        setInvalidAim(false);
+                        setGuide((open) => !open);
+                      }}
+                      className={journal.secondary}
+                    >
+                      <BookOpen size={14} aria-hidden />
+                      {t(guide ? "backToFishing" : "guide")}
+                    </button>
+                  </div>
                 </>
               ) : kind === "neonFishmonger" ? (
                 <>
@@ -497,7 +518,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
             </>
           )}
         </div>
-        <p className={docked ? "sr-only" : "border-t border-[#42565c] px-4 py-2.5 text-xs text-[#c1cfca]"}>
+        <p className={docked ? "sr-only" : site ? cn(journal.hint, "border-t border-[#d5c8a6] px-4 py-2.5") : "border-t border-[#42565c] px-4 py-2.5 text-xs text-[#c1cfca]"}>
           {t("local")}
         </p>
         {ledger?.deviceOnly && <p className="px-3 text-xs">{accountCopy("deviceOnly")}</p>}

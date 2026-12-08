@@ -198,10 +198,14 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   expect(line.bite - line.started!).toBeGreaterThanOrEqual(3200);
   await page.clock.setFixedTime(line.bite);
   await expect(dialog.getByText(/입질이다/)).toBeVisible();
+  await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "bite");
   await page.keyboard.press("r");
   await expect(page.locator("[data-fishing-catch]")).toContainText(/피라미|송어|민물가재/);
   await expect(page.locator("[data-fishing-catch] img")).toBeVisible();
-  await dialog.getByRole("button", { name: /이곳의 어종/ }).click();
+  const guide = dialog.getByRole("button", { name: /이곳의 어종/ });
+  await expect(guide).toHaveAttribute("aria-expanded", "false");
+  await guide.click();
+  await expect(dialog.getByRole("button", { name: "낚시로 돌아가기" })).toHaveAttribute("aria-expanded", "true");
   await expect(dialog.getByText(/발견 1\/3/)).toBeVisible();
   await expect(dialog.getByRole("button", { pressed: true, name: /피라미|송어|민물가재/ })).toBeVisible();
   await dialog.getByRole("button", { name: "1마리 기증" }).click();

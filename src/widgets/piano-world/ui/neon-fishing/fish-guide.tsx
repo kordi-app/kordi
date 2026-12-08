@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { catchWeight, FISH, FISH_BY_SITE, fishPeriod, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
 import { FishPlate, FishSpecimen } from "./specimen-view";
+import journal from "./journal.module.css";
 
 export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onModel }: {
   site: FishingSite;
@@ -33,18 +34,18 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
   const period = fishPeriod(selected);
   return (
     <div className="grid gap-2">
-      <h3 className="text-sm font-semibold text-[#e8d39e]">{t(site === "stream" ? "guideStream" : site === "front" ? "guideFront" : "guideNorth")}</h3>
+      <h3 className="text-base font-extrabold text-[#28463a]">{t(site === "stream" ? "guideStream" : site === "front" ? "guideFront" : "guideNorth")}</h3>
       {ledger && (
-        <div className="grid gap-1 text-xs text-[#cbd8cf]">
-          <p>{t("collectionProgress", { discovered, total: species.length, donated, modeled })}</p>
+        <div className="grid gap-1 rounded-xl border border-[#d1d7b8] bg-[#edf0da] p-2.5 text-xs text-[#40564b]">
+          <p className="font-semibold">{t("collectionProgress", { discovered, total: species.length, donated, modeled })}</p>
           <p>{t("collectionDisplay")}</p>
         </div>
       )}
-      {known(selected) ? <FishSpecimen fish={selected} /> : (
-        <div className="grid h-24 place-items-center rounded-lg border border-[#52696f] text-sm text-[#c9d8d8]">{t("unseenFish")}</div>
+      {known(selected) ? <div className={journal.catchMount}><FishSpecimen fish={selected} /></div> : (
+        <div className="grid h-24 place-items-center rounded-xl border border-dashed border-[#ada385] bg-[#efe7d2] text-sm text-[#4d5c4b]">{t("unseenFish")}</div>
       )}
       {known(selected) && (
-        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-[#d9dbbf]">
+        <div className={journal.details}>
           <span>{t("fishPrice", { price: FISH[selected].price })}</span>
           <span>{t(period === "day" ? "fishOnlyDay" : period === "night" ? "fishOnlyNight" : "fishAllDay")}</span>
           <span>{chance > 0 ? t("catchChance", {
@@ -56,10 +57,10 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
       {ledger && known(selected) && (
         <div className="flex flex-wrap gap-2 text-xs">
           <button type="button" disabled={busy || count < 1 || ledger.donated.includes(selected)}
-            className="min-h-10 rounded-md border border-[#718b8e] px-2 text-[#e1eae7] disabled:opacity-55"
+            className={journal.secondary}
             onClick={() => onDonate?.(selected)}>{t(ledger.donated.includes(selected) ? "donatedFish" : "donateFish")}</button>
           <button type="button" disabled={busy || count < 3 || ledger.models.includes(selected)}
-            className="min-h-10 rounded-md border border-[#718b8e] px-2 text-[#e1eae7] disabled:opacity-55"
+            className={journal.secondary}
             onClick={() => onModel?.(selected)}>{t(ledger.models.includes(selected) ? "modeledFish" : "makeFishModel")}</button>
         </div>
       )}
@@ -70,7 +71,7 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
               type="button"
               aria-pressed={selected === id}
               onClick={() => setSelected(id)}
-              className="grid min-h-14 w-full justify-items-center rounded-md border border-[#475e67] bg-[#20343f] px-0.5 py-1 text-[0.65rem] leading-tight text-[#e3eae8] hover:bg-[#294650] aria-pressed:border-[#edcf91] aria-pressed:bg-[#364a4c] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
+              className="grid min-h-14 w-full justify-items-center rounded-xl border border-[#d0c5a6] bg-[#f5edd9] px-0.5 py-1 text-[0.65rem] leading-tight text-[#394c40] hover:bg-[#e9eed9] aria-pressed:border-[#6b8e6c] aria-pressed:bg-[#e1ecd5] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#185a56]"
             >
               {known(id) ? <FishPlate fish={id} className="block h-8 w-full" /> : <span aria-hidden className="grid h-8 place-items-center text-base">?</span>}
               <span className="text-balance break-keep">{known(id) ? t(id) : t("unseenFishShort")}</span>

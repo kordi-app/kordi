@@ -12,6 +12,18 @@ const meta = {
 } satisfies Meta<typeof NeonFishingPanel>;
 export default meta;
 
+export const WatersideNotebook: StoryObj<typeof meta> = {
+  args: { owner: "storybook-waterside-notebook" },
+  play: async () => {
+    const guide = await screen.findByRole("button", { name: /이곳의 어종|Local fish guide/ });
+    await expect(guide).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(guide);
+    await expect(screen.getByRole("button", { name: /낚시로 돌아가기|Back to fishing/ })).toHaveAttribute("aria-expanded", "true");
+    await userEvent.keyboard("{Enter}");
+    await expect(await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ })).toBeEnabled();
+  },
+};
+
 export const LineAtNorthPier: StoryObj<typeof meta> = {
   loaders: [
     async () => {

@@ -107,83 +107,103 @@
   .bagHeader { padding: 15px 15px 12px; }
 }
 
-/* The field inventory sits over the world and uses its own equipment cabinet. */
+/* Field gear uses the island palette. The wardrobe page keeps its fitting-room style. */
 :global([data-world-inventory]) .inventory {
-  --ink: #f3f0ed;
-  --muted: #c5c5d7;
-  --line: #4b4e69;
-  --gold: #f1cb83;
-  --well: inset 0 2px 6px #0709157d, 0 1px 0 #7479933d;
+  --ink: var(--field-ink, #2a3028);
+  --muted: var(--field-muted, #525d4b);
+  --line: #d1c6a5;
 }
 :global([data-world-inventory]) .layout { gap: 12px; }
 :global([data-world-inventory]) :is(.preview,.equipment,.bag) {
-  border: 1px solid var(--line); border-radius: 6px; box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 2px 0 #9a8f6e2c;
 }
 :global([data-world-inventory]) .preview {
-  background: radial-gradient(ellipse at 49% 83%, #757594 0%, #414663 41%, #242a45 77%, #1b2239);
+  background:
+    radial-gradient(ellipse at 50% 87%, #eef1ce 0%, #c7dfbe 48%, #abcdb5 100%);
+  color: #263e33;
+  border-color: #b2c3a4;
 }
-:global([data-world-inventory]) .preview::after { border-color: #8c9fb038; box-shadow: none; }
-:global([data-world-inventory]) :is(.stageHeading,.equipment h2 svg,.bagIcon) { display: none; }
-:global([data-world-inventory]) .rotation { gap: 10px; padding-bottom: 8px; }
-:global([data-world-inventory]) .rotation button { height: 27px; width: 32px; border-radius: 4px; }
-:global([data-world-inventory]) .rotation span { font-size: .68rem; }
-:global([data-world-inventory]) .equipment { padding: 11px 12px 12px; margin-top: 9px; background: #282b42; }
-:global([data-world-inventory]) :is(.equipment h2,.shelfHeading h3) { font-size: .79rem; }
-:global([data-world-inventory]) .slots { margin-top: 9px; gap: 6px; }
-:global([data-world-inventory]) .slot { gap: 5px; }
+:global([data-world-inventory]) .preview::before {
+  background: radial-gradient(circle at 12% 58%, #f7fbdf 0 2px, transparent 3px),
+    radial-gradient(circle at 84% 48%, #f7fbdf 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 75% 25%, #f7fbdf 0 2px, transparent 3px);
+}
+:global([data-world-inventory]) .preview::after {
+  inset: 15% 10% 20%;
+  border-radius: 44% 46% 41% 43%;
+  border: 1px solid #fbf8ddc9;
+  box-shadow: 0 0 0 7px #f8f3d333;
+}
+:global([data-world-inventory]) :is(.stageHeading,.equipment h2 svg) { display: none; }
+:global([data-world-inventory]) .rotation { gap: 8px; padding-bottom: 7px; }
+:global([data-world-inventory]) .rotation button {
+  height: 32px; width: 38px; border-radius: 999px;
+  color: #355442; background: #f2efd4; border: 1px solid #a3b697;
+}
+:global([data-world-inventory]) .rotation span { color: #355442; font-size: .7rem; }
+:global([data-world-inventory]) .equipment {
+  padding: 10px 12px 11px; margin-top: 9px; background: #f4ebd4;
+}
+:global([data-world-inventory]) :is(.equipment h2,.shelfHeading h3) { font-size: .86rem; }
+:global([data-world-inventory]) .slots { margin-top: 8px; gap: 6px; }
+:global([data-world-inventory]) .slot { gap: 4px; }
 :global([data-world-inventory]) .socket {
-  width: min(100%,50px); max-height: none; aspect-ratio: 1; border-radius: 4px;
-  border: 1px solid #82785f; background: radial-gradient(ellipse at 55% 75%, #51536a, #2a2e45 78%);
-  box-shadow: var(--well);
+  width: min(100%,50px); max-height: none; aspect-ratio: 1; border-radius: 12px;
+  border: 1px solid #a7b996; background: #e2ebce; box-shadow: inset 0 1px 3px #84956834;
 }
-:global([data-world-inventory]) .socket[data-empty="true"] {
-  background: #1b1e31; border: 1px solid #44485e;
-}
-:global([data-world-inventory]) .ghost { color: #9394ac; }
-:global([data-world-inventory]) .bag {
-  background: linear-gradient(155deg, #2d3048, #24273d 75%);
-}
-:global([data-world-inventory]) .bagHeader { display: block; padding: 14px 15px 6px; }
-:global([data-world-inventory]) .bagHeader h2 { font-size: 1rem; letter-spacing: -.02em; }
+:global([data-world-inventory]) .socket[data-empty="true"] { border: 1px dashed #bcae90; background: #ede4ce; }
+:global([data-world-inventory]) .ghost { color: #726b57; }
+:global([data-world-inventory]) .bag { background: #f8f0dc; }
+:global([data-world-inventory]) .bagHeader { display: block; padding: 13px 14px 7px; }
+:global([data-world-inventory]) .bagHeader h2 { font-size: 1.1rem; letter-spacing: -.028em; }
 :global([data-world-inventory]) .categories {
-  display: flex; flex-wrap: wrap; column-gap: 5px; row-gap: 0; align-items: end;
-  margin: 0 14px; padding: 0; border-color: #55576e;
+  grid-template-columns: repeat(6,minmax(0,1fr)); align-items: center; gap: 4px;
+  margin: 0 12px; padding: 0 0 7px; border-bottom: 1px dashed var(--line);
 }
 :global([data-world-inventory]) .categories button {
-  flex: 1; flex-direction: row; min-height: 35px; padding: 4px 3px; border-radius: 0;
-  border-bottom: 2px solid transparent; color: #c4c4d5;
-  font-size: .76rem; white-space: nowrap; background: transparent; box-shadow: none;
+  flex-direction: column; min-height: 44px; gap: 3px; padding: 4px 0;
+  font-weight: 720; font-size: .72rem; white-space: nowrap;
+  border: 1px solid transparent; border-radius: 10px;
+  color: #42513e; background: transparent; box-shadow: none;
 }
-:global([data-world-inventory]) .categories svg { display: none; }
-:global([data-world-inventory]) .categories [aria-pressed="true"] { border-bottom-color: var(--gold); font-weight: 750; color: #ffdfa4; }
-:global([data-world-inventory]) .contents { padding: 13px 14px 15px; min-height: 0; }
-:global([data-world-inventory]) .shelfHeading { margin-bottom: 10px; }
-:global([data-world-inventory]) .shelfHeading span { font-size: .7rem; font-variant-numeric: tabular-nums; }
+:global([data-world-inventory]) .categories svg { width: 15px; height: 15px; }
+:global([data-world-inventory]) .categories [aria-pressed="true"] {
+  background: #e2ebce; color: #2c4934; border-color: #9faf87;
+}
+:global([data-world-inventory]) .contents { padding: 11px 13px 13px; min-height: 0; }
+:global([data-world-inventory]) .shelfHeading { margin-bottom: 8px; }
+:global([data-world-inventory]) .shelfHeading span {
+  padding: 3px 8px; border-radius: 999px; background: #ede5ce; color: #4f5645; font-size: .7rem;
+}
 :global([data-world-inventory]) .tiles { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
 :global([data-world-inventory]) .tile {
   display: grid; grid-template-rows: minmax(0,1fr) auto auto; align-items: end; position: relative;
-  aspect-ratio: 1; padding: 3px; border-radius: 5px;
-  background: #161a2c; border: 1px solid #555972; box-shadow: var(--well);
+  aspect-ratio: 1; padding: 4px; border-radius: 13px; border: 1px solid #d7c8a5;
+  background: #fffaeb; box-shadow: 0 2px 0 #ae9b702c;
 }
 :global([data-world-inventory]) .itemStage {
-  height: 100%; min-height: 0; aspect-ratio: auto; border-radius: 2px;
-  background: radial-gradient(ellipse at 50% 67%, #71758d, #464b66 58%, #2e324b);
+  height: 100%; min-height: 0; aspect-ratio: auto; border-radius: 9px;
+  background: radial-gradient(ellipse at 50% 85%, #e0d6b5, transparent 68%), #f3ecd6;
 }
 :global([data-world-inventory]) .itemStage .art { width: auto; height: 91%; }
-:global([data-world-inventory]) .itemName { margin: 0; padding: 6px 5px 4px; color: #f1eef7; font-size: .74rem; line-height: 1.18; }
-:global([data-world-inventory]) .action { margin: 0; padding: 0 5px 4px; color: #c0c0d2; font-size: .63rem; line-height: 1; }
+:global([data-world-inventory]) .itemName { margin: 0; padding: 5px 3px 3px; color: var(--ink); font-size: .74rem; line-height: 1.18; }
+:global([data-world-inventory]) .action { margin: 0; padding: 0 3px 3px; color: #4b6049; font-size: .65rem; line-height: 1.12; }
 :global([data-world-inventory]) .tile[aria-pressed="true"] {
-  background: #302b30; border-color: var(--gold); box-shadow: inset 0 0 0 1px #9e8155, 0 1px 2px #101221;
+  background: #e8efd6; border-color: #65825d; box-shadow: 0 2px 0 #63846079;
 }
-:global([data-world-inventory]) .tile[aria-pressed="true"] .action { color: #f4d397; }
-:global([data-world-inventory]) .check { top: 3px; right: 3px; background: var(--gold); color: #352c23; border-radius: 3px; }
-:global([data-world-inventory]) .empty { border-radius: 4px; border-color: #545871; background: #202338; }
-:global([data-world-inventory]) .error { color: #ffb1aa; }
-:global([data-world-inventory]) .contents:focus-visible { outline-color: #a6d5ff; }
-:global([data-world-inventory]) .inventory button:focus-visible { outline-color: #a6d5ff; outline-offset: 1px; }
+:global([data-world-inventory]) .tile[aria-pressed="true"] .itemStage { background: #d9e5c9; }
+:global([data-world-inventory]) .tile[aria-pressed="true"] .action { color: #315636; }
+:global([data-world-inventory]) .check { top: 3px; right: 3px; background: #3f6b4a; color: #fff8e8; }
+:global([data-world-inventory]) .empty { border-radius: 14px; border-color: #c5b693; background: #f1e8d1; }
+:global([data-world-inventory]) .error { color: #8c3d3b; }
+:global([data-world-inventory]) .contents:focus-visible,
+:global([data-world-inventory]) .inventory button:focus-visible { outline-color: #185a56; outline-offset: 1px; }
 @media (hover:hover) {
-  :global([data-world-inventory]) .tile:hover, :global([data-world-inventory]) .slot:hover .socket { border-color: #d8cbb2; }
-  :global([data-world-inventory]) .categories button:hover { color: #fff2da; background: #ffffff0c; }
+  :global([data-world-inventory]) .tile:hover, :global([data-world-inventory]) .slot:hover .socket { border-color: #587553; }
+  :global([data-world-inventory]) .categories button:hover { background: #e8ebd2; }
+  :global([data-world-inventory]) .rotation button:hover { background: #fffbdf; }
 }
 @container wardrobe (min-width: 700px) {
   :global([data-world-inventory]) .layout { grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr); }
@@ -208,7 +228,7 @@
 @media (max-height: 500px) and (min-width: 540px) {
   @container wardrobe (max-width: 699px) {
     :global([data-world-inventory]) .layout { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); }
-    :global([data-world-inventory]) .scene { max-height: max(6rem, calc(92dvh - 15rem)); }
+    :global([data-world-inventory]) .scene { max-height: max(5.5rem, calc(92dvh - 16.25rem)); }
     :global([data-world-inventory]) .bag { align-self: stretch; display: flex; flex-direction: column; }
     :global([data-world-inventory]) .contents { block-size: auto; flex: 1 1 0; contain: size; }
   }
