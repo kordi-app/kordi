@@ -3,6 +3,7 @@
 import { streamSection } from "../../engine/island";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { POOL_PROFILE_GLSL } from "./pool-shore";
+import { SEA_SURFACE_GLSL } from "./sea-surface";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -20,7 +21,7 @@ import { reflectionUniforms, registerSurface } from "./water-reflection";
  * (engine/water.ts keeps the last few). The stream runs: streaks follow the
  * current, gravel shows through on the inside of bends and foam parts round the
  * boulders standing in it. On capable devices, caustics play over the shallows,
- * sparkles flash on the ripples, and the scene is mirrored softly in the
+ * sparkles flash on inland water, and the scene is mirrored softly in the
  * surface (water-reflection.tsx). Fog-aware, so the sea fades into the horizon.
  *
  * One program for all three waters (the kind is a uniform); the tiers differ
@@ -46,13 +47,12 @@ const VERTEX = /* glsl */ `
   varying vec4 vRefl;
 #endif
   #include <fog_pars_vertex>
+  ${SEA_SURFACE_GLSL}
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
-    float w = sin(world.x * 0.18 + uTime * 0.9) * 0.12
-            + sin(world.z * 0.23 - uTime * 1.1) * 0.1
-            + sin((world.x + world.z) * 0.4 + uTime * 1.7) * 0.04;
-    world.y += w * uWaves;
-    vCrest = w / 0.26 * uWaves;
+    float w = uWaves > 0.0 ? seaHeight(world.xz, uTime) : 0.0;
+    world.y += w;
+    vCrest = w / 0.26;
     vWorld = world.xyz;
     vChannel = vec3(uv, 0.0);
 #ifdef STREAM_BED
@@ -114,13 +114,30 @@ const FRAGMENT = /* glsl */ `
     return noise(p * 0.35 + f * 0.3) * 0.55 + noise(p * 0.95 - f * 0.6) * 0.3 + noise(p * 2.3 + f) * 0.15;
   }
   ${BEACH_SHORE_GLSL}
+  ${SEA_SURFACE_GLSL}
+
+  vec2 bayNormalOffset(vec2 p, float e) {
+    // A little wind ripple over the slow, landward swells.
+    vec2 scale = vec2(0.75, 1.5);
+    vec2 q = p * scale + vec2(0.013, 0.052) * uTime;
+    float h = noise(q);
+    vec2 textureSlope = vec2(h - noise(q + vec2(e * scale.x, 0.0)),
+                             h - noise(q + vec2(0.0, e * scale.y))) * (0.16 / e);
+    return textureSlope - pianoBayWaves(p, uTime).yz;
+  }
 
   void main() {
     vec2 p = vWorld.xz;
     float e = 0.2;
-    float h = ripples(p);
-    float strength = uMode < 0.5 ? 0.9 : 0.6;
-    vec3 n = normalize(vec3((h - ripples(p + vec2(e, 0.0))) / e * strength, 1.0, (h - ripples(p + vec2(0.0, e))) / e * strength));
+    float bay = uMode < 0.5 ? pianoBay(p) : 0.0;
+    vec2 slope = vec2(0.0);
+    if (bay < 1.0) {
+      float h = ripples(p);
+      float strength = uMode < 0.5 ? 0.9 : 0.6;
+      slope = vec2(h - ripples(p + vec2(e, 0.0)), h - ripples(p + vec2(0.0, e))) * (strength / e);
+    }
+    if (bay > 0.0) slope = mix(slope, bayNormalOffset(p, e), bay);
+    vec3 n = normalize(vec3(slope.x, 1.0, slope.y));
 
     // rings spreading from wading feet: a bright crest, a fainter one trailing inside, a push on the ripples
     float rings = 0.0;
@@ -195,7 +212,7 @@ const FRAGMENT = /* glsl */ `
     vec3 R = reflect(-L, n);
     float facing = max(dot(R, V), 0.0);
     float glint = pow(facing, 160.0);
-    colour += uSunColor * glint * 1.6;
+    colour += uSunColor * glint * mix(1.6, 0.75, bay);
     // a broad, soft sheen around the sun's reflection
     colour += uSunColor * pow(facing, 18.0) * 0.08;
 
@@ -204,11 +221,14 @@ const FRAGMENT = /* glsl */ `
     float c1 = noise(p * 1.15 + vec2(uTime * 0.35, uTime * 0.2));
     float c2 = noise(p * 1.4 - vec2(uTime * 0.25, -uTime * 0.3) + 3.7);
     float caustic = smoothstep(0.12, 0.0, abs(c1 - c2));
-    colour += vec3(0.9, 1.0, 0.95) * caustic * (1.0 - depth) * 0.16 * (1.0 - uDark * 0.8);
-    // sparkles: tiny cells that flash where the ripples face the sun
-    vec2 cell = floor(p * 3.0 + flow() * 2.0);
-    float flash = step(0.94, hash(cell + floor(uTime * 3.0)));
-    colour += uSunColor * flash * pow(facing, 6.0) * 0.6 * (1.0 - uDark * 0.6);
+    colour += vec3(0.9, 1.0, 0.95) * caustic * (1.0 - depth) * mix(0.16, 0.055, bay) * (1.0 - uDark * 0.8);
+    // Tessellated sparkles are hard to see on inland water, but read as square
+    // flashes out at sea. Let the continuous sun reflection light the ocean.
+    if (uMode > 0.5) {
+      vec2 cell = floor(p * 3.0 + flow() * 2.0);
+      float flash = step(0.94, hash(cell + floor(uTime * 3.0)));
+      colour += uSunColor * flash * pow(facing, 6.0) * 0.6 * (1.0 - uDark * 0.6);
+    }
 #endif
 
     // foam: at the edge, broken up by moving noise
@@ -223,6 +243,11 @@ const FRAGMENT = /* glsl */ `
       float rolling = 0.5 + 0.5 * sin(shore * 2.2 + uTime * 1.65 + churn * 1.3);
       float streak = smoothstep(0.82, 0.97, rolling) * (1.0 - smoothstep(1.3, 7.0, shore)) * churn;
       foam = max(rim, streak * 0.65);
+      if (bay > 0.0) {
+        float calmWash = 0.5 + 0.5 * sin(uTime * 0.34 + p.x * 0.10);
+        float calmRim = (1.0 - smoothstep(0.03, 0.62 + calmWash * 0.30, shore)) * 0.57;
+        foam = mix(foam, calmRim, bay);
+      }
     } else if (uMode < 1.5) {
       // the current: long streaks running downstream (−z), quick ones midstream, lazy ones by the banks
       float mid = clamp(shore / vChannel.y, 0.0, 1.0);

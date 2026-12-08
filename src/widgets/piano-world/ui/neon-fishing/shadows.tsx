@@ -8,6 +8,7 @@ import { isFishingWater } from "../../engine/hall-shore";
 import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
 import { shadowOpacity, shadowsNear, type FishShadow } from "../../fishing-water";
+import { SEA_SURFACE_GLSL } from "../island/sea-surface";
 
 const shadowVertex = /* glsl */ `
   uniform float uTime;
@@ -16,17 +17,15 @@ const shadowVertex = /* glsl */ `
   varying vec2 vUv;
   varying float vFishOpacity;
   varying vec2 vWaterXZ;
+  ${SEA_SURFACE_GLSL}
   void main() {
     vUv = uv;
     vFishOpacity = fishOpacity;
     vec4 instancePosition = instanceMatrix * vec4(position, 1.0);
     vec4 world = modelMatrix * instancePosition;
     vWaterXZ = world.xz;
-    // Follow the sea surface from water.tsx so crests don't swallow the decal.
-    float wave = sin(world.x * 0.18 + uTime * 0.9) * 0.12
-               + sin(world.z * 0.23 - uTime * 1.1) * 0.10
-               + sin((world.x + world.z) * 0.4 + uTime * 1.7) * 0.04;
-    world.y += wave * (1.0 - uStream);
+    // Follow the same swell as the sea so its surface doesn't swallow the decal.
+    if (uStream < 0.5) world.y += seaHeight(world.xz, uTime);
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
