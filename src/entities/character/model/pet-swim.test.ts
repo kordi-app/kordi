@@ -95,6 +95,21 @@ describe("a pet swimming after its owner", () => {
     expect(s.y).toBeLessThan(0.6 * SCALE);
   });
 
+  it("swims low behind the opposite shoulder while aiming and returns after fishing", () => {
+    const owner = { x: 3, y: 0, z: 4, heading: 0, scale: SCALE };
+    const s = createPetSwim();
+    let t = run(s, owner, 2, 0, undefined, "fishing");
+    expect(s.x - owner.x).toBeLessThan(-1.4 * SCALE);
+    expect(s.z - owner.z).toBeLessThan(-0.4 * SCALE);
+    expect(s.y - owner.y).toBeLessThan(1.25 * SCALE);
+    owner.heading = Math.PI / 2;
+    t = run(s, owner, 2, t, undefined, "fishing");
+    expect(s.x - owner.x).toBeLessThan(-0.4 * SCALE);
+    expect(s.z - owner.z).toBeGreaterThan(1.4 * SCALE);
+    run(s, owner, 2, t);
+    expect(s.y - owner.y).toBeGreaterThan(1.65 * SCALE);
+  });
+
   it("is carried through a portal with its owner instead of swimming across the map", () => {
     const owner = { x: 0, y: 0, z: 0, heading: 0, scale: SCALE };
     const s = createPetSwim();

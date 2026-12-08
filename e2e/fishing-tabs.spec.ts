@@ -33,6 +33,8 @@ async function waitForCreekCamera(page: Page) {
   }, { intervals: [150] }).toBeLessThan(0.5);
 }
 
+const landing = (page: Page) => page.evaluate(() => window.__kordi?.fishingView?.landing ?? null);
+
 function readGuestCast(page: Page) {
   return page.evaluate(() => new Promise<FishingCast>((resolve, reject) => {
     const request = indexedDB.open("kordi-neon-fishing-v1");
@@ -161,21 +163,25 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await page.getByRole("button", { name: "실로폰 다리에서 낚시" }).click();
 
   const dialog = page.getByRole("dialog", { name: "실로폰 다리 개울" });
-  const aim = page.locator("[data-fishing-aim]");
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
   await waitForCreekCamera(page);
+  await expect.poll(() => landing(page)).not.toBeNull();
+  await expect(page.locator("[data-fishing-aim]")).toHaveCount(0);
   const bridge = await hoverFishingPoint(page, { x: 49, y: 0.46, z: 0 });
-  await expect(aim).toBeVisible();
-  await expect(aim).toHaveAttribute("data-state", "invalid");
+  await expect.poll(() => landing(page)).toBeNull();
   await page.mouse.click(bridge.x, bridge.y);
   await expect(dialog.getByText(/바위, 땅, 다리에는/)).toBeVisible();
 
   await expect(dialog.getByRole("slider")).toHaveCount(0);
   const water = await hoverFishingPoint(page, { x: 52, y: 0.02, z: 3 });
-  await expect(aim).toHaveAttribute("data-state", "valid");
+  await expect.poll(() => landing(page)).not.toBeNull();
+  const preview = (await landing(page))!;
   await page.mouse.click(water.x, water.y);
   await expect(dialog.getByText(/입질이 없어요/)).toBeVisible();
-  await expect(aim).toBeHidden();
+  await expect.poll(() => landing(page)).toBeNull();
+  const clickedLine = await readGuestCast(page);
+  expect(clickedLine.target?.x).toBeCloseTo(preview.x, 1);
+  expect(clickedLine.target?.z).toBeCloseTo(preview.z, 1);
   await page.keyboard.press("r");
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
 
@@ -210,13 +216,11 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
   const view = () => page.evaluate(() => window.__kordi?.fishingView);
   const initial = (await view())!;
 
-  const aim = page.locator("[data-fishing-aim]");
-  await expect(aim).toBeHidden();
+  await expect.poll(() => landing(page)).toEqual({ x: 49, z: 4.6 });
   await page.keyboard.press("ArrowRight");
-  await expect(aim).toBeVisible();
-  await expect(aim).toHaveAttribute("data-state", "valid");
   await expect.poll(async () => (await view())?.target).toEqual(expect.objectContaining({ x: expect.any(Number) }));
   const first = (await view())!.target!;
+  await expect.poll(() => landing(page)).toEqual(first);
   const reach = (p: { x: number; z: number }) => Math.hypot(p.x - before.x, p.z - before.z);
   const bearing = (p: { x: number; z: number }) => Math.atan2(p.x - before.x, p.z - before.z);
   await expect.poll(async () => Math.abs((await view())!.heading - initial.heading)).toBeGreaterThan(0.04);
@@ -225,22 +229,22 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
 
   await page.keyboard.press("ArrowRight");
   await expect.poll(async () => Math.abs(((await view())!.target?.x ?? first.x) - first.x)).toBeGreaterThan(0.2);
-  await expect(aim).toHaveAttribute("data-state", "valid");
   const second = (await view())!.target!;
+  await expect.poll(() => landing(page)).toEqual(second);
   expect(reach(second)).toBeCloseTo(reach(first), 5);
 
   const pitch = (await view())!.pitch;
   await page.keyboard.press("ArrowUp");
-  await expect(aim).toHaveAttribute("data-state", "valid");
   await expect.poll(async () => (await view())!.pitch - pitch).toBeGreaterThan(0.015);
   expect(await where(page)).toMatchObject({ x: before.x, z: before.z });
 
   const selected = (await view())!.target!;
+  await expect.poll(() => landing(page)).toEqual(selected);
   expect(bearing(selected)).toBeCloseTo(bearing(second), 5);
   expect(reach(selected)).toBeGreaterThan(reach(second));
   await page.keyboard.press("r");
   await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
-  await expect(aim).toBeHidden();
+  await expect.poll(() => landing(page)).toBeNull();
   const line = await readGuestCast(page);
   expect(line.site).toBe("stream");
   expect(line.target).toEqual(selected);

@@ -100,7 +100,7 @@
     "market": "Mara’s Fish Counter",
     "tackle": "Harbor Tackle",
     "close": "Close",
-    "aimHint": "Tap the water to cast, or aim with the arrow keys and press R. Move with WASD.",
+    "aimHint": "The ring shows where the float will land. Aim with the arrow keys and press R, or tap the water to cast.",
     "aimValid": "Aiming at water you can cast into.",
     "aimInvalid": "You can't cast here.",
     "invalidAim": "Aim at nearby open water, not rocks, land, or the bridge.",

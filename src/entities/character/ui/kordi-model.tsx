@@ -137,11 +137,12 @@ export const KordiModel = forwardRef<
     appearance?: Appearance;
     tailoring?: TailorLook;
     fishing?: RefObject<FishingMotion>;
+    petFishingPerch?: boolean;
     catchModel?: ReactNode;
     /** 0–1 (or a ref to it): how dark it is around Kordi (a pet glows at night) */
     glow?: number | RefObject<number>;
   }
->(function KordiModel({ motion, scale = 1, appearance = DEFAULT_APPEARANCE, tailoring, fishing, catchModel, glow = 0 }, ref) {
+>(function KordiModel({ motion, scale = 1, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, glow = 0 }, ref) {
   const skin = bodySkin(appearance.body);
   const leftFoot = useRef<THREE.Mesh>(null);
   const rightFoot = useRef<THREE.Mesh>(null);
@@ -274,7 +275,7 @@ export const KordiModel = forwardRef<
       </group>
       </group>
       {/* the pet swims after Kordi in the world: mounted here, but not carried by this group's heading (moon-whale.tsx) */}
-      {appearance.pet === "moon-whale" ? <MoonWhale motion={motion} glow={glow} /> : null}
+      {appearance.pet === "moon-whale" ? <MoonWhale motion={motion} glow={glow} fishingPerch={petFishingPerch} /> : null}
     </group>
   );
 });

@@ -6,13 +6,14 @@ import { POOL_PROFILE_GLSL } from "./pool-shore";
 import { SEA_SURFACE_GLSL } from "./sea-surface";
 import { PIANO_SURF_PHASE_GLSL } from "./piano-surf";
 import { SURF_ATLAS } from "./surf-contact";
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { quality } from "../quality";
 import { skyAt } from "../../engine/day-night";
 import { SEA, STREAM_ROCKS, WATER_RIPPLES, WATER_RIPPLE_SECONDS, waterRipples } from "../../engine/water";
 import { reflectionUniforms, registerSurface } from "./water-reflection";
+import { CastPreviewContext } from "../neon-fishing/cast-preview";
 
 /**
  * Stylised water: rippling normals from layered noise, a Fresnel blend toward
@@ -81,6 +82,7 @@ const FRAGMENT = /* glsl */ `
   /* sea: halfX, zMin, zMax, corner radius | stream: deck xMin, xMax, halfDepth, height over water | pool: centreX, centreZ, radius, fallsZ */
   uniform vec4 uShore;
   uniform float uOpacity;
+  uniform vec3 uCastPreview;
   uniform vec4 uSeaCoast;
   /** the sand under the shallows */
   uniform vec3 uBed;
@@ -376,6 +378,17 @@ const FRAGMENT = /* glsl */ `
       gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - mirrored.a * k) + mirrored.rgb * k;
     }
 #endif
+    // A landing guide painted on the water, so the waves, depth and scenery all affect it.
+    if (uCastPreview.z > 0.0 && abs(uCastPreview.z - (uMode + 1.0)) < 0.5) {
+      float d = length(p - uCastPreview.xy);
+      float aa = clamp(fwidth(d), 0.008, 0.053);
+      float edge = abs(d - 0.33);
+      float dark = 1.0 - smoothstep(0.036, 0.036 + aa, edge);
+      float rim = 1.0 - smoothstep(0.015, 0.015 + aa, edge);
+      float center = 1.0 - smoothstep(0.038, 0.038 + aa, d);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.065, 0.23, 0.27), dark * 0.58);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.76, 1.0, 0.93), max(rim * 0.94, center * 0.78));
+    }
     #include <fog_fragment>
   }
 `;
@@ -429,6 +442,7 @@ export function Water({
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const last = useRef(-Infinity);
+  const castPreview = useContext(CastPreviewContext);
   const material = useMemo(() => {
     const palette = PALETTE[kind];
     const built = new THREE.ShaderMaterial({
@@ -461,11 +475,12 @@ export function Water({
     // the rings are written in place by the frame loop, the mirror by its own pass
     built.uniforms.uRipples = { value: waterRipples.data };
     built.uniforms.uRocks = { value: ROCKS };
+    built.uniforms.uCastPreview = castPreview ?? { value: new THREE.Vector3() };
     built.uniforms.uSurfAtlas = { value: surfAtlas ?? null };
     built.uniforms.uSurfOn = { value: surfAtlas ? 1 : 0 };
     Object.assign(built.uniforms, reflectionUniforms);
     return built;
-  }, [kind, shore, opacity, surfAtlas]);
+  }, [kind, shore, opacity, surfAtlas, castPreview]);
   useEffect(() => () => material.dispose(), [material]);
 
   useFrame(({ clock }) => {

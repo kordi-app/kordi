@@ -47,6 +47,7 @@ import { NeonWorldDressing } from "./neon-world-dressing";
 import { FishingShadows } from "./neon-fishing/shadows";
 import type { FishingAim } from "./neon-fishing/aim";
 import { useFishingAim } from "./neon-fishing/use-fishing-aim";
+import { CastPreviewContext } from "./neon-fishing/cast-preview";
 import { RegionDecor } from "./region-decor";
 import { RemoteKordi } from "./remote-kordi";
 import { StepEffects, type StepEffectsApi } from "./step-effects";
@@ -88,7 +89,7 @@ interface WorldProps {
   caughtFish?: Fish | null;
   streamFishing?: boolean;
   fishingAim?: RefObject<FishingAim | null>;
-  aimMarker?: RefObject<HTMLDivElement | null>;
+  fishingReady?: boolean;
   fishing?: RefObject<FishingMotion>;
   region: RegionDef;
   /** changes identity on every region entry; the player is placed here */
@@ -108,7 +109,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish, fishingAim, aimMarker, streamFishing }: WorldProps) {
+export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish, fishingAim, fishingReady, streamFishing }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -128,7 +129,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   const sim = useRef(createPlayerSim(playerPos));
-  const { update: updateAim, focus: aimFocus } = useFishingAim(sim, fishingAim, aimMarker, streamFishing);
+  const { update: updateAim, focus: aimFocus, landing: aimLanding } = useFishingAim(sim, fishingAim, streamFishing);
+  const castPreview = useMemo(() => new THREE.Uniform(new THREE.Vector3()), []);
   const turn = useRef<number | null>(null);
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
@@ -528,7 +530,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         const range = reach - HALL_CAST_LENGTH;
         const setback = (aspect < 1 ? 15.2 : 8.5) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
         const near = framing ? THREE.MathUtils.clamp(-range * 0.31, 0, 1.05) : 0;
-        const shoulder = framing ? (aspect < 1 ? 2.7 : 2.28) + near : 1.4;
+        const shoulder = framing || fishingReady ? (aspect < 1 ? 3.9 : 2.28) + near : 1.4;
         look.set(
           s.pos.x + dx * 0.43,
           s.pos.y + (aspect < 1 ? -0.32 : 0.72) - THREE.MathUtils.clamp(range * 0.075, -0.25, 0.27),
@@ -541,8 +543,12 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     lookTarget.current.lerp(look, follow);
     camera.lookAt(lookTarget.current);
     updateAim.current?.();
+    const landingPoint = fishingReady ? aimLanding.current : null;
+    if (landingPoint) castPreview.value.set(landingPoint.x, landingPoint.z, streamFishing ? 2 : 1);
+    else castPreview.value.set(0, 0, 0);
     if (debugSeam) debugSeam.fishingView = tackle ? {
       target: line ?? aimFocus.current?.point ?? null,
+      landing: landingPoint,
       heading: bodyHeading, pitch: tackle.aimPitch ?? 0,
       cameraX: camera.position.x, cameraZ: camera.position.z,
     } : undefined;
@@ -570,20 +576,22 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       />
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
 
-      <RegionScene
-        region={region}
-        player={playerPos}
-        pressed={pressed}
-        rewards={rewards}
-        caveLight={caveLight}
-        hasNecklace={hasNecklace}
-        cosmicCrown={cosmicCrown}
-        remotes={remotes}
-        awake={awake}
-        warpAwakening={warpAwakening}
-        skyFound={skyFound}
-        dreamFound={dreamFound}
-      />
+      <CastPreviewContext.Provider value={castPreview}>
+        <RegionScene
+          region={region}
+          player={playerPos}
+          pressed={pressed}
+          rewards={rewards}
+          caveLight={caveLight}
+          hasNecklace={hasNecklace}
+          cosmicCrown={cosmicCrown}
+          remotes={remotes}
+          awake={awake}
+          warpAwakening={warpAwakening}
+          skyFound={skyFound}
+          dreamFound={dreamFound}
+        />
+      </CastPreviewContext.Provider>
       <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />
       {region.id === "neon" ? <NeonWorldDressing /> : null}
       {items.map((item) => {
@@ -636,7 +644,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       ))}
 
       {/* scaled up so the character reads at a glance against the giant keys */}
-      <KordiModel catchModel={caughtFish && <Suspense fallback={null}><HookedFish fish={caughtFish}/></Suspense>} fishing={fishing} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
+      <KordiModel catchModel={caughtFish && <Suspense fallback={null}><HookedFish fish={caughtFish}/></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {cosmicCrown && region.feature !== "cave" ? (
         <pointLight ref={crownLight} name="Starlight from worn crown" color="#c8caff" intensity={0.2} distance={3.2} decay={2} />
       ) : null}

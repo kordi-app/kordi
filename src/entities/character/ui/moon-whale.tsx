@@ -28,7 +28,7 @@ const SPARKS = 7;
 /** Its mood, from what Kordi is doing */
 const MOODS: Partial<Record<NonNullable<KordiMotion["emote"]>, PetMood>> = { sit: "sit", dance: "dance", clap: "clap" };
 /** How fast the tail beats in each mood (it beats faster the faster it swims, too) */
-const TAIL_BEAT: Record<PetMood, number> = { follow: 3, sit: 1.2, dance: 7, clap: 6 };
+const TAIL_BEAT: Record<PetMood, number> = { follow: 3, sit: 1.2, dance: 7, clap: 6, fishing: 2.4 };
 
 const AT = new THREE.Vector3();
 const SIZE = new THREE.Vector3();
@@ -36,10 +36,12 @@ const SIZE = new THREE.Vector3();
 export function MoonWhale({
   motion,
   glow = 0,
+  fishingPerch = false,
 }: {
   motion: MutableRefObject<KordiMotion>;
   /** 0–1, or a ref the scene updates every frame (night falls without re-rendering) */
   glow?: number | RefObject<number>;
+  fishingPerch?: boolean;
 }) {
   const root = useRef<THREE.Group>(null);
   const stroke = useRef(0);
@@ -109,7 +111,7 @@ export function MoonWhale({
     // where Kordi is in the world (as last drawn: a frame's lag the spring hides) and where that sends the whale
     const owner = parent.matrixWorld.elements;
     const scale = Math.hypot(owner[0], owner[1], owner[2]);
-    const mood = (m.emote ? MOODS[m.emote] : undefined) ?? "follow";
+    const mood = fishingPerch ? "fishing" : (m.emote ? MOODS[m.emote] : undefined) ?? "follow";
     const me = s.owner;
     me.x = owner[12];
     me.y = owner[13];

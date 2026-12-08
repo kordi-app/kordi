@@ -15,7 +15,6 @@ type AimFocus = { point: CastTarget; source: "keyboard" | "pointer" | "cast" };
 export function useFishingAim(
   sim: RefObject<PlayerSim>,
   apiRef: RefObject<FishingAim | null> | undefined,
-  marker: RefObject<HTMLDivElement | null> | undefined,
   stream: boolean | undefined,
 ) {
   const camera = useThree((state) => state.camera);
@@ -23,6 +22,7 @@ export function useFishingAim(
   const canvas = useThree((state) => state.gl.domElement);
   const update = useRef<(() => void) | null>(null);
   const focusRef = useRef<AimFocus | null>(null);
+  const landingRef = useRef<CastTarget | null>(null);
 
   useEffect(() => {
     if (!apiRef) return;
@@ -35,7 +35,7 @@ export function useFishingAim(
     const hits: THREE.Intersection[] = [];
     let selection: { pointer: AimPointer } | { keyboard: CastTarget } | null = null;
     let held: AimFocus | null = null;
-    let lastPaint = -Infinity;
+    let lastPick = -Infinity;
     let blockersAt = -Infinity;
     let blockers: THREE.Object3D[] = [];
 
@@ -118,38 +118,40 @@ export function useFishingAim(
       return null;
     }
 
-    function paint(): AimResult {
-      const el = marker?.current;
-      if (!el || !selection) return "invalid";
+    function selectedTarget(): CastTarget | null {
+      if (!selection) return facing();
       camera.updateMatrixWorld();
-      lastPaint = performance.now();
       const rect = canvas.getBoundingClientRect();
-      const p = "pointer" in selection
-        ? { x: selection.pointer.clientX - rect.left, y: selection.pointer.clientY - rect.top, inFront: true }
-        : screen(selection.keyboard, rect);
-      el.hidden = !p.inFront || !inCamera(p.x, p.y, rect);
-      const target = !el.hidden ? pick(p.x, p.y, rect) : null;
-      focusRef.current = "keyboard" in selection && standing() ? { point: selection.keyboard, source: "keyboard" }
-        : target ? { point: target, source: "pointer" } : held;
-      if (el.hidden) return "invalid";
-      const state = target ? "valid" : "invalid";
-      if (el.dataset.state !== state) el.dataset.state = state;
-      const transform = `translate3d(${Math.round(p.x)}px, ${Math.round(p.y)}px, 0)`;
-      if (el.style.transform !== transform) el.style.transform = transform;
-      return state;
+      if ("pointer" in selection) {
+        const x = selection.pointer.clientX - rect.left;
+        const y = selection.pointer.clientY - rect.top;
+        return inCamera(x, y, rect) ? pick(x, y, rect) : null;
+      }
+      const p = screen(selection.keyboard, rect);
+      return p.inFront && pick(p.x, p.y, rect) ? selection.keyboard : null;
+    }
+
+    function refresh(): AimResult {
+      lastPick = performance.now();
+      const target = held ? null : selectedTarget();
+      landingRef.current = target;
+      focusRef.current = selection && "keyboard" in selection && standing()
+        ? { point: selection.keyboard, source: "keyboard" }
+        : selection && target ? { point: target, source: "pointer" } : held;
+      return target ? "valid" : "invalid";
     }
 
     const clear = () => {
       selection = null;
       focusRef.current = held;
-      if (marker?.current) marker.current.hidden = true;
+      landingRef.current = null;
     };
     apiRef.current = {
       preview: ({ clientX, clientY }) => {
         selection = { pointer: { clientX, clientY } };
-        paint();
+        refresh();
       },
-      leave: () => { if (selection && "pointer" in selection) clear(); },
+      leave: () => { if (selection && "pointer" in selection) { clear(); refresh(); } },
       steer: (arrow) => {
         const rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return "invalid";
@@ -166,19 +168,15 @@ export function useFishingAim(
         const distance = THREE.MathUtils.clamp(reach - dy * REACH_STEP, 1.05, HALL_AIM_RANGE - 0.01);
         const target = { x: pos.x + Math.sin(yaw) * distance, z: pos.z + Math.cos(yaw) * distance };
         selection = { keyboard: target };
-        return paint();
+        return refresh();
       },
       target: (pointer) => {
-        if (!pointer && !(selection && "keyboard" in selection)) return facing();
+        if (!pointer) return selectedTarget();
+        camera.updateMatrixWorld();
         const rect = canvas.getBoundingClientRect();
-        if (pointer) {
-          const x = pointer.clientX - rect.left;
-          const y = pointer.clientY - rect.top;
-          return inCamera(x, y, rect) ? pick(x, y, rect) : null;
-        }
-        if (!selection || !("keyboard" in selection)) return null;
-        const p = screen(selection.keyboard, rect);
-        return p.inFront && pick(p.x, p.y, rect) ? selection.keyboard : null;
+        const x = pointer.clientX - rect.left;
+        const y = pointer.clientY - rect.top;
+        return inCamera(x, y, rect) ? pick(x, y, rect) : null;
       },
       hold: (point) => {
         const locked: AimFocus = { point, source: "cast" };
@@ -193,7 +191,7 @@ export function useFishingAim(
       clear,
     };
     // A stationary mouse still needs feedback while the camera follows the player.
-    update.current = () => { if (selection && performance.now() - lastPaint >= 33) paint(); };
+    update.current = () => { if (!selection || performance.now() - lastPick >= 33) refresh(); };
     if (debugSeam) debugSeam.projectFishingPoint = ({ x, y, z }) => {
       const p = projected.set(x, y, z).project(camera);
       const rect = canvas.getBoundingClientRect();
@@ -206,7 +204,7 @@ export function useFishingAim(
       update.current = null;
       if (debugSeam) delete debugSeam.projectFishingPoint;
     };
-  }, [apiRef, camera, canvas, marker, scene, sim, stream]);
+  }, [apiRef, camera, canvas, scene, sim, stream]);
 
-  return { update, focus: focusRef };
+  return { update, focus: focusRef, landing: landingRef };
 }

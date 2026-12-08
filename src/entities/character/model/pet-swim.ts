@@ -44,6 +44,7 @@ const SPRING = {
   clap: [120, 16],
   dance: [160, 20],
   sit: [40, 11],
+  fishing: [105, 19],
 } as const;
 
 export type PetMood = keyof typeof SPRING;
@@ -154,6 +155,16 @@ export function stepPetSwim(s: PetSwim, owner: PetOwner, mood: PetMood, t: numbe
     tx = owner.x + Math.sin(s.azimuth) * 1.05 * k;
     ty = owner.y + (1.3 + Math.sin(t * 6.4) * 0.15) * k;
     tz = owner.z + Math.cos(s.azimuth) * 1.05 * k;
+  } else if (mood === "fishing") {
+    // The rod is on the right. Stay low behind the other shoulder, out of the cast and camera sightline.
+    const side = -1.62 + Math.sin(phase * 0.9) * 0.07;
+    const behind = -0.58 + Math.cos(phase * 0.7) * 0.08;
+    const sin = Math.sin(owner.heading);
+    const cos = Math.cos(owner.heading);
+    tx = owner.x + (side * cos + behind * sin) * k;
+    ty = owner.y + (1.12 + Math.sin(phase * 1.3) * 0.07) * k;
+    tz = owner.z + (behind * cos - side * sin) * k;
+    s.azimuth = owner.heading + Math.atan2(side, behind);
   } else {
     if (travelling) {
       // falls in behind the way they're going, on whichever side it already is
