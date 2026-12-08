@@ -475,7 +475,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         sendFishingFx({ t: "fishFx", phase: "stop" });
       }
       const castAt = action.reelAt && last.castAt ? last.castAt : action.castAt;
-      Object.assign(last, action, { castAt, target: action.target, dry: action.dry, lure: action.lure });
+      Object.assign(last, action, { castAt, target: action.target, dry: action.dry, lure: action.lure, lureProfile: action.lureProfile });
     },
     [sendFishingFx],
   );
@@ -519,6 +519,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
             arrival={arrival}
             caughtFish={atWater ? hookFish : null}
             fishing={atWater ? fishing : undefined}
+            fishCollection={harbor?.ledger ?? undefined}
             streamFishing={atStream}
             fishingAim={atWater ? aim : undefined}
             fishingReady={atWater && fishingCanMove}

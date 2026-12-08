@@ -2,7 +2,7 @@
 
 import type { WorldDisplay } from "./world-types";
 
-import { memo } from "react";
+import { lazy, memo, Suspense } from "react";
 import type * as THREE from "three";
 import { CAVE, CLIFF, STREAM, WARP_STONES, type WarpStoneId } from "../engine/island";
 import { STATUE } from "../engine/statue";
@@ -28,6 +28,11 @@ import { WarpStoneMesh } from "./island/warp-stones";
 import { WaterReflection } from "./island/water-reflection";
 import { quality } from "./quality";
 import { XyloBridge } from "./island/xylo-bridge";
+import { HALL_AQUARIUM } from "../engine/hall-aquarium";
+import type { Fish, FishingLedger } from "../lib/neon-fishing";
+
+const Aquarium = lazy(() => import("./neon-fishing/aquarium").then(({ HallAquarium }) => ({ default: HallAquarium })));
+const EMPTY_FISH: readonly Fish[] = [];
 
 /**
  * Everything around the keyboard plaza. Static except for small reactions
@@ -40,6 +45,7 @@ export const IslandScene = memo(function IslandScene({
   warpAwakening,
   skyFound,
   dreamFound,
+  fishCollection,
   inspect = false,
 }: {
   /** Kordi's live position (mutated in place), for drawing only what's near */
@@ -48,6 +54,7 @@ export const IslandScene = memo(function IslandScene({
   warpAwakening?: WorldDisplay["warpAwakening"];
   skyFound: boolean;
   dreamFound: boolean;
+  fishCollection?: Pick<FishingLedger, "donated" | "models">;
   /** The model inspector shows distant assets without running the player simulation. */
   inspect?: boolean;
 }) {
@@ -59,6 +66,11 @@ export const IslandScene = memo(function IslandScene({
       <NatureScene inspect={inspect} />
       <PlayerMarker player={player} />
       <IslandDressing />
+      <Zone x={HALL_AQUARIUM.x} z={HALL_AQUARIUM.z} player={player} uncull={inspect}>
+        <Suspense fallback={null}>
+          <Aquarium donated={fishCollection?.donated ?? EMPTY_FISH} models={fishCollection?.models ?? EMPTY_FISH} />
+        </Suspense>
+      </Zone>
       <IslandLife />
       <NightLights />
       <Zone x={HALL_TAILOR.x} z={HALL_TAILOR.z} player={player} uncull={inspect}><TailorStall /></Zone>

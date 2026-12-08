@@ -35,7 +35,10 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
     <div className="grid gap-2">
       <h3 className="text-sm font-semibold text-[#e8d39e]">{t(site === "stream" ? "guideStream" : site === "front" ? "guideFront" : "guideNorth")}</h3>
       {ledger && (
-        <p className="text-xs text-[#cbd8cf]">{t("collectionProgress", { discovered, total: species.length, donated, modeled })}</p>
+        <div className="grid gap-1 text-xs text-[#cbd8cf]">
+          <p>{t("collectionProgress", { discovered, total: species.length, donated, modeled })}</p>
+          <p>{t("collectionDisplay")}</p>
+        </div>
       )}
       {known(selected) ? <FishSpecimen fish={selected} /> : (
         <div className="grid h-24 place-items-center rounded-lg border border-[#52696f] text-sm text-[#c9d8d8]">{t("unseenFish")}</div>

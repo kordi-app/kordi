@@ -11,6 +11,7 @@ export interface KordiDebugSeam {
   /** Whether the local player is hidden enough for the island position marker. */
   markerVisible?: boolean;
   projectFishingPoint?: (point: { x: number; y: number; z: number }) => { x: number; y: number };
+  aquarium?: (site?: "north" | "front" | "stream") => string[];
   fishingView?: { target: { x: number; z: number } | null; landing: { x: number; z: number } | null; heading: number; pitch: number; cameraX: number; cameraZ: number };
   /** island voices struck (bridge, drums, pipes, harp, crystals, bell) */
   voices: { id: string; midi: number; t: number }[];

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { shadowForCast, shadowSpecies, shadowsNear } from "../fishing-water";
 import {
   applyFishing,
   emptyFishingLedger,
@@ -152,8 +153,9 @@ describe("harbor wardrobe", () => {
 });
 
 describe("habitat fishing and collecting", () => {
+  const localWater = ({ x, z }: { x: number; z: number }) => x > 45 && x < 52.2 && z > 2.15 && z < 14;
   const aimed = { type: "cast", site: "stream", id: "new", at: 100, waitRoll: 0, fishRoll: 0,
-    target: { x: 52, z: 4 }, hunt: true } as const;
+    target: { x: 52, z: 3 }, hunt: true, localWater } as const;
   it("retracts a dry line without a catch and spends bait on only one cast", () => {
     const empty = applyFishing(emptyFishingLedger(), aimed);
     expect(empty.receipt).toEqual({ type: "dry" });
@@ -164,8 +166,23 @@ describe("habitat fishing and collecting", () => {
     expect(bought.bait).toBe(3);
     const wet = applyFishing(bought, { ...aimed, useBait: true });
     expect(wet.ledger.bait).toBe(2);
-    expect(wet.ledger.cast).toMatchObject({ dry: false, lure: aimed.target });
+    expect(wet.ledger.cast).toMatchObject({ dry: false, lure: expect.objectContaining({ x: expect.any(Number) }) });
     expect(applyFishing(wet.ledger, { ...aimed, useBait: true }).ledger.bait).toBe(2);
+  });
+
+  it("lands the selected shadow's species independently of the reel roll and clears that slot temporarily", () => {
+    const target = { x: 51, z: 5 };
+    const shadow = shadowForCast(target, localWater)!;
+    const at = Date.UTC(2026, 11, 8, 3);
+    const action = { ...aimed, at, target, fishRoll: .999 };
+    const wait = applyFishing(emptyFishingLedger(), action).ledger.cast!;
+    expect(wait.fish).toBe(shadowSpecies("stream", shadow, at));
+    expect(wait.shadow).toBe(shadow.key);
+    const base = applyFishing(emptyFishingLedger(), { ...action, fishRoll: 0 }).ledger;
+    const landed = applyFishing(base, { type: "reel", site: "stream", at: wait.bite, id: wait.id });
+    expect(landed.receipt).toEqual({ type: "caught", fish: wait.fish });
+    expect(landed.ledger.shy[shadow.key]).toBeGreaterThan(wait.bite);
+    expect(applyFishing(landed.ledger, { ...action, at: wait.end + 1, id: "next" }).ledger.cast?.shadow).not.toBe(shadow.key);
   });
 
   it("keeps discovery history after selling, donating once and making a replica from three", () => {
@@ -182,10 +199,11 @@ describe("habitat fishing and collecting", () => {
 
   it("scores a three-minute round once and only pays once per island day", () => {
     let ledger = applyFishing(emptyFishingLedger(), { type: "startTourney", site: "stream", at: 0 }).ledger;
-    for (let i = 0; i < 3; i++) {
+    const targets = shadowsNear({ x: 49, z: 0 }, 12, localWater).slice(0, 3);
+    for (const [i, { x, z }] of targets.entries()) {
       const id = String(i);
-      const waiting = applyFishing(ledger, { ...aimed, id, at: i * 6000, lure: { x: 50, z: 6 } }).ledger;
-      ledger = applyFishing(waiting, { type: "reel", site: "stream", id, at: i * 6000 + 5000 }).ledger;
+      const waiting = applyFishing(ledger, { ...aimed, id, at: i * 6000, target: { x, z } }).ledger;
+      ledger = applyFishing(waiting, { type: "reel", site: "stream", id, at: waiting.cast!.bite }).ledger;
     }
     expect(ledger.tourney?.count).toBe(3);
     expect(applyFishing(ledger, { type: "claimTourney", at: 179999 }).receipt?.type).toBe("stale");

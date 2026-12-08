@@ -19,7 +19,6 @@ type Story = StoryObj<typeof meta>;
 export const PianoBeach: Story = { args: { site: "front" } };
 export const NorthShore: Story = { args: { site: "north" } };
 
-
 const creekLedger = emptyFishingLedger();
 export const CreekCollection: Story = {
   args: {
@@ -33,6 +32,11 @@ export const CreekCollection: Story = {
     },
     onDonate: fn(),
     onModel: fn(),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/수족관에 전시돼요|aquarium on the way/)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /^기증 완료$|^Donated$/ })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: /모형 만들기|Trade three for a model/ })).toBeEnabled();
   },
 };
 

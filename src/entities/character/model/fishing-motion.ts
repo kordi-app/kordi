@@ -7,6 +7,7 @@ export interface RodAction {
   caught: boolean;
   dry?: boolean;
   lure?: { x: number; z: number };
+  lureProfile?: readonly [shape: number, scale: number];
   target?: { x: number; z: number };
 }
 export interface FishingMotion extends RodAction {
@@ -26,10 +27,9 @@ export function rodLineActive(state: RodAction, now: number) {
 }
 
 export function nibbleOffsets(waitMs: number): readonly number[] {
-  if (waitMs >= 8800) return [930, 1960, 2990, 4020];
-  if (waitMs >= 7100) return [930, 1960, 2990];
-  if (waitMs >= 5900) return [930, 1960];
-  return [930];
+  if (waitMs >= 4800) return [2100, 1350, 600];
+  if (waitMs >= 3900) return [1420, 680];
+  return [820];
 }
 
 export function rodPose(state: FishingMotion, now: number, reduced = false) {

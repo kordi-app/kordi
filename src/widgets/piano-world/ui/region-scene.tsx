@@ -1,6 +1,7 @@
 "use client";
 
 import type { WorldDisplay } from "./world-types";
+import type { FishingLedger } from "../lib/neon-fishing";
 
 import { lazy, Suspense, type RefObject } from "react";
 import type * as THREE from "three";
@@ -36,6 +37,7 @@ export interface RegionSceneProps {
   warpAwakening?: WorldDisplay["warpAwakening"];
   skyFound: boolean;
   dreamFound: boolean;
+  fishCollection?: Pick<FishingLedger, "donated" | "models">;
   inspect?: boolean;
 }
 
@@ -53,7 +55,7 @@ export function RegionScene(props: RegionSceneProps) {
       {region.id !== "neon" && region.id !== "cathedral" && region.id !== "lounge" && <Suspense fallback={null}><WaypointDecor region={region} /></Suspense>}
       {region.island ? (
         <>
-          <IslandScene player={player} awake={props.awake} warpAwakening={props.warpAwakening} skyFound={props.skyFound} dreamFound={props.dreamFound} inspect={props.inspect} />
+          <IslandScene player={player} awake={props.awake} warpAwakening={props.warpAwakening} skyFound={props.skyFound} dreamFound={props.dreamFound} fishCollection={props.fishCollection} inspect={props.inspect} />
           <IllusoryWall player={player} crowned={props.cosmicCrown} />
         </>
       ) : null}

@@ -186,14 +186,16 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
 
   await expect(dialog.getByText(/줄을 걷었어요/)).toBeVisible();
-  await page.keyboard.press("r");
+  const inFront = await hoverFishingPoint(page, { x: 51, y: 0.02, z: 5 });
+  await page.mouse.click(inFront.x, inFront.y);
   await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
 
   const line = await readGuestCast(page);
   expect(line.site).toBe("stream");
-  expect(line.target?.x).toBeCloseTo(49, 1);
-  expect(line.target?.z).toBeCloseTo(4.6, 1);
-  expect(line.bite - line.started!).toBeGreaterThanOrEqual(5000);
+  expect(line.target?.x).toBeCloseTo(51, 1);
+  expect(line.target?.z).toBeCloseTo(5, 1);
+  expect(line.shadow).toBeTruthy();
+  expect(line.bite - line.started!).toBeGreaterThanOrEqual(3200);
   await page.clock.setFixedTime(line.bite);
   await expect(dialog.getByText(/입질이다/)).toBeVisible();
   await page.keyboard.press("r");
@@ -202,6 +204,11 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await dialog.getByRole("button", { name: /이곳의 어종/ }).click();
   await expect(dialog.getByText(/발견 1\/3/)).toBeVisible();
   await expect(dialog.getByRole("button", { pressed: true, name: /피라미|송어|민물가재/ })).toBeVisible();
+  await dialog.getByRole("button", { name: "1마리 기증" }).click();
+  const inTank = () => page.evaluate(() => window.__kordi?.aquarium?.("stream"));
+  await expect.poll(inTank).toContain(`donated-${line.fish}`);
+  await openWorld(page, "hall");
+  await expect.poll(inTank).toContain(`donated-${line.fish}`);
 });
 
 test("keyboard aim turns Kordi, the rod and the camera without sliding the cast point", async ({ page }) => {

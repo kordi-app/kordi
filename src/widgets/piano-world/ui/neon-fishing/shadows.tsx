@@ -7,20 +7,25 @@ import type { FishingMotion } from "@/entities/character";
 import { isFishingWater } from "../../engine/hall-shore";
 import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
-import { shadowOpacity, shadowsNear, type FishShadow } from "../../fishing-water";
+import { lerpAngle } from "../../engine/physics";
+import { SHADOW_PROFILES, schoolTime, shadowOpacity, shadowSpecies, shadowsNear, type FishShadow } from "../../fishing-water";
+import type { FishingLedger, FishingSite } from "../../lib/neon-fishing";
 import { SEA_SURFACE_GLSL } from "../island/sea-surface";
 
 const shadowVertex = /* glsl */ `
   uniform float uTime;
   uniform float uStream;
   attribute float fishOpacity;
+  attribute float fishForm;
   varying vec2 vUv;
   varying float vFishOpacity;
+  varying float vForm;
   varying vec2 vWaterXZ;
   ${SEA_SURFACE_GLSL}
   void main() {
     vUv = uv;
     vFishOpacity = fishOpacity;
+    vForm = fishForm;
     vec4 instancePosition = instanceMatrix * vec4(position, 1.0);
     vec4 world = modelMatrix * instancePosition;
     vWaterXZ = world.xz;
@@ -37,6 +42,7 @@ const shadowFragment = /* glsl */ `
   uniform vec3 uInk;
   varying vec2 vUv;
   varying float vFishOpacity;
+  varying float vForm;
   varying vec2 vWaterXZ;
 
   void main() {
@@ -46,12 +52,34 @@ const shadowFragment = /* glsl */ `
     float tail = smoothstep(0.02, 0.4, -p.y);
     p.x += ripple * 0.014 + tail * sin(uTime * 6.0 + phase) * 0.038 * uMotion;
 
-    float body = length((p - vec2(0.0, 0.11)) / vec2(0.112, 0.28));
+    vec2 bodySize = vec2(0.147, 0.263);
+    if (vForm > 0.5 && vForm < 1.5) bodySize = vec2(0.065, 0.34);
+    if (vForm > 1.5 && vForm < 2.5) bodySize = vec2(0.098, 0.31);
+    if (vForm > 2.5 && vForm < 3.5) bodySize = vec2(0.17, 0.21);
+    if (vForm > 3.5 && vForm < 4.5) bodySize = vec2(0.074, 0.22);
+    float body = length((p - vec2(0.0, 0.10)) / bodySize);
     float peduncle = length((p - vec2(0.0, -0.16)) / vec2(0.046, 0.16));
     float finWidth = mix(0.025, 0.110, smoothstep(0.20, 0.40, -p.y));
     float fin = max(abs(p.x) / finWidth, max((p.y + 0.19) / 0.055,
       (-p.y - abs(p.x) * 0.45) / 0.36));
     float edge = min(min(body, peduncle), fin);
+    if (vForm > 1.5 && vForm < 2.5) {
+      float ridge = max(abs(p.x - 0.103) / 0.052 + (p.y - 0.055) * 2.6, abs(p.y - 0.055) / 0.138);
+      edge = min(edge, ridge);
+    }
+    if (vForm > 2.5 && vForm < 3.5) {
+      float wing = abs(p.x) / 0.27 + abs(p.y - 0.065 + abs(p.x) * 0.28) / 0.20;
+      edge = min(edge, wing);
+    }
+    if (vForm > 3.5 && vForm < 4.5) {
+      float head = length((p - vec2(0.047, 0.247)) / vec2(0.082, 0.088));
+      float hook = length((p - vec2(-0.036, -0.13)) / vec2(0.062, 0.10));
+      edge = min(body, min(head, hook));
+    }
+    if (vForm > 4.5) {
+      float claw = length((vec2(abs(p.x), p.y) - vec2(0.129, 0.27)) / vec2(0.063, 0.12));
+      edge = min(edge, claw);
+    }
     float silhouette = 1.0 - smoothstep(0.64, 1.20, edge);
     float opacity = mix(0.34, 0.46, uStream) * (0.93 + 0.07 * ripple);
     gl_FragColor = vec4(uInk, silhouette * opacity * vFishOpacity);
@@ -74,16 +102,18 @@ function stayInWater(creek: boolean, from: { x: number; z: number }, to: { x: nu
   return { x: mix(from.x, to.x, lo), z: mix(from.z, to.z, lo) };
 }
 
-type LureCue = { castAt: number; biteAt: number; endAt: number; x: number; z: number; tx: number; tz: number };
+type LureCue = { castAt: number; biteAt: number; endAt: number; x: number; z: number; tx: number; tz: number;
+  profile: readonly [number, number]; caught?: boolean };
 
-export function FishingShadows({ position, stream, fishing }: {
+export function FishingShadows({ position, stream, fishing, collection }: {
   position: THREE.Vector3;
   stream?: boolean;
   fishing?: RefObject<FishingMotion>;
+  collection?: Pick<FishingLedger, "shy" | "clockOffset">;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
-  const cache = useRef<{ x: number; z: number; stream: boolean; shadows: FishShadow[] }>({
-    x: Infinity, z: Infinity, stream: false, shadows: [],
+  const cache = useRef<{ x: number; z: number; site?: FishingSite; school: number; shadows: Array<FishShadow & { profile: readonly [number, number] }> }>({
+    x: Infinity, z: Infinity, school: -1, shadows: [],
   });
   const lastCue = useRef<LureCue | null>(null);
   const releaseAt = useRef(0);
@@ -100,6 +130,7 @@ export function FishingShadows({ position, stream, fishing }: {
     const geometry = new THREE.PlaneGeometry(.62, 1.12).rotateX(Math.PI / 2);
     const opacity = new THREE.InstancedBufferAttribute(new Float32Array(SHADOW_CAP), 1).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute("fishOpacity", opacity);
+    geometry.setAttribute("fishForm", new THREE.InstancedBufferAttribute(new Float32Array(SHADOW_CAP), 1).setUsage(THREE.DynamicDrawUsage));
     const material = new THREE.ShaderMaterial({
       vertexShader: shadowVertex,
       fragmentShader: shadowFragment,
@@ -121,20 +152,23 @@ export function FishingShadows({ position, stream, fishing }: {
   useFrame(({ clock }) => {
     const layer = mesh.current;
     if (!layer) return;
+    const now = Date.now(), state = fishing?.current;
     const creek = stream ?? (Math.abs(position.z) < 26 && Math.abs(position.x - streamSection(position.z).x) < 18);
+    const site: FishingSite = creek ? "stream" : position.z < (SEA.zMin + SEA.zMax) / 2 ? "north" : "front";
+    const school = schoolTime(now - (collection?.clockOffset ?? 0));
     if (!creek && seaDistance(position.x, position.z) < -16) {
       layer.count = 0;
       return;
     }
-    if (cache.current.stream !== creek || Math.hypot(position.x - cache.current.x, position.z - cache.current.z) > 1.25) {
+    if (cache.current.site !== site || cache.current.school !== school || Math.hypot(position.x - cache.current.x, position.z - cache.current.z) > 1.25) {
       cache.current = {
-        x: position.x, z: position.z, stream: creek,
-        shadows: shadowsNear(position, 16, point => isFishingWater(creek, point)),
+        x: position.x, z: position.z, site, school,
+        shadows: shadowsNear(position, 16, point => isFishingWater(creek, point))
+          .map(fish => ({ ...fish, profile: SHADOW_PROFILES[shadowSpecies(site, fish, school)] })),
       };
     }
     const { shadows } = cache.current;
     const transform = pose.current;
-    const now = Date.now(), state = fishing?.current;
     const reduced = state?.reduced ?? reduceMotion.current;
     const time = clock.getElapsedTime();
     const shader = layer.material as THREE.ShaderMaterial;
@@ -146,12 +180,16 @@ export function FishingShadows({ position, stream, fishing }: {
       lastCue.current = {
         castAt: state.castAt, biteAt: state.biteAt, endAt: state.endAt,
         x: state.lure.x, z: state.lure.z, tx: state.target.x, tz: state.target.z,
+        profile: state.lureProfile ?? [1, 1],
       };
       releaseAt.current = 0;
     }
     const cue = lastCue.current;
     if (cue && !releaseAt.current) {
-      if (state?.reelAt) releaseAt.current = state.reelAt;
+      if (state?.reelAt) {
+        releaseAt.current = state.reelAt;
+        cue.caught = state.caught;
+      }
       else if (!state?.castAt) releaseAt.current = now;
       else if (now >= cue.endAt) releaseAt.current = cue.endAt;
     }
@@ -159,53 +197,63 @@ export function FishingShadows({ position, stream, fishing }: {
     const elapsed = leave ? Math.max(0, now - leave) : 0;
     if (leave && elapsed > 2400) lastCue.current = null;
     const opacity = layer.geometry.getAttribute("fishOpacity") as THREE.InstancedBufferAttribute;
+    const form = layer.geometry.getAttribute("fishForm") as THREE.InstancedBufferAttribute;
     let count = 0;
-    function place(x: number, z: number, heading: number, size: number, alpha: number) {
+    function place(x: number, z: number, heading: number, profile: readonly [number, number], alpha: number) {
       const visible = alpha * shadowOpacity(Math.hypot(position.x - x, position.z - z));
       if (visible < .002 || count >= SHADOW_CAP) return;
       transform.position.set(x, y, z);
       transform.rotation.set(0, heading, 0);
-      transform.scale.setScalar(size);
+      transform.scale.setScalar(profile[1]);
       transform.updateMatrix();
       layer!.setMatrixAt(count, transform.matrix);
+      form.setX(count, profile[0]);
       opacity.setX(count++, visible);
     }
     for (const fish of shadows) {
       const matched = cue && Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01;
-      const approach = cue ? smooth(now, cue.castAt + 700, cue.castAt + 1500) : 0;
-      const alpha = !matched ? 1 : leave ? smooth(elapsed, 800, 2400) : 1 - approach;
+      if (matched || (collection?.shy[fish.key] ?? 0) > now) continue;
       const phase = time * (creek ? .54 : .40) + fish.x * .83 + fish.z * .37;
-      const radius = reduced ? 0 : (creek ? .43 : .68) * fish.size;
-      const along = radius * Math.sin(phase), across = radius * .55 * Math.cos(phase);
-      const axis = creek ? 0 : fish.facing;
-      const sin = Math.sin(axis), cos = Math.cos(axis);
-      const heading = reduced ? fish.facing : axis + Math.atan2(-.55 * Math.sin(phase), Math.cos(phase));
+      const radius = reduced ? 0 : .22 * fish.size;
+      const along = radius * Math.sin(phase), across = radius * .46 * Math.cos(phase);
+      const sin = Math.sin(fish.facing), cos = Math.cos(fish.facing);
+      // Keep the head readable: this is the same direction the encounter tests for a cast.
+      const heading = fish.facing + (reduced ? 0 : Math.sin(phase) * .1);
       const x = fish.x + sin * along + cos * across;
       const z = fish.z + cos * along - sin * across;
       const swim = stayInWater(creek, fish, { x, z });
-      place(swim.x, swim.z, heading, fish.size, alpha);
+      place(swim.x, swim.z, heading, fish.profile, 1);
     }
-    if (cue && (!leave || elapsed < 1150)) {
+    if (cue && !cue.caught && (!leave || elapsed < 1150)) {
       const baited = Math.hypot(cue.x - cue.tx, cue.z - cue.tz) < .01;
       const time = leave || now;
-      const toward = smooth(time, cue.castAt + 750, Math.max(cue.castAt + 1550, cue.biteAt - 1000));
+      const toward = smooth(time, cue.castAt + 830, Math.max(cue.castAt + 1490, cue.biteAt - 970));
       const dx = cue.tx - cue.x, dz = cue.tz - cue.z;
-      let x = mix(cue.x, cue.tx - dx * .12, toward);
-      let z = mix(cue.z, cue.tz - dz * .12, toward);
-      let heading = Math.atan2(dx, dz);
-      if (baited && !reduced) z -= .5 * (1 - toward);
+      let x = mix(cue.x, cue.tx - dx * .10, toward);
+      let z = mix(cue.z, cue.tz - dz * .10, toward);
+      const towardHeading = Math.atan2(dx, dz);
+      const original = shadows.find(fish => Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01);
+      let heading = lerpAngle(original?.facing ?? towardHeading, towardHeading, smooth(time, cue.castAt + 610, cue.castAt + 1210));
+      if (baited) z -= .74 * (1 - toward);
+      if (!reduced && !leave && toward < .99) {
+        const bend = Math.sin(toward * Math.PI) * .16;
+        x += Math.cos(heading) * bend;
+        z -= Math.sin(heading) * bend;
+      }
+      ({ x, z } = stayInWater(creek, cue, { x, z }));
       if (leave && !reduced) {
         heading += Math.PI * .77;
         const travel = 1.85 * smooth(elapsed, 0, 1150);
         const next = { x: x + Math.sin(heading) * travel, z: z + Math.cos(heading) * travel };
         ({ x, z } = stayInWater(creek, { x, z }, next));
       }
-      const fade = smooth(time, cue.castAt + 700, cue.castAt + 1500) * (leave ? 1 - smooth(elapsed, 120, 1150) : 1);
-      place(x, z, heading, 1.05, fade);
+      const fade = (baited ? smooth(time, cue.castAt + 700, cue.castAt + 1240) : 1) * (leave ? 1 - smooth(elapsed, 120, 1150) : 1);
+      place(x, z, heading, cue.profile, fade);
     }
     layer.count = count;
     layer.instanceMatrix.needsUpdate = true;
     opacity.needsUpdate = true;
+    form.needsUpdate = true;
   });
 
   return <instancedMesh name="fish-shadows" ref={mesh} args={[assets.geometry, assets.material, SHADOW_CAP]} frustumCulled={false} renderOrder={4} />;

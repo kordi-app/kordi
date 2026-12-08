@@ -54,6 +54,9 @@ async function accountTransaction(action?: FishingAction) {
   // receipt time on this same route, including for a GET restoring an active cast.
   // Older harbor servers expose only their processing timestamp.
   const offset = Math.round(Date.now() - serverTime - transit);
+  const schoolOffset = Math.round(Date.now() - serverTime - transit / 2);
+  normalized.clockOffset = schoolOffset;
+  normalized.shy = Object.fromEntries(Object.entries(normalized.shy).map(([key, until]) => [key, until + schoolOffset]));
   if (normalized.tourney) normalized.tourney = { ...normalized.tourney, end: normalized.tourney.end + offset };
   if (normalized.cast) {
     normalized.cast = { ...normalized.cast, started: normalized.cast.started == null ? undefined : normalized.cast.started + offset, bite: normalized.cast.bite + offset, end: normalized.cast.end + offset };

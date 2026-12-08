@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isFishingWater } from "./engine/hall-shore";
-import { shadowAtCell, shadowForCast, shadowOpacity, shadowsNear } from "./fishing-water";
+import { SHADOW_PROFILES, shadowAtCell, shadowForCast, shadowOpacity, shadowsNear, shadowSpecies } from "./fishing-water";
 
 describe("fishing habitats", () => {
   it("finds the fish in front of a selected spot but does not reward an empty splash", () => {
@@ -19,6 +19,18 @@ describe("fishing habitats", () => {
     expect(shadowOpacity(8)).toBe(1);
     expect(shadowOpacity(11)).toBe(.5);
     expect(shadowOpacity(14)).toBe(0);
+  });
+
+  it("only attracts a visible shadow from its face and matches the account school's species", () => {
+    const fish = shadowAtCell(-1, 13)!;
+    const single = ({ x, z }: { x: number; z: number }) => x === fish.x && z === fish.z;
+    const dx = Math.sin(fish.facing), dz = Math.cos(fish.facing);
+    expect(shadowForCast({ x: fish.x + dx, z: fish.z + dz }, single)?.key).toBe(fish.key);
+    expect(shadowForCast({ x: fish.x - dx, z: fish.z - dz }, single)).toBeUndefined();
+    const at = Date.UTC(2026, 11, 8, 3);
+    expect(shadowSpecies("front", fish, at)).toBe("seahorse");
+    expect(SHADOW_PROFILES.seahorse[0]).not.toBe(SHADOW_PROFILES.needlefish[0]);
+    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("halibut");
   });
 
   it("has no silhouettes on dry land, on the bridge, or outside the creek", () => {

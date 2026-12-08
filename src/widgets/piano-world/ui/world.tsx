@@ -1,6 +1,6 @@
 "use client";
 
-import type { Fish } from "../lib/neon-fishing";
+import type { Fish, FishingLedger } from "../lib/neon-fishing";
 
 import { lazy, Suspense, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -91,6 +91,7 @@ interface WorldProps {
   fishingAim?: RefObject<FishingAim | null>;
   fishingReady?: boolean;
   fishing?: RefObject<FishingMotion>;
+  fishCollection?: Pick<FishingLedger, "donated" | "models" | "shy" | "clockOffset">;
   region: RegionDef;
   /** changes identity on every region entry; the player is placed here */
   arrival: Arrival;
@@ -109,7 +110,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, caughtFish, fishingAim, fishingReady, streamFishing }: WorldProps) {
+export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -556,7 +557,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
 
   return (
     <>
-      {region.id === "hall" && <FishingShadows position={playerPos} stream={streamFishing} fishing={fishing} />}
+      {region.id === "hall" && <FishingShadows position={playerPos} stream={streamFishing} fishing={fishing} collection={fishCollection} />}
       <directionalLight
         ref={light}
         position={[SPAWN.x + 6, 12, SPAWN.z + 6]}
@@ -590,6 +591,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
           warpAwakening={warpAwakening}
           skyFound={skyFound}
           dreamFound={dreamFound}
+          fishCollection={fishCollection}
         />
       </CastPreviewContext.Provider>
       <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />

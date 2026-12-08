@@ -1,4 +1,5 @@
 import { BOUNDS, WHITE_L } from "./layout";
+import { AQUARIUM_SOLIDS } from "./hall-aquarium";
 import type { CircleCollider } from "./physics";
 import { CHAPEL_RESONATOR, CHAPEL_SHELTERS, JAZZ_TRIO, LOUNGE_COUNTER, LOUNGE_CRATES } from "./venue-play";
 import type { RegionId } from "./regions";
@@ -35,6 +36,7 @@ export function decorFor(region: RegionId): readonly DecorItem[] {
 }
 
 const VENUE_SOLIDS: Partial<Record<RegionId, readonly CircleCollider[]>> = {
+  hall: AQUARIUM_SOLIDS,
   cathedral: [...CHAPEL_SHELTERS, CHAPEL_RESONATOR].map(({ x, z, r }) => ({ x, z, radius: r })),
   lounge: [
     ...Array.from({ length: 14 }, (_, i) => ({ x: (i - 6.5) * 1.21, z: -14.83, radius: 0.69 })),

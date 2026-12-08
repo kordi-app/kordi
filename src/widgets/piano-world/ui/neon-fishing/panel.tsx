@@ -22,7 +22,7 @@ import {
   type FishingLedger,
   type FishingReceipt,
 } from "../../lib/neon-fishing";
-import { shadowForCast } from "../../fishing-water";
+import { shadowCell, shadowSpecies, SHADOW_PROFILES } from "../../fishing-water";
 import { isFishingWater } from "../../engine/hall-shore";
 import { fishingTransaction, subscribeHarbor } from "../../lib/neon-fishing-store";
 import type { RefObject } from "react";
@@ -49,9 +49,17 @@ function isFishingCanvas(target: EventTarget | null) {
   return target instanceof HTMLCanvasElement && target.closest("[data-fishing-world]") !== null;
 }
 
+function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "cast" }>): RodAction {
+  const lureProfile = cast.shadow && cast.school != null
+    ? SHADOW_PROFILES[shadowSpecies(cast.site, shadowCell(cast.shadow), cast.school)] : undefined;
+  return { ...IDLE_ROD, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
+    target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined,
+    lureProfile, biteAt: cast.bite, endAt: cast.end };
+}
+
 function restoredRod(cast: FishingCast | null, site: FishingSite): RodAction {
   return cast?.site === site && cast.end >= Date.now()
-    ? { ...IDLE_ROD, castAt: cast.started ?? cast.bite - 4000, target: cast.target ?? undefined, dry: cast.dry, lure: cast.lure ?? undefined, biteAt: cast.bite, endAt: cast.end }
+    ? castRod(cast)
     : IDLE_ROD;
 }
 
@@ -174,7 +182,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
       latest.current = change.ledger;
       setLedger(change.ledger);
       if (action?.type === "cast" && (change.receipt?.type === "cast" || change.receipt?.type === "dry") && change.ledger.cast?.id === action.id) {
-        onRod?.({ ...IDLE_ROD, castAt: change.ledger.cast.started ?? action.at, target: action.target, dry: change.ledger.cast.dry, lure: change.ledger.cast.lure ?? undefined, biteAt: change.ledger.cast.bite, endAt: change.ledger.cast.end });
+        onRod?.(castRod(change.ledger.cast, action));
       } else if (
         action?.type === "reel" &&
         cast &&
@@ -183,12 +191,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
       ) {
         onRod?.(
           {
-            castAt: cast.started ?? cast.bite - 4000,
-            target: cast.target ?? undefined,
-            dry: cast.dry,
-            lure: cast.lure ?? undefined,
-            biteAt: cast.bite,
-            endAt: cast.end,
+            ...castRod(cast),
             reelAt: action.at,
             caught: change.receipt.type === "caught",
           },
@@ -231,9 +234,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
       if (!release) aim?.current?.clear();
       setAimStatus(null);
       const hunt = Boolean(point);
-      const lure = point && shadowForCast(point, candidate => isFishingWater(site === "stream", candidate));
       void run({ type: "cast", site, id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random(),
-        target: point ?? undefined, hunt, useBait: bait, lure: lure ?? undefined }).finally(() => release?.());
+        target: point ?? undefined, hunt, useBait: bait, localWater: candidate => isFishingWater(site === "stream", candidate) }).finally(() => release?.());
     }
   }
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
