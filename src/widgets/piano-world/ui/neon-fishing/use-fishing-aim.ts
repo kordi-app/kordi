@@ -1,15 +1,16 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { HALL_CAST_LENGTH, hallFishingCastAt, hallFishingTargetAt, streamFishingDefault, streamFishingTargetAt } from "../../engine/hall-shore";
+import { HALL_AIM_RANGE, HALL_CAST_LENGTH, hallFishingCastAt, hallFishingTargetAt, streamFishingDefault, streamFishingTargetAt } from "../../engine/hall-shore";
 import type { PlayerSim } from "../../engine/player";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
 import type { CastTarget } from "../../fishing-target";
 import { debugSeam } from "../../lib/debug-seam";
 import { AIM_ARROWS, type AimPointer, type AimResult, type FishingAim } from "./aim";
 
-const STEP = 24;
-const INSET = STEP / 2;
+const YAW_STEP = Math.PI / 30;
+const REACH_STEP = 0.65;
+type AimFocus = { point: CastTarget; source: "keyboard" | "pointer" | "cast" };
 
 export function useFishingAim(
   sim: RefObject<PlayerSim>,
@@ -21,6 +22,7 @@ export function useFishingAim(
   const scene = useThree((state) => state.scene);
   const canvas = useThree((state) => state.gl.domElement);
   const update = useRef<(() => void) | null>(null);
+  const focusRef = useRef<AimFocus | null>(null);
 
   useEffect(() => {
     if (!apiRef) return;
@@ -31,7 +33,8 @@ export function useFishingAim(
     const ndc = new THREE.Vector2();
     const projected = new THREE.Vector3();
     const hits: THREE.Intersection[] = [];
-    let selection: { pointer: AimPointer } | { keyboard: { u: number; v: number } } | null = null;
+    let selection: { pointer: AimPointer } | { keyboard: CastTarget } | null = null;
+    let held: AimFocus | null = null;
     let lastPaint = -Infinity;
     let blockersAt = -Infinity;
     let blockers: THREE.Object3D[] = [];
@@ -78,7 +81,6 @@ export function useFishingAim(
     }
 
     function pick(x: number, y: number, rect: DOMRect) {
-      if (!inCamera(x, y, rect)) return null;
       const target = waterPoint(x, y, rect);
       if (!valid(target)) return null;
       // A deck or rock under the reticle wins over water hidden behind it.
@@ -96,16 +98,12 @@ export function useFishingAim(
     }
 
     function keyboardStart(rect: DOMRect) {
-      if (selection && "keyboard" in selection) {
-        const x = selection.keyboard.u * rect.width;
-        const y = selection.keyboard.v * rect.height;
-        if (overCanvas(x, y, rect)) return { x, y };
-      }
+      if (selection && "keyboard" in selection) return selection.keyboard;
       const { pos, heading } = sim.current;
       const forward = facing();
       if (forward) {
         const p = screen(forward, rect);
-        if (p.inFront && overCanvas(p.x, p.y, rect) && pick(p.x, p.y, rect)) return p;
+        if (p.inFront && overCanvas(p.x, p.y, rect) && pick(p.x, p.y, rect)) return forward;
       }
       // Repositioning with WASD can leave the player facing inland. Find nearby visible water first.
       for (const distance of [HALL_CAST_LENGTH, 2.4, 7, 8.5]) {
@@ -114,7 +112,7 @@ export function useFishingAim(
           const target = { x: pos.x + Math.sin(a) * distance, z: pos.z + Math.cos(a) * distance };
           if (!valid(target)) continue;
           const p = screen(target, rect);
-          if (p.inFront && overCanvas(p.x, p.y, rect) && pick(p.x, p.y, rect)) return p;
+          if (p.inFront && overCanvas(p.x, p.y, rect) && pick(p.x, p.y, rect)) return target;
         }
       }
       return null;
@@ -127,11 +125,14 @@ export function useFishingAim(
       lastPaint = performance.now();
       const rect = canvas.getBoundingClientRect();
       const p = "pointer" in selection
-        ? { x: selection.pointer.clientX - rect.left, y: selection.pointer.clientY - rect.top }
-        : { x: selection.keyboard.u * rect.width, y: selection.keyboard.v * rect.height };
-      el.hidden = !inCamera(p.x, p.y, rect);
+        ? { x: selection.pointer.clientX - rect.left, y: selection.pointer.clientY - rect.top, inFront: true }
+        : screen(selection.keyboard, rect);
+      el.hidden = !p.inFront || !inCamera(p.x, p.y, rect);
+      const target = !el.hidden ? pick(p.x, p.y, rect) : null;
+      focusRef.current = "keyboard" in selection && standing() ? { point: selection.keyboard, source: "keyboard" }
+        : target ? { point: target, source: "pointer" } : held;
       if (el.hidden) return "invalid";
-      const state = pick(p.x, p.y, rect) ? "valid" : "invalid";
+      const state = target ? "valid" : "invalid";
       if (el.dataset.state !== state) el.dataset.state = state;
       const transform = `translate3d(${Math.round(p.x)}px, ${Math.round(p.y)}px, 0)`;
       if (el.style.transform !== transform) el.style.transform = transform;
@@ -140,6 +141,7 @@ export function useFishingAim(
 
     const clear = () => {
       selection = null;
+      focusRef.current = held;
       if (marker?.current) marker.current.hidden = true;
     };
     apiRef.current = {
@@ -151,22 +153,42 @@ export function useFishingAim(
       steer: (arrow) => {
         const rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return "invalid";
-        const p = keyboardStart(rect) ?? { x: rect.width / 2, y: rect.height / 2 };
+        const start = keyboardStart(rect);
+        const { pos, heading } = sim.current;
+        const angle = start ? Math.atan2(start.x - pos.x, start.z - pos.z) : heading;
+        const reach = start ? Math.hypot(start.x - pos.x, start.z - pos.z) : HALL_CAST_LENGTH;
         const [dx, dy] = AIM_ARROWS[arrow];
-        const x = THREE.MathUtils.clamp(p.x + dx * STEP, INSET, rect.width - INSET);
-        const y = THREE.MathUtils.clamp(p.y + dy * STEP, INSET, rect.height - INSET);
-        const next = overCanvas(x, y, rect) ? { x, y } : p;
-        selection = { keyboard: { u: next.x / rect.width, v: next.y / rect.height } };
+        // Left/right really rotate the aim around the player, rather than sliding a screen cursor.
+        // The camera's right vector gives the sign even on the opposite shore.
+        const right = camera.matrixWorld.elements;
+        const sign = Math.cos(angle) * right[0] - Math.sin(angle) * right[2] >= 0 ? 1 : -1;
+        const yaw = angle + dx * sign * YAW_STEP;
+        const distance = THREE.MathUtils.clamp(reach - dy * REACH_STEP, 1.05, HALL_AIM_RANGE - 0.01);
+        const target = { x: pos.x + Math.sin(yaw) * distance, z: pos.z + Math.cos(yaw) * distance };
+        selection = { keyboard: target };
         return paint();
       },
       target: (pointer) => {
         if (!pointer && !(selection && "keyboard" in selection)) return facing();
         const rect = canvas.getBoundingClientRect();
-        if (pointer) return pick(pointer.clientX - rect.left, pointer.clientY - rect.top, rect);
+        if (pointer) {
+          const x = pointer.clientX - rect.left;
+          const y = pointer.clientY - rect.top;
+          return inCamera(x, y, rect) ? pick(x, y, rect) : null;
+        }
         if (!selection || !("keyboard" in selection)) return null;
-        const x = selection.keyboard.u * rect.width;
-        const y = selection.keyboard.v * rect.height;
-        return overCanvas(x, y, rect) ? pick(x, y, rect) : null;
+        const p = screen(selection.keyboard, rect);
+        return p.inFront && pick(p.x, p.y, rect) ? selection.keyboard : null;
+      },
+      hold: (point) => {
+        const locked: AimFocus = { point, source: "cast" };
+        held = locked;
+        clear();
+        return () => {
+          if (held !== locked) return;
+          held = null;
+          if (focusRef.current === locked) focusRef.current = null;
+        };
       },
       clear,
     };
@@ -178,6 +200,7 @@ export function useFishingAim(
       return { x: rect.left + (p.x + 1) * rect.width / 2, y: rect.top + (1 - p.y) * rect.height / 2 };
     };
     return () => {
+      held = null;
       clear();
       apiRef.current = null;
       update.current = null;
@@ -185,5 +208,5 @@ export function useFishingAim(
     };
   }, [apiRef, camera, canvas, marker, scene, sim, stream]);
 
-  return update;
+  return { update, focus: focusRef };
 }

@@ -9,7 +9,7 @@ import { BOUNDS, SPAWN } from "../engine/layout";
 import { SEA, STREAM_LEVEL } from "../engine/water";
 import { createFootsteps, stepFootsteps } from "../engine/footsteps";
 import { HALL_FRONT_PIER } from "../engine/hall-pier";
-import { HALL_WALK_BOUNDS, hallFishingCastAt, nearXylophoneWater, streamFishingDefault } from "../engine/hall-shore";
+import { HALL_CAST_LENGTH, HALL_WALK_BOUNDS, hallFishingCastAt, nearXylophoneWater, streamFishingDefault } from "../engine/hall-shore";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
@@ -32,6 +32,7 @@ import {
   JUMP_SPEED,
   SPRING_BOOST,
   groundAt,
+  lerpAngle,
   type Arrival,
   type CircleCollider,
   type InputState,
@@ -39,7 +40,7 @@ import {
 import { PORTAL_RADIUS, isDrawn, isWalkThrough, type RegionDef } from "../engine/regions";
 import { crownLabelLift, EmoteBubble } from "./emote-bubble";
 import { debugSeam } from "../lib/debug-seam";
-import type { KordiMotion, FishingMotion } from "@/entities/character";
+import { rodLineActive, type KordiMotion, type FishingMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { Portal } from "./portal";
 import { NeonWorldDressing } from "./neon-world-dressing";
@@ -127,7 +128,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   const sim = useRef(createPlayerSim(playerPos));
-  const updateAim = useFishingAim(sim, fishingAim, aimMarker, streamFishing);
+  const { update: updateAim, focus: aimFocus } = useFishingAim(sim, fishingAim, aimMarker, streamFishing);
+  const turn = useRef<number | null>(null);
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
@@ -344,7 +346,18 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       const view = camera.matrixWorld.elements;
       stepFootsteps(feet.current, now, region, s.pos, !s.airborne, ground, remotes.current, events.onFootstep, view[0], view[2]);
     }
-    sendPosition(s.pos.x, s.pos.y, s.pos.z, s.heading, midi, emote, region.feature === "musicbox" && contactChanged);
+    const tackle = island ? fishing?.current : undefined;
+    const line = tackle?.target && rodLineActive(tackle, Date.now()) ? tackle.target : null;
+    const preview = tackle && !steering && !s.airborne ? aimFocus.current : null;
+    const aimed = line ?? preview?.point;
+    const bearing = aimed ? Math.atan2(aimed.x - s.pos.x, aimed.z - s.pos.z) : s.heading;
+    if (tackle && !steering && !s.airborne) {
+      turn.current = lerpAngle(turn.current ?? s.heading, bearing, 1 - Math.exp(-dt * 12));
+    } else {
+      turn.current = null;
+    }
+    const bodyHeading = turn.current ?? s.heading;
+    sendPosition(s.pos.x, s.pos.y, s.pos.z, bodyHeading, midi, emote, region.feature === "musicbox" && contactChanged);
     if (debugSeam) {
       debugSeam.region = region.id;
       debugSeam.pos = { x: s.pos.x, y: s.pos.y, z: s.pos.z };
@@ -441,7 +454,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // --- place things
     if (kordi.current) {
       kordi.current.position.copy(s.pos);
-      kordi.current.rotation.y = s.heading;
+      kordi.current.rotation.y = bodyHeading;
     }
     lantern.current?.position.set(s.pos.x + 0.9, s.pos.y + 2.6, s.pos.z + 1.4);
     bubble.current?.position.set(s.pos.x, s.pos.y + EMOTE_BUBBLE_HEIGHT, s.pos.z);
@@ -482,37 +495,57 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         look.z += 4.8 * shoreView;
       }
     }
-    if (island && fishing) {
-      const aim = streamFishing ? streamFishingDefault(s.pos.x, s.pos.y, s.pos.z, s.heading) : hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
+    if (tackle) {
+      const forward = streamFishing ? streamFishingDefault(s.pos.x, s.pos.y, s.pos.z, s.heading) : hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
       const waterY = streamFishing ? STREAM_LEVEL : SEA.level;
-      const target = fishing.current.target;
-      const dx = target ? target.x - s.pos.x : undefined;
-      const dz = target ? target.z - s.pos.z : undefined;
-      fishing.current.lateral = dx !== undefined && dz !== undefined
-        ? (dx * Math.cos(s.heading) - dz * Math.sin(s.heading)) / KORDI_SCALE : 0;
-      if (dx !== undefined && dz !== undefined) {
-        fishing.current.distance = (dx * Math.sin(s.heading) + dz * Math.cos(s.heading)) / KORDI_SCALE;
-        fishing.current.waterY = (waterY - s.pos.y) / KORDI_SCALE;
+      tackle.waterY = (waterY - s.pos.y) / KORDI_SCALE;
+      if (line) {
+        // Reproject the fixed splash point into the *turning* avatar, not its walking direction.
+        const dx = line.x - s.pos.x;
+        const dz = line.z - s.pos.z;
+        tackle.distance = (dx * Math.sin(bodyHeading) + dz * Math.cos(bodyHeading)) / KORDI_SCALE;
+        tackle.lateral = (dx * Math.cos(bodyHeading) - dz * Math.sin(bodyHeading)) / KORDI_SCALE;
+      } else {
+        tackle.distance = (forward?.distance ?? HALL_CAST_LENGTH) / KORDI_SCALE;
+        tackle.lateral = 0;
       }
-      if (aim) {
-        if (!target) fishing.current.distance = aim.distance / KORDI_SCALE;
-        fishing.current.waterY = (waterY - s.pos.y) / KORDI_SCALE;
-        const fx = (aim.targetX - s.pos.x) / aim.distance,
-          fz = (aim.targetZ - s.pos.z) / aim.distance;
+
+      const distance = aimed ? Math.hypot(aimed.x - s.pos.x, aimed.z - s.pos.z) : HALL_CAST_LENGTH;
+      const pitch = preview && !line ? THREE.MathUtils.clamp((distance - HALL_CAST_LENGTH) * 0.08, -0.24, 0.25) : 0;
+      tackle.aimPitch = THREE.MathUtils.damp(tackle.aimPitch ?? 0, pitch, 12, dt);
+
+      // Keyboard aim is in world space, so the camera can orbit without dragging the target.
+      // Mouse hover turns the rod but does not pan the scene away from the pointer.
+      const framing = line ?? (preview?.source !== "pointer" ? preview?.point : null);
+      if (framing || forward) {
+        const yaw = framing ? bearing : s.heading;
+        const fx = Math.sin(yaw);
+        const fz = Math.cos(yaw);
+        const reach = framing ? distance : forward?.distance ?? HALL_CAST_LENGTH;
+        const dx = framing ? framing.x - s.pos.x : fx * reach;
+        const dz = framing ? framing.z - s.pos.z : fz * reach;
         const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.4;
-        const setback = aspect < 1 ? 15.2 : 8.5;
+        const range = reach - HALL_CAST_LENGTH;
+        const setback = (aspect < 1 ? 15.2 : 8.5) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
+        const near = framing ? THREE.MathUtils.clamp(-range * 0.31, 0, 1.05) : 0;
+        const shoulder = framing ? (aspect < 1 ? 2.7 : 2.28) + near : 1.4;
         look.set(
-          s.pos.x + fx * aim.distance * 0.43,
-          s.pos.y + (aspect < 1 ? -0.32 : 0.72),
-          s.pos.z + fz * aim.distance * 0.43,
+          s.pos.x + dx * 0.43,
+          s.pos.y + (aspect < 1 ? -0.32 : 0.72) - THREE.MathUtils.clamp(range * 0.075, -0.25, 0.27),
+          s.pos.z + dz * 0.43,
         );
-        wantCamera.set(look.x - fx * setback + fz * 1.4, s.pos.y + 5.1, look.z - fz * setback - fx * 1.4);
+        wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + 5.1 + near * 0.55, look.z - fz * setback - fx * shoulder);
       }
     }
     camera.position.lerp(wantCamera, follow);
     lookTarget.current.lerp(look, follow);
     camera.lookAt(lookTarget.current);
     updateAim.current?.();
+    if (debugSeam) debugSeam.fishingView = tackle ? {
+      target: line ?? aimFocus.current?.point ?? null,
+      heading: bodyHeading, pitch: tackle.aimPitch ?? 0,
+      cameraX: camera.position.x, cameraZ: camera.position.z,
+    } : undefined;
   });
 
   return (

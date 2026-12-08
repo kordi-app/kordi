@@ -227,13 +227,13 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
         setInvalidAim(true);
         return;
       }
-      aim?.current?.clear();
+      const release = point && aim?.current?.hold?.(point);
+      if (!release) aim?.current?.clear();
       setAimStatus(null);
       const hunt = Boolean(point);
       const lure = point && shadowForCast(point, candidate => isFishingWater(site === "stream", candidate));
       void run({ type: "cast", site, id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random(),
-        target: point ?? undefined, hunt, useBait: bait, lure: lure ?? undefined });
-
+        target: point ?? undefined, hunt, useBait: bait, lure: lure ?? undefined }).finally(() => release?.());
     }
   }
   const keyboard = useEffectEvent((event: KeyboardEvent) => {

@@ -198,7 +198,7 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(dialog.getByRole("button", { pressed: true, name: /피라미|송어|민물가재/ })).toBeVisible();
 });
 
-test("arrow keys steer the reticle and R casts to the keyboard target", async ({ page }) => {
+test("keyboard aim turns Kordi, the rod and the camera without sliding the cast point", async ({ page }) => {
   await openWorld(page, "hall");
   await teleport(page, { x: 49, y: 0.5, z: 0 });
   await expect(page.getByRole("button", { name: "실로폰 다리에서 낚시" })).toBeVisible();
@@ -207,22 +207,42 @@ test("arrow keys steer the reticle and R casts to the keyboard target", async ({
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
   await waitForCreekCamera(page);
   const before = await where(page);
+  const view = () => page.evaluate(() => window.__kordi?.fishingView);
+  const initial = (await view())!;
 
   const aim = page.locator("[data-fishing-aim]");
   await expect(aim).toBeHidden();
   await page.keyboard.press("ArrowRight");
   await expect(aim).toBeVisible();
   await expect(aim).toHaveAttribute("data-state", "valid");
-  const first = await aim.boundingBox();
+  await expect.poll(async () => (await view())?.target).toEqual(expect.objectContaining({ x: expect.any(Number) }));
+  const first = (await view())!.target!;
+  const reach = (p: { x: number; z: number }) => Math.hypot(p.x - before.x, p.z - before.z);
+  const bearing = (p: { x: number; z: number }) => Math.atan2(p.x - before.x, p.z - before.z);
+  await expect.poll(async () => Math.abs((await view())!.heading - initial.heading)).toBeGreaterThan(0.04);
+  await expect.poll(async () => Math.abs((await view())!.cameraX - initial.cameraX)).toBeGreaterThan(0.12);
+  expect((await view())!.target).toEqual(first);
+
   await page.keyboard.press("ArrowRight");
-  await expect.poll(async () => (await aim.boundingBox())?.x).toBeGreaterThan(first!.x + 8);
+  await expect.poll(async () => Math.abs(((await view())!.target?.x ?? first.x) - first.x)).toBeGreaterThan(0.2);
   await expect(aim).toHaveAttribute("data-state", "valid");
+  const second = (await view())!.target!;
+  expect(reach(second)).toBeCloseTo(reach(first), 5);
+
+  const pitch = (await view())!.pitch;
+  await page.keyboard.press("ArrowUp");
+  await expect(aim).toHaveAttribute("data-state", "valid");
+  await expect.poll(async () => (await view())!.pitch - pitch).toBeGreaterThan(0.015);
   expect(await where(page)).toMatchObject({ x: before.x, z: before.z });
 
+  const selected = (await view())!.target!;
+  expect(bearing(selected)).toBeCloseTo(bearing(second), 5);
+  expect(reach(selected)).toBeGreaterThan(reach(second));
   await page.keyboard.press("r");
   await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
   await expect(aim).toBeHidden();
   const line = await readGuestCast(page);
   expect(line.site).toBe("stream");
-  expect(Math.abs(line.target!.x - 49)).toBeGreaterThan(0.2);
+  expect(line.target).toEqual(selected);
+  await expect.poll(async () => Math.abs((await view())!.heading - bearing(selected))).toBeLessThan(0.03);
 });

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { rodPose, type FishingMotion } from "./fishing-motion";
+import { rodLineActive, rodPose, type FishingMotion } from "./fishing-motion";
 
 const cast: FishingMotion = {
   castAt: 10000,
@@ -34,4 +34,14 @@ it("reduced motion maintains the line and bite timing while avoiding the rod swi
   const reel = { ...cast, reelAt: 12300, caught: true };
   expect(rodPose(reel, 13000, true).progress).toBe(0);
   expect(rodPose(reel, 13400, true).pulling).toBe(false);
+});
+
+it("raises and lowers an idle rod without changing its cast or reel animation", () => {
+  const aiming = { ...cast, castAt: 0, aimPitch: 0.18 };
+  expect(rodPose(aiming, 10000).pitch).toBeCloseTo(0.59);
+  expect(rodPose(aiming, 10000, true).pitch).toBeCloseTo(0.59);
+  expect(rodPose({ ...cast, aimPitch: 0.18 }, 10300)).toEqual(rodPose(cast, 10300));
+  expect(rodLineActive(cast, 14580)).toBe(true);
+  expect(rodLineActive(cast, 14581)).toBe(false);
+  expect(rodLineActive({ ...cast, reelAt: 12300 }, 13240)).toBe(false);
 });

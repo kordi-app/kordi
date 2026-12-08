@@ -17,6 +17,8 @@ export interface FishingAim {
   steer: (arrow: AimArrow) => AimResult;
   /** Click the water, confirm a keyboard selection, or cast along the player's heading. */
   target: (pointer: AimPointer | null) => CastTarget | null;
+  /** Keep facing the confirmed point while the cast is being saved. */
+  hold?: (target: CastTarget) => () => void;
   clear: () => void;
 }
 

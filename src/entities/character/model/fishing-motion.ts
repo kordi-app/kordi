@@ -13,10 +13,17 @@ export interface FishingMotion extends RodAction {
   /** World controller converts its water target to Kordi's local model units. */
   distance: number;
   lateral?: number;
+  /** Small pitch offset while the player raises or lowers their aim. */
+  aimPitch?: number;
   waterY: number;
   reduced: boolean;
 }
 export const IDLE_ROD: RodAction = { castAt: 0, biteAt: 0, endAt: 0, reelAt: 0, caught: false };
+
+export function rodLineActive(state: RodAction, now: number) {
+  if (state.reelAt) return state.reelAt > 0 && now >= state.reelAt && now - state.reelAt < 940;
+  return state.castAt > 0 && now <= state.endAt + 580;
+}
 
 export function nibbleOffsets(waitMs: number): readonly number[] {
   if (waitMs >= 8800) return [930, 1960, 2990, 4020];
@@ -38,8 +45,9 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
       nibble = Math.max(nibble, 1 - Math.abs(beforeBite - offset) / 150);
     }
   }
-  const pulling = state.reelAt > 0 && reel >= 0 && reel < 0.94;
-  const cast = state.castAt > 0 && !state.reelAt && now <= state.endAt + 580;
+  const deployed = rodLineActive(state, now);
+  const pulling = Boolean(state.reelAt && deployed);
+  const cast = !state.reelAt && deployed;
   const toss = cast && t >= 0 && t < 0.86;
   const ease = (x: number) => {
     const v = Math.max(0, Math.min(1, x));
@@ -50,7 +58,7 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
     : toss
       ? 0.86 * Math.sin(Math.PI * ease(t / 0.31))
       : 0;
-  let pitch = 0.41;
+  let pitch = 0.41 + (state.aimPitch ?? 0);
   if (cast)
     pitch =
       t < 0.27
@@ -60,7 +68,7 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
           : 1.1 - 0.35 * ease((t - 0.5) / 0.34);
   if (biting && !pulling) pitch += 0.12 * Math.sin((now - state.biteAt) * 0.014);
   if (pulling) pitch = 0.75 - 1.03 * Math.sin(Math.PI * ease(reel / 0.91));
-  if (reduced) pitch = pulling ? 0.38 : cast ? 0.73 : 0.41;
+  if (reduced) pitch = pulling ? 0.38 : cast ? 0.73 : 0.41 + (state.aimPitch ?? 0);
   const releaseAtReel = Math.min(1, Math.max(0, (state.reelAt - state.castAt - 270) / 590));
   const progress = pulling ? releaseAtReel * (1 - ease(reel / 0.69)) : cast ? landed : 0;
   const splash = pulling ? 0 : cast && !reduced ? Math.max(0, 1 - Math.abs(t - 0.92) / 0.28) : 0;
