@@ -36,6 +36,9 @@
 .stageHeading svg { width: 15px; height: 15px; color: #f4d7b0; }
 .scene { aspect-ratio: 1.14; width: 100%; cursor: grab; touch-action: pan-y; }
 .scene:active { cursor: grabbing; }
+.portrait { margin: 0; overflow: hidden; border-radius: 12px; background: var(--muted); }
+.portraitScene { width: 100%; height: clamp(13rem, 32vw, 17rem); }
+.portraitFallback { display: grid; align-items: center; min-height: 10rem; padding: 16px; text-align: center; font-size: .875rem; color: var(--muted-foreground); }
 .rotation { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 12px 12px; margin-top: -3px; }
 .rotation span { font-size: .74rem; color: #f4eaf5; }
 .rotation button { display: grid; place-items: center; width: 36px; height: 32px; border: 1px solid #c9bdd559; border-radius: 10px; background: #312e4b85; }

@@ -28,7 +28,11 @@ export function CharacterPreviewCanvas({ appearance, tailoring, spin, redrawRef,
 }) {
   return (
     <Canvas shadows dpr={[1, 1.75]} frameloop={reduced ? "demand" : "always"} camera={{ position: [0, 1.70, 4.0], fov: 37 }}
-      onCreated={({ camera, invalidate }) => { camera.lookAt(0, 0.91, 0); redrawRef.current = invalidate; }}>
+      onCreated={({ camera, invalidate }) => {
+        camera.lookAt(0, 0.91, 0);
+        redrawRef.current = invalidate;
+        invalidate();
+      }}>
       <hemisphereLight args={["#fffaf1", "#c8b5cf", 1.78]} />
       <directionalLight position={[-2.2, 3.6, 3.1]} intensity={2.45} color="#fff4df" castShadow shadow-normalBias={0.012}
         shadow-camera-left={-1.5} shadow-camera-right={1.5} shadow-camera-top={2.5} shadow-camera-bottom={-1.4} />

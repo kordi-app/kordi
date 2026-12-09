@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { DEFAULT_APPEARANCE } from "@/entities/character";
-import { CharacterPreview } from "./character-preview";
+import { CharacterPortrait, CharacterPreview } from "./character-preview";
 
 const meta = {
   title: "Features/CharacterCustomize/CharacterPreview",
@@ -26,4 +26,10 @@ export const CrownWinner: Story = {
 
 export const GoldNecklace: Story = {
   args: { appearance: { body: "mint", hat: "flower", face: "default", accessory: "gold-necklace", pet: null } },
+};
+
+export const ReadOnlyPortrait: Story = {
+  render: () => <CharacterPortrait appearance={{ ...DEFAULT_APPEARANCE, body: "sky", pet: "moon-whale" }}
+    tailoring={{ garment: "tide-sailor", headwear: "shell-bonnet", trinket: null }}
+    label="저장된 캐릭터 모습" unavailable="이 기기에서 캐릭터 모습을 표시할 수 없어요." />,
 };

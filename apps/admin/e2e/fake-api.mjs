@@ -24,7 +24,17 @@ const snapshot = {
   player, coins: "82", bait: 3,
   fish: [{ id: "seahorse", held: 2, caught: 4, donated: true, model: false }],
   wardrobe: ["tide-sailor"], equippedFashion: { garment: "tide-sailor" }, unlocked: ["moon-whale"],
-  appearance: { body: "cream", hat: null, face: "default", accessory: null, pet: "moon-whale" },
+  appearance: { body: "sky", hat: "headphones", face: "smile", accessory: "scarf", pet: "moon-whale" },
+  records: {
+    quiz: [{ difficulty: "EASY", score: 820, correct: 8, questions: 10, achievedAt: "2026-12-07T00:00:00Z" }],
+    courses: [{ course: "NIGHT", timeMs: 27462, achievedAt: "2026-12-07T00:00:00Z" }],
+    adventure: { score: 1500, defeated: 4, durationMs: 55000, achievedAt: "2026-12-07T00:00:00Z" },
+    accompaniment: [{ lesson: "pop", mode: "play", bestMatched: 4, bestOnTime: 3, lastPracticedAt: "2026-12-07T00:00:00Z" }],
+    reading: [{ stage: "before", startedAt: "2026-12-07T00:00:00Z", completed: true, onTime: 1, measures: 3 }],
+    recentQuiz: [{ difficulty: "EASY", score: 650, correct: 6, questions: 10, attemptedAt: "2026-12-07T00:00:00Z" }],
+    review: { tracked: 8, due: 3, lastSeenAt: "2026-12-07T00:00:00Z" },
+    awakeWarpStones: ["drums", "plaza"],
+  },
 };
 
 function reply(res, status, data = null) {

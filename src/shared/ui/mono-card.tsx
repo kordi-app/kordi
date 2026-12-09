@@ -7,11 +7,12 @@ import { cn } from "@/shared/lib/utils";
  * still reads on card-dense screens. Extend via className.
  */
 export function MonoCard({
+  as: Tag = "div",
   className,
   ...props
-}: HTMLAttributes<HTMLDivElement>) {
+}: HTMLAttributes<HTMLElement> & { as?: "div" | "section" }) {
   return (
-    <div
+    <Tag
       className={cn("rounded-card border border-border bg-card", className)}
       {...props}
     />

@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import dynamic from "next/dynamic";
+import { ErrorBoundary } from "@suspensive/react";
 import { ChevronLeft, ChevronRight, Scan } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Appearance, TailorLook } from "@/entities/character";
@@ -13,6 +14,23 @@ const CharacterPreviewCanvas = dynamic(() => import("./character-preview-canvas"
   ssr: false,
   loading: () => <Skeleton className={styles.previewLoading} />,
 });
+
+/** Read-only use of the wardrobe renderer without controls or a continuous render loop. */
+export function CharacterPortrait({ appearance, tailoring, label, unavailable }: {
+  appearance: Appearance; tailoring: TailorLook; label: string; unavailable: string;
+}) {
+  const spin = useRef(0.13);
+  const redraw = useRef<(() => void) | null>(null);
+  return (
+    <figure className={styles.portrait} aria-label={label}>
+      <ErrorBoundary fallback={() => <figcaption role="status" className={styles.portraitFallback}>{unavailable}</figcaption>}>
+        <div className={styles.portraitScene} aria-hidden="true">
+          <CharacterPreviewCanvas appearance={appearance} tailoring={tailoring} spin={spin} redrawRef={redraw} reduced />
+        </div>
+      </ErrorBoundary>
+    </figure>
+  );
+}
 
 export function CharacterPreview({ appearance, tailoring }: { appearance?: Appearance; tailoring?: TailorLook }) {
   const t = useTranslations("character");

@@ -641,6 +641,16 @@ export interface components {
             type: string;
             useBait: boolean;
         };
+        AdventureBest: {
+            /** Format: date-time */
+            achievedAt: string;
+            /** Format: int32 */
+            defeated: number;
+            /** Format: int64 */
+            durationMs: number;
+            /** Format: int32 */
+            score: number;
+        } | null;
         AdventureRankingResponse: {
             /** Format: int32 */
             defeated: number;
@@ -806,6 +816,15 @@ export interface components {
         };
         /** @enum {string} */
         ChordType: "MAJOR" | "MINOR" | "SEVENTH" | "MINOR_SEVENTH" | "DIM" | "AUG" | "POWER" | "MAJOR_SEVENTH" | "MINOR_MAJOR_SEVENTH" | "MAJOR_NINTH" | "SIXTH" | "MINOR_SIXTH" | "SUS2" | "SUS4" | "NINTH" | "MINOR_NINTH" | "ADD9" | "MINOR_ADD9" | "SEVENTH_SUS4" | "MINOR_SIXTH_NINTH" | "NINTH_SUS4" | "SEVENTH_ALT" | "DIM_SEVENTH" | "MINOR_SEVENTH_FLAT5" | "SEVENTH_SHARP9" | "SEVENTH_FLAT9" | "SEVENTH_SHARP5" | "SEVENTH_FLAT5" | "SEVENTH_SHARP11" | "ELEVENTH" | "MINOR_ELEVENTH" | "THIRTEENTH" | "MAJOR_THIRTEENTH" | "MINOR_THIRTEENTH" | "MAJOR_SEVENTH_SHARP11" | "MAJOR_NINTH_SHARP11" | "NINTH_SHARP5" | "NINTH_FLAT5" | "NINTH_SHARP11" | "AUG_MAJOR_SEVENTH" | "DIM_MAJOR_SEVENTH" | "THIRTEENTH_SUS4" | "THIRTEENTH_FLAT9" | "THIRTEENTH_SHARP9" | "THIRTEENTH_SHARP11" | "MAJOR_THIRTEENTH_SHARP11" | "MINOR_MAJOR_NINTH" | "SIXTH_NINTH";
+        /** @enum {string} */
+        Course: "CLOUDS" | "NIGHT" | "RUINS";
+        CourseBest: {
+            /** Format: date-time */
+            achievedAt: string;
+            course: components["schemas"]["Course"];
+            /** Format: int64 */
+            timeMs: number;
+        };
         CourseRankingResponse: {
             nickname: string;
             profileImageUrl: string | null;
@@ -920,11 +939,22 @@ export interface components {
             };
             fish: components["schemas"]["FishStock"][];
             player: components["schemas"]["Player"];
+            records: components["schemas"]["PlayerRecords"];
             unlocked: string[];
             wardrobe: string[];
         };
         /** @enum {string} */
         PlayerOrder: "RECENT" | "OLDEST";
+        PlayerRecords: {
+            accompaniment: components["schemas"]["AccompanimentProgressResponse"][];
+            adventure: components["schemas"]["AdventureBest"];
+            awakeWarpStones: string[];
+            courses: components["schemas"]["CourseBest"][];
+            quiz: components["schemas"]["QuizBest"][];
+            reading: components["schemas"]["ReadingCheck"][];
+            recentQuiz: components["schemas"]["QuizAttempt"][];
+            review: components["schemas"]["ReviewProgress"];
+        };
         PlayerSearch: {
             hasMore: boolean;
             players: components["schemas"]["Player"][];
@@ -956,6 +986,28 @@ export interface components {
             /** Format: int32 */
             elapsedMs: number;
             notes: number[];
+        };
+        QuizAttempt: {
+            /** Format: date-time */
+            attemptedAt: string | null;
+            /** Format: int32 */
+            correct: number;
+            difficulty: components["schemas"]["Difficulty"];
+            /** Format: int32 */
+            questions: number;
+            /** Format: int32 */
+            score: number;
+        };
+        QuizBest: {
+            /** Format: date-time */
+            achievedAt: string;
+            /** Format: int32 */
+            correct: number;
+            difficulty: components["schemas"]["Difficulty"];
+            /** Format: int32 */
+            questions: number;
+            /** Format: int32 */
+            score: number;
         };
         QuizChordResponse: {
             chordKey: string;
@@ -1013,6 +1065,16 @@ export interface components {
         };
         /** @enum {string} */
         RankingScope: "ALL" | "FRIENDS";
+        ReadingCheck: {
+            completed: boolean;
+            /** Format: int32 */
+            measures: number;
+            /** Format: int32 */
+            onTime: number;
+            stage: components["schemas"]["Stage"];
+            /** Format: date-time */
+            startedAt: string;
+        };
         Receipt: {
             /** Format: int64 */
             coins: number;
@@ -1042,6 +1104,14 @@ export interface components {
             /** Format: int64 */
             chordId: number;
             correct: boolean;
+        };
+        ReviewProgress: {
+            /** Format: int64 */
+            due: number;
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            /** Format: int64 */
+            tracked: number;
         };
         ReviewResultRequest: {
             results: components["schemas"]["ReviewOutcomeRequest"][];

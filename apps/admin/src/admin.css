@@ -28,7 +28,8 @@
 .kordi-ops-operator { display: flex; gap: .75rem; align-items: center; font-size: .8125rem; }
 .kordi-ops-tag { padding-inline-start: .75rem; border-inline-start: 1px solid var(--ops-line); color: var(--muted-foreground); }
 
-.kordi-ops-block, .kordi-ops-profile { padding: 1.25rem; min-width: 0; border: 1px solid var(--ops-line); border-radius: .75rem; background: var(--ops-surface); }
+.kordi-ops-block { padding: 1.25rem; min-width: 0; border: 1px solid var(--ops-line); border-radius: .75rem; background: var(--ops-surface); }
+.kordi-ops-profile, .kordi-ops-card-content { padding: 1.25rem; min-width: 0; }
 .kordi-ops-dashboard:not([hidden]) { display: grid; gap: 1.5rem; }
 .kordi-ops-metrics-header { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
 .kordi-ops-metrics-header p { font-size: .77rem; font-variant-numeric: tabular-nums; }
@@ -40,7 +41,7 @@
 .kordi-ops-metric dd small { font-size: .75rem; font-weight: 500; color: var(--muted-foreground); }
 .kordi-ops-metric .kordi-ops-metric-note { margin: .25rem 0 0; color: var(--muted-foreground); font-size: .75rem; font-weight: 400; }
 
-.kordi-ops-directory { --ops-table-gutter: 1.25rem; min-width: 0; border: 1px solid var(--ops-line); border-radius: .75rem; background: var(--ops-surface); }
+.kordi-ops-directory { --ops-table-gutter: 1.25rem; min-width: 0; }
 .kordi-ops-directory-header { padding: 1rem var(--ops-table-gutter); }
 .kordi-ops-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1rem; margin-top: .75rem; }
 .kordi-ops-toolbar form { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; flex: 1 1 18rem; min-width: 0; }
@@ -48,8 +49,7 @@
 .kordi-ops-sort { display: flex; align-items: center; gap: .5rem; }
 .kordi-ops-sort label { color: var(--muted-foreground); font-size: .78rem; white-space: nowrap; }
 .kordi-ops-sort select { min-height: 2.25rem; max-width: 100%; appearance: auto; border: 1px solid var(--control-border, var(--input)); border-radius: .5rem; padding: 0 .5rem; background: var(--ops-surface); color: var(--foreground); font-size: .8125rem; }
-.kordi-ops-directory-scroll { max-width: 100%; overflow-x: auto; }
-.kordi-ops :is(.kordi-ops-directory-scroll, .kordi-ops-sort select):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.kordi-ops .kordi-ops-sort select:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .kordi-ops-directory-table { width: 100%; min-width: 36rem; border-collapse: collapse; text-align: left; font-size: .86rem; }
 .kordi-ops-directory-table thead { border-block: 1px solid var(--ops-line); background: var(--sidebar, var(--muted)); color: var(--muted-foreground); }
 .kordi-ops-directory-table :is(th, td) { padding: .5rem .75rem; vertical-align: middle; white-space: nowrap; }
@@ -80,30 +80,34 @@
 .kordi-ops-placeholder { align-items: center; text-align: center; }
 
 .kordi-ops-detail { display: grid; gap: .85rem; }
+.kordi-ops-player-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); gap: 1rem; align-items: center; }
+.kordi-ops-avatar { min-width: 0; display: grid; gap: .5rem; }
+.kordi-ops-profile-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .kordi-ops-profile h2 { width: fit-content; max-width: 100%; margin-block: .25rem; font-size: clamp(1.45rem, 4vw, 2.1rem); overflow-wrap: anywhere; }
 .kordi-ops-profile h2:focus-visible { outline: 2px solid var(--ring); outline-offset: .2rem; border-radius: .15rem; }
-.kordi-ops-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-radius: .85rem; background: var(--ops-surface); border: 1px solid var(--ops-line); }
-.kordi-ops-facts > div { padding: .9rem clamp(.65rem, 2vw, 1.15rem); }
-.kordi-ops-facts > div + div { border-left: 1px solid var(--ops-line); }
+.kordi-ops-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-inline-size: 32rem; margin: 1rem 0 0; padding-block: .75rem; border-block: 1px solid var(--ops-line); }
+.kordi-ops-facts > div { padding-inline: clamp(.375rem, 2vw, 1rem); }
+.kordi-ops-facts > div:first-child { padding-inline-start: 0; }
+.kordi-ops-facts > div + div { border-inline-start: 1px solid var(--ops-line); }
 .kordi-ops-facts dt { color: var(--muted-foreground); font-size: .76rem; }
 .kordi-ops-facts dd { font-size: clamp(1.02rem, 3vw, 1.5rem); font-weight: 650; margin: .25rem 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .kordi-ops-facts small { font-size: .68rem; font-weight: 500; letter-spacing: 0; }
 .kordi-ops-section-title { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
-.kordi-ops-table-scroll { overflow-x: auto; margin-top: .65rem; }
+.kordi-ops-table-scroll { margin-top: .5rem; }
 .kordi-ops-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.kordi-ops-record-table { min-width: 24rem; }
+.kordi-ops-record-group { margin-top: 1rem; }
+.kordi-ops-record-group h4 { margin: 0 0 .25rem; font-size: .875rem; font-weight: 600; }
+.kordi-ops-warp-list { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: .25rem; padding-inline-start: 1.125rem; list-style-type: disc; font-size: .875rem; }
 .kordi-ops-table th, .kordi-ops-table td { padding: .55rem .3rem; border-bottom: 1px solid var(--ops-line); text-align: end; white-space: nowrap; }
 .kordi-ops-table :is(th, td):first-child { text-align: start; padding-inline-start: 0; }
 .kordi-ops-table thead { color: var(--muted-foreground); }
 .kordi-ops-table th small, .kordi-ops-items small { display: block; color: var(--muted-foreground); font-size: .69rem; font-weight: 400; }
 .kordi-ops-table tr:last-child td, .kordi-ops-table tbody tr:last-child th { border-bottom: 0; }
 .kordi-ops-empty-note { margin-top: .55rem; }
-.kordi-ops-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
-.kordi-ops-items, .kordi-ops-equipment { margin: .55rem 0 0; padding: 0; list-style: none; }
-.kordi-ops-items li, .kordi-ops-equipment > div { padding-block: .45rem; font-size: .8rem; overflow-wrap: anywhere; }
-.kordi-ops-items li + li, .kordi-ops-equipment > div + div { border-top: 1px solid var(--ops-line); }
-.kordi-ops-equipment > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: .45rem; }
-.kordi-ops-equipment dt { color: var(--muted-foreground); }
-.kordi-ops-equipment dd { margin: 0; text-align: end; }
+.kordi-ops-items { margin: .55rem 0 0; padding: 0; list-style: none; }
+.kordi-ops-items li { padding-block: .45rem; font-size: .8rem; overflow-wrap: anywhere; }
+.kordi-ops-items li + li { border-top: 1px solid var(--ops-line); }
 
 @media (max-width: 49rem) {
   .kordi-ops-access, .kordi-ops-placeholder { min-height: 10rem; }
@@ -117,9 +121,9 @@
   .kordi-ops-toolbar input { max-width: none; }
   .kordi-ops-metric { padding: .75rem .5rem; }
   .kordi-ops-metric dt { font-size: .75rem; }
+  .kordi-ops-player-head { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 26rem) {
-  .kordi-ops-cards { grid-template-columns: minmax(0, 1fr); }
-  .kordi-ops-block, .kordi-ops-profile { padding: .85rem; }
+  .kordi-ops-block, .kordi-ops-profile, .kordi-ops-card-content { padding: .85rem; }
 }

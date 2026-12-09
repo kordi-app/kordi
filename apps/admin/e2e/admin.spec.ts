@@ -95,6 +95,34 @@ test("the dedicated login creates an HttpOnly session and supports keyboard and 
   await field.press("Enter");
   await page.getByRole("button", { name: /물결연주자/ }).press("Enter");
   await expect(page.getByRole("heading", { name: "물결연주자" })).toBeFocused();
+  const portrait = page.getByRole("figure", { name: "물결연주자의 캐릭터 모습" });
+  await expect(portrait.locator("canvas")).toBeVisible();
+  // A mounted WebGL canvas may still be empty. Verify that the scene actually drew.
+  await expect.poll(async () => {
+    const screenshot = (await portrait.screenshot()).toString("base64");
+    return page.evaluate(async (encoded) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${encoded}`)).blob());
+      const surface = document.createElement("canvas");
+      surface.width = bitmap.width;
+      surface.height = bitmap.height;
+      const paint = surface.getContext("2d")!;
+      paint.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const { data } = paint.getImageData(0, 0, surface.width, surface.height);
+      let colorfulPixels = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 20) colorfulPixels++;
+      }
+      return colorfulPixels;
+    }, screenshot);
+  }, { timeout: 15_000 }).toBeGreaterThan(200);
+  await expect(page.getByRole("heading", { name: "현재 장착" })).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "코드 반주" }).getByRole("row", { name: /팝 발라드/ })).toContainText("3마디");
+  await expect(page.getByRole("table", { name: "코드표 읽기" }).getByRole("row", { name: /연습 전/ })).toContainText("1/3마디");
+  await expect(page.getByRole("table", { name: "게임 최고 기록" }).getByRole("row", { name: /밤의 건반/ })).toContainText("27.462초");
+  await expect(page.getByRole("table", { name: "최근 코드 퀴즈" })).toContainText("650점");
+  await expect(page.getByRole("region", { name: "연주·연습 기록" })).toContainText("복습할 코드 3개");
+  await expect(page.getByRole("region", { name: "월드 진행" })).toContainText("드럼 계곡");
   await expect(page.getByRole("row", { name: /호박빛 해마/ })).toBeVisible();
   await expect(page.getByRole("article", { name: "물결연주자" })).toContainText("82");
   await expect(page.getByRole("region", { name: "획득 아이템" })).toContainText("밀물 세일러복");
@@ -120,4 +148,19 @@ test("same-origin logout revokes the admin session without accepting a cross-ori
   await logout.click();
   await expect(page.getByRole("heading", { name: "관리자 로그인" })).toBeVisible();
   expect((await page.request.get("/api/admin/session")).status()).toBe(401);
+});
+
+test("a browser without WebGL can still read the player record", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(target, canvas, args) {
+        return /^webgl2?$/.test(String(args[0])) ? null : Reflect.apply(target, canvas, args);
+      },
+    });
+  });
+  await page.goto("/");
+  await signIn(page);
+  await page.getByRole("button", { name: "물결연주자 상세 보기" }).click();
+  await expect(page.getByRole("figure", { name: "물결연주자의 캐릭터 모습" })).toContainText("3D 캐릭터를 표시할 수 없어요");
+  await expect(page.getByRole("table", { name: "게임 최고 기록" })).toBeVisible();
 });

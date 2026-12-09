@@ -1,7 +1,9 @@
 import { ArrowLeft, ArrowRight, ChevronRight, Search } from "lucide-react";
 import { useRef, type FormEvent } from "react";
 import { Button } from "@/shared/ui/button";
+import { DataTable, DataTableScroll } from "@/shared/ui/data-table";
 import { Input } from "@/shared/ui/input";
+import { MonoCard } from "@/shared/ui/mono-card";
 import type { Overview, PlayerOrder, PlayerPage } from "./api";
 
 const number = new Intl.NumberFormat("ko-KR");
@@ -64,7 +66,7 @@ export function PlayerDirectory({ data, onLoad, onOpen }: {
   }
 
   return (
-    <section className="kordi-ops-directory" aria-labelledby="ops-players-title">
+    <MonoCard as="section" className="kordi-ops-directory" aria-labelledby="ops-players-title">
       <div className="kordi-ops-directory-header">
         <h2 id="ops-players-title">플레이어</h2>
         <div className="kordi-ops-toolbar">
@@ -91,8 +93,8 @@ export function PlayerDirectory({ data, onLoad, onOpen }: {
         </div>
       </div>
 
-      <div className="kordi-ops-directory-scroll" role="region" aria-label="플레이어 표 스크롤" tabIndex={0}>
-        <table className="kordi-ops-directory-table" aria-busy={pending}>
+      <DataTableScroll className="kordi-ops-directory-scroll" label="플레이어 표 스크롤">
+        <DataTable className="kordi-ops-directory-table" aria-busy={pending}>
           <caption className="sr-only">플레이어 목록</caption>
           <thead><tr>
             <th scope="col">닉네임</th>
@@ -123,8 +125,8 @@ export function PlayerDirectory({ data, onLoad, onOpen }: {
               {page && <p>{query.filter ? "일치하는 플레이어가 없어요." : "이 페이지에 표시할 플레이어가 없어요."}</p>}
             </td></tr>}
           </tbody>
-        </table>
-      </div>
+        </DataTable>
+      </DataTableScroll>
 
       <div className="kordi-ops-table-footer">
         <p className="kordi-ops-muted" role="status">
@@ -142,6 +144,6 @@ export function PlayerDirectory({ data, onLoad, onOpen }: {
           </Button>
         </nav>
       </div>
-    </section>
+    </MonoCard>
   );
 }
