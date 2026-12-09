@@ -1,8 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 
-const web = process.env.ADMIN_WEB_ORIGIN;
-const codes = new Map();
 const sessions = new Set();
 const player = { id: "17", nickname: "물결연주자", role: "USER", createdAt: "2026-12-07T00:00:00Z" };
 const snapshot = {
@@ -19,20 +17,11 @@ function reply(res, status, data = null) {
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
   if (url.pathname === "/health") return reply(res, 200);
-  if (url.pathname === "/oauth2/authorization/admin-google") {
-    const nonce = url.searchParams.get("login_nonce");
-    if (!nonce || !/^[\w-]{43}$/.test(nonce)) return reply(res, 400);
-    const code = randomBytes(32).toString("base64url");
-    codes.set(code, nonce);
-    return res.writeHead(302, { location: `${web}/api/auth/callback?code=${code}` }).end();
-  }
-  if (url.pathname === "/api/admin/auth/exchange" && req.method === "POST") {
+  if (url.pathname === "/api/admin/auth/login" && req.method === "POST") {
     let body = "";
     for await (const part of req) body += part;
-    const { code, nonce } = JSON.parse(body);
-    const expected = codes.get(code);
-    codes.delete(code);
-    if (!expected || expected !== nonce) return reply(res, 401);
+    const { email, password } = JSON.parse(body);
+    if (email !== "root@example.test" || password !== "fixture password only") return reply(res, 401);
     const token = randomBytes(32).toString("base64url");
     sessions.add(token);
     return reply(res, 200, { token, expiresIn: 1800 });

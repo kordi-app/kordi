@@ -41,6 +41,11 @@
 .kordi-ops-player-button small { color: var(--muted-foreground); }
 .kordi-ops .kordi-ops-player-button[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); border-color: var(--ops-line); }
 .kordi-ops-access, .kordi-ops-placeholder { min-height: 15rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .65rem; }
+.kordi-ops-login { display: grid; width: min(100%, 24rem); gap: .45rem; }
+.kordi-ops-login label { font-size: .8rem; font-weight: 650; margin-top: .45rem; }
+.kordi-ops-login input { min-height: 2.5rem; }
+.kordi-ops-login button { justify-self: start; margin-top: .55rem; }
+.kordi-ops-login [role="alert"] { margin-top: .25rem; color: var(--destructive); font-size: .8rem; }
 .kordi-ops-placeholder { align-items: center; text-align: center; }
 .kordi-ops-placeholder > svg { color: var(--muted-foreground); margin-bottom: .2rem; }
 

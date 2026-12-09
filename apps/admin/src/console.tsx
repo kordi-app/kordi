@@ -21,8 +21,8 @@ function blocked(error: unknown): "signed-out" | "forbidden" | null {
   return code === 401 ? "signed-out" : code === 403 ? "forbidden" : null;
 }
 
-export function AdminConsole({ loginHref, gameHref, loginError }: {
-  loginHref: string; gameHref: string; loginError?: "forbidden" | "login_failed" | "unavailable";
+export function AdminConsole({ gameHref, loginError }: {
+  gameHref: string; loginError?: "invalid" | "limited" | "unavailable";
 }) {
   const [access, setAccess] = useState<Access>({ kind: "loading" });
   const [search, setSearch] = useState<Query<SearchResult>>({ kind: "idle" });
@@ -38,8 +38,7 @@ export function AdminConsole({ loginHref, gameHref, loginError }: {
       (operator) => { if (!request.signal.aborted) setAccess({ kind: "ready", operator }); },
       (error: unknown) => {
         if (request.signal.aborted) return;
-        const kind = blocked(error) ?? "offline";
-        setAccess({ kind: kind === "signed-out" && loginError === "forbidden" ? "forbidden" : kind });
+        setAccess({ kind: blocked(error) ?? "offline" });
       },
     );
     return () => {
@@ -47,7 +46,7 @@ export function AdminConsole({ loginHref, gameHref, loginError }: {
       searchRequest.current?.abort();
       detailRequest.current?.abort();
     };
-  }, [loginError]);
+  }, []);
 
   useEffect(() => {
     if (detail.kind === "ready") playerTitle.current?.focus();
@@ -106,6 +105,9 @@ export function AdminConsole({ loginHref, gameHref, loginError }: {
   }
 
   const invalidQuery = search.kind === "error" && search.field;
+  const loginMessage = loginError === "invalid" ? "이메일 또는 비밀번호가 올바르지 않아요."
+    : loginError === "limited" ? "로그인 시도가 너무 많아요. 잠시 후 다시 시도해 주세요."
+    : loginError === "unavailable" ? "로그인 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요." : null;
 
   return (
     <div className="kordi-ops" lang="ko">
@@ -134,13 +136,25 @@ export function AdminConsole({ loginHref, gameHref, loginError }: {
           <section className="kordi-ops-block kordi-ops-access" aria-live="polite">
             {access.kind === "loading" ? <p role="status">관리자 권한을 확인하는 중이에요.</p> : (
               <>
-                <h2>{access.kind === "forbidden" ? "관리자 권한이 필요해요" : access.kind === "signed-out" ? "로그인이 필요해요" : "권한을 확인하지 못했어요"}</h2>
-                <p className="kordi-ops-muted">
-                  {loginError === "unavailable" || access.kind === "offline" ? "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요." : loginError === "login_failed" ? "로그인이 완료되지 않았어요. 다시 로그인해 주세요." : "운영 권한이 있는 Kordi 계정으로 로그인해 주세요."}
-                </p>
+                <h2>{access.kind === "offline" ? "권한을 확인하지 못했어요" : "관리자 로그인"}</h2>
                 {access.kind === "offline" ? (
-                  <Button type="button" variant="outline" onClick={() => window.location.reload()}>다시 시도</Button>
-                ) : <a className={buttonVariants({ variant: "outline" })} href={loginHref}>Google로 로그인</a>}
+                  <>
+                    <p className="kordi-ops-muted">서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.</p>
+                    <Button type="button" variant="outline" onClick={() => window.location.reload()}>다시 시도</Button>
+                  </>
+                ) : (
+                  <form action="/api/auth/login" method="post" className="kordi-ops-login">
+                    <p className="kordi-ops-muted">관리자 전용 계정으로 로그인하세요.</p>
+                    <label htmlFor="admin-email">이메일</label>
+                    <Input id="admin-email" name="email" type="email" autoComplete="username" required maxLength={254}
+                      aria-describedby={loginMessage ? "admin-login-error" : undefined} />
+                    <label htmlFor="admin-password">비밀번호</label>
+                    <Input id="admin-password" name="password" type="password" autoComplete="current-password" required maxLength={256}
+                      aria-describedby={loginMessage ? "admin-login-error" : undefined} />
+                    {loginMessage && <p id="admin-login-error" role="alert">{loginMessage}</p>}
+                    <Button type="submit">로그인</Button>
+                  </form>
+                )}
               </>
             )}
           </section>
