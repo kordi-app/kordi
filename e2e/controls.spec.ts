@@ -1,5 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { jumpUntilUp, openWorld, seedGuest, walkUntilMoved, where } from "./world";
+import { jumpUntilUp, openWorld, seedGuest, waitForRegion, walkUntilMoved, where } from "./world";
+
+test("Space jumps immediately after entering the world from the sidebar", async ({ page }) => {
+  await page.goto("/piano");
+  await page.getByRole("link", { name: "피아노 월드" }).click();
+  await waitForRegion(page, "hall");
+  await expect(page.getByRole("region", { name: "그랜드 홀" })).toBeFocused();
+  await jumpUntilUp(page);
+});
 
 /**
  * Clicking an on-screen button (an emote, say) mustn't steal the keyboard:

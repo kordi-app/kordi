@@ -42,6 +42,15 @@ export function useWorldControls(handlers: ControlHandlers) {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
+    // The sidebar outlives the route change and can keep focus on the link that opened the world.
+    // Hand off that focus only, so unrelated controls keep their keyboard behavior.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLAnchorElement && focused.origin === location.origin && focused.pathname === location.pathname) {
+      containerRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
