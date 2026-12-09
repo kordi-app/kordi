@@ -60,8 +60,9 @@ export class SpecimenStudio {
     g.boundingBox!.getSize(this.size);
     this.model = new THREE.Mesh(g, this.material);
     this.scene.add(this.model);
-    this.yaw = HOME_YAW;
-    this.pitch = HOME_PITCH;
+    // From above, the claws separate instead of overlapping in profile.
+    this.yaw = fish === "crayfish" ? 0.04 : HOME_YAW;
+    this.pitch = fish === "crayfish" ? 1 : HOME_PITCH;
     this.draw();
   }
 
