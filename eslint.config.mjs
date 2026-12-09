@@ -20,6 +20,7 @@ const PUBLIC_API = {
     "!@/features/chord-practice/drill",
     "@/widgets/*/**",
     "!@/widgets/piano-world/asset-studio",
+    "!@/widgets/piano-world/studio-preview",
     "@/views/*/**",
     "!@/views/accompaniment/screen",
     "!@/views/chord-practice/screen",
