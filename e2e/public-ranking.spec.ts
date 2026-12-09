@@ -43,6 +43,22 @@ test("overall rankings are public and sign-in returns to the selected friends bo
   await friends.focus();
   await page.keyboard.press("Enter");
   await expect(modal).toBeVisible();
+  const pane = page.locator('[data-slot="sidebar-inset"]');
+  const sidebar = page.locator('[data-sidebar="sidebar"]');
+  const backdrop = pane.locator('[data-slot="dialog-overlay"]');
+  const paneBox = (await pane.boundingBox())!;
+  const sidebarBox = (await sidebar.boundingBox())!;
+  expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(paneBox.x);
+  expect(await backdrop.boundingBox()).toEqual(paneBox);
+  await expect.poll(async () => {
+    const box = (await modal.boundingBox())!;
+    return Math.hypot(box.x + box.width / 2 - paneBox.x - paneBox.width / 2,
+      box.y + box.height / 2 - paneBox.y - paneBox.height / 2);
+  }).toBeLessThan(1);
+  expect(await sidebar.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  })).toBe(true);
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
   await expect(friends).toBeFocused();

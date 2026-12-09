@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useQueryErrorResetBoundary, useSuspenseQuery } from "@tanstack/react-query";
 import { ErrorBoundary, Suspense } from "@suspensive/react";
 import { useLocale, useTranslations } from "next-intl";
@@ -78,11 +78,23 @@ function FriendsSignIn({ difficulty }: { difficulty: RankingDifficulty }) {
   const login = useTranslations("login");
   const locale = useLocale();
   const next = `${getPathname({ locale, href: ROUTES.RANKING })}?friends=${difficulty}`;
+  const [contentPane, setContentPane] = useState<HTMLElement | null>(null);
+  const attachTrigger = useCallback((trigger: HTMLButtonElement | null) => {
+    if (trigger) setContentPane(trigger.closest<HTMLElement>('[data-slot="sidebar-inset"]'));
+  }, []);
 
   return (
-    <Dialog>
-      <DialogTrigger render={<MonoPill />}>{t("scopeFriends")}</DialogTrigger>
-      <DialogContent showCloseButton={false} className="gap-5 transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none">
+    <Dialog modal={contentPane ? "trap-focus" : true}>
+      <DialogTrigger ref={attachTrigger} render={<MonoPill />}>{t("scopeFriends")}</DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        portalContainer={contentPane ?? undefined}
+        backdropClassName={cn("bg-black/25 supports-backdrop-filter:backdrop-blur-none", contentPane && "absolute")}
+        className={cn(
+          "gap-5 transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
+          contentPane && "absolute",
+        )}
+      >
         <div className="space-y-2">
           <DialogTitle>{t("friendsSignInTitle")}</DialogTitle>
           <DialogDescription>{t("friendsSignInDescription")}</DialogDescription>
