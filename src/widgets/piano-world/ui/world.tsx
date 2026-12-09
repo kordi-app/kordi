@@ -531,7 +531,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         const dz = framing ? framing.z - s.pos.z : fz * reach;
         const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.4;
         const range = reach - HALL_CAST_LENGTH;
-        const setback = (aspect < 1 ? 15.2 : 8.5) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
+        const setback = (aspect < 1 ? 16.4 : 9.7) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
         const near = framing ? THREE.MathUtils.clamp(-range * 0.31, 0, 1.05) : 0;
         const shoulder = framing || fishingReady ? (aspect < 1 ? 3.9 : 2.28) + near : 1.4;
         look.set(

@@ -228,6 +228,8 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
   const initial = (await view())!;
 
   await expect.poll(() => landing(page)).toEqual({ x: 49, z: 4.6 });
+  // Leave room behind Kordi in the over-the-shoulder view without moving the landing point.
+  await expect.poll(async () => before.z - (await view())!.cameraZ).toBeGreaterThan(7.3);
   await page.keyboard.press("ArrowRight");
   await expect.poll(async () => (await view())?.target).toEqual(expect.objectContaining({ x: expect.any(Number) }));
   const first = (await view())!.target!;
