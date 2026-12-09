@@ -1,0 +1,81 @@
+.kordi-ops {
+  --ops-line: var(--border);
+  --ops-surface: var(--card);
+  min-block-size: 0;
+  flex: 1;
+  overflow: auto;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans, system-ui);
+}
+
+#root > .kordi-ops { min-block-size: 100dvh; }
+.kordi-ops-bar { border-bottom: 1px solid var(--ops-line); background: var(--ops-surface); }
+.kordi-ops-bar-inner, .kordi-ops-main { max-width: 77rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+.kordi-ops-bar-inner { display: flex; align-items: center; justify-content: space-between; min-height: 3.75rem; gap: .5rem; }
+.kordi-ops-brand { display: flex; align-items: center; gap: .55rem; font-weight: 750; white-space: nowrap; }
+.kordi-ops-brand strong { font-weight: 500; color: var(--muted-foreground); }
+.kordi-ops-main { padding-block: clamp(1.75rem, 5vw, 3.5rem) 3rem; }
+.kordi-ops-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.55rem; }
+.kordi-ops h1 { margin: .3rem 0 .55rem; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; letter-spacing: -.07em; font-weight: 760; }
+.kordi-ops h2 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -.035em; }
+.kordi-ops h3 { margin: 0; font-size: .93rem; font-weight: 680; }
+.kordi-ops-kicker { font-size: .72rem; font-weight: 750; color: var(--muted-foreground); letter-spacing: .1em; }
+.kordi-ops-muted { color: var(--muted-foreground); font-size: .86rem; line-height: 1.55; }
+.kordi-ops-id { font-family: var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
+.kordi-ops-operator { display: flex; gap: .65rem; align-items: center; align-self: start; font-size: .8rem; }
+.kordi-ops-tag { padding: .2rem .55rem; border-radius: 1rem; border: 1px solid var(--ops-line); background: var(--ops-surface); font-weight: 650; }
+
+.kordi-ops-grid { display: grid; grid-template-columns: minmax(16.5rem, 21rem) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.kordi-ops-block, .kordi-ops-profile { padding: 1.15rem; min-width: 0; border: 1px solid var(--ops-line); border-radius: .85rem; background: var(--ops-surface); }
+.kordi-ops-search form { margin-top: 1.15rem; }
+.kordi-ops-search label { display: block; font-size: .8rem; margin-bottom: .4rem; font-weight: 650; }
+.kordi-ops-form-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; align-items: center; }
+.kordi-ops-form-row input, .kordi-ops-form-row button { min-height: 2.5rem; }
+.kordi-ops-search form > p { margin-top: .55rem; font-size: .75rem; }
+.kordi-ops-results { border-top: 1px solid var(--ops-line); margin-top: 1.15rem; padding-top: .95rem; }
+.kordi-ops-results p { font-size: .8rem; line-height: 1.55; margin-top: .35rem; }
+.kordi-ops-player-list { list-style: none; padding: 0; margin: .65rem 0 0; display: grid; gap: .2rem; }
+.kordi-ops .kordi-ops-player-button { width: 100%; min-height: 2.75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; justify-items: start; text-align: left; gap: .5rem; }
+.kordi-ops-player-button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.kordi-ops-player-button small { color: var(--muted-foreground); }
+.kordi-ops .kordi-ops-player-button[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); border-color: var(--ops-line); }
+.kordi-ops-access, .kordi-ops-placeholder { min-height: 15rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .65rem; }
+.kordi-ops-placeholder { align-items: center; text-align: center; }
+.kordi-ops-placeholder > svg { color: var(--muted-foreground); margin-bottom: .2rem; }
+
+.kordi-ops-detail { display: grid; gap: .85rem; }
+.kordi-ops-profile h2 { width: fit-content; max-width: 100%; margin-block: .25rem; font-size: clamp(1.45rem, 4vw, 2.1rem); overflow-wrap: anywhere; }
+.kordi-ops-profile h2:focus-visible { outline: 2px solid var(--ring); outline-offset: .2rem; border-radius: .15rem; }
+.kordi-ops-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-radius: .85rem; background: var(--ops-surface); border: 1px solid var(--ops-line); }
+.kordi-ops-facts > div { padding: .9rem clamp(.65rem, 2vw, 1.15rem); }
+.kordi-ops-facts > div + div { border-left: 1px solid var(--ops-line); }
+.kordi-ops-facts dt { color: var(--muted-foreground); font-size: .76rem; }
+.kordi-ops-facts dd { font-size: clamp(1.02rem, 3vw, 1.5rem); font-weight: 720; margin: .18rem 0 0; letter-spacing: -.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kordi-ops-facts small { font-size: .68rem; font-weight: 500; letter-spacing: 0; }
+.kordi-ops-section-title { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.kordi-ops-table-scroll { overflow-x: auto; margin-top: .65rem; }
+.kordi-ops-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.kordi-ops-table th, .kordi-ops-table td { padding: .55rem .3rem; border-bottom: 1px solid var(--ops-line); text-align: end; white-space: nowrap; }
+.kordi-ops-table :is(th, td):first-child { text-align: start; padding-inline-start: 0; }
+.kordi-ops-table thead { color: var(--muted-foreground); }
+.kordi-ops-table th small, .kordi-ops-items small { display: block; color: var(--muted-foreground); font-size: .69rem; font-weight: 400; }
+.kordi-ops-table tr:last-child td, .kordi-ops-table tbody tr:last-child th { border-bottom: 0; }
+.kordi-ops-empty-note { margin-top: .55rem; }
+.kordi-ops-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+.kordi-ops-items, .kordi-ops-equipment { margin: .55rem 0 0; padding: 0; list-style: none; }
+.kordi-ops-items li, .kordi-ops-equipment > div { padding-block: .45rem; font-size: .8rem; overflow-wrap: anywhere; }
+.kordi-ops-items li + li, .kordi-ops-equipment > div + div { border-top: 1px solid var(--ops-line); }
+.kordi-ops-equipment > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: .45rem; }
+.kordi-ops-equipment dt { color: var(--muted-foreground); }
+.kordi-ops-equipment dd { margin: 0; text-align: end; }
+
+@media (max-width: 49rem) {
+  .kordi-ops-grid { grid-template-columns: minmax(0, 1fr); }
+  .kordi-ops-access, .kordi-ops-placeholder { min-height: 10rem; }
+}
+
+@media (max-width: 26rem) {
+  .kordi-ops-cards { grid-template-columns: minmax(0, 1fr); }
+  .kordi-ops-block, .kordi-ops-profile { padding: .85rem; }
+}

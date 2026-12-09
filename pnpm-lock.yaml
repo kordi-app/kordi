@@ -158,6 +158,37 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@20.19.37)(msw@2.12.14(@types/node@20.19.37)(typescript@5.9.3))(vite@7.3.8(@types/node@20.19.37)(jiti@2.6.1)(lightningcss@1.32.0))
 
+  apps/admin:
+    dependencies:
+      lucide-react:
+        specifier: ^1.7.0
+        version: 1.7.0(react@19.2.4)
+      next:
+        specifier: 16.5.0
+        version: 16.5.0(@babel/core@7.29.17(supports-color@10.2.2))(@playwright/test@1.65.1)(@types/node@20.19.37)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      react:
+        specifier: 19.2.4
+        version: 19.2.4
+      react-dom:
+        specifier: 19.2.4
+        version: 19.2.4(react@19.2.4)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+    devDependencies:
+      '@types/node':
+        specifier: ^20
+        version: 20.19.37
+      '@types/react':
+        specifier: ^19
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.14)
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
   apps/asset-studio:
     dependencies:
       next-intl:

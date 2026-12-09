@@ -36,6 +36,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/auth/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exchange_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/players/{playerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/adventure/rankings": {
         parameters: {
             query?: never;
@@ -110,7 +190,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["logout"];
+        delete: operations["logout_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -536,11 +616,14 @@ export interface components {
             mode: string;
         };
         Action: {
+            hunt: boolean;
             id: string;
             item: string;
             site: string;
             slot: string;
+            target: components["schemas"]["Point"];
             type: string;
+            useBait: boolean;
         };
         AdventureRankingResponse: {
             /** Format: int32 */
@@ -624,6 +707,15 @@ export interface components {
         ApiResponseListScoreResponse: {
             data: components["schemas"]["ScoreResponse"][];
         };
+        ApiResponseOperator: {
+            data: components["schemas"]["Operator"];
+        };
+        ApiResponsePlayerDetail: {
+            data: components["schemas"]["PlayerDetail"];
+        };
+        ApiResponsePlayerSearch: {
+            data: components["schemas"]["PlayerSearch"];
+        };
         ApiResponseQuizResultResponse: {
             data: components["schemas"]["QuizResultResponse"];
         };
@@ -635,6 +727,9 @@ export interface components {
         };
         ApiResponseReviewResultResponse: {
             data: components["schemas"]["ReviewResultResponse"];
+        };
+        ApiResponseSessionToken: {
+            data: components["schemas"]["SessionToken"];
         };
         ApiResponseTokenResponse: {
             data: components["schemas"]["TokenResponse"];
@@ -664,10 +759,19 @@ export interface components {
         Cast: {
             /** Format: int64 */
             bite: number;
+            dry: boolean;
             /** Format: int64 */
             end: number;
+            hunt: boolean;
             id: string;
+            lure: components["schemas"]["Point"];
+            /** Format: int64 */
+            school: number;
+            shadow: string;
             site: string;
+            /** Format: int64 */
+            started: number;
+            target: components["schemas"]["Point"];
         };
         Change: {
             ledger: components["schemas"]["HarborLedger"];
@@ -699,6 +803,15 @@ export interface components {
          * @enum {integer}
          */
         ErrorCode: 1001 | 1003 | 1004 | 1005 | 1006 | 1007 | 1008 | 1009 | 1999 | 2001 | 2002 | 2003 | 3001 | 3002 | 4001 | 4002 | 4003 | 4004;
+        FishStock: {
+            /** Format: int32 */
+            caught: number;
+            donated: boolean;
+            /** Format: int32 */
+            held: number;
+            id: string;
+            model: boolean;
+        };
         FriendshipRequest: {
             /** Format: int64 */
             receiverId: number;
@@ -717,13 +830,26 @@ export interface components {
         /** @enum {string} */
         FriendshipStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED";
         HarborLedger: {
+            /** Format: int32 */
+            bait: number;
             basket: {
                 [key: string]: number;
             };
             cast: components["schemas"]["Cast"];
             /** Format: int64 */
             coins: number;
+            discovered: {
+                [key: string]: number;
+            };
             dispatchPaid: boolean;
+            donated: string[];
+            models: string[];
+            shy: {
+                [key: string]: number;
+            };
+            tourney: components["schemas"]["Tourney"];
+            /** Format: int64 */
+            tourneyRewardDay: number;
             upgraded: boolean;
             wardrobe: components["schemas"]["Wardrobe"];
         };
@@ -733,8 +859,42 @@ export interface components {
         };
         /** @enum {string} */
         OAuthProvider: "GOOGLE" | "NAVER" | "KAKAO";
+        Operator: {
+            id: string;
+            nickname: string;
+        };
         /** @enum {string} */
         Outcome: "onTime" | "late" | "tryAgain";
+        Player: {
+            /** Format: date-time */
+            createdAt: string | null;
+            id: string;
+            nickname: string;
+            role: components["schemas"]["UserRole"];
+        };
+        PlayerDetail: {
+            appearance: components["schemas"]["AppearanceDto"];
+            /** Format: int32 */
+            bait: number;
+            coins: string;
+            equippedFashion: {
+                [key: string]: string;
+            };
+            fish: components["schemas"]["FishStock"][];
+            player: components["schemas"]["Player"];
+            unlocked: string[];
+            wardrobe: string[];
+        };
+        PlayerSearch: {
+            hasMore: boolean;
+            players: components["schemas"]["Player"][];
+        };
+        Point: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            z: number;
+        };
         PopReadingAttempt: {
             /** Format: uuid */
             attemptId: string;
@@ -865,11 +1025,25 @@ export interface components {
             /** Format: int32 */
             totalScore: number;
         };
+        SessionToken: {
+            /** Format: int64 */
+            expiresIn: number;
+            token: string;
+        };
         /** @enum {string} */
         Stage: "before" | "practice" | "after" | "followup";
         TokenResponse: {
             accessToken: string;
             refreshToken: string;
+        };
+        Tourney: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int64 */
+            day: number;
+            /** Format: int64 */
+            end: number;
+            site: string;
         };
         UserResponse: {
             email: string;
@@ -879,6 +1053,8 @@ export interface components {
             oAuthProvider: components["schemas"]["OAuthProvider"];
             profileImageUrl: string | null;
         };
+        /** @enum {string} */
+        UserRole: "USER" | "ADMIN";
         UserSearchResponse: {
             /** Format: int64 */
             id: number;
@@ -1036,6 +1212,161 @@ export interface operations {
             };
         };
     };
+    exchange_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginCodeExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseSessionToken"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePlayerSearch"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePlayerDetail"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseOperator"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     ranking_1: {
         parameters: {
             query?: never;
@@ -1160,7 +1491,7 @@ export interface operations {
             };
         };
     };
-    logout: {
+    logout_1: {
         parameters: {
             query?: never;
             header?: {
