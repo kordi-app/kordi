@@ -23,12 +23,33 @@ test("fish proceeds buy a fitted outfit that stays in the bag on reload", async 
     });
   });
   await openWorld(page, "neon");
+  const inventory = page.getByRole("dialog", { name: "인벤토리" });
+  const fishTab = inventory.getByRole("tab", { name: "어망", exact: true });
+  const basket = inventory.getByRole("tabpanel", { name: "어망", exact: true });
+  await page.keyboard.press("KeyI");
+  await inventory.getByRole("tab", { name: "장비", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(fishTab).toBeFocused();
+  await expect(basket.getByRole("status")).toHaveText("총 2마리");
+  const smelt = basket.getByRole("listitem").filter({ hasText: "은빛 빙어" });
+  await expect(smelt.getByText("2마리", { exact: true })).toBeVisible();
+  await expect.poll(() => smelt.locator("img").evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(inventory).toBeHidden();
+
   const vendor = NEON_STOPS.neonFishmonger;
   await teleport(page, { x: vendor.x, y: 0, z: vendor.z });
   await page.getByRole("button", { name: /어시장 상인과 거래/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /어망 비우고/ }).click();
   await expect(dialog.getByText(/주화 12개를 받았어요/)).toBeVisible();
+  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.keyboard.press("KeyI");
+  await fishTab.click();
+  await expect(basket.getByText("어망이 비었어요")).toBeVisible();
+  await expect(basket.getByRole("status")).toHaveText("총 0마리");
+  await expect(smelt).toHaveCount(0);
 
   await openWorld(page, "hall");
   await teleport(page, { x: HALL_TAILOR.x, y: 0, z: HALL_TAILOR.customerZ });

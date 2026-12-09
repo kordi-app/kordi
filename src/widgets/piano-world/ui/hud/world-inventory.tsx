@@ -1,12 +1,14 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
+import { Tabs } from "@base-ui/react/tabs";
 import { Backpack, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HarborInventory } from "../harbor-inventory";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { cn } from "@/shared/lib/utils";
+import { FishBasket } from "./fish-basket";
 import { HUD_FOCUS } from "./surface";
 import field from "./field-notebook.module.css";
 
@@ -74,21 +76,32 @@ export function WorldInventory({ owner, open, onOpenChange, returnFocus, disable
         data-world-inventory=""
         showCloseButton={false} initialFocus={close} finalFocus={false}
         backdropClassName="bg-[#1f342e]/44 supports-backdrop-filter:backdrop-blur-none"
-        className={cn(field.paper, "grid max-h-[92dvh] max-w-[calc(100%-1rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[min(54rem,94vw)]")}
+        className={cn(field.paper, "max-h-[92dvh] max-w-[calc(100%-1rem)] grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[min(54rem,94vw)]")}
       >
-        <div className={cn(field.heading, "grid min-h-12 grid-cols-[1fr_auto] items-center gap-x-3 px-3 min-[540px]:grid-cols-[auto_1fr_auto] sm:px-5")}>
-          <div className="py-2">
-            <span className={field.kicker} aria-hidden>{t("inventoryNotebook")}</span>
-            <DialogTitle className="mt-0.5 text-[1.35rem] leading-6 font-extrabold tracking-tight">{t("inventory")}</DialogTitle>
+        <Tabs.Root defaultValue="gear" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)]">
+          <div className={cn(field.heading, "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 min-[540px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-5")}>
+            <div className="flex flex-wrap items-center gap-x-3 py-0.5">
+              <div className="py-1.5">
+                <span className={field.kicker} aria-hidden>{t("inventoryNotebook")}</span>
+                <DialogTitle className="mt-0.5 text-[1.35rem] leading-6 font-extrabold tracking-tight">{t("inventory")}</DialogTitle>
+              </div>
+              <Tabs.List aria-label={t("inventory")} className={field.tabs}>
+                <Tabs.Tab value="gear" className={field.tab}>{t("inventoryGear")}</Tabs.Tab>
+                <Tabs.Tab value="fish" className={field.tab}>{t("inventoryFish")}</Tabs.Tab>
+              </Tabs.List>
+            </div>
+            <StarterRod />
+            <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={cn(field.close, "col-start-2 row-start-1 min-[540px]:col-start-3")} />}>
+              <X aria-hidden />
+            </DialogClose>
           </div>
-          <StarterRod />
-          <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={cn(field.close, "col-start-2 row-start-1 min-[540px]:col-start-3")} />}>
-            <X aria-hidden />
-          </DialogClose>
-        </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-2.5 sm:p-4">
-          <HarborInventory owner={owner} guest={guest} />
-        </div>
+          <Tabs.Panel value="gear" className={field.tabPanel}>
+            <HarborInventory owner={owner} guest={guest} />
+          </Tabs.Panel>
+          <Tabs.Panel value="fish" className={field.tabPanel}>
+            <FishBasket owner={owner} />
+          </Tabs.Panel>
+        </Tabs.Root>
       </DialogContent>
     </Dialog>
   );
