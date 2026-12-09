@@ -6,7 +6,10 @@ test("open accompaniment from home and replay without scrolling on a phone", asy
   await page.goto("/ko?quality=minimal", { waitUntil: "domcontentloaded" });
   const shortcuts = page.getByRole("navigation", { name: "연습 바로가기" });
   await expect(shortcuts.getByRole("link", { name: "자유 연주" })).toHaveAttribute("href", /\/piano$/);
-  await shortcuts.getByRole("link", { name: "첫 레슨 시작" }).click();
+  await expect(shortcuts.getByRole("link")).toHaveCount(1);
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await page.getByRole("link", { name: "코드 연습", exact: true }).click();
+  await page.getByRole("button", { name: "첫 레슨 시작", exact: true }).click();
   await page.getByRole("button", { name: "로드맵으로" }).click();
   await page.getByRole("link", { name: "장르별 반주 연습" }).click();
 

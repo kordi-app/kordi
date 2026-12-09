@@ -8,7 +8,12 @@ const meta = {
 } satisfies Meta<typeof HomePracticeLinks>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Guest: Story = {};
+export const Guest: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: /^(자유 연주|Free Play)$/ })).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: /첫 레슨 시작|Start the first lesson/i })).not.toBeInTheDocument();
+  },
+};
 export const ReturningPlayer: Story = {
   args: { userId: 42 },
   parameters: { queries: [[["accompaniment", "progress", 42], [

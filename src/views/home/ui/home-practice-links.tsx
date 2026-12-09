@@ -32,21 +32,23 @@ export function HomePracticeLinks({ userId }: { userId?: number }) {
       href: { pathname: ROUTES.ACCOMPANIMENT, query: { lesson: library.id } },
       label: t("home.shortcuts.resume", { lesson: accompanimentTitle(library.id, lessons) }),
     };
-    if (!done) return { href: ROUTES.CHORD_PRACTICE, label: course("page") };
+    if (!done?.length) return null;
     if (!next) return { href: ROUTES.ACCOMPANIMENT, label: course("library") };
     return {
       href: { pathname: ROUTES.CHORD_PRACTICE, query: { resume: "1" } },
-      label: done.length ? t("home.shortcuts.resume", { lesson: course(next + ".title") }) : course("start"),
+      label: t("home.shortcuts.resume", { lesson: course(next + ".title") }),
     };
   }
-  const { href, label } = practiceShortcut();
+  const shortcut = practiceShortcut();
 
   return (
     <nav aria-label={t("home.shortcuts.label")} className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-border px-3 py-1 md:px-5">
-      <Link href={href} className={buttonVariants({ size: "sm", variant: "secondary" })}>
-        {label}
-        <ArrowRight aria-hidden="true" />
-      </Link>
+      {shortcut ? (
+        <Link href={shortcut.href} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+          {shortcut.label}
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      ) : null}
       <Link href={ROUTES.PIANO} className={buttonVariants({ size: "sm", variant: "ghost" })}>
         <Piano aria-hidden="true" />{t("sidebar.nav.piano")}
       </Link>
