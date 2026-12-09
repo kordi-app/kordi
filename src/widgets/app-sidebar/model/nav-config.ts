@@ -2,7 +2,6 @@ import {
   Globe,
   KeyboardMusic,
   Piano,
-  Shirt,
   Swords,
   Timer,
   Trophy,
@@ -42,7 +41,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: ROUTES.HOME, icon: Globe, labelKey: "sidebar.nav.world" },
       { href: ROUTES.RANKING, icon: Trophy, labelKey: "sidebar.nav.ranking" },
       { href: ROUTES.FRIENDS, icon: Users, labelKey: "sidebar.nav.friends" },
-      { href: ROUTES.CHARACTER, icon: Shirt, labelKey: "sidebar.nav.character" },
     ],
   },
 ];
