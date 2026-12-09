@@ -65,8 +65,8 @@
 .kordi-ops-toolbar input { flex: 1 1 9rem; width: auto; max-width: 16rem; min-width: 0; }
 .kordi-ops-sort { display: flex; align-items: center; gap: .5rem; }
 .kordi-ops-sort label { color: var(--muted-foreground); font-size: var(--ops-label); white-space: nowrap; }
-.kordi-ops-sort select { min-height: var(--ops-control); max-width: 100%; appearance: auto; border: 1px solid var(--control-border, var(--input)); border-radius: var(--radius-control); padding: 0 .5rem; background: var(--ops-surface); color: var(--foreground); font-size: var(--ops-body); }
-.kordi-ops .kordi-ops-sort select:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.kordi-ops-sort select, .kordi-ops-upload select { min-height: var(--ops-control); max-width: 100%; appearance: auto; border: 1px solid var(--control-border, var(--input)); border-radius: var(--radius-control); padding: 0 .5rem; background: var(--ops-surface); color: var(--foreground); font-size: var(--ops-body); }
+.kordi-ops .kordi-ops-sort select:focus-visible, .kordi-ops-upload select:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .kordi-ops-directory-table { width: 100%; min-width: 36rem; border-collapse: collapse; text-align: left; font-size: var(--ops-body); }
 .kordi-ops-directory-table thead { border-block: 1px solid var(--ops-line); background: var(--sidebar, var(--muted)); color: var(--muted-foreground); }
 .kordi-ops-directory-table :is(th, td) { padding: .25rem .5rem; height: 2rem; vertical-align: middle; white-space: nowrap; }

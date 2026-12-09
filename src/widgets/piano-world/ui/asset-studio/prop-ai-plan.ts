@@ -1,4 +1,5 @@
 import { MAX_FILE_BYTES, PROP_FINISHES, PROP_SHAPES, parsePropRecipe, type PropRecipe } from "./prop-recipe";
+import { isAiProvider, isModelId, type AiProvider } from "./ai-providers";
 
 export const AI_PROMPT_LIMIT = 650;
 export const AI_PART_LIMIT = 24;
@@ -53,7 +54,7 @@ export function parseAiPlan(text: string): PropRecipe | null {
 
 // The renderer scales reference photos down to JPEG before transmission.
 export const MAX_REFERENCE_CHARS = 1_400_000;
-export type PropAiRequest = { prompt: string; previous?: PropRecipe; referenceJpeg?: string };
+export type PropAiRequest = { prompt: string; provider?: AiProvider; model?: string; previous?: PropRecipe; referenceJpeg?: string };
 export function parseAiRequest(raw: unknown): PropAiRequest | null {
   if (!record(raw) || typeof raw.prompt !== "string") return null;
   const prompt = raw.prompt.trim();
@@ -61,8 +62,18 @@ export function parseAiRequest(raw: unknown): PropAiRequest | null {
   const reference = raw.referenceJpeg;
   if (reference !== undefined && (typeof reference !== "string" || reference.length > MAX_REFERENCE_CHARS
     || !reference.startsWith("/9j/") || !/^[A-Za-z0-9+/]+={0,2}$/.test(reference))) return null;
-  const request = typeof reference === "string" ? { prompt, referenceJpeg: reference } : { prompt };
+  const request: PropAiRequest = { prompt };
+  if (raw.provider !== undefined) {
+    if (!isAiProvider(raw.provider)) return null;
+    request.provider = raw.provider;
+  }
+  if (raw.model !== undefined) {
+    if (!isModelId(raw.model)) return null;
+    request.model = raw.model;
+  }
+  if (typeof reference === "string") request.referenceJpeg = reference;
   if (raw.previous === undefined) return request;
+  if (request.provider === "meshy") return null;
   const previous = parsePropRecipe(JSON.stringify(raw.previous));
   return previous?.nodes.length ? { ...request, previous } : null;
 }

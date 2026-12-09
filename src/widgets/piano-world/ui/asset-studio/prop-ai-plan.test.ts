@@ -25,6 +25,14 @@ describe("Codex prop plans", () => {
     expect(parseAiPlan("not JSON")).toBeNull();
   });
 
+  it("accepts provider choices and rejects unsupported combinations", () => {
+    const prompt = "make a lamp";
+    expect(parseAiRequest({ prompt, provider: "claude", model: "opus" })).toEqual({ prompt, provider: "claude", model: "opus" });
+    expect(parseAiRequest({ prompt, provider: "missing" })).toBeNull();
+    expect(parseAiRequest({ prompt, model: "--bad-option" })).toBeNull();
+    expect(parseAiRequest({ prompt, provider: "meshy", previous: parse(plan) })).toBeNull();
+  });
+
   it("sends a clean prompt and validated draft for a revision", () => {
     const previous = parse(plan)!;
     const request = parseAiRequest({ prompt: "  유리 색을 바꿔  ", previous });

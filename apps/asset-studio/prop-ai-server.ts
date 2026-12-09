@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
@@ -9,6 +9,10 @@ import type { AiResult } from "../../src/widgets/piano-world/ui/asset-studio/pro
 import {
   AI_BODY_LIMIT, MAX_REFERENCE_CHARS, modelingPrompt, parseAiPlan, parseAiRequest, PROP_AI_SCHEMA, type PropAiRequest,
 } from "../../src/widgets/piano-world/ui/asset-studio/prop-ai-plan";
+
+import { claudeModels, claudeRecipe, cliStatus, codexModels } from "./ai-cli";
+import { meshyCatalog, MeshyError, meshyGlb } from "./meshy";
+import type { ProviderInfo } from "../../src/widgets/piano-world/ui/asset-studio/ai-providers";
 
 const PREFIX = "/__studio/ai/";
 const REQUEST_LIMIT = AI_BODY_LIMIT + MAX_REFERENCE_CHARS;
@@ -30,12 +34,17 @@ function localRequest(request: IncomingMessage) {
   return request.method === "POST" ? origin === `http://${host}` : !origin || origin === `http://${host}`;
 }
 
-function codexStatus(signal: AbortSignal) {
-  return new Promise<"connected" | "unavailable" | "signed-out">((resolve) => {
-    execFile("codex", ["login", "status"], { signal, timeout: 5_000, maxBuffer: 8_192 }, (error) => {
-      resolve(!error ? "connected" : error.code === "ENOENT" || error.killed ? "unavailable" : "signed-out");
-    });
-  });
+async function providers(signal: AbortSignal): Promise<ProviderInfo[]> {
+  const meshyEnabled = Boolean(process.env.MESHY_API_KEY?.trim());
+  const [codex, claude, codexList, claudeList, mesh] = await Promise.all([
+    cliStatus("codex", signal), cliStatus("claude", signal), codexModels(signal), claudeModels(signal),
+    meshyEnabled ? meshyCatalog(signal).catch(() => null) : null,
+  ]);
+  return [
+    { id: "codex", status: codex, models: codexList },
+    { id: "claude", status: claude, models: claudeList },
+    { id: "meshy", status: meshyEnabled ? "connected" : "unavailable", models: mesh?.models ?? [] },
+  ];
 }
 
 function readRequest(request: IncomingMessage): Promise<PropAiRequest | null> {
@@ -65,12 +74,12 @@ function readRequest(request: IncomingMessage): Promise<PropAiRequest | null> {
   });
 }
 
-function runCodex(dir: string, schema: string, output: string, input: string, signal: AbortSignal, image?: string) {
+function runCodex(dir: string, schema: string, output: string, input: string, signal: AbortSignal, model?: string, image?: string) {
   return new Promise<boolean>((resolve) => {
     const process = spawn("codex", [
       "--ask-for-approval", "never", "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "plugins",
       "-c", 'web_search="disabled"', "exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
-      "--ignore-user-config", "--output-schema", schema, "--output-last-message", output, ...(image ? ["--image", image] : []), "-",
+      "--ignore-user-config", ...(model ? ["--model", model] : []), "--output-schema", schema, "--output-last-message", output, ...(image ? ["--image", image] : []), "-",
     ], { cwd: dir, stdio: ["pipe", "ignore", "ignore"], signal, killSignal: "SIGKILL" });
     let succeeded = true;
     process.on("error", () => { succeeded = false; });
@@ -83,23 +92,30 @@ function runCodex(dir: string, schema: string, output: string, input: string, si
 async function generate(request: PropAiRequest, signal: AbortSignal): Promise<AiResult> {
   const deadline = AbortSignal.timeout(JOB_TIMEOUT);
   const runSignal = AbortSignal.any([signal, deadline]);
-  const connection = await codexStatus(runSignal);
+  const cli = request.provider === "claude" ? "claude" : "codex";
+  const connection = await cliStatus(cli, runSignal);
   if (connection !== "connected" || runSignal.aborted) {
     return { ok: false, reason: connection === "signed-out" ? "signed-out" : "failed" };
   }
 
   const dir = await mkdtemp(join(tmpdir(), "kordi-prop-"));
   try {
+    if (cli === "claude") {
+      const recipe = await claudeRecipe(dir, request, runSignal);
+      return recipe ? { ok: true, recipe } : { ok: false, reason: "invalid-result" };
+    }
     const schema = join(dir, "plan.schema.json");
     const output = join(dir, "result.json");
     await writeFile(schema, JSON.stringify(PROP_AI_SCHEMA));
     const image = request.referenceJpeg ? join(dir, "reference.jpg") : undefined;
     if (image && request.referenceJpeg) await writeFile(image, Buffer.from(request.referenceJpeg, "base64"));
-    const completed = await runCodex(dir, schema, output, modelingPrompt(request), runSignal, image);
+    const completed = await runCodex(dir, schema, output, modelingPrompt(request), runSignal, request.model, image);
     if (!completed) return { ok: false, reason: deadline.aborted ? "timed-out" : "failed" };
     const size = await stat(output).then((info) => info.size, () => 0);
     const recipe = size > 0 && size <= AI_BODY_LIMIT ? parseAiPlan(await readFile(output, "utf8")) : null;
     return recipe ? { ok: true, recipe } : { ok: false, reason: "invalid-result" };
+  } catch {
+    return { ok: false, reason: deadline.aborted ? "timed-out" : "failed" };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
@@ -111,6 +127,10 @@ export function propAiPlugin(): Plugin {
   return {
     name: "kordi-local-prop-ai",
     apply: "serve",
+    config(_config, { mode }) {
+      // Vite handles preflights before plugin middleware. The bridge owns CORS on its AI routes.
+      if (mode === "admin-bridge") return { server: { cors: false } };
+    },
     configureServer(server) {
       const pairingKey = server.config.mode === "admin-bridge" ? randomUUID() : undefined;
       if (pairingKey) server.config.logger.info(`Kordi 검사소 연결 코드: ${pairingKey}`);
@@ -134,7 +154,11 @@ export function propAiPlugin(): Plugin {
         const controller = new AbortController();
         response.once("close", () => controller.abort());
         if (path === `${PREFIX}status` && request.method === "GET") {
-          return json(response, 200, { status: await codexStatus(controller.signal) });
+          if (pairingKey && request.url?.includes("?providers=1")) {
+            const options = await providers(controller.signal);
+            return json(response, 200, { status: options[0].status, providers: options });
+          }
+          return json(response, 200, { status: await cliStatus("codex", controller.signal) });
         }
         if (path !== `${PREFIX}props` || request.method !== "POST") return json(response, 404, { reason: "failed" });
         if (!/^application\/json(?:\s*;|$)/i.test(request.headers["content-type"] ?? "")) {
@@ -145,6 +169,24 @@ export function propAiPlugin(): Plugin {
         try {
           const body = await readRequest(request);
           if (!body || controller.signal.aborted) return json(response, 400, { reason: "failed" });
+          if (body.model || (body.provider && body.provider !== "codex")) {
+            if (!pairingKey) return json(response, 403, { reason: "failed" });
+            if (body.model && body.provider !== "meshy") {
+              const models = await (body.provider === "claude" ? claudeModels : codexModels)(controller.signal);
+              if (!models.includes(body.model)) return json(response, 400, { reason: "unknown-model" });
+            }
+          }
+          if (body.provider === "meshy") {
+            const deadline = AbortSignal.timeout(15 * 60_000);
+            try {
+              const glb = await meshyGlb(body, AbortSignal.any([controller.signal, deadline]));
+              if (!response.destroyed) response.writeHead(200, { "Content-Type": "model/gltf-binary", "Cache-Control": "no-store" }).end(glb);
+            } catch (error) {
+              if (error instanceof MeshyError) return json(response, error.status, { reason: error.reason });
+              return json(response, deadline.aborted ? 504 : 502, { reason: deadline.aborted ? "timed-out" : "meshy-failed" });
+            }
+            return;
+          }
           const result = await generate(body, controller.signal);
           const code = result.ok ? 200 : result.reason === "signed-out" ? 401 : result.reason === "timed-out" ? 504 : 502;
           return json(response, code, result);

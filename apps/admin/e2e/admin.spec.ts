@@ -216,9 +216,17 @@ test("admin login opens the studio and every shared GLB download requires a stud
 });
 
 test("a personal Codex draft can use a reference, be revised and explicitly shared", async ({ page }) => {
-  const requests: { prompt: string; referenceJpeg?: string; previous?: { title: string } }[] = [];
+  const requests: { prompt: string; provider: string; model?: string; referenceJpeg?: string; previous?: { title: string } }[] = [];
   await page.route("http://127.0.0.1:6010/__studio/ai/**", async (route) => {
-    if (route.request().url().endsWith("/status")) return route.fulfill({ json: { status: "connected" } });
+    if (new URL(route.request().url()).pathname.endsWith("/status")) return route.fulfill({ json: { status: "connected", providers: [
+      { id: "codex", status: "connected", models: ["test-codex"] },
+      { id: "claude", status: "connected", models: ["sonnet", "fable"] },
+      { id: "meshy", status: "connected", models: ["meshy-7.5"] },
+    ] } });
+    if (route.request().postDataJSON().provider === "meshy") {
+      requests.push(route.request().postDataJSON());
+      return route.fulfill({ contentType: "model/gltf-binary", body: triangleGlb() });
+    }
     requests.push(route.request().postDataJSON());
     await route.fulfill({ json: { ok: true, recipe: {
       kind: "assembled-prop", version: 1, title: requests.length === 1 ? "황동 램프" : "작은 램프",
@@ -236,20 +244,39 @@ test("a personal Codex draft can use a reference, be revised and explicitly shar
   await page.getByLabel("배경색").fill("#dadada");
   await expect(page.locator("output[for=scene-bg]")).toHaveText("#DADADA");
   await page.getByLabel("터미널 연결 코드").fill("fixture");
-  await page.getByRole("button", { name: "내 Codex 연결" }).click();
+  await page.getByRole("button", { name: "AI 도구 연결" }).click();
+  await page.getByRole("combobox", { name: "모델", exact: true }).selectOption("test-codex");
   await page.getByLabel("만들고 싶은 소품").fill("황동 램프 만들어줘");
   const image = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
   await page.getByLabel("참고 사진 (선택)").setInputFiles({ name: "lamp.png", mimeType: "image/png", buffer: Buffer.from(image, "base64") });
   await expect(page.getByAltText("Codex에 보낼 참고 사진")).toBeVisible();
   await page.getByRole("button", { name: "3D 초안 생성" }).click();
   await expect(page.getByRole("heading", { name: "황동 램프" })).toBeVisible();
+  expect(requests[0]).toMatchObject({ provider: "codex", model: "test-codex" });
+  const provider = page.getByLabel("생성 도구");
+  await provider.focus();
+  await provider.press("Tab");
+  await expect(page.getByLabel("모델", { exact: true })).toBeFocused();
+  await provider.selectOption("claude");
+  const model = page.getByRole("combobox", { name: "모델", exact: true });
+  await expect(model).toHaveValue("");
+  await model.selectOption("fable");
   expect(requests[0].referenceJpeg).toMatch(/^\/9j\//);
   await page.getByLabel("수정할 부분").fill("갓을 더 작게 해줘");
   await page.getByRole("button", { name: "초안 수정" }).click();
   await expect(page.getByRole("heading", { name: "작은 램프" })).toBeVisible();
+  expect(requests[1]).toMatchObject({ provider: "claude", model: "fable" });
   expect(requests[1].previous?.title).toBe("황동 램프");
   await page.getByRole("button", { name: "초안 팀에 공유" }).click();
   await expect(page.getByText("모델을 공유했어요.", { exact: true }).filter({ visible: true })).toBeVisible();
+  await provider.selectOption("meshy");
+  await model.selectOption("meshy-7.5");
+  await page.getByLabel("만들고 싶은 소품").fill("구름 의자");
+  await page.getByRole("button", { name: "3D 초안 생성" }).click();
+  await expect(page.getByRole("heading", { name: "구름 의자" })).toBeVisible();
+  expect(requests[2]).toMatchObject({ provider: "meshy", model: "meshy-7.5" });
+  expect(requests[2].previous).toBeUndefined();
+  await expect(page.getByRole("link", { name: "GLB 저장" })).toBeVisible();
   await page.getByRole("button", { name: "팀 모델", exact: true }).click();
   await expect(page.getByRole("heading", { name: "소품-작은 램프" })).toBeVisible();
   await page.getByRole("button", { name: "작업 패널 접기" }).click();
