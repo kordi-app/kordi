@@ -7,7 +7,8 @@ import {
   getTotalScore,
   type QuizAnswerResult,
   type QuizGameState,
-  type QuizResult as ServerQuizResult,
+  type QuizGrade,
+  type QuizResult as SavedQuizResult,
 } from "@/entities/chord-quiz";
 import { MonoCard } from "@/shared/ui/mono-card";
 import { Button } from "@/shared/ui/button";
@@ -22,7 +23,7 @@ interface QuizResultProps {
    * results — even where the local instant feedback disagreed. Until then the
    * local numbers are shown, dimmed, as provisional.
    */
-  result?: ServerQuizResult;
+  result?: QuizGrade | SavedQuizResult;
   isSaving: boolean;
   saveFailed?: boolean;
   onRetrySave?: () => void;
@@ -31,6 +32,9 @@ interface QuizResultProps {
   /** the keyboard is muted: reviewing a miss shows it but doesn't play it */
   muted?: boolean;
   reviewAction?: ReactNode;
+  recordAction?: ReactNode;
+  isGrading?: boolean;
+  guest?: boolean;
 }
 
 export function QuizResult({
@@ -43,11 +47,16 @@ export function QuizResult({
   onBackToSelect,
   muted = false,
   reviewAction,
+  recordAction,
+  isGrading = false,
+  guest = false,
 }: QuizResultProps) {
   const t = useTranslations("chordQuiz");
+  const guestText = useTranslations("guestRecord");
   /** the missed question opened for review */
   const [reviewing, setReviewing] = useState<number | null>(null);
   const judged = result !== undefined;
+  const saved = result && "rank" in result ? result : undefined;
   const totalScore = result?.totalScore ?? getTotalScore(state.answers);
   const correctCount = result?.correctCount ?? getCorrectCount(state.answers);
   const incorrectCount = state.questions.length - correctCount;
@@ -84,33 +93,35 @@ export function QuizResult({
         <StatBlock value={incorrectCount} label={t("incorrect")} />
       </div>
 
-      {judged ? (
+      {saved ? (
         <p className="text-xs font-semibold uppercase tracking-widest text-foreground tabular-nums">
-          {result.improved ? t("newBest") : t("best", { best: result.best })} ·{" "}
-          {t("rank", { rank: result.rank })}
+          {saved.improved ? t("newBest") : t("best", { best: saved.best })} ·{" "}
+          {t("rank", { rank: saved.rank })}
         </p>
       ) : (
-        <p className="text-xs opacity-60">{t("provisional")}</p>
+        !judged && <p className="text-xs opacity-60">{t("provisional")}</p>
       )}
 
-      {isSaving && <p className="text-sm opacity-60">{t("saving")}</p>}
-      {judged && (
+      {isGrading && <p role="status" className="text-sm opacity-60">{guestText("grading")}</p>}
+      {isSaving && <p role="status" className="text-sm opacity-60">{t("saving")}</p>}
+      {saved && (
         <p className="text-xs font-semibold uppercase tracking-widest text-foreground">
           {t("saved")}
         </p>
       )}
       {saveFailed && (
         <div role="alert" className="flex items-center gap-3 text-sm">
-          <span className="text-destructive">{t("saveError")}</span>
+          <span className="text-destructive">{guest ? guestText("gradeError") : t("saveError")}</span>
           {onRetrySave && (
             <Button size="sm" variant="outline" onClick={onRetrySave}>
-              {t("retrySave")}
+              {guest ? guestText("retryGrade") : t("retrySave")}
             </Button>
           )}
         </div>
       )}
 
       <div className="flex flex-wrap gap-2">
+        {recordAction}
         <Button onClick={onRetry}>
           {t("retry")}
         </Button>

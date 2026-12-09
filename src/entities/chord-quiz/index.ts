@@ -7,6 +7,7 @@ export type {
   QuizSession,
   QuizAnswerSubmission,
   QuizResult,
+  QuizGrade,
   QuizQuestionResult,
   ScoreRecord,
   QuizPhase,

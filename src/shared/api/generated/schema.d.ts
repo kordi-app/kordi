@@ -372,6 +372,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/guest-play/adventure/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claimAdventure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guest-play/adventure/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["finishAdventure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guest-play/adventure/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startAdventure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guest-play/quiz/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claimQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guest-play/quiz/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["finishQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guest-play/quiz/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/harbor/me": {
         parameters: {
             query?: never;
@@ -651,6 +747,20 @@ export interface components {
             /** Format: int32 */
             score: number;
         } | null;
+        AdventureFinish: {
+            /** Format: int32 */
+            defeated: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            score: number;
+        };
+        AdventureGrade: {
+            /** Format: int32 */
+            defeated: number;
+            /** Format: int32 */
+            score: number;
+        };
         AdventureRankingResponse: {
             /** Format: int32 */
             defeated: number;
@@ -690,6 +800,9 @@ export interface components {
         };
         ApiResponseAccompanimentProgressResponse: {
             data: components["schemas"]["AccompanimentProgressResponse"];
+        };
+        ApiResponseAdventureGrade: {
+            data: components["schemas"]["AdventureGrade"];
         };
         ApiResponseAdventureResult: {
             data: components["schemas"]["AdventureResult"];
@@ -744,6 +857,9 @@ export interface components {
         };
         ApiResponsePlayerSearch: {
             data: components["schemas"]["PlayerSearch"];
+        };
+        ApiResponseQuizGrade: {
+            data: components["schemas"]["QuizGrade"];
         };
         ApiResponseQuizResultResponse: {
             data: components["schemas"]["QuizResultResponse"];
@@ -816,6 +932,10 @@ export interface components {
         };
         /** @enum {string} */
         ChordType: "MAJOR" | "MINOR" | "SEVENTH" | "MINOR_SEVENTH" | "DIM" | "AUG" | "POWER" | "MAJOR_SEVENTH" | "MINOR_MAJOR_SEVENTH" | "MAJOR_NINTH" | "SIXTH" | "MINOR_SIXTH" | "SUS2" | "SUS4" | "NINTH" | "MINOR_NINTH" | "ADD9" | "MINOR_ADD9" | "SEVENTH_SUS4" | "MINOR_SIXTH_NINTH" | "NINTH_SUS4" | "SEVENTH_ALT" | "DIM_SEVENTH" | "MINOR_SEVENTH_FLAT5" | "SEVENTH_SHARP9" | "SEVENTH_FLAT9" | "SEVENTH_SHARP5" | "SEVENTH_FLAT5" | "SEVENTH_SHARP11" | "ELEVENTH" | "MINOR_ELEVENTH" | "THIRTEENTH" | "MAJOR_THIRTEENTH" | "MINOR_THIRTEENTH" | "MAJOR_SEVENTH_SHARP11" | "MAJOR_NINTH_SHARP11" | "NINTH_SHARP5" | "NINTH_FLAT5" | "NINTH_SHARP11" | "AUG_MAJOR_SEVENTH" | "DIM_MAJOR_SEVENTH" | "THIRTEENTH_SUS4" | "THIRTEENTH_FLAT9" | "THIRTEENTH_SHARP9" | "THIRTEENTH_SHARP11" | "MAJOR_THIRTEENTH_SHARP11" | "MINOR_MAJOR_NINTH" | "SIXTH_NINTH";
+        ClaimRequest: {
+            /** Format: uuid */
+            id: string;
+        };
         /** @enum {string} */
         Course: "CLOUDS" | "NIGHT" | "RUINS";
         CourseBest: {
@@ -1017,6 +1137,20 @@ export interface components {
             id: number;
             name: string;
             notes: string;
+        };
+        QuizFinish: {
+            answers: components["schemas"]["QuizAnswerRequest"][];
+            /** Format: uuid */
+            id: string;
+        };
+        QuizGrade: {
+            /** Format: int32 */
+            correctCount: number;
+            results: components["schemas"]["QuizQuestionResult"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalScore: number;
         };
         QuizQuestionResult: {
             correct: boolean;
@@ -2019,6 +2153,200 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseListFriendshipResponse"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    claimAdventure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAdventureResult"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    finishAdventure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdventureFinish"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAdventureGrade"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    startAdventure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseAdventureRunResponse"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    claimQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseQuizResultResponse"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    finishQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizFinish"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseQuizGrade"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    startQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizSessionStartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseQuizSessionResponse"];
                 };
             };
             /** @description Error (CoreExceptionCode) */

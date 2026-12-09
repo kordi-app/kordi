@@ -1,10 +1,11 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { usePianoInput } from "@/features/piano-player";
-import { getTotalScore } from "@/entities/chord-quiz";
-import { useQuizOrchestrator } from "@/features/chord-quiz";
+import { getTotalScore, type QuizGameState, type QuizGrade } from "@/entities/chord-quiz";
+import { claimGuestQuiz, useQuizOrchestrator } from "@/features/chord-quiz";
+import { GuestRecordAction, GuestRecordError, useGuestRecordClaim } from "@/features/auth";
 import { MidiStatus, PracticeKeyboard } from "@/widgets/piano-keyboard";
 import { ChordPrompt } from "@/widgets/chord-prompt";
 import {
@@ -16,18 +17,22 @@ import {
 import { toDisplayChordName } from "@/shared/lib/music";
 import { SectionHeader } from "@/shared/ui/section-header";
 import { Countdown } from "@/shared/ui/countdown";
-import { Link } from "@/shared/config/i18n/navigation";
+import { getPathname, Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
 import { buttonVariants } from "@/shared/ui/button-variants";
 import { useStoreValue, type ValueStore } from "@/shared/lib/react/value-store";
 
-export function ChordQuizPage() {
+interface QuizSnapshot { state: QuizGameState; result: QuizGrade }
+
+export function ChordQuizPage({ isSignedIn }: { isSignedIn: boolean }) {
   const t = useTranslations("chordQuiz");
+  const locale = useLocale();
+  const claim = useGuestRecordClaim<QuizSnapshot, Awaited<ReturnType<typeof claimGuestQuiz>>>("quiz", isSignedIn, claimGuestQuiz);
   const piano = usePianoInput();
   const { activeNotes, isAudioStarted, startAudio, midi } = piano;
 
   const {
-    state,
+    state: liveState,
     currentChord,
     feedbackState,
     timeLeft,
@@ -42,7 +47,17 @@ export function ChordQuizPage() {
     handleRetry,
     handleRetrySubmit,
     handleBackToSelect,
-  } = useQuizOrchestrator({ activeNotes, isAudioStarted, startAudio });
+  } = useQuizOrchestrator({ activeNotes, isAudioStarted, startAudio, guest: !isSignedIn });
+
+  const restored = claim.pending?.snapshot;
+  const state = restored?.state ?? liveState;
+  const result = claim.saved ?? restored?.result ?? resultMutation.data;
+  const recordId = claim.pending?.id ?? state.sessionId;
+  const saved = result && "rank" in result;
+  const saveAction = !isSignedIn && result && recordId ? (
+    <GuestRecordAction next={getPathname({ locale, href: ROUTES.CHORD_QUIZ })}
+      remember={() => claim.remember({ id: recordId, snapshot: { state, result } })} />
+  ) : claim.failure ? <GuestRecordError failure={claim.failure} retry={claim.retry} /> : undefined;
 
   const isPlaying = state.phase === "playing";
   // provisional running total (local instant feedback); the result screen shows the server's
@@ -86,14 +101,21 @@ export function ChordQuizPage() {
         {state.phase === "result" && (
           <QuizResult
             state={state}
-            result={resultMutation.data}
-            isSaving={resultMutation.isPending}
+            result={result}
+            isSaving={claim.saving || (isSignedIn && resultMutation.isPending)}
+            isGrading={!isSignedIn && resultMutation.isPending}
+            guest={!isSignedIn}
             saveFailed={resultMutation.isError}
             onRetrySave={canRetrySubmit ? handleRetrySubmit : undefined}
-            onRetry={handleRetry}
-            onBackToSelect={handleBackToSelect}
+            onRetry={() => {
+              claim.discard();
+              if (restored?.state.difficulty) handleSelectDifficulty(restored.state.difficulty);
+              else handleRetry();
+            }}
+            onBackToSelect={() => { claim.discard(); handleBackToSelect(); }}
             muted={piano.sound.isMuted}
-            reviewAction={resultMutation.data && resultMutation.data.correctCount < resultMutation.data.totalCount && (
+            recordAction={saveAction}
+            reviewAction={saved && result.correctCount < result.totalCount && (
               <Link href={ROUTES.CHORD_REVIEW} className={buttonVariants({ variant: "secondary" })}>
                 {t("reviewMissed")}
               </Link>

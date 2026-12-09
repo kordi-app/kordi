@@ -329,6 +329,19 @@
       "received": "Request received"
     }
   },
+  "guestRecord": {
+    "save": "Save record",
+    "title": "Save this record?",
+    "description": "Sign in to save this round to your account. You can see your result and play again without saving.",
+    "later": "Not now",
+    "storageError": "This browser couldn’t keep your result while you sign in.",
+    "grading": "Checking your result…",
+    "gradeError": "Couldn’t verify this round.",
+    "retryGrade": "Check result again",
+    "expired": "This round is no longer available to save. You can still see your result here.",
+    "saveError": "Couldn’t save the record yet.",
+    "retry": "Try saving again"
+  },
   "login": {
     "title": "Sign in",
     "subtitle": "Sign in to save scores, join the ranking and add friends.",

@@ -1,30 +1,45 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
-import { adventureQueries } from "@/entities/chord-adventure";
-import { useAdventureGame } from "@/features/chord-adventure";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "next-intl";
+import { adventureQueries, type AdventureView, type AdventureRecordResult } from "@/entities/chord-adventure";
+import { GuestRecordAction, GuestRecordError, useGuestRecordClaim } from "@/features/auth";
+import { claimGuestAdventure, useAdventureGame } from "@/features/chord-adventure";
 import { usePianoInput } from "@/features/piano-player";
 import { AdventureStage } from "@/widgets/chord-adventure-stage";
 import { MidiStatus, PracticeKeyboard } from "@/widgets/piano-keyboard";
 import { Button } from "@/shared/ui/button";
+import { getPathname } from "@/shared/config/i18n/navigation";
+import { ROUTES } from "@/shared/config/routes";
 
 /**
  * Chord Adventure: the chord quiz as an endless run. The piano is the only
  * control — the game screen above plays itself out.
  */
-export function ChordAdventurePage() {
+export function ChordAdventurePage({ isSignedIn }: { isSignedIn: boolean }) {
   const t = useTranslations("chordAdventure");
+  const guestText = useTranslations("guestRecord");
+  const locale = useLocale();
+  const queryClient = useQueryClient();
+  const claim = useGuestRecordClaim<AdventureView, AdventureRecordResult>("adventure", isSignedIn, claimGuestAdventure);
   const piano = usePianoInput();
   const { activeNotes, isAudioStarted, startAudio, midi } = piano;
-  const { view, clock, start, result, problem, saving } = useAdventureGame({ activeNotes, isAudioStarted, startAudio });
+  const { view: liveView, clock, start, result: liveResult, problem, saving, guestRunId, grading, gradingFailed, retryGrading } =
+    useAdventureGame({ activeNotes, isAudioStarted, startAudio, guest: !isSignedIn });
+  const view = claim.pending?.snapshot ?? liveView;
+  const result = claim.saved ?? liveResult;
+  const recordId = claim.pending?.id ?? guestRunId;
   const action = useRef<HTMLButtonElement>(null);
 
   // when the run ends, put focus on "try again" (keyboard players needn't hunt for it)
   useEffect(() => {
     if (view.phase === "over") action.current?.focus();
   }, [view.phase]);
+
+  useEffect(() => {
+    if (claim.saved?.saved) void queryClient.invalidateQueries({ queryKey: adventureQueries.rankings().queryKey });
+  }, [claim.saved, queryClient]);
 
   if (view.phase === "ready") {
     return (
@@ -59,22 +74,33 @@ export function ChordAdventurePage() {
               screen is shorter than the card, so it sits below */}
           {view.phase === "over" ? (
             <div className="mt-3 flex justify-center lg:absolute lg:rounded-card lg:inset-0 lg:mt-0 lg:items-center lg:bg-palette-gray-1000/35 lg:p-4">
-              <div role="status" aria-live="polite" className="w-full max-w-sm rounded-container bg-bg-layer-floating p-5 shadow-raised">
-                <p className="text-t3 text-fg-neutral-muted">{t("gameOver")}</p>
-                <p className="mt-1 text-t9 font-bold tabular-nums text-fg-neutral">{t("score", { score: view.score })}</p>
-                <p className="text-t3 text-fg-neutral-muted">{t("defeated", { count: view.defeated })}</p>
-                <p className="mt-between-text h-5 text-t3 text-fg-neutral-muted">
-                  {saving
-                    ? t("saving")
-                    : problem === "save"
-                      ? t("saveFailed")
-                      : result
-                        ? result.saved
-                        ? t("newBest", { rank: result.rank })
-                        : t("best", { score: result.bestScore, rank: result.rank })
-                      : null}
-                </p>
-                <Button ref={action} className="mt-4 w-full" size="lg" onClick={() => void start()}>
+              <div className="w-full max-w-sm rounded-container bg-bg-layer-floating p-5 shadow-raised">
+                <div role="status">
+                  <p className="text-t3 text-fg-neutral-muted">{t("gameOver")}</p>
+                  <p className="mt-1 text-t9 font-bold tabular-nums text-fg-neutral">{t("score", { score: view.score })}</p>
+                  <p className="text-t3 text-fg-neutral-muted">{t("defeated", { count: view.defeated })}</p>
+                  <p className="mt-between-text h-5 text-t3 text-fg-neutral-muted">
+                    {saving || claim.saving
+                      ? t("saving")
+                      : grading ? guestText("grading")
+                      : problem === "save"
+                        ? isSignedIn ? t("saveFailed") : guestText("gradeError")
+                        : result
+                          ? result.saved
+                          ? t("newBest", { rank: result.rank })
+                          : t("best", { score: result.bestScore, rank: result.rank })
+                        : null}
+                  </p>
+                </div>
+                {claim.failure ? <GuestRecordError failure={claim.failure} retry={claim.retry} /> : null}
+                {gradingFailed ? <GuestRecordError failure="grade" retry={retryGrading} /> : null}
+                {!isSignedIn && recordId ? (
+                  <div className="mt-3">
+                    <GuestRecordAction next={getPathname({ locale, href: ROUTES.CHORD_ADVENTURE })}
+                      remember={() => claim.remember({ id: recordId, snapshot: view })} />
+                  </div>
+                ) : null}
+                <Button ref={action} className="mt-4 w-full" size="lg" onClick={() => { claim.discard(); void start(); }}>
                   {t("retry")}
                 </Button>
                 <TopRuns />

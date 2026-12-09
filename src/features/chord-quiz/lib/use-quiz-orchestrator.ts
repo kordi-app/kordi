@@ -24,6 +24,7 @@ interface UseQuizOrchestratorArgs {
   activeNotes: ActiveNote[];
   isAudioStarted: boolean;
   startAudio: () => void;
+  guest?: boolean;
 }
 
 /** A session opened on the server, waiting for the countdown to finish. */
@@ -50,6 +51,7 @@ export function useQuizOrchestrator({
   activeNotes,
   isAudioStarted,
   startAudio,
+  guest = false,
 }: UseQuizOrchestratorArgs) {
   const [isFetching, setIsFetching] = useState(false);
   /** the last question set could not be loaded (network, server, or no questions) */
@@ -82,7 +84,7 @@ export function useQuizOrchestrator({
     setIsFetching(true);
     setLoadFailed(false);
     try {
-      const session = await startQuizSession(difficulty);
+      const session = await startQuizSession(difficulty, guest);
       if (session.questions.length > 0) setPendingQuiz({ difficulty, session });
       else setLoadFailed(true);
     } catch {
@@ -91,7 +93,7 @@ export function useQuizOrchestrator({
     } finally {
       setIsFetching(false);
     }
-  }, []);
+  }, [guest]);
 
   /** the last question index answered — a timeout and an answer landing together count once */
   const answeredIndex = useRef(-1);
@@ -115,10 +117,10 @@ export function useQuizOrchestrator({
 
       const answers = [...state.answers, recorded];
       if (answers.length === state.questions.length) {
-        resultMutation.mutate({ sessionId: state.sessionId, answers: toSubmission(answers) });
+        resultMutation.mutate({ sessionId: state.sessionId, answers: toSubmission(answers), guest });
       }
     },
-    [state, answer, resultMutation],
+    [state, answer, resultMutation, guest],
   );
 
   const handleTimeout = useCallback(() => {

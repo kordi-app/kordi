@@ -15,6 +15,7 @@ export type QuizAnswerSubmission = ApiSchema<"QuizAnswerRequest">;
 
 /** The server's verdict on a whole game: per-question results, total, best and rank. */
 export type QuizResult = ApiSchema<"QuizResultResponse">;
+export type QuizGrade = ApiSchema<"QuizGrade">;
 
 export type QuizQuestionResult = ApiSchema<"QuizQuestionResult">;
 

@@ -29,7 +29,7 @@ import {
 } from "@/entities/chord-adventure";
 import type { QuizChordItem } from "@/entities/chord-quiz";
 import { useChordCheck } from "@/shared/lib/music/use-chord-check";
-import { saveAdventureRecord, startAdventureRun } from "../api/save-adventure-record";
+import { finishGuestAdventure, saveAdventureRecord, startAdventureRun } from "../api/save-adventure-record";
 import { ChordDeck } from "./chord-deck";
 
 const READY: AdventureView = {
@@ -66,10 +66,12 @@ export function useAdventureGame({
   activeNotes,
   isAudioStarted,
   startAudio,
+  guest = false,
 }: {
   activeNotes: ActiveNote[];
   isAudioStarted: boolean;
   startAudio: () => void;
+  guest?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [view, setView] = useState<AdventureView>(READY);
@@ -99,6 +101,8 @@ export function useAdventureGame({
 
   const save = useMutation({ mutationFn: saveAdventureRecord });
   const { mutate: submit, reset: resetSave } = save;
+  const finish = useMutation({ mutationFn: finishGuestAdventure });
+  const { mutate: gradeGuest, reset: resetGuest } = finish;
 
   /** Change what's on screen without touching the clock (combo lost, a boss's next chord). */
   const show = useCallback((next: AdventureView) => {
@@ -215,9 +219,10 @@ export function useAdventureGame({
     setResult(null);
     setProblem(null);
     resetSave();
+    resetGuest();
     commit({ ...READY, phase: "loading" });
     deck.current = new ChordDeck(queryClient);
-    const [, started] = await Promise.all([deck.current.load(), startAdventureRun().catch(() => null)]);
+    const [, started] = await Promise.all([deck.current.load(), startAdventureRun(guest).catch(() => null)]);
     if (run.current.id !== id) return; // restarted or left while loading
     if (deck.current.isEmpty) {
       setProblem("chords");
@@ -227,7 +232,7 @@ export function useAdventureGame({
     run.current.serverId = started?.runId ?? null;
     commit({ ...READY, phase: "intro" });
     schedule(() => fight(1), ADVENTURE_INTRO_MS);
-  }, [isAudioStarted, startAudio, resetSave, commit, queryClient, schedule, fight]);
+  }, [isAudioStarted, startAudio, resetSave, resetGuest, commit, queryClient, schedule, fight, guest]);
 
   const die = useCallback(() => {
     const current = viewRef.current;
@@ -239,6 +244,10 @@ export function useAdventureGame({
       const runId = run.current.serverId;
       if (!runId) {
         setProblem("save");
+        return;
+      }
+      if (guest) {
+        gradeGuest({ runId, defeated: current.defeated, score: current.score });
         return;
       }
       submit(
@@ -255,7 +264,7 @@ export function useAdventureGame({
         },
       );
     }, ADVENTURE_DEATH_MS);
-  }, [commit, schedule, submit, queryClient]);
+  }, [commit, schedule, submit, queryClient, guest, gradeGuest]);
 
   /** Out of time: lose a life and face the same monster with a new chord, or fall if it was the last. */
   const loseLife = useCallback(() => {
@@ -329,5 +338,11 @@ export function useAdventureGame({
     onIncorrect,
   });
 
-  return { view, clock, start, result, problem, saving: save.isPending };
+  return {
+    view, clock, start, result, problem, saving: save.isPending,
+    guestRunId: finish.data ? finish.variables?.runId : undefined,
+    grading: finish.isPending,
+    gradingFailed: finish.isError,
+    retryGrading: () => { if (finish.variables) gradeGuest(finish.variables); },
+  };
 }

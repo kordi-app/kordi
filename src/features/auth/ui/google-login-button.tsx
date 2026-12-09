@@ -6,13 +6,15 @@ interface GoogleLoginButtonProps {
   label: string;
   /** same-site path to come back to after sign-in (validated by the login route) */
   next?: string | null;
+  beforeLogin?: () => boolean;
 }
 
-export function GoogleLoginButton({ label, next }: GoogleLoginButtonProps) {
+export function GoogleLoginButton({ label, next, beforeLogin }: GoogleLoginButtonProps) {
   return (
     <button
       type="button"
       onClick={() => {
+        if (beforeLogin && !beforeLogin()) return;
         window.location.href = next ? `${GOOGLE_LOGIN_URL}?next=${encodeURIComponent(next)}` : GOOGLE_LOGIN_URL;
       }}
       className="flex w-full items-center justify-center gap-3 whitespace-nowrap rounded-lg border border-border bg-card px-6 py-4 text-sm font-semibold text-foreground transition-all hover:bg-muted"
