@@ -1,10 +1,25 @@
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 
-const web = process.env.ADMIN_WEB_ORIGIN;
-const codes = new Map();
 const sessions = new Set();
-const player = { id: "17", nickname: "물결연주자", role: "USER", createdAt: "2026-12-07T00:00:00Z" };
+const names = ["고요한밤", "오후의건반", "새벽연습", "바닷가왈츠", "별빛연주자", "숲속피아노", "잔잔한선율", "도레미산책", "파도와건반", "건반고래", "음표수집가", "구름산책", "호수의노래", "오선지", "코드러버", "겨울노트", "물결연주자", "네온우체부", "피아노숲", "달빛산책", "은빛고래", "찬란한화음"];
+const players = names.map((nickname, index) => ({
+  id: String(index + 1), nickname, role: index === 20 ? "ADMIN" : "USER",
+  createdAt: new Date(Date.UTC(2026, 11, 7 - Math.floor((21 - index) / 4), 0, index)).toISOString(),
+}));
+const player = players[16];
+const operator = { id: "3", nickname: "운영계정" };
+const overview = { totalPlayers: players.length, joinedToday: 4, joinedLastSevenDays: 22, asOf: "2026-12-07T06:15:00Z" };
+
+function playerPage(name, order, cursor) {
+  const oldest = order === "OLDEST";
+  const filtered = players.filter(({ id, nickname }) =>
+    (!name || nickname.startsWith(name) || `#${id}` === name) &&
+    (!cursor || (oldest ? Number(id) > Number(cursor) : Number(id) < Number(cursor))),
+  );
+  if (!oldest) filtered.reverse();
+  return { players: filtered.slice(0, 20), hasMore: filtered.length > 20 };
+}
 const snapshot = {
   player, coins: "82", bait: 3,
   fish: [{ id: "seahorse", held: 2, caught: 4, donated: true, model: false }],
@@ -19,20 +34,11 @@ function reply(res, status, data = null) {
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
   if (url.pathname === "/health") return reply(res, 200);
-  if (url.pathname === "/oauth2/authorization/admin-google") {
-    const nonce = url.searchParams.get("login_nonce");
-    if (!nonce || !/^[\w-]{43}$/.test(nonce)) return reply(res, 400);
-    const code = randomBytes(32).toString("base64url");
-    codes.set(code, nonce);
-    return res.writeHead(302, { location: `${web}/api/auth/callback?code=${code}` }).end();
-  }
-  if (url.pathname === "/api/admin/auth/exchange" && req.method === "POST") {
+  if (url.pathname === "/api/admin/auth/login" && req.method === "POST") {
     let body = "";
     for await (const part of req) body += part;
-    const { code, nonce } = JSON.parse(body);
-    const expected = codes.get(code);
-    codes.delete(code);
-    if (!expected || expected !== nonce) return reply(res, 401);
+    const { email, password } = JSON.parse(body);
+    if (email !== "root@example.test" || password !== "fixture password only") return reply(res, 401);
     const token = randomBytes(32).toString("base64url");
     sessions.add(token);
     return reply(res, 200, { token, expiresIn: 1800 });
@@ -43,13 +49,15 @@ createServer(async (req, res) => {
     sessions.delete(token);
     return reply(res, 200);
   }
-  if (url.pathname === "/api/admin/session") return reply(res, 200, { id: "3", nickname: "운영계정" });
+  if (url.pathname === "/api/admin/session") return reply(res, 200, operator);
+  if (url.pathname === "/api/admin/dashboard") return reply(res, 200, { operator, overview, players: playerPage() });
   if (url.pathname === "/api/admin/players") {
-    if (url.searchParams.get("name") === "#99") {
+    const name = url.searchParams.get("name");
+    if (name === "#99") {
       sessions.delete(token);
       return reply(res, 403);
     }
-    return reply(res, 200, { players: [player], hasMore: false });
+    return reply(res, 200, playerPage(name, url.searchParams.get("order"), url.searchParams.get("cursor")));
   }
   if (url.pathname === "/api/admin/players/17") return reply(res, 200, snapshot);
   return reply(res, 404);

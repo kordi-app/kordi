@@ -1,8 +1,10 @@
 import type { ApiSchema } from "@/shared/api";
 
-export type Operator = ApiSchema<"Operator">;
+export type Dashboard = ApiSchema<"Dashboard">;
+export type Overview = ApiSchema<"Overview">;
 export type PlayerDetail = ApiSchema<"PlayerDetail">;
-export type SearchResult = ApiSchema<"PlayerSearch">;
+export type PlayerPage = ApiSchema<"PlayerSearch">;
+export type PlayerOrder = "RECENT" | "OLDEST";
 
 export class AdminRequestError extends Error {
   constructor(readonly status: number) {
@@ -17,9 +19,13 @@ async function read<T>(path: string, signal: AbortSignal): Promise<T> {
 }
 
 export const adminApi = {
-  session: (signal: AbortSignal) => read<Operator>("session", signal),
-  search: (name: string, signal: AbortSignal) =>
-    read<SearchResult>(`players?${new URLSearchParams({ name })}`, signal),
+  dashboard: (signal: AbortSignal) => read<Dashboard>("dashboard", signal),
+  players: (name: string, order: PlayerOrder, cursor: string | null, signal: AbortSignal) => {
+    const params = new URLSearchParams({ order });
+    if (name) params.set("name", name);
+    if (cursor) params.set("cursor", cursor);
+    return read<PlayerPage>(`players?${params}`, signal);
+  },
   player: (id: string, signal: AbortSignal) =>
     read<PlayerDetail>(`players/${encodeURIComponent(id)}`, signal),
 };

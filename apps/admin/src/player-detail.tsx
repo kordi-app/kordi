@@ -35,7 +35,7 @@ export function PlayerDetails({ data, titleRef }: { data: PlayerDetail; titleRef
   return (
     <article className="kordi-ops-detail" aria-labelledby="profile-title">
       <header className="kordi-ops-profile">
-        <p className="kordi-ops-kicker kordi-ops-id">PLAYER / #{data.player.id}</p>
+        <p className="kordi-ops-kicker">유저 <span className="kordi-ops-id">#{data.player.id}</span></p>
         <h2 id="profile-title" ref={titleRef} tabIndex={-1}>{data.player.nickname}</h2>
         <p className="kordi-ops-muted">
           {data.player.role === "ADMIN" ? "관리자" : "일반 유저"}

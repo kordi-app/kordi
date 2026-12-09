@@ -36,7 +36,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/auth/exchange": {
+    "/api/admin/auth/login": {
         parameters: {
             query?: never;
             header?: never;
@@ -45,7 +45,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["exchange_1"];
+        post: operations["login"];
         delete?: never;
         options?: never;
         head?: never;
@@ -62,6 +62,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -680,6 +696,9 @@ export interface components {
         ApiResponseCharacterResponse: {
             data: components["schemas"]["CharacterResponse"];
         };
+        ApiResponseDashboard: {
+            data: components["schemas"]["Dashboard"];
+        };
         ApiResponseFriendshipResponse: {
             data: components["schemas"]["FriendshipResponse"];
         };
@@ -795,6 +814,15 @@ export interface components {
             /** Format: int64 */
             timeMs: number;
         };
+        Credentials: {
+            email: string;
+            password: string;
+        };
+        Dashboard: {
+            operator: components["schemas"]["Operator"];
+            overview: components["schemas"]["Overview"];
+            players: components["schemas"]["PlayerSearch"];
+        };
         /** @enum {string} */
         Difficulty: "EASY" | "MEDIUM" | "HARD";
         /**
@@ -802,7 +830,7 @@ export interface components {
          * @description CoreExceptionCode.code — 실패 응답의 상세 코드
          * @enum {integer}
          */
-        ErrorCode: 1001 | 1003 | 1004 | 1005 | 1006 | 1007 | 1008 | 1009 | 1999 | 2001 | 2002 | 2003 | 3001 | 3002 | 4001 | 4002 | 4003 | 4004;
+        ErrorCode: 1001 | 1003 | 1004 | 1005 | 1006 | 1007 | 1008 | 1009 | 1999 | 2001 | 2002 | 2003 | 2004 | 3001 | 3002 | 4001 | 4002 | 4003 | 4004;
         FishStock: {
             /** Format: int32 */
             caught: number;
@@ -865,6 +893,16 @@ export interface components {
         };
         /** @enum {string} */
         Outcome: "onTime" | "late" | "tryAgain";
+        Overview: {
+            /** Format: date-time */
+            asOf: string;
+            /** Format: int64 */
+            joinedLastSevenDays: number;
+            /** Format: int64 */
+            joinedToday: number;
+            /** Format: int64 */
+            totalPlayers: number;
+        };
         Player: {
             /** Format: date-time */
             createdAt: string | null;
@@ -885,6 +923,8 @@ export interface components {
             unlocked: string[];
             wardrobe: string[];
         };
+        /** @enum {string} */
+        PlayerOrder: "RECENT" | "OLDEST";
         PlayerSearch: {
             hasMore: boolean;
             players: components["schemas"]["Player"][];
@@ -1212,7 +1252,7 @@ export interface operations {
             };
         };
     };
-    exchange_1: {
+    login: {
         parameters: {
             query?: never;
             header?: never;
@@ -1221,7 +1261,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LoginCodeExchangeRequest"];
+                "application/json": components["schemas"]["Credentials"];
             };
         };
         responses: {
@@ -1276,10 +1316,41 @@ export interface operations {
             };
         };
     };
+    dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseDashboard"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     search: {
         parameters: {
-            query: {
-                name: string;
+            query?: {
+                cursor?: number;
+                name?: string;
+                order?: components["schemas"]["PlayerOrder"];
             };
             header?: never;
             path?: never;

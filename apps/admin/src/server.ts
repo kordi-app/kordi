@@ -1,5 +1,5 @@
 import "server-only";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 const bearerShape = /^[A-Za-z0-9_-]{43}$/;
 export const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -26,7 +26,6 @@ export function adminConfig() {
   const prefix = secure ? "__Host-" : "";
   return {
     web, api,
-    nonceCookie: `${prefix}kordi-admin-nonce`,
     sessionCookie: `${prefix}kordi-admin-session`,
     cookie: { httpOnly: true, secure, sameSite: "lax" as const, path: "/" },
   };
@@ -34,6 +33,16 @@ export function adminConfig() {
 
 export function validToken(value: unknown): value is string {
   return typeof value === "string" && bearerShape.test(value);
+}
+
+export function sameOriginForm(request: NextRequest, web: string) {
+  const origin = request.headers.get("origin");
+  const site = request.headers.get("sec-fetch-site");
+  // no-referrer can make Origin null on navigation submitted from our own page.
+  return request.nextUrl.origin === web && (
+    (origin === web && (!site || site === "same-origin")) ||
+    (origin === "null" && site === "same-origin")
+  );
 }
 
 export function privateJson(data: unknown, status = 200) {

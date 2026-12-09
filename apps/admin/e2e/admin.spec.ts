@@ -1,25 +1,86 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("game cookies and callbacks without the bound nonce cannot enter the separate admin app", async ({ page, baseURL }) => {
+test("a game cookie cannot open the administrator console", async ({ page, baseURL }) => {
   await page.context().addCookies([{ url: baseURL, name: "kordi_at", value: "game-cookie-fixture" }]);
   const denied = await page.request.get("/api/admin/session");
   expect(denied.status()).toBe(401);
   expect(denied.headers()["cache-control"]).toContain("no-store");
-  await page.goto(`/api/auth/callback?code=${"a".repeat(43)}`);
-  await expect(page).toHaveURL(/\?error=login_failed$/);
-  await expect(page.getByRole("heading", { name: "로그인이 필요해요" })).toBeVisible();
+  expect((await page.request.get("/api/admin/dashboard")).status()).toBe(401);
+  expect((await page.request.get("/api/admin/players")).status()).toBe(401);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "관리자 로그인" })).toBeVisible();
   await expect(page.getByRole("searchbox")).toHaveCount(0);
 });
 
-test("a denied Google account sees a restricted view before any player data is shown", async ({ page }) => {
-  await page.goto("/api/auth/callback?error=forbidden");
-  await expect(page.getByRole("heading", { name: "관리자 권한이 필요해요" })).toBeVisible();
+async function signIn(page: Page, password = "fixture password only") {
+  await page.getByLabel("이메일", { exact: true }).fill("root@example.test");
+  await page.getByLabel("비밀번호", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+}
+
+test("invalid and cross-origin login attempts cannot open the administrator console", async ({ page }) => {
+  const forged = await page.request.post("/api/auth/login", {
+    headers: { Origin: "https://foreign.example.test" },
+    form: { email: "root@example.test", password: "fixture password only" },
+  });
+  expect(forged.status()).toBe(403);
+  await page.goto("/");
+  await signIn(page, "wrong password fixture");
+  await expect(page.getByRole("alert").filter({ hasText: "이메일 또는 비밀번호" })).toBeVisible();
   await expect(page.getByRole("searchbox")).toHaveCount(0);
+});
+
+test("the dashboard opens with real table semantics and supports sorting and pagination", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 940 });
+  await page.goto("/");
+  const dashboardPayload = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/admin/dashboard" && response.ok());
+  await signIn(page);
+  expect((await dashboardPayload).headers()["cache-control"]).toContain("no-store");
+  const summary = page.getByRole("region", { name: "가입 현황" });
+  await expect(summary.getByText("전체 플레이어")).toBeVisible();
+  await expect(summary).toContainText("22 명");
+  const list = page.getByRole("region", { name: "플레이어", exact: true });
+  const table = list.getByRole("table", { name: "플레이어 목록" });
+  await expect(table.getByRole("columnheader", { name: "가입일 (KST)" })).toBeVisible();
+  await expect(table.getByRole("row")).toHaveCount(21);
+  await expect(table.getByRole("row").nth(1)).toContainText("찬란한화음");
+  const field = list.getByRole("searchbox", { name: "닉네임 또는 유저 번호" });
+  await expect(field).toHaveValue("");
+  await page.screenshot({ path: info.outputPath("kordi-dashboard.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.querySelector(".kordi-ops")!.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath("kordi-dashboard-mobile.png") });
+  await page.setViewportSize({ width: 1280, height: 940 });
+
+  const detail = table.getByRole("button", { name: "물결연주자 상세 보기" });
+  await detail.press("Enter");
+  await expect(page.getByRole("heading", { name: "물결연주자" })).toBeFocused();
+  await page.getByRole("button", { name: "플레이어 목록으로" }).press("Enter");
+  await expect(detail).toBeFocused();
+
+  const next = list.getByRole("button", { name: "다음" });
+  await next.press("Enter");
+  await expect(table.getByRole("row").nth(1)).toContainText("오후의건반");
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  await list.getByRole("button", { name: "이전" }).press("Enter");
+  await expect(table.getByRole("row").nth(1)).toContainText("찬란한화음");
+
+  await list.getByLabel("등록 순서").selectOption("OLDEST");
+  await expect(table.getByRole("row").nth(1)).toContainText("고요한밤");
+  await expect(table.getByRole("columnheader", { name: "유저 번호" })).toHaveAttribute("aria-sort", "ascending");
+  await field.fill("별빛");
+  await field.press("Enter");
+  await expect(list.getByRole("button", { name: /물결연주자/ })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /별빛연주자/ })).toBeVisible();
+  await list.getByRole("button", { name: "검색 지우기" }).click();
+  await expect(list.getByRole("button", { name: /물결연주자/ })).toBeVisible();
+  await expect(field).toHaveValue("");
 });
 
 test("the dedicated login creates an HttpOnly session and supports keyboard and mobile lookup", async ({ page }, info) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Google로 로그인" }).click();
+  await signIn(page);
   const field = page.getByRole("searchbox", { name: "닉네임 또는 유저 번호" });
   await expect(field).toBeVisible();
   const cookies = await page.context().cookies();
@@ -42,20 +103,21 @@ test("the dedicated login creates an HttpOnly session and supports keyboard and 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.querySelector(".kordi-ops")!.scrollWidth)).toBeLessThanOrEqual(390);
 
+  await page.getByRole("button", { name: "플레이어 목록으로" }).click();
   await field.fill("#99");
   await field.press("Enter");
-  await expect(page.getByRole("heading", { name: "관리자 권한이 필요해요" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "관리자 로그인" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "물결연주자" })).toHaveCount(0);
 });
 
 test("same-origin logout revokes the admin session without accepting a cross-origin request", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Google로 로그인" }).click();
+  await signIn(page);
   const logout = page.getByRole("button", { name: "로그아웃" });
   await expect(logout).toBeVisible();
   const forged = await page.request.post("/api/auth/logout", { headers: { Origin: "https://www.kordi.online" } });
   expect(forged.status()).toBe(403);
   await logout.click();
-  await expect(page.getByRole("link", { name: "Google로 로그인" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "관리자 로그인" })).toBeVisible();
   expect((await page.request.get("/api/admin/session")).status()).toBe(401);
 });

@@ -13,11 +13,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const path = (await params).path;
   const route = path.join("/");
-  if (!(path.length === 1 && (route === "session" || route === "players")) &&
+  if (!(path.length === 1 && (route === "session" || route === "dashboard" || route === "players")) &&
     !(path.length === 2 && /^players\/[1-9]\d{0,18}$/.test(route))) {
     return privateJson({ message: "Not found" }, 404);
   }
-  const query = route === "players" ? `?${new URLSearchParams({ name: request.nextUrl.searchParams.get("name") ?? "" })}` : "";
+  const search = new URLSearchParams();
+  if (route === "players") {
+    for (const key of ["name", "cursor", "order"]) {
+      const value = request.nextUrl.searchParams.get(key);
+      if (value !== null) search.set(key, value);
+    }
+  }
+  const query = search.size ? `?${search}` : "";
   try {
     const response = await apiFetch(config.api, `/api/admin/${route}${query}`, {
       headers: { Authorization: `Bearer ${token}` },
