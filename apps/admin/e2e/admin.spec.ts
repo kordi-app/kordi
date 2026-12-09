@@ -214,3 +214,46 @@ test("admin login opens the studio and every shared GLB download requires a stud
     await reviewer.close();
   }
 });
+
+test("a personal Codex draft can use a reference, be revised and explicitly shared", async ({ page }) => {
+  const requests: { prompt: string; referenceJpeg?: string; previous?: { title: string } }[] = [];
+  await page.route("http://127.0.0.1:6010/__studio/ai/**", async (route) => {
+    if (route.request().url().endsWith("/status")) return route.fulfill({ json: { status: "connected" } });
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ok: true, recipe: {
+      kind: "assembled-prop", version: 1, title: requests.length === 1 ? "황동 램프" : "작은 램프",
+      nodes: [{ id: 1, kind: "part", label: "받침", shape: "cylinder", finish: "metal", color: "#998844",
+        transform: { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] } }],
+    } } });
+  });
+  await page.goto("/studio");
+  await signIn(page);
+  await page.getByRole("button", { name: "AI로 만들기" }).click();
+  const grid = page.getByRole("checkbox", { name: "바닥 격자" });
+  await grid.uncheck();
+  await expect(page.locator(".kordi-editor")).toHaveAttribute("data-grid", "false");
+  await grid.check();
+  await page.getByLabel("배경색").fill("#dadada");
+  await expect(page.locator("output[for=scene-bg]")).toHaveText("#DADADA");
+  await page.getByLabel("터미널 연결 코드").fill("fixture");
+  await page.getByRole("button", { name: "내 Codex 연결" }).click();
+  await page.getByLabel("만들고 싶은 소품").fill("황동 램프 만들어줘");
+  const image = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
+  await page.getByLabel("참고 사진 (선택)").setInputFiles({ name: "lamp.png", mimeType: "image/png", buffer: Buffer.from(image, "base64") });
+  await expect(page.getByAltText("Codex에 보낼 참고 사진")).toBeVisible();
+  await page.getByRole("button", { name: "3D 초안 생성" }).click();
+  await expect(page.getByRole("heading", { name: "황동 램프" })).toBeVisible();
+  expect(requests[0].referenceJpeg).toMatch(/^\/9j\//);
+  await page.getByLabel("수정할 부분").fill("갓을 더 작게 해줘");
+  await page.getByRole("button", { name: "초안 수정" }).click();
+  await expect(page.getByRole("heading", { name: "작은 램프" })).toBeVisible();
+  expect(requests[1].previous?.title).toBe("황동 램프");
+  await page.getByRole("button", { name: "초안 팀에 공유" }).click();
+  await expect(page.getByText("모델을 공유했어요.", { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.getByRole("button", { name: "팀 모델", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "소품-작은 램프" })).toBeVisible();
+  await page.getByRole("button", { name: "작업 패널 접기" }).click();
+  await expect(page.getByLabel("GLB 파일", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "작업 패널 열기" }).click();
+  await expect(page.getByLabel("GLB 파일", { exact: true })).toBeVisible();
+});

@@ -38,8 +38,8 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     typeof data.publishedAt === "string" && Number.isFinite(Date.parse(data.publishedAt));
 }
 
-export function StudioModelPreview({ snapshot, locale, modelUrl }: {
-  snapshot: StudioSnapshot; locale: "ko" | "en"; modelUrl: string;
+export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas }: {
+  snapshot: StudioSnapshot; locale: "ko" | "en"; modelUrl: string; editorCanvas?: { background: string; grid: boolean };
 }) {
   const copy: Copy = texts[locale];
   const [view, setView] = useState(HOME_VIEW);
@@ -72,7 +72,7 @@ export function StudioModelPreview({ snapshot, locale, modelUrl }: {
           drag.current = { x: event.clientX, y: event.clientY };
           setView((previous) => orbitView(previous, dx, dy));
         }} onLostPointerCapture={() => { drag.current = null; }}>
-        <AssetStage asset={asset} view={view} light="studio" clip="idle" playing={false} frameRef={frame} handleRef={stage}
+        <AssetStage editorCanvas={editorCanvas} asset={asset} view={view} light="studio" clip="idle" playing={false} frameRef={frame} handleRef={stage}
           onFrame={ignore} onReady={ignore} onNodes={(nodes) => { if (nodes.length > 1) setReady(true); }} unavailable={copy.error} />
         {!ready && <p role="status" className="pointer-events-none absolute left-4 top-4 bg-[#303943] px-2 py-1 text-sm text-white">{copy.loading}</p>}
       </div>

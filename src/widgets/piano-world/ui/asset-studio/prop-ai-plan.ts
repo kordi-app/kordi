@@ -51,14 +51,20 @@ export function parseAiPlan(text: string): PropRecipe | null {
   return parsePropRecipe(JSON.stringify({ kind: "assembled-prop", version: 1, title: raw.title, nodes }));
 }
 
-export type PropAiRequest = { prompt: string; previous?: PropRecipe };
+// The renderer scales reference photos down to JPEG before transmission.
+export const MAX_REFERENCE_CHARS = 1_400_000;
+export type PropAiRequest = { prompt: string; previous?: PropRecipe; referenceJpeg?: string };
 export function parseAiRequest(raw: unknown): PropAiRequest | null {
   if (!record(raw) || typeof raw.prompt !== "string") return null;
   const prompt = raw.prompt.trim();
   if (prompt.length < 3 || prompt.length > AI_PROMPT_LIMIT) return null;
-  if (raw.previous === undefined) return { prompt };
+  const reference = raw.referenceJpeg;
+  if (reference !== undefined && (typeof reference !== "string" || reference.length > MAX_REFERENCE_CHARS
+    || !reference.startsWith("/9j/") || !/^[A-Za-z0-9+/]+={0,2}$/.test(reference))) return null;
+  const request = typeof reference === "string" ? { prompt, referenceJpeg: reference } : { prompt };
+  if (raw.previous === undefined) return request;
   const previous = parsePropRecipe(JSON.stringify(raw.previous));
-  return previous?.nodes.length ? { prompt, previous } : null;
+  return previous?.nodes.length ? { ...request, previous } : null;
 }
 
 export function modelingPrompt(request: PropAiRequest) {
@@ -72,6 +78,6 @@ export function modelingPrompt(request: PropAiRequest) {
     "Use 3 to 24 meaningful parts when needed. Join pieces visually instead of leaving accidental gaps; include a recognizable silhouette. Title max 72 and part labels max 64 characters.",
     "Use the user's language for the title and labels. If a previous design is supplied, revise only what was requested and retain the rest of its structure and finish.",
     "Design request JSON follows:",
-    JSON.stringify(request),
+    JSON.stringify({ prompt: request.prompt, previous: request.previous }),
   ].join("\n");
 }

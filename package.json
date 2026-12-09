@@ -14,6 +14,7 @@
     "storybook": "storybook dev -p 6007",
     "build-storybook": "storybook build",
     "studio": "pnpm --filter @kordi/asset-studio dev",
+    "studio:connect": "pnpm --filter @kordi/asset-studio exec vite --mode admin-bridge",
     "studio:build": "pnpm --filter @kordi/asset-studio build",
     "admin:dev": "pnpm --filter @kordi/admin dev",
     "admin:build": "pnpm --filter @kordi/admin build",

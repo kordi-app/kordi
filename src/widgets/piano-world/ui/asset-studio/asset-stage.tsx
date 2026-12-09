@@ -53,6 +53,7 @@ export type StageHandle = {
 };
 
 type StageProps = {
+  editorCanvas?: { background: string; grid: boolean };
   asset: Asset;
   view: View;
   light: Light;
@@ -123,7 +124,7 @@ function LampModel({ recipe, light }: { recipe: LampRecipe; light: Light }) {
   </>;
 }
 
-function Scene({ asset, view, light, clip, playing, active = false, catMotion, selection, frameRef, handleRef, onFrame, onReady, onNodes }: Omit<StageProps, "unavailable">) {
+function Scene({ editorCanvas, asset, view, light, clip, playing, active = false, catMotion, selection, frameRef, handleRef, onFrame, onReady, onNodes }: Omit<StageProps, "unavailable">) {
   const stage = useRef<Group>(null);
   const root = useRef<Group>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
@@ -258,16 +259,17 @@ function Scene({ asset, view, light, clip, playing, active = false, catMotion, s
 
   return (
     <>
-      <color attach="background" args={[rig.backdrop]} />
+      <color attach="background" args={[editorCanvas?.background ?? rig.backdrop]} />
       {!sessionGlb && <fog attach="fog" args={[rig.backdrop, worldAsset ? 130 : lamp ? 18 : 7, worldAsset ? 900 : lamp ? 40 : 16]} />}
       <hemisphereLight args={[rig.sky, rig.ground, rig.hemi]} />
       <directionalLight color={rig.key} intensity={rig.strength} position={[3, 5, 4]} castShadow shadow-normalBias={0.014} />
       <directionalLight color={rig.rim} intensity={light === "night" ? 1.2 : 1.65} position={[-3, 2, -4]} />
-      {!worldAsset && <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.026, 0]}>
+      {!worldAsset && !editorCanvas && <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.026, 0]}>
         <planeGeometry args={[120, 120]} />
         <meshStandardMaterial color={rig.floor} roughness={0.96} />
       </mesh>}
-      {!worldAsset && <gridHelper args={[10, 20, "#83909d", "#52616d"]} position={[0, -0.018, 0]} />}
+      {!worldAsset && !editorCanvas && <gridHelper args={[10, 20, "#83909d", "#52616d"]} position={[0, -0.018, 0]} />}
+      {editorCanvas?.grid && <gridHelper args={[50, 100, "#b9c6d1", "#d9dbdd"]} position={[0, -.02, 0]} />}
       <box3Helper ref={helper} args={[outline, "#ffdf87"]} visible={false} />
       <group ref={stage}>
         <group key={id} ref={root} name="Asset root">

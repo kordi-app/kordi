@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -6,10 +7,11 @@ import { join } from "node:path";
 import type { Plugin } from "vite";
 import type { AiResult } from "../../src/widgets/piano-world/ui/asset-studio/prop-ai-client";
 import {
-  AI_BODY_LIMIT, modelingPrompt, parseAiPlan, parseAiRequest, PROP_AI_SCHEMA, type PropAiRequest,
+  AI_BODY_LIMIT, MAX_REFERENCE_CHARS, modelingPrompt, parseAiPlan, parseAiRequest, PROP_AI_SCHEMA, type PropAiRequest,
 } from "../../src/widgets/piano-world/ui/asset-studio/prop-ai-plan";
 
 const PREFIX = "/__studio/ai/";
+const REQUEST_LIMIT = AI_BODY_LIMIT + MAX_REFERENCE_CHARS;
 const JOB_TIMEOUT = 120_000;
 const LOCAL_HOST = /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
 
@@ -38,7 +40,7 @@ function codexStatus(signal: AbortSignal) {
 
 function readRequest(request: IncomingMessage): Promise<PropAiRequest | null> {
   return new Promise((resolve) => {
-    if (Number(request.headers["content-length"]) > AI_BODY_LIMIT) {
+    if (Number(request.headers["content-length"]) > REQUEST_LIMIT) {
       request.resume();
       resolve(null);
       return;
@@ -47,14 +49,14 @@ function readRequest(request: IncomingMessage): Promise<PropAiRequest | null> {
     let length = 0;
     request.on("data", (chunk: Buffer) => {
       length += chunk.length;
-      if (length <= AI_BODY_LIMIT) buffers.push(chunk);
+      if (length <= REQUEST_LIMIT) buffers.push(chunk);
       else {
         buffers.length = 0;
         resolve(null);
       }
     });
     request.once("end", () => {
-      if (length > AI_BODY_LIMIT) return resolve(null);
+      if (length > REQUEST_LIMIT) return resolve(null);
       try { resolve(parseAiRequest(JSON.parse(Buffer.concat(buffers).toString("utf8")))); }
       catch { resolve(null); }
     });
@@ -63,12 +65,12 @@ function readRequest(request: IncomingMessage): Promise<PropAiRequest | null> {
   });
 }
 
-function runCodex(dir: string, schema: string, output: string, input: string, signal: AbortSignal) {
+function runCodex(dir: string, schema: string, output: string, input: string, signal: AbortSignal, image?: string) {
   return new Promise<boolean>((resolve) => {
     const process = spawn("codex", [
       "--ask-for-approval", "never", "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "plugins",
       "-c", 'web_search="disabled"', "exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
-      "--ignore-user-config", "--output-schema", schema, "--output-last-message", output, "-",
+      "--ignore-user-config", "--output-schema", schema, "--output-last-message", output, ...(image ? ["--image", image] : []), "-",
     ], { cwd: dir, stdio: ["pipe", "ignore", "ignore"], signal, killSignal: "SIGKILL" });
     let succeeded = true;
     process.on("error", () => { succeeded = false; });
@@ -91,7 +93,9 @@ async function generate(request: PropAiRequest, signal: AbortSignal): Promise<Ai
     const schema = join(dir, "plan.schema.json");
     const output = join(dir, "result.json");
     await writeFile(schema, JSON.stringify(PROP_AI_SCHEMA));
-    const completed = await runCodex(dir, schema, output, modelingPrompt(request), runSignal);
+    const image = request.referenceJpeg ? join(dir, "reference.jpg") : undefined;
+    if (image && request.referenceJpeg) await writeFile(image, Buffer.from(request.referenceJpeg, "base64"));
+    const completed = await runCodex(dir, schema, output, modelingPrompt(request), runSignal, image);
     if (!completed) return { ok: false, reason: deadline.aborted ? "timed-out" : "failed" };
     const size = await stat(output).then((info) => info.size, () => 0);
     const recipe = size > 0 && size <= AI_BODY_LIMIT ? parseAiPlan(await readFile(output, "utf8")) : null;
@@ -108,10 +112,25 @@ export function propAiPlugin(): Plugin {
     name: "kordi-local-prop-ai",
     apply: "serve",
     configureServer(server) {
+      const pairingKey = server.config.mode === "admin-bridge" ? randomUUID() : undefined;
+      if (pairingKey) server.config.logger.info(`Kordi 검사소 연결 코드: ${pairingKey}`);
       server.middlewares.use(async (request, response, next) => {
         const path = request.url?.split("?", 1)[0];
         if (!path?.startsWith(PREFIX)) return next();
-        if (!localRequest(request)) return json(response, 403, { reason: "failed" });
+        const origin = request.headers.origin;
+        const admin = origin === "https://kordi-admin.vercel.app" || origin === "http://localhost:3011";
+        if (admin && pairingKey && LOCAL_HOST.test(request.headers.host ?? "")) {
+          response.setHeader("Access-Control-Allow-Origin", origin);
+          response.setHeader("Vary", "Origin");
+          if (request.method === "OPTIONS") {
+            response.setHeader("Access-Control-Allow-Methods", "GET, POST");
+            response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+            response.setHeader("Access-Control-Allow-Private-Network", "true");
+            response.writeHead(204).end();
+            return;
+          }
+          if (request.headers.authorization !== `Bearer ${pairingKey}`) return json(response, 403, { reason: "failed" });
+        } else if (!localRequest(request)) return json(response, 403, { reason: "failed" });
         const controller = new AbortController();
         response.once("close", () => controller.abort());
         if (path === `${PREFIX}status` && request.method === "GET") {
