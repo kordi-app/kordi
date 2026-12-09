@@ -3,24 +3,30 @@
 import { useState } from "react";
 import { useQueryErrorResetBoundary, useSuspenseQuery } from "@tanstack/react-query";
 import { ErrorBoundary, Suspense } from "@suspensive/react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Trophy } from "lucide-react";
 import { rankingQueries, type RankingDifficulty, type RankingScope } from "@/entities/ranking";
 import { adventureQueries } from "@/entities/chord-adventure";
+import { GoogleLoginButton } from "@/features/auth";
+import { getPathname } from "@/shared/config/i18n/navigation";
+import { ROUTES } from "@/shared/config/routes";
 import { Avatar, AvatarImage, AvatarFallback } from "@/shared/ui/avatar";
 import { MonoPill } from "@/shared/ui/mono-button";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { LoadingState } from "@/shared/ui/empty-state";
 import { cn } from "@/shared/lib/utils";
 
 const DIFFICULTIES: RankingDifficulty[] = ["EASY", "MEDIUM", "HARD"];
-const SCOPES: RankingScope[] = ["ALL", "FRIENDS"];
 /** The quiz's three difficulties, plus Chord Adventure's endless run */
 type Board = RankingDifficulty | "ADVENTURE";
 
-export function RankingBoard() {
+export function RankingBoard({ isSignedIn = false, friendsDifficulty }: { isSignedIn?: boolean; friendsDifficulty?: string }) {
   const t = useTranslations("ranking");
-  const [board, setBoard] = useState<Board>("EASY");
-  const [scope, setScope] = useState<RankingScope>("ALL");
+  const returningTo = DIFFICULTIES.find((difficulty) => difficulty === friendsDifficulty);
+  const [board, setBoard] = useState<Board>(returningTo ?? "EASY");
+  const [selectedScope, setScope] = useState<RankingScope>(returningTo && isSignedIn ? "FRIENDS" : "ALL");
+  const scope = isSignedIn ? selectedScope : "ALL";
   const { reset: resetQueryErrors } = useQueryErrorResetBoundary();
 
   return (
@@ -39,11 +45,10 @@ export function RankingBoard() {
         {/* the adventure board has no friends view */}
         {board === "ADVENTURE" ? null : (
           <div role="group" aria-label={t("scope")} className="flex gap-2">
-            {SCOPES.map((s) => (
-              <MonoPill key={s} active={scope === s} onClick={() => setScope(s)}>
-                {t(s === "ALL" ? "scopeAll" : "scopeFriends")}
-              </MonoPill>
-            ))}
+            <MonoPill active={scope === "ALL"} onClick={() => setScope("ALL")}>{t("scopeAll")}</MonoPill>
+            {isSignedIn ? (
+              <MonoPill active={scope === "FRIENDS"} onClick={() => setScope("FRIENDS")}>{t("scopeFriends")}</MonoPill>
+            ) : <FriendsSignIn difficulty={board} />}
           </div>
         )}
       </div>
@@ -59,11 +64,35 @@ export function RankingBoard() {
           </div>
         )}
       >
-        <Suspense fallback={<LoadingState label={t("loading")} />}>
+        {/* The friends board uses a browser-relative BFF URL, including after OAuth returns. */}
+        <Suspense clientOnly fallback={<LoadingState label={t("loading")} />}>
           {board === "ADVENTURE" ? <AdventureList /> : <RankingList difficulty={board} scope={scope} />}
         </Suspense>
       </ErrorBoundary>
     </div>
+  );
+}
+
+function FriendsSignIn({ difficulty }: { difficulty: RankingDifficulty }) {
+  const t = useTranslations("ranking");
+  const login = useTranslations("login");
+  const locale = useLocale();
+  const next = `${getPathname({ locale, href: ROUTES.RANKING })}?friends=${difficulty}`;
+
+  return (
+    <Dialog>
+      <DialogTrigger render={<MonoPill />}>{t("scopeFriends")}</DialogTrigger>
+      <DialogContent showCloseButton={false} className="gap-5 transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none">
+        <div className="space-y-2">
+          <DialogTitle>{t("friendsSignInTitle")}</DialogTitle>
+          <DialogDescription>{t("friendsSignInDescription")}</DialogDescription>
+        </div>
+        <div className="grid gap-2">
+          <GoogleLoginButton label={login("googleLogin")} next={next} />
+          <DialogClose render={<Button variant="ghost" />}>{t("friendsSignInLater")}</DialogClose>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

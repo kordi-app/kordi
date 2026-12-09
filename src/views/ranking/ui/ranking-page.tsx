@@ -3,7 +3,7 @@ import { Trophy } from "lucide-react";
 import { RankingBoard } from "@/widgets/ranking-board";
 import { SectionHeader } from "@/shared/ui/section-header";
 
-export function RankingPage() {
+export function RankingPage({ isSignedIn, friendsDifficulty }: { isSignedIn: boolean; friendsDifficulty?: string }) {
   const t = useTranslations("ranking");
 
   return (
@@ -15,7 +15,7 @@ export function RankingPage() {
             {t("leaderboard")}
           </SectionHeader>
         </header>
-        <RankingBoard />
+        <RankingBoard isSignedIn={isSignedIn} friendsDifficulty={friendsDifficulty} />
       </div>
     </main>
   );

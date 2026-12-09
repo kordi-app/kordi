@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import type { RankingDifficulty, RankingEntry } from "@/entities/ranking";
 import { RankingBoard } from "./ranking-board";
 
@@ -20,7 +21,7 @@ const ADVENTURE = [
   { rank: 3, nickname: "새벽연습", profileImageUrl: null, score: 8_300, defeated: 19 },
 ];
 const seed = (byDifficulty: Record<RankingDifficulty, RankingEntry[]>) => [
-  ...(Object.keys(byDifficulty) as RankingDifficulty[]).map((d) => [["ranking", d], byDifficulty[d]]),
+  ...(Object.keys(byDifficulty) as RankingDifficulty[]).map((d) => [["ranking", d, "ALL"], byDifficulty[d]]),
   [["adventure", "rankings"], ADVENTURE],
 ];
 
@@ -43,4 +44,19 @@ export const Default: Story = {
 
 export const Empty: Story = {
   parameters: { queries: seed({ EASY: [], MEDIUM: [], HARD: [] }) },
+};
+
+export const FriendsAsGuest: Story = {
+  args: { isSignedIn: false },
+  parameters: Default.parameters,
+  play: async ({ canvas }) => {
+    const friends = canvas.getByRole("button", { name: /^(친구|Friends)$/ });
+    friends.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(await screen.findByRole("dialog")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(friends).toHaveFocus());
+    await expect(canvas.getByText("코드마스터")).toBeVisible();
+  },
 };

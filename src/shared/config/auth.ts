@@ -40,7 +40,6 @@ export const TOKEN_TTL = {
 export const MEMBER_ROUTES = [
   ROUTES.CHORD_REVIEW,
   ROUTES.ME,
-  ROUTES.RANKING,
   ROUTES.FRIENDS,
   ROUTES.CHARACTER,
 ] as const;

@@ -271,6 +271,9 @@
     "scope": "랭킹 범위",
     "scopeAll": "전체",
     "scopeFriends": "친구",
+    "friendsSignInTitle": "친구 랭킹을 보려면 로그인해 주세요",
+    "friendsSignInDescription": "로그인하면 나와 친구들의 기록을 볼 수 있어요. 전체 랭킹은 로그인 없이 볼 수 있어요.",
+    "friendsSignInLater": "나중에",
     "emptyFriends": "나와 친구들의 기록이 아직 없어요. 친구를 추가하거나 먼저 도전해 보세요!"
   },
   "friends": {

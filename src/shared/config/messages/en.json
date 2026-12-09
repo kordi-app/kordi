@@ -271,6 +271,9 @@
     "scope": "Ranking scope",
     "scopeAll": "Everyone",
     "scopeFriends": "Friends",
+    "friendsSignInTitle": "Sign in to see friends’ rankings",
+    "friendsSignInDescription": "Sign in to see your scores alongside your friends’. The overall leaderboard is open to everyone.",
+    "friendsSignInLater": "Not now",
     "emptyFriends": "No records from you or your friends yet. Add friends or set the first score!"
   },
   "friends": {
