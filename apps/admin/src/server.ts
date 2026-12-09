@@ -53,8 +53,8 @@ export function privateRedirect(url: URL, status = 303) {
   return NextResponse.redirect(url, { status, headers: privateHeaders });
 }
 
-export function apiFetch(origin: string, pathname: string, init?: RequestInit) {
+export function apiFetch(origin: string, pathname: string, init?: RequestInit, timeoutMs = 10_000) {
   return fetch(new URL(pathname, origin), {
-    ...init, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    ...init, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeoutMs),
   });
 }

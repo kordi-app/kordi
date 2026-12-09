@@ -1,6 +1,9 @@
 import type { NextRequest } from "next/server";
 import { adminConfig, apiFetch, privateJson, privateRedirect, sameOriginForm, validToken } from "../../../../server";
 
+// The root password check is deliberately CPU-intensive on the shared API VM.
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const config = adminConfig();
   if (!config) return privateJson({ message: "Admin login is not configured" }, 503);
@@ -27,7 +30,7 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
-    });
+    }, 55_000);
     if (upstream.status === 401) return fail("invalid");
     if (upstream.status === 429) return fail("limited");
     if (!upstream.ok) return fail("unavailable");
