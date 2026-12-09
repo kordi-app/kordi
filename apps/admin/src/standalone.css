@@ -1,3 +1,4 @@
 @import "../../../src/app/globals.css";
 @source "../../../src/shared/ui";
+@source "../../../src/widgets/piano-world/ui/asset-studio/studio-session-preview.tsx";
 @source "./";

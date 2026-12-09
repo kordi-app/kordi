@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { triangleGlb } from "../../asset-studio/e2e/triangle-glb";
 
 test("a game cookie cannot open the administrator console", async ({ page, baseURL }) => {
   await page.context().addCookies([{ url: baseURL, name: "kordi_at", value: "game-cookie-fixture" }]);
@@ -163,4 +164,53 @@ test("a browser without WebGL can still read the player record", async ({ page }
   await page.getByRole("button", { name: "물결연주자 상세 보기" }).click();
   await expect(page.getByRole("figure", { name: "물결연주자의 캐릭터 모습" })).toContainText("3D 캐릭터를 표시할 수 없어요");
   await expect(page.getByRole("table", { name: "게임 최고 기록" })).toBeVisible();
+});
+
+test("admin login opens the studio and every shared GLB download requires a studio session", async ({ page, browser }) => {
+  const studioApi = "/api/admin/studio/preview";
+  await page.goto("/studio");
+  await expect(page).toHaveURL(/\?next=studio$/);
+  expect((await page.request.get(studioApi)).status()).toBe(401);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/studio$/);
+  await expect(page.getByRole("heading", { name: "3D 검사소" })).toBeVisible();
+  await page.getByRole("link", { name: "플레이어 대시보드" }).click();
+  await page.getByRole("link", { name: "3D 검사소", exact: true }).click();
+  await expect(page).toHaveURL(/\/studio$/);
+  const forged = await page.request.post(`${studioApi}?file=fixture.glb`, {
+    headers: { Origin: "https://foreign.example.test", "Content-Type": "model/gltf-binary" },
+    data: triangleGlb(),
+  });
+  expect(forged.status()).toBe(403);
+  await page.getByLabel("GLB 파일", { exact: true }).setInputFiles({
+    name: "테스트-모델.glb", mimeType: "model/gltf-binary", buffer: triangleGlb(),
+  });
+  await page.getByRole("button", { name: "검사소에 공유" }).click();
+  await expect(page.getByRole("heading", { name: "테스트-모델" })).toBeVisible({ timeout: 12_000 });
+  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.getByText("3D 모델을 불러오는 중…")).toHaveCount(0, { timeout: 12_000 });
+  const model = await page.getByRole("link", { name: "GLB 저장" }).getAttribute("href");
+  expect(model).toMatch(new RegExp(studioApi));
+  expect((await page.request.get(model!)).headers()["cache-control"]).toContain("no-store");
+
+  const reviewer = await browser.newPage();
+  try {
+    const origin = new URL(page.url()).origin;
+    expect((await reviewer.request.get(new URL(model!, origin).href)).status()).toBe(401);
+    await reviewer.goto(origin);
+    await reviewer.getByLabel("이메일", { exact: true }).fill("studio@example.test");
+    await reviewer.getByLabel("비밀번호", { exact: true }).fill("fixture password only");
+    await reviewer.getByRole("button", { name: "로그인", exact: true }).click();
+    await expect(reviewer).toHaveURL(/\/studio$/);
+    await expect(reviewer.getByText("검사소 전용", { exact: true })).toBeVisible();
+    await expect(reviewer.getByRole("link", { name: "플레이어 대시보드" })).toHaveCount(0);
+    expect((await reviewer.request.get(new URL("/api/admin/players", origin).href)).status()).toBe(403);
+    const download = await reviewer.request.get(new URL(model!, origin).href);
+    expect(download.status()).toBe(200);
+    expect(await download.body()).toEqual(triangleGlb());
+    await reviewer.getByRole("button", { name: "로그아웃" }).click();
+    expect((await reviewer.request.get(new URL(model!, origin).href)).status()).toBe(401);
+  } finally {
+    await reviewer.close();
+  }
 });

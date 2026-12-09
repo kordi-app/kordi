@@ -17,6 +17,7 @@ import type { CatPreviewMotion } from "../piano-cat-asset";
 import type { WorldAsset } from "./world-asset-view";
 
 const WorldAssetView = lazy(() => import("./world-asset-view").then((m) => ({ default: m.WorldAssetView })));
+const SessionGlb = lazy(() => import("./session-glb").then((m) => ({ default: m.SessionGlb })));
 
 export const CROWNS = { crown: "gold", "star-crown": "star", "flame-crown": "flame" } as const;
 export type CrownId = keyof typeof CROWNS;
@@ -26,6 +27,7 @@ export type Asset =
   | { kind: "pet" }
   | { kind: "fish"; id: Fish }
   | { kind: "lamp"; recipe: LampRecipe }
+  | { kind: "session-glb"; id: string; url: string }
   | WorldAsset;
 
 export const isWorldAsset = (asset: Asset): asset is WorldAsset => asset.kind === "region" || asset.kind === "prop" || asset.kind === "portal";
@@ -143,6 +145,7 @@ function Scene({ asset, view, light, clip, playing, active = false, catMotion, s
   const rig = RIG[light];
   const worldAsset = isWorldAsset(asset);
   const lamp = asset.kind === "lamp";
+  const sessionGlb = asset.kind === "session-glb";
 
   useLayoutEffect(() => {
     handleRef.current = {
@@ -205,8 +208,8 @@ function Scene({ asset, view, light, clip, playing, active = false, catMotion, s
         onFrame(Math.floor(frameRef.current));
       }
     }
-    const lift = worldAsset ? 0 : samplePose(clip, Math.floor(frameRef.current), motion.current);
-    const base = worldAsset || lamp || asset.kind === "character" ? 0 : asset.kind === "crown" ? 0.72 : 0.86;
+    const lift = worldAsset || sessionGlb ? 0 : samplePose(clip, Math.floor(frameRef.current), motion.current);
+    const base = worldAsset || lamp || sessionGlb || asset.kind === "character" ? 0 : asset.kind === "crown" ? 0.72 : 0.86;
     if (stage.current) stage.current.position.y = base + lift;
     stroke.current = motion.current.phase;
 
@@ -235,7 +238,7 @@ function Scene({ asset, view, light, clip, playing, active = false, catMotion, s
       scannedAt.current = now;
       const rows = editor.scan(root.current);
       if (rows) onNodes?.(rows);
-      if (autoFit.current && asset.kind !== "region" && worldAsset && rows && rows.length > 1) {
+      if (autoFit.current && asset.kind !== "region" && (worldAsset || sessionGlb) && rows && rows.length > 1) {
         focus.current = editor.frame({ id: root.current.uuid });
         if (focus.current) { defaultFocus.current = focus.current; autoFit.current = false; invalidate(); }
       }
@@ -256,7 +259,7 @@ function Scene({ asset, view, light, clip, playing, active = false, catMotion, s
   return (
     <>
       <color attach="background" args={[rig.backdrop]} />
-      <fog attach="fog" args={[rig.backdrop, worldAsset ? 130 : lamp ? 18 : 7, worldAsset ? 900 : lamp ? 40 : 16]} />
+      {!sessionGlb && <fog attach="fog" args={[rig.backdrop, worldAsset ? 130 : lamp ? 18 : 7, worldAsset ? 900 : lamp ? 40 : 16]} />}
       <hemisphereLight args={[rig.sky, rig.ground, rig.hemi]} />
       <directionalLight color={rig.key} intensity={rig.strength} position={[3, 5, 4]} castShadow shadow-normalBias={0.014} />
       <directionalLight color={rig.rim} intensity={light === "night" ? 1.2 : 1.65} position={[-3, 2, -4]} />
@@ -273,6 +276,7 @@ function Scene({ asset, view, light, clip, playing, active = false, catMotion, s
           {asset.kind === "pet" && <group scale={1.8}><WhaleSculpt stroke={stroke} calf glow={rig.glow} /></group>}
           {asset.kind === "fish" && <StudioFish id={asset.id} motion={motion} swimming={clip === "swim"} />}
           {asset.kind === "lamp" && <LampModel recipe={asset.recipe} light={light} />}
+          {asset.kind === "session-glb" && <Suspense fallback={null}><SessionGlb url={asset.url} /></Suspense>}
           {worldAsset && <Suspense fallback={null}><WorldAssetView asset={asset} active={active} catMotion={catMotion} /></Suspense>}
         </group>
       </group>

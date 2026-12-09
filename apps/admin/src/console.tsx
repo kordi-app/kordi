@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { buttonVariants } from "@/shared/ui/button-variants";
 import { Input } from "@/shared/ui/input";
-import { KordiLogo } from "@/shared/ui/illustrations/kordi-logo";
+import { AdminHeader } from "./admin-header";
 import { adminApi, AdminRequestError, type Dashboard, type PlayerDetail } from "./api";
 import { PlayerDirectory, PlayerOverview, firstPage, type Directory, type DirectoryQuery } from "./player-directory";
 import { PlayerDetails } from "./player-detail";
@@ -25,7 +26,9 @@ function blocked(error: unknown): "signed-out" | "forbidden" | null {
   return code === 401 ? "signed-out" : code === 403 ? "forbidden" : null;
 }
 
-function AdminAccess({ state, loginError }: { state: Exclude<Access["kind"], "ready">; loginError?: LoginError }) {
+function AdminAccess({ state, loginError, nextStudio }: {
+  state: Exclude<Access["kind"], "ready">; loginError?: LoginError; nextStudio: boolean;
+}) {
   const loginMessage = loginError === "invalid" ? "이메일 또는 비밀번호가 올바르지 않아요."
     : loginError === "limited" ? "로그인 시도가 너무 많아요. 잠시 후 다시 시도해 주세요."
     : loginError === "unavailable" ? "로그인 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요." : null;
@@ -42,6 +45,7 @@ function AdminAccess({ state, loginError }: { state: Exclude<Access["kind"], "re
             </>
           ) : (
             <form action="/api/auth/login" method="post" className="kordi-ops-login">
+              {nextStudio && <input type="hidden" name="next" value="studio" />}
               <p className="kordi-ops-muted">관리자 전용 계정으로 로그인하세요.</p>
               <label htmlFor="admin-email">이메일</label>
               <Input id="admin-email" name="email" type="email" autoComplete="username" required maxLength={254}
@@ -51,6 +55,7 @@ function AdminAccess({ state, loginError }: { state: Exclude<Access["kind"], "re
                 aria-describedby={loginMessage ? "admin-login-error" : undefined} />
               {loginMessage && <p id="admin-login-error" role="alert">{loginMessage}</p>}
               <Button type="submit">로그인</Button>
+              {state === "forbidden" && <Link href="/studio" prefetch={false} className={buttonVariants({ variant: "outline" })}>3D 검사소로 이동</Link>}
             </form>
           )}
         </>
@@ -59,7 +64,7 @@ function AdminAccess({ state, loginError }: { state: Exclude<Access["kind"], "re
   );
 }
 
-export function AdminConsole({ gameHref, loginError }: { gameHref: string; loginError?: LoginError }) {
+export function AdminConsole({ gameHref, loginError, nextStudio }: { gameHref: string; loginError?: LoginError; nextStudio: boolean }) {
   const [access, setAccess] = useState<Access>({ kind: "loading" });
   const [directory, setDirectory] = useState<Directory>({ kind: "pending", query: firstPage });
   const [detail, setDetail] = useState<Detail>({ kind: "idle" });
@@ -155,17 +160,11 @@ export function AdminConsole({ gameHref, loginError }: { gameHref: string; login
 
   return (
     <div className="kordi-ops" lang="ko">
-      <header className="kordi-ops-bar">
-        <div className="kordi-ops-bar-inner">
-          <div className="kordi-ops-brand">
-            <span aria-hidden="true"><KordiLogo size={20} /></span>
-            <span>Kordi <strong>운영</strong></span>
-          </div>
-          <a className={buttonVariants({ variant: "ghost", size: "sm" })} href={gameHref}>
-            <ArrowLeft aria-hidden="true" strokeWidth={1.5} /> 게임으로 돌아가기
-          </a>
-        </div>
-      </header>
+      <AdminHeader>
+        <a className={buttonVariants({ variant: "ghost", size: "sm" })} href={gameHref}>
+          <ArrowLeft aria-hidden="true" strokeWidth={1.5} /> 게임으로 돌아가기
+        </a>
+      </AdminHeader>
       <main className="kordi-ops-main">
         <div className="kordi-ops-heading">
           <div>
@@ -173,13 +172,14 @@ export function AdminConsole({ gameHref, loginError }: { gameHref: string; login
             <p className="kordi-ops-muted">가입 현황을 보고 플레이어별 재화와 인벤토리를 조회해요.</p>
           </div>
           {access.kind === "ready" && <div className="kordi-ops-operator">
+            <Link href="/studio" prefetch={false} className={buttonVariants({ variant: "outline", size: "sm" })}>3D 검사소</Link>
             <span>{access.dashboard.operator.nickname}</span>
             <span className="kordi-ops-tag">조회 전용</span>
             <form action="/api/auth/logout" method="post"><Button type="submit" size="sm" variant="outline">로그아웃</Button></form>
           </div>}
         </div>
 
-        {access.kind !== "ready" ? <AdminAccess state={access.kind} loginError={loginError} /> : (
+        {access.kind !== "ready" ? <AdminAccess state={access.kind} loginError={loginError} nextStudio={nextStudio} /> : (
           <>
             <div className="kordi-ops-dashboard" hidden={Boolean(activeId)}>
               <PlayerOverview data={access.dashboard.overview} />

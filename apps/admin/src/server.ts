@@ -45,6 +45,11 @@ export function sameOriginForm(request: NextRequest, web: string) {
   );
 }
 
+export function sameOriginRead(request: NextRequest, web: string) {
+  const site = request.headers.get("sec-fetch-site");
+  return request.nextUrl.origin === web && (!site || site === "same-origin" || site === "none");
+}
+
 export function privateJson(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: privateHeaders });
 }

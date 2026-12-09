@@ -1,11 +1,10 @@
 import type { NextRequest } from "next/server";
-import { adminConfig, apiFetch, privateJson, validToken } from "../../../../server";
+import { adminConfig, apiFetch, privateJson, sameOriginRead, validToken } from "../../../../server";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const config = adminConfig();
   if (!config) return privateJson({ message: "Admin API is not configured" }, 503);
-  const fetchSite = request.headers.get("sec-fetch-site");
-  if (request.nextUrl.origin !== config.web || (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none")) {
+  if (!sameOriginRead(request, config.web)) {
     return privateJson({ message: "Wrong origin" }, 403);
   }
   const token = request.cookies.get(config.sessionCookie)?.value;
@@ -31,7 +30,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     });
     if (!response.ok) {
       const result = privateJson({ message: "Admin request failed" }, response.status);
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         result.cookies.set(config.sessionCookie, "", { ...config.cookie, maxAge: 0 });
       }
       return result;

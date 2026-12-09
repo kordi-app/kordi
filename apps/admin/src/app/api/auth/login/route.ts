@@ -13,8 +13,10 @@ export async function POST(request: NextRequest) {
   const form = await request.formData().catch(() => null);
   const email = form?.get("email");
   const password = form?.get("password");
+  const wantsStudio = form?.get("next") === "studio";
   const destination = new URL("/", config.web);
   const fail = (reason: "invalid" | "limited" | "unavailable") => {
+    if (wantsStudio) destination.searchParams.set("next", "studio");
     destination.searchParams.set("error", reason);
     return privateRedirect(destination);
   };
@@ -33,6 +35,7 @@ export async function POST(request: NextRequest) {
     if (!upstream.ok) return fail("unavailable");
     const { data } = await upstream.json();
     if (!validToken(data?.token) || !Number.isInteger(data.expiresIn) || data.expiresIn <= 0) return fail("unavailable");
+    if (wantsStudio || data.scope === "studio") destination.pathname = "/studio";
     const response = privateRedirect(destination);
     response.cookies.set(config.sessionCookie, data.token, {
       ...config.cookie, maxAge: Math.min(data.expiresIn, 30 * 60),
