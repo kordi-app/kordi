@@ -1,7 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 # Project Architecture: Feature-Sliced Design (FSD) + Next.js App Router
@@ -85,6 +89,12 @@ The home page's 3D world (`src/widgets/piano-world/`) has its own map: see its
 [README](src/widgets/piano-world/README.md) for how a frame is put together and where each
 region's rules live, and [SECRETS.md](src/widgets/piano-world/SECRETS.md) for the hidden
 content players are never told about (how each secret opens, what it gives, which files).
+
+## Account QA
+
+For changes to sign-in, member inventories, harbor transactions, or world presence used by
+shops and fishing, consult [the account QA runbook](qa/README.md). It explains when to run the
+live account scenario and how to use its artifacts to diagnose the first broken step.
 
 ## Path Aliases
 
@@ -307,3 +317,11 @@ Move `await` into the branch where the value is actually used. Don't block early
 const NOOP = () => {};
 const Component = memo(({ onClick = NOOP }) => { ... })
 ```
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -19,6 +19,7 @@
     "admin:dev": "pnpm --filter @kordi/admin dev",
     "admin:build": "pnpm --filter @kordi/admin build",
     "e2e": "playwright test",
+    "qa:account": "node scripts/qa-account.mjs",
     "desktop:build": "pnpm --filter @kordi/desktop build",
     "desktop:start": "pnpm --filter @kordi/desktop start",
     "desktop:package": "pnpm --filter @kordi/desktop package:mac"

@@ -161,6 +161,8 @@ const eslintConfig = defineConfig([
     // tooling and build output, not app code
     ".claude/**",
     "storybook-static/**",
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 
