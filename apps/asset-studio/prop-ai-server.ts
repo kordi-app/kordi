@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { Plugin } from "vite";
 import type { AiResult } from "../../src/widgets/piano-world/ui/asset-studio/prop-ai-client";
 import {
-  AI_BODY_LIMIT, MAX_REFERENCE_CHARS, modelingPrompt, parseAiPlan, parseAiRequest, PROP_AI_SCHEMA, type PropAiRequest,
+  AI_BODY_LIMIT, MAX_REFERENCE_CHARS, modelingPrompt, parseAiPlan, parseAiRequest, propAiSchema, type PropAiRequest,
 } from "../../src/widgets/piano-world/ui/asset-studio/prop-ai-plan";
 
 import { claudeModels, claudeRecipe, cliStatus, codexModels } from "./ai-cli";
@@ -106,13 +106,13 @@ async function generate(request: PropAiRequest, signal: AbortSignal): Promise<Ai
     }
     const schema = join(dir, "plan.schema.json");
     const output = join(dir, "result.json");
-    await writeFile(schema, JSON.stringify(PROP_AI_SCHEMA));
+    await writeFile(schema, JSON.stringify(propAiSchema(request)));
     const image = request.referenceJpeg ? join(dir, "reference.jpg") : undefined;
     if (image && request.referenceJpeg) await writeFile(image, Buffer.from(request.referenceJpeg, "base64"));
     const completed = await runCodex(dir, schema, output, modelingPrompt(request), runSignal, request.model, image);
     if (!completed) return { ok: false, reason: deadline.aborted ? "timed-out" : "failed" };
     const size = await stat(output).then((info) => info.size, () => 0);
-    const recipe = size > 0 && size <= AI_BODY_LIMIT ? parseAiPlan(await readFile(output, "utf8")) : null;
+    const recipe = size > 0 && size <= AI_BODY_LIMIT ? parseAiPlan(await readFile(output, "utf8"), request) : null;
     return recipe ? { ok: true, recipe } : { ok: false, reason: "invalid-result" };
   } catch {
     return { ok: false, reason: deadline.aborted ? "timed-out" : "failed" };

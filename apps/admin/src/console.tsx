@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { buttonVariants } from "@/shared/ui/button-variants";
 import { Input } from "@/shared/ui/input";
+import { AdminNavigation } from "./admin-navigation";
 import { AdminHeader } from "./admin-header";
 import { adminApi, AdminRequestError, type Dashboard, type PlayerDetail } from "./api";
 import { PlayerDirectory, PlayerOverview, firstPage, type Directory, type DirectoryQuery } from "./player-directory";
@@ -165,43 +166,45 @@ export function AdminConsole({ gameHref, loginError, nextStudio }: { gameHref: s
           <ArrowLeft aria-hidden="true" strokeWidth={1.5} /> 게임으로 돌아가기
         </a>
       </AdminHeader>
-      <main className="kordi-ops-main">
-        <div className="kordi-ops-heading">
-          <div>
-            <h1>플레이어 대시보드</h1>
-            <p className="kordi-ops-muted">가입 현황과 비회원 월드 활동, 플레이어별 재화와 인벤토리를 조회해요.</p>
-          </div>
-          {access.kind === "ready" && <div className="kordi-ops-operator">
-            <Link href="/studio" prefetch={false} className={buttonVariants({ variant: "outline", size: "sm" })}>3D 검사소</Link>
-            <span>{access.dashboard.operator.nickname}</span>
-            <span className="kordi-ops-tag">조회 전용</span>
-            <form action="/api/auth/logout" method="post"><Button type="submit" size="sm" variant="outline">로그아웃</Button></form>
-          </div>}
-        </div>
-
-        {access.kind !== "ready" ? <AdminAccess state={access.kind} loginError={loginError} nextStudio={nextStudio} /> : (
-          <>
-            <div className="kordi-ops-dashboard" hidden={Boolean(activeId)}>
-              <PlayerOverview data={access.dashboard.overview} onError={handleRejection} />
-              <PlayerDirectory data={directory} onLoad={(query) => void loadPlayers(query)} onOpen={(id, trigger) => void openPlayer(id, trigger)} />
+      <div className={access.kind === "ready" ? "kordi-ops-workspace" : undefined}>
+        {access.kind === "ready" && <AdminNavigation current="/" />}
+        <main className="kordi-ops-main">
+          <div className="kordi-ops-heading">
+            <div>
+              <h1>{nextStudio && access.kind !== "ready" ? "3D 검사소" : "플레이어 대시보드"}</h1>
+              {(!nextStudio || access.kind === "ready") && <p className="kordi-ops-muted">가입 현황과 비회원 월드 활동, 플레이어별 재화와 인벤토리를 조회해요.</p>}
             </div>
-            {activeId && <section className="kordi-ops-detail-view" aria-label="플레이어 상세">
-              <Button type="button" variant="ghost" className="kordi-ops-back" onClick={closePlayer}>
-                <ArrowLeft aria-hidden="true" strokeWidth={1.5} /> 플레이어 목록으로
-              </Button>
-              {detail.kind === "ready" ? <PlayerDetails data={detail.data} titleRef={playerTitle} /> : (
-                <section className="kordi-ops-block kordi-ops-placeholder">
-                  <h2 ref={playerTitle} tabIndex={-1}>{detail.kind === "error" ? "조회 실패" : "플레이어 상세를 불러오는 중"}</h2>
-                  {detail.kind === "error" ? <>
-                    <p className="kordi-ops-muted" role="alert">{detail.message}</p>
-                    <Button type="button" variant="outline" onClick={() => void openPlayer(activeId)}>다시 시도</Button>
-                  </> : <p className="kordi-ops-muted" role="status">서버에 저장된 게임 데이터를 확인하고 있어요.</p>}
-                </section>
-              )}
-            </section>}
-          </>
-        )}
-      </main>
+            {access.kind === "ready" && <div className="kordi-ops-operator">
+              <span>{access.dashboard.operator.nickname}</span>
+              <span className="kordi-ops-tag">조회 전용</span>
+              <form action="/api/auth/logout" method="post"><Button type="submit" size="sm" variant="outline">로그아웃</Button></form>
+            </div>}
+          </div>
+
+          {access.kind !== "ready" ? <AdminAccess state={access.kind} loginError={loginError} nextStudio={nextStudio} /> : (
+            <>
+              <div className="kordi-ops-dashboard" hidden={Boolean(activeId)}>
+                <PlayerOverview data={access.dashboard.overview} onError={handleRejection} />
+                <PlayerDirectory data={directory} onLoad={(query) => void loadPlayers(query)} onOpen={(id, trigger) => void openPlayer(id, trigger)} />
+              </div>
+              {activeId && <section className="kordi-ops-detail-view" aria-label="플레이어 상세">
+                <Button type="button" variant="ghost" className="kordi-ops-back" onClick={closePlayer}>
+                  <ArrowLeft aria-hidden="true" strokeWidth={1.5} /> 플레이어 목록으로
+                </Button>
+                {detail.kind === "ready" ? <PlayerDetails data={detail.data} titleRef={playerTitle} /> : (
+                  <section className="kordi-ops-block kordi-ops-placeholder">
+                    <h2 ref={playerTitle} tabIndex={-1}>{detail.kind === "error" ? "조회 실패" : "플레이어 상세를 불러오는 중"}</h2>
+                    {detail.kind === "error" ? <>
+                      <p className="kordi-ops-muted" role="alert">{detail.message}</p>
+                      <Button type="button" variant="outline" onClick={() => void openPlayer(activeId)}>다시 시도</Button>
+                    </> : <p className="kordi-ops-muted" role="status">서버에 저장된 게임 데이터를 확인하고 있어요.</p>}
+                  </section>
+                )}
+              </section>}
+            </>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

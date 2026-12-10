@@ -190,8 +190,20 @@ test("admin login opens the studio and every shared GLB download requires a stud
   await signIn(page);
   await expect(page).toHaveURL(/\/studio$/);
   await expect(page.getByRole("heading", { name: "3D 검사소" })).toBeVisible();
-  await page.getByRole("link", { name: "플레이어 대시보드" }).click();
-  await page.getByRole("link", { name: "3D 검사소", exact: true }).click();
+  const menu = page.getByRole("navigation", { name: "운영 메뉴" });
+  const dashboard = menu.getByRole("link", { name: "플레이어 대시보드" });
+  const studio = menu.getByRole("link", { name: "3D 검사소" });
+  await expect(studio).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: "작업 패널 접기" }).click();
+  await expect(page.getByLabel("GLB 파일", { exact: true })).toBeHidden();
+  await dashboard.press("Enter");
+  await expect(dashboard).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await studio.press("Enter");
+  await expect(studio).toHaveAttribute("aria-current", "page");
+  await expect(page.getByLabel("GLB 파일", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1280, height: 940 });
   await expect(page).toHaveURL(/\/studio$/);
   const forged = await page.request.post(`${studioApi}?file=fixture.glb`, {
     headers: { Origin: "https://foreign.example.test", "Content-Type": "model/gltf-binary" },
@@ -247,7 +259,10 @@ test("a personal Codex draft can use a reference, be revised and explicitly shar
     await route.fulfill({ json: { ok: true, recipe: {
       kind: "assembled-prop", version: 1, title: requests.length === 1 ? "황동 램프" : "작은 램프",
       nodes: [{ id: 1, kind: "part", label: "받침", shape: "cylinder", finish: "metal", color: "#998844",
-        transform: { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] } }],
+        transform: { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] } },
+        { id: 12, kind: "part", label: "갓", shape: "lathe", finish: "metal", color: "#998844",
+          segments: 32, profile: [[.12,.22],[.4,-.2],[.38,-.2],[.1,.22]],
+          transform: { position: [0,1,0], rotation: [0,0,0], scale: [1,requests.length === 1 ? 1 : .8,1] } }],
     } } });
   });
   await page.goto("/studio");
@@ -270,7 +285,7 @@ test("a personal Codex draft can use a reference, be revised and explicitly shar
   await expect(page.getByAltText("Codex에 보낼 참고 사진")).toBeVisible();
   await page.getByRole("button", { name: "3D 초안 생성" }).click();
   await expect(page.getByRole("heading", { name: "황동 램프" })).toBeVisible();
-  expect(requests[0]).toMatchObject({ provider: "codex", model: "test-codex" });
+  expect(requests[0]).toMatchObject({ provider: "codex", model: "test-codex", lathe: true });
   const provider = page.getByRole("button", { name: /^생성 도구 / });
   await provider.focus();
   await provider.press("Tab");

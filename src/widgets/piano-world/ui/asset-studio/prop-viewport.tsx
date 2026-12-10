@@ -23,7 +23,7 @@ type ViewportProps = {
 };
 
 function PartMesh({ part }: { part: PropPart }) {
-  const geometry = useMemo(() => partGeometry(part.shape), [part.shape]);
+  const geometry = useMemo(() => partGeometry(part), [part]);
   const material = useMemo(() => partMaterial({ color: part.color, finish: part.finish }), [part.color, part.finish]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);

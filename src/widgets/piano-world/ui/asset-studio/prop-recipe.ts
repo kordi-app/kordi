@@ -5,7 +5,9 @@ export const PROP_FINISHES = ["matte", "metal", "glow"] as const;
 export type PropShape = (typeof PROP_SHAPES)[number];
 export type PropFinish = (typeof PROP_FINISHES)[number];
 type BaseNode = { id: number; label: string; transform: Transform };
-export type PropPart = BaseNode & { kind: "part"; shape: PropShape; color: string; finish: PropFinish };
+export type LatheProfile = [radius: number, height: number][];
+export type PropGeometry = { shape: PropShape } | { shape: "lathe"; profile: LatheProfile; segments: number };
+export type PropPart = BaseNode & PropGeometry & { kind: "part"; color: string; finish: PropFinish };
 export type PropGroup = BaseNode & { kind: "group"; children: PropNode[] };
 export type PropNode = PropPart | PropGroup;
 export type PropRecipe = { kind: "assembled-prop"; version: 1; title: string; nodes: PropNode[] };
@@ -142,6 +144,44 @@ const vector = (value: unknown, field: keyof Transform): XYZ | null => {
     ? [value[0], value[1], value[2]] : null;
 };
 
+type ProfilePoint = LatheProfile[number];
+function intersects(a: ProfilePoint, b: ProfilePoint, c: ProfilePoint, d: ProfilePoint) {
+  for (const axis of [0, 1]) {
+    if (Math.max(a[axis], b[axis]) < Math.min(c[axis], d[axis])
+      || Math.max(c[axis], d[axis]) < Math.min(a[axis], b[axis])) return false;
+  }
+  const side = (p: ProfilePoint, q: ProfilePoint, r: ProfilePoint) =>
+    Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
+}
+
+/** A closed wall cross-section, stored counterclockwise so the exterior faces out. */
+function readGeometry(part: Record<string, unknown>): PropGeometry | null {
+  if (isShape(part.shape)) return { shape: part.shape };
+  const { profile, segments } = part;
+  if (part.shape !== "lathe" || !Array.isArray(profile) || profile.length < 3 || profile.length > 24
+    || typeof segments !== "number" || !Number.isInteger(segments) || segments < 8 || segments > 64) return null;
+  const points: LatheProfile = [];
+  for (const point of profile) {
+    if (!Array.isArray(point) || point.length !== 2) return null;
+    const [radius, height] = point;
+    if (!Number.isFinite(radius) || !Number.isFinite(height) || radius < 0 || radius > 2 || Math.abs(height) > 2) return null;
+    if (points.some(([r, y]) => r === radius && y === height)) return null;
+    points.push([radius, height]);
+  }
+  let area = 0;
+  for (const [index, [radius, height]] of points.entries()) {
+    const [nextRadius, nextHeight] = points[(index + 1) % points.length];
+    area += radius * nextHeight - nextRadius * height;
+    for (let j = index + 2; j < points.length; j++) {
+      const end = (j + 1) % points.length;
+      if (end !== index && intersects(points[index], points[(index + 1) % points.length], points[j], points[end])) return null;
+    }
+  }
+  if (Math.abs(area) < 1e-8) return null;
+  return { shape: "lathe", segments, profile: area < 0 ? points.reverse() : points };
+}
+
 /** Read only our bounded data model, never import arbitrary scene URLs or executable code. */
 export function parsePropRecipe(text: string): PropRecipe | null {
   if (text.length > MAX_FILE_BYTES) return null;
@@ -163,8 +203,10 @@ export function parsePropRecipe(text: string): PropRecipe | null {
       if (!position || !rotation || !scale) return null;
       seen.add(value.id);
       const base = { id: value.id, label: value.label.trim(), transform: { position, rotation, scale } };
-      if (value.kind === "part" && isShape(value.shape) && isFinish(value.finish) && typeof value.color === "string" && hex.test(value.color)) {
-        nodes.push({ ...base, kind: "part", shape: value.shape, color: value.color, finish: value.finish });
+      if (value.kind === "part" && isFinish(value.finish) && typeof value.color === "string" && hex.test(value.color)) {
+        const geometry = readGeometry(value);
+        if (!geometry) return null;
+        nodes.push({ ...base, ...geometry, kind: "part", color: value.color, finish: value.finish });
       } else if (value.kind === "group" && Array.isArray(value.children) && value.children.length) {
         const children = parseNodes(value.children, depth + 1);
         if (!children) return null;

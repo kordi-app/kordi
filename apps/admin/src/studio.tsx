@@ -1,13 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { AdminNavigation } from "./admin-navigation";
+import { AdminHeader } from "./admin-header";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Button } from "@/shared/ui/button";
-import { buttonVariants } from "@/shared/ui/button-variants";
 import { Input } from "@/shared/ui/input";
 import { Box, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
-import { KordiLogo } from "@/shared/ui/illustrations/kordi-logo";
 import { GLB_TYPE, isStudioFilename, MAX_PREVIEW_BYTES, STUDIO_PREVIEW_PATH, studioState, type StudioModel, type StudioState } from "./studio-api";
 import "./admin.css";
 
@@ -127,77 +126,88 @@ export function AdminStudio({ initial }: { initial: StudioState }) {
     }
   }
 
-  return <div className="kordi-ops kordi-editor" data-grid={canvas.grid} style={{ "--editor-canvas": canvas.background } as CSSProperties} data-sidebar={sidebar ? "open" : "closed"}>
-    <header className="kordi-editor-bar">
-      <div className="kordi-editor-brand">
-        <KordiLogo size={20} />
-        <h1>3D 검사소</h1>
-        <Button size="icon-sm" variant="ghost" aria-label={sidebar ? "작업 패널 접기" : "작업 패널 열기"}
-          aria-expanded={sidebar} onClick={() => setSidebar(!sidebar)}>
-          {sidebar ? <PanelLeftClose /> : <PanelLeftOpen />}
-        </Button>
-      </div>
-      <div role="group" aria-label="검사소 작업" className="kordi-editor-modes">
-        <Button size="sm" variant="ghost" aria-pressed={!creating} onClick={() => setCreating(false)}>
-          <Box />팀 모델</Button>
-        <Button size="sm" variant="ghost" aria-pressed={creating}
-          onClick={() => { setVisited(true); setCreating(true); }}><Sparkles />AI로 만들기</Button>
-      </div>
+  function selectMode(create: boolean) {
+    if (create) setVisited(true);
+    setCreating(create);
+    setSidebar(true);
+  }
+
+  const viewportSettings = <section className="kordi-editor-inspector" aria-label="뷰포트 설정">
+    <h2>뷰포트</h2>
+    <fieldset>
+      <legend>장면</legend>
+      <label className="kordi-editor-setting" htmlFor="scene-bg">배경색
+        <span><input id="scene-bg" type="color" value={canvas.background}
+          onChange={(event) => setCanvas({ ...canvas, background: event.target.value })} />
+          <output htmlFor="scene-bg">{canvas.background.toUpperCase()}</output></span>
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend>보기 설정</legend>
+      <label className="kordi-editor-setting" htmlFor="scene-grid">바닥 격자
+        <input id="scene-grid" type="checkbox" checked={canvas.grid}
+          onChange={(event) => setCanvas({ ...canvas, grid: event.target.checked })} />
+      </label>
+    </fieldset>
+  </section>;
+
+  return <div className="kordi-ops">
+    <AdminHeader>
       <div className="kordi-ops-operator">
         <span className="kordi-ops-role">{initial.root ? "루트 관리자" : "검사소 전용"}</span>
-        {initial.root && <Link href="/" prefetch={false} className={buttonVariants({ size: "sm", variant: "ghost" })}>플레이어 대시보드</Link>}
         <form action="/api/auth/logout" method="post"><Button type="submit" size="sm" variant="ghost">로그아웃</Button></form>
       </div>
-    </header>
-    <main className="kordi-editor-work">
-      <div className="kordi-editor-content">
-      {connectionLost && <p role="status" className="kordi-editor-status">검사소에 다시 연결하는 중이에요.</p>}
-      {visited && <div hidden={!creating}><Generator canvas={canvas} onShare={share} sharing={upload === "pending"} />
-        {shareFrom === "draft" && error && <p role="alert">{error}</p>}
-        {shareFrom === "draft" && upload === "done" && <p role="status">모델을 공유했어요.</p>}
-      </div>}
-      <div hidden={creating}><div className="kordi-ops-studio">
-        <section className="kordi-ops-block kordi-ops-upload" aria-labelledby="studio-upload-title">
-          <h2 id="studio-upload-title">모델 공유</h2>
-          <form className="grid gap-2" onSubmit={(event) => void publish(event)} aria-busy={upload === "pending"}>
-            <label htmlFor="studio-glb">GLB 파일</label>
-            <Input id="studio-glb" type="file" name="model" accept=".glb,model/gltf-binary" required
-              aria-invalid={shareFrom === "team" && !!error} aria-describedby={shareFrom === "team" && error ? "studio-file-help studio-upload-error" : "studio-file-help"}
-              onChange={() => { setError(""); if (!posting.current) setUpload("idle"); }} />
-            <p id="studio-file-help" className="kordi-ops-muted">
-              4MB 이하 GLB를 선택하세요. 공유하면 팀 화면의 모델만 바뀌고 게임 에셋은 그대로예요.
-            </p>
-            {shareFrom === "team" && error && <p id="studio-upload-error" role="alert" className="text-destructive">{error}</p>}
-            <div><Button type="submit" disabled={upload === "pending"}>{upload === "pending" ? "공유하는 중…" : "검사소에 공유"}</Button></div>
-            {shareFrom === "team" && upload !== "idle" && <p role="status">{upload === "done" ? "모델을 공유했어요." : "GLB를 업로드하고 있어요."}</p>}
-          </form>
-        </section>
-        <div className="kordi-ops-preview">
-          {snapshot ? <ModelPreview key={snapshot.revision}
-            snapshot={{ ...snapshot, label: snapshot.file.replace(/\.glb$/i, "") }} locale="ko"
-            editorCanvas={canvas} modelUrl={`${STUDIO_PREVIEW_PATH}/${snapshot.revision}`} />
-            : <p className="kordi-ops-block" role="status">아직 공유한 모델이 없어요.</p>}
+    </AdminHeader>
+    <div className={initial.root ? "kordi-ops-workspace" : undefined}>
+      {initial.root && <AdminNavigation current="/studio" />}
+      <main className="kordi-editor" data-grid={canvas.grid} style={{ "--editor-canvas": canvas.background } as CSSProperties} data-sidebar={sidebar ? "open" : "closed"}>
+        <header className="kordi-editor-bar">
+          <div className="kordi-editor-brand">
+            <h1>3D 검사소</h1>
+            <Button size="icon-sm" variant="ghost" aria-label={sidebar ? "작업 패널 접기" : "작업 패널 열기"}
+              aria-expanded={sidebar} onClick={() => setSidebar(open => !open)}>
+              {sidebar ? <PanelLeftClose /> : <PanelLeftOpen />}
+            </Button>
+          </div>
+          <div role="group" aria-label="검사소 작업" className="kordi-editor-modes">
+            <Button size="sm" variant="ghost" aria-pressed={!creating} onClick={() => selectMode(false)}>
+              <Box />팀 모델</Button>
+            <Button size="sm" variant="ghost" aria-pressed={creating}
+              onClick={() => selectMode(true)}><Sparkles />AI로 만들기</Button>
+          </div>
+        </header>
+        <div className="kordi-editor-content">
+          {connectionLost && <p role="status" className="kordi-editor-status">검사소에 다시 연결하는 중이에요.</p>}
+          {visited && <div hidden={!creating}><Generator canvas={canvas} onShare={share} sharing={upload === "pending"}>{creating && viewportSettings}</Generator>
+            {shareFrom === "draft" && error && <p role="alert">{error}</p>}
+            {shareFrom === "draft" && upload === "done" && <p role="status">모델을 공유했어요.</p>}
+          </div>}
+          <div hidden={creating}><div className="kordi-ops-studio">
+            <section className="kordi-ops-block kordi-ops-upload" aria-labelledby="studio-upload-title">
+              <h2 id="studio-upload-title">모델 공유</h2>
+              <form className="grid gap-2" onSubmit={(event) => void publish(event)} aria-busy={upload === "pending"}>
+                <label htmlFor="studio-glb">GLB 파일</label>
+                <Input id="studio-glb" type="file" name="model" accept=".glb,model/gltf-binary" required
+                  aria-invalid={shareFrom === "team" && !!error} aria-describedby={shareFrom === "team" && error ? "studio-file-help studio-upload-error" : "studio-file-help"}
+                  onChange={() => { setError(""); if (!posting.current) setUpload("idle"); }} />
+                <p id="studio-file-help" className="kordi-ops-muted">
+                  4MB 이하 GLB를 선택하세요. 공유하면 팀 화면의 모델만 바뀌고 게임 에셋은 그대로예요.
+                </p>
+                {shareFrom === "team" && error && <p id="studio-upload-error" role="alert" className="text-destructive">{error}</p>}
+                <div><Button type="submit" disabled={upload === "pending"}>{upload === "pending" ? "공유하는 중…" : "검사소에 공유"}</Button></div>
+                {shareFrom === "team" && upload !== "idle" && <p role="status">{upload === "done" ? "모델을 공유했어요." : "GLB를 업로드하고 있어요."}</p>}
+              </form>
+              {!creating && viewportSettings}
+            </section>
+            <div className="kordi-ops-preview">
+              {snapshot ? <ModelPreview key={snapshot.revision}
+                snapshot={{ ...snapshot, label: snapshot.file.replace(/\.glb$/i, "") }} locale="ko"
+                editorCanvas={canvas} modelUrl={`${STUDIO_PREVIEW_PATH}/${snapshot.revision}`} />
+                : <p className="kordi-ops-block" role="status">아직 공유한 모델이 없어요.</p>}
+            </div>
+          </div></div>
         </div>
-      </div></div>
-      </div>
-      <aside className="kordi-editor-inspector" aria-label="뷰포트 설정">
-        <h2>뷰포트</h2>
-        <fieldset>
-          <legend>장면</legend>
-          <label className="kordi-editor-setting" htmlFor="scene-bg">배경색
-            <span><input id="scene-bg" type="color" value={canvas.background}
-              onChange={(event) => setCanvas({ ...canvas, background: event.target.value })} />
-              <output htmlFor="scene-bg">{canvas.background.toUpperCase()}</output></span>
-          </label>
-        </fieldset>
-        <fieldset>
-          <legend>보기 설정</legend>
-          <label className="kordi-editor-setting" htmlFor="scene-grid">바닥 격자
-            <input id="scene-grid" type="checkbox" checked={canvas.grid}
-              onChange={(event) => setCanvas({ ...canvas, grid: event.target.checked })} />
-          </label>
-        </fieldset>
-      </aside>
-    </main>
+      </main>
+    </div>
   </div>;
 }

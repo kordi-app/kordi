@@ -45,3 +45,26 @@ describe("Codex prop plans", () => {
     expect(parseAiRequest({ prompt: "유리 색을 바꿔", previous: { kind: "mesh", path: "/tmp/model.glb" } })).toBeNull();
   });
 });
+
+describe("lathed AI parts", () => {
+  const request = { prompt: "램프 만들어줘", lathe: true } as const;
+  const shade = { ...part, id: 17, shape: "lathe", segments: 32,
+    profile: [[.12,.22],[.4,-.2],[.38,-.2],[.1,.22]] };
+  const convert = (value: object) => parseAiPlan(JSON.stringify({ ...plan, parts: [value] }), request);
+
+  it("preserves the part ID across reordering and accepts lathe only for a capable renderer", () => {
+    const recipe = parseAiPlan(JSON.stringify({ ...plan, parts: [shade, { ...part, id: 2 }] }), request);
+    expect(recipe?.nodes.map(node => node.id)).toEqual([17, 2]);
+    expect(parse({ ...plan, parts: [shade] })).toBeNull();
+    expect(parseAiRequest({ ...request, previous: recipe })).toMatchObject({ lathe: true, previous: recipe });
+  });
+
+  it("rejects invalid profiles before allocating geometry", () => {
+    for (const profile of [[], [[0,0],[1,1]], [[.2,0],[.4,0],[.6,0]], [[.2,0],[-1,.1],[.1,.5]],
+      [[.2,0],[.4,"1"],[.1,.5]], [[.2,0],[.4,0],[.2,0]], [[.1,0],[.7,1],[.1,1],[.4,0]],
+      Array.from({ length: 25 }, (_, i) => [i / 25, .4])]) {
+      expect(convert({ ...shade, profile })).toBeNull();
+    }
+    for (const segments of [7, 65, 16.5]) expect(convert({ ...shade, segments })).toBeNull();
+  });
+});

@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Box3, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { disposeGeneratedModel } from "./model-export";
 import { buildPropObject } from "./prop-model";
@@ -62,4 +62,27 @@ describe("new prop authoring", () => {
     expect(normalizePropAxis("scale", -10)).toBe(.04);
     expect(normalizePropAxis("rotation", 270)).toBe(-90);
   });
+});
+
+it("builds an open shade with an inside wall and preserves its opening when resized", () => {
+  const shade = { kind: "part", id: 9, label: "Shade", shape: "lathe", finish: "metal", color: "#94805a",
+    segments: 32, profile: [[.12,.22],[.4,-.2],[.38,-.2],[.1,.22]],
+    transform: { position: [0,0,0], rotation: [0,0,0], scale: [1,1,1] } };
+  const recipe = parsePropRecipe(JSON.stringify({ ...newPropRecipe(), nodes: [shade] }))!;
+  const reduced = replacePropNode(recipe, 9, node => ({ ...node, transform: { ...node.transform, scale: [1,.8,1] } }));
+  const models = [buildPropObject(recipe), buildPropObject(reduced)];
+  try {
+    const sizes = models.map(model => {
+      model.updateMatrixWorld();
+      const fromBelow = (radius: number) => new Raycaster(new Vector3(radius,-1,.01), new Vector3(0,1,0)).intersectObject(model);
+      expect(fromBelow(0)).toHaveLength(0);
+      expect(fromBelow(.25).length).toBeGreaterThan(0);
+      return new Box3().setFromObject(model).getSize(new Vector3());
+    });
+    expect(sizes[1].y / sizes[0].y).toBeCloseTo(.8);
+    expect(sizes[1].x).toBe(sizes[0].x);
+    expect(sizes[1].z).toBe(sizes[0].z);
+  } finally {
+    models.forEach(disposeGeneratedModel);
+  }
 });

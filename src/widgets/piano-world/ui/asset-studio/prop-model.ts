@@ -1,12 +1,16 @@
-import { ConeGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry } from "three";
+import { ConeGeometry, CylinderGeometry, Group, LatheGeometry, Vector2, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Transform, XYZ } from "./scene-editor";
-import type { PropNode, PropPart, PropRecipe, PropShape } from "./prop-recipe";
+import type { PropNode, PropPart, PropRecipe, PropGeometry } from "./prop-recipe";
 
 export const radians = (value: XYZ) => value.map(MathUtils.degToRad) as XYZ;
 
-export function partGeometry(shape: PropShape) {
-  switch (shape) {
+export function partGeometry(part: PropGeometry) {
+  switch (part.shape) {
+    case "lathe": {
+      const points = part.profile.map(([radius, height]) => new Vector2(radius, height));
+      return new LatheGeometry([...points, points[0]], part.segments);
+    }
     case "box": return new RoundedBoxGeometry(1, 1, 1, 2, .042);
     case "cylinder": return new CylinderGeometry(.5, .5, 1, 28);
     case "sphere": return new SphereGeometry(.5, 28, 18);
@@ -44,7 +48,7 @@ export function buildPropObject(recipe: PropRecipe): Group {
     parent.add(group);
     if (node.kind === "group") node.children.forEach((child) => add(child, group));
     else {
-      const part = new Mesh(partGeometry(node.shape), partMaterial(node));
+      const part = new Mesh(partGeometry(node), partMaterial(node));
       part.name = node.shape;
       group.add(part);
     }

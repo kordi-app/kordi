@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { isModelId, type ProviderInfo } from "../../src/widgets/piano-world/ui/asset-studio/ai-providers";
-import { AI_BODY_LIMIT, modelingPrompt, parseAiPlan, PROP_AI_SCHEMA, type PropAiRequest } from "../../src/widgets/piano-world/ui/asset-studio/prop-ai-plan";
+import { AI_BODY_LIMIT, modelingPrompt, parseAiPlan, propAiSchema, type PropAiRequest } from "../../src/widgets/piano-world/ui/asset-studio/prop-ai-plan";
 
 const run = promisify(execFile);
 const claudeArgs = [
@@ -57,12 +57,12 @@ export async function claudeRecipe(dir: string, request: PropAiRequest, signal: 
   });
   const result = run("claude", [
     ...claudeArgs,
-    "--json-schema", JSON.stringify(PROP_AI_SCHEMA), ...(request.model ? ["--model", request.model] : []),
+    "--json-schema", JSON.stringify(propAiSchema(request)), ...(request.model ? ["--model", request.model] : []),
   ], { cwd: dir, signal, killSignal: "SIGKILL", maxBuffer: AI_BODY_LIMIT * 32 });
   result.child.stdin?.on("error", () => {});
   result.child.stdin?.end(JSON.stringify({ type: "user", message: { role: "user", content: input } }) + "\n");
   const { stdout } = await result;
   const last = JSON.parse(stdout.trimEnd().split("\n").at(-1) || "null");
   if (last?.type !== "result" || last.is_error) return null;
-  return parseAiPlan(last.structured_output ? JSON.stringify(last.structured_output) : last.result ?? "");
+  return parseAiPlan(last.structured_output ? JSON.stringify(last.structured_output) : last.result ?? "", request);
 }

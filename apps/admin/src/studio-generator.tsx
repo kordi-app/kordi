@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { ChoiceField } from "@/shared/ui/choice-field";
 import { Input } from "@/shared/ui/input";
@@ -50,8 +50,9 @@ const setup = {
 
 type Draft = { recipe?: PropRecipe; file: File; url: string; snapshot: StudioSnapshot };
 
-export default function StudioGenerator({ onShare, sharing, canvas }: {
+export default function StudioGenerator({ onShare, sharing, canvas, children }: {
   canvas: { background: string; grid: boolean };
+  children: ReactNode;
   onShare: (file: File) => Promise<void>; sharing: boolean;
 }) {
   const [code, setCode] = useState("");
@@ -96,7 +97,7 @@ export default function StudioGenerator({ onShare, sharing, canvas }: {
         return;
       }
       const response = await fetch(bridge + "props", { method: "POST", headers, signal: controller.signal,
-        body: JSON.stringify({ prompt, provider, model: model || undefined, previous: revising ? draft?.recipe : undefined, referenceJpeg: photo.split(",")[1] }) });
+        body: JSON.stringify({ prompt, provider, lathe: true, model: model || undefined, previous: revising ? draft?.recipe : undefined, referenceJpeg: photo.split(",")[1] }) });
       if (response.status === 403) { setProviders([]); throw new Error("연결 코드가 바뀌었어요. 다시 연결해 주세요."); }
       if (!response.ok) {
         const { reason } = await response.json();
@@ -188,6 +189,7 @@ export default function StudioGenerator({ onShare, sharing, canvas }: {
           setDraft(undefined); setHistory([]); setPhoto(""); setPrompt(""); setMessage("");
         }}>새 소품</Button>
       </div>}
+      {children}
     </section>
     <div className="kordi-ops-preview">{draft
       ? <StudioModelPreview editorCanvas={canvas} key={draft.snapshot.revision} snapshot={draft.snapshot} modelUrl={draft.url} locale="ko" />
