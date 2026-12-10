@@ -29,7 +29,7 @@ const sameView = (a: PracticeView, b: PracticeView) =>
  * it the keys you press. Changing the mode, hands or speed pauses (so the
  * engine never switches rules mid-phrase).
  */
-export function useScorePractice(timeline: ScoreTimeline | null, activeNotes: ActiveNote[]) {
+export function useScorePractice(timeline: ScoreTimeline | null, activeNotes: ActiveNote[], soundReady: boolean) {
   const [mode, setModeState] = useState<PracticeMode>("wait");
   const [hands, setHandsState] = useState<Hands>("right");
   const [speed, setSpeedState] = useState(0.75);
@@ -40,6 +40,7 @@ export function useScorePractice(timeline: ScoreTimeline | null, activeNotes: Ac
   const owner = useRef(timeline);
   const viewRef = useRef(IDLE);
   const frame = useRef(0);
+  const playRequested = useRef(false);
   const held = useRef(new Set<number>());
 
   const publish = useCallback((next: PracticeView) => {
@@ -57,6 +58,7 @@ export function useScorePractice(timeline: ScoreTimeline | null, activeNotes: Ac
     owner.current = timeline;
     viewRef.current = IDLE;
     return () => {
+      playRequested.current = false;
       cancelAnimationFrame(frame.current);
       engine.current?.stop();
     };
@@ -76,21 +78,29 @@ export function useScorePractice(timeline: ScoreTimeline | null, activeNotes: Ac
 
   const play = useCallback(() => {
     const e = engine.current;
-    if (!e || e.isRunning) return;
+    if (!e || e.isRunning || document.hidden) return;
+    playRequested.current = !soundReady;
+    if (!soundReady) return;
     const now = Tone.now();
     e.configure({ mode, hands, speed }, now);
     const from = viewRef.current.status === "finished" ? 0 : viewRef.current.cursor;
     e.start(from, now);
     run();
-  }, [mode, hands, speed, run]);
+  }, [mode, hands, speed, soundReady, run]);
+
+  useEffect(() => {
+    if (soundReady && playRequested.current) play();
+  }, [soundReady, play]);
 
   const pause = useCallback(() => {
+    playRequested.current = false;
     engine.current?.stop();
     cancelAnimationFrame(frame.current);
     publish({ ...viewRef.current, status: "idle" });
   }, [publish]);
 
   const restart = useCallback(() => {
+    playRequested.current = false;
     engine.current?.reset();
     cancelAnimationFrame(frame.current);
     publish(IDLE);
@@ -100,7 +110,7 @@ export function useScorePractice(timeline: ScoreTimeline | null, activeNotes: Ac
   // catch up by playing every missed note at once. Pause instead (Play picks up where it was).
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.hidden && engine.current?.isRunning) pause();
+      if (document.hidden && (playRequested.current || engine.current?.isRunning)) pause();
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
@@ -121,6 +131,7 @@ export function useScorePractice(timeline: ScoreTimeline | null, activeNotes: Ac
   /** Jump to a cursor step (a click on the sheet). */
   const seek = useCallback(
     (index: number) => {
+      playRequested.current = false;
       const e = engine.current;
       if (!e) return;
       const now = Tone.now();

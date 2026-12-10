@@ -31,8 +31,8 @@ export function useScoreLibrary() {
 }
 
 /** The score's contents, ready for the sheet. */
-export async function loadScoreSource(entry: ScoreEntry): Promise<string | Blob | null> {
+export async function loadScoreSource(entry: ScoreEntry, signal?: AbortSignal): Promise<string | Blob | null> {
   if (entry.source.kind === "local") return readLocalScore(entry.source.id);
-  const response = await fetch(entry.source.url);
+  const response = await fetch(entry.source.url, { signal });
   return response.ok ? response.text() : null;
 }

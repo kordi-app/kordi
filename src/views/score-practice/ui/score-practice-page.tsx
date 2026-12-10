@@ -40,57 +40,59 @@ export function ScorePracticePage() {
   const [timeline, setTimeline] = useState<ScoreTimeline | null>(null);
   const [problem, setProblem] = useState<"load" | "file" | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const practice = useScorePractice(timeline, activeNotes);
+  // File operations can finish after the player has chosen another score.
+  const selectedId = useRef(selected.id);
+  const pendingAdd = useRef<File | null>(null);
+  const practice = useScorePractice(timeline, activeNotes, isLoaded);
   const { view } = practice;
 
   useEffect(() => {
-    let cancelled = false;
-    loadScoreSource(selected)
+    const controller = new AbortController();
+    loadScoreSource(selected, controller.signal)
       .then((data) => {
-        if (cancelled) return;
-        setTimeline(null);
+        if (controller.signal.aborted) return;
         setSource(data);
         setProblem(data ? null : "load");
       })
       .catch(() => {
-        if (!cancelled) setProblem("load");
+        if (!controller.signal.aborted) setProblem("load");
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [selected]);
 
   const onLoad = useCallback((next: ScoreTimeline) => setTimeline(next), []);
   const onError = useCallback(() => setProblem("load"), []);
 
+  const selectScore = (entry: ScoreEntry) => {
+    if (entry.id === selectedId.current) return;
+    selectedId.current = entry.id;
+    practice.restart();
+    setSource(null);
+    setTimeline(null);
+    setProblem(null);
+    setSelected(entry);
+  };
+
   const addFile = async (file: File | undefined) => {
     if (!file) return;
+    pendingAdd.current = file;
     const entry = await library.add(file).catch(() => null);
-    if (entry) setSelected(entry);
+    if (pendingAdd.current !== file) return;
+    pendingAdd.current = null;
+    if (entry) selectScore(entry);
     else setProblem("file");
   };
 
   const removeSelected = async () => {
+    pendingAdd.current = null;
     await library.remove(selected.id);
-    setSelected(library.scores[0]);
+    if (selectedId.current === selected.id) selectScore(library.scores[0]);
   };
 
-  // the start button is the gesture that unlocks sound; play once the piano has loaded
-  const playWhenLoaded = useRef(false);
-  const { play } = practice;
   const startWithSound = () => {
-    if (isLoaded) {
-      play();
-      return;
-    }
-    playWhenLoaded.current = true;
-    if (!isAudioStarted) startAudio();
+    if (!isAudioStarted) void startAudio();
+    practice.play();
   };
-  useEffect(() => {
-    if (!playWhenLoaded.current || !isLoaded) return;
-    playWhenLoaded.current = false;
-    play();
-  }, [isLoaded, play]);
   const waitingForSound = isAudioStarted && !isLoaded;
 
   const running = view.status === "playing" || view.status === "waiting";
@@ -114,7 +116,10 @@ export function ScorePracticePage() {
                 value={selected.id}
                 onValueChange={(id) => {
                   const entry = library.scores.find((s) => s.id === id);
-                  if (entry) setSelected(entry);
+                  if (entry) {
+                    pendingAdd.current = null;
+                    selectScore(entry);
+                  }
                 }}
               >
                 {library.scores.map((s) => (
@@ -210,6 +215,7 @@ export function ScorePracticePage() {
 
         {/* the score: white paper, with its own scroll that follows the cursor */}
         <ScoreSheet
+          key={selected.id}
           source={source}
           cursorIndex={view.cursor}
           getPosition={practice.getPosition}
