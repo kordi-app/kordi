@@ -164,6 +164,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/studio/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["latest"];
+        put?: never;
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/studio/preview/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["model"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/adventure/rankings": {
         parameters: {
             query?: never;
@@ -908,6 +940,9 @@ export interface components {
         ApiResponsePlayerSearch: {
             data: components["schemas"]["PlayerSearch"];
         };
+        ApiResponsePreview: {
+            data: components["schemas"]["Preview"];
+        };
         ApiResponseQuizGrade: {
             data: components["schemas"]["QuizGrade"];
         };
@@ -925,6 +960,9 @@ export interface components {
         };
         ApiResponseSessionToken: {
             data: components["schemas"]["SessionToken"];
+        };
+        ApiResponseStudioState: {
+            data: components["schemas"]["StudioState"];
         };
         ApiResponseTokenResponse: {
             data: components["schemas"]["TokenResponse"];
@@ -1162,6 +1200,14 @@ export interface components {
             stage: components["schemas"]["Stage"];
             timeZone: string;
         };
+        Preview: {
+            /** Format: int32 */
+            bytes: number;
+            file: string;
+            /** Format: date-time */
+            publishedAt: string;
+            revision: string;
+        };
         QuizAnswerRequest: {
             /** Format: int32 */
             elapsedMs: number;
@@ -1332,10 +1378,15 @@ export interface components {
         SessionToken: {
             /** Format: int64 */
             expiresIn: number;
+            scope: string;
             token: string;
         };
         /** @enum {string} */
         Stage: "before" | "practice" | "after" | "followup";
+        StudioState: {
+            root: boolean;
+            snapshot: components["schemas"]["Preview"];
+        };
         TokenResponse: {
             accessToken: string;
             refreshToken: string;
@@ -1758,6 +1809,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseOperator"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    latest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseStudioState"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query: {
+                file: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponsePreview"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                revision: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Error (CoreExceptionCode) */
