@@ -12,7 +12,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const path = (await params).path;
   const route = path.join("/");
-  if (!(path.length === 1 && (route === "session" || route === "dashboard" || route === "players")) &&
+  const guestHistory = path.length === 2 && path[0] === "guest-visits" &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(path[1]);
+  if (!guestHistory && !(path.length === 1 && (route === "session" || route === "dashboard" || route === "players" || route === "guest-visits")) &&
     !(path.length === 2 && /^players\/[1-9]\d{0,18}$/.test(route))) {
     return privateJson({ message: "Not found" }, 404);
   }
@@ -22,6 +24,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       const value = request.nextUrl.searchParams.get(key);
       if (value !== null) search.set(key, value);
     }
+  }
+  if (guestHistory || route === "guest-visits") {
+    const key = guestHistory ? "after" : "before";
+    const value = request.nextUrl.searchParams.get(key);
+    if (value !== null) search.set(key, value);
   }
   const query = search.size ? `?${search}` : "";
   try {

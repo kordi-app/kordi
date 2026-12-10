@@ -2,8 +2,10 @@ import { ArrowLeft, ArrowRight, ChevronRight, Search } from "lucide-react";
 import { useRef, type FormEvent } from "react";
 import { Button } from "@/shared/ui/button";
 import { DataTable, DataTableScroll } from "@/shared/ui/data-table";
+import { ChoiceField } from "@/shared/ui/choice-field";
 import { Input } from "@/shared/ui/input";
 import { MonoCard } from "@/shared/ui/mono-card";
+import { GuestActivity } from "./guest-activity";
 import type { Overview, PlayerOrder, PlayerPage } from "./api";
 
 const number = new Intl.NumberFormat("ko-KR");
@@ -35,7 +37,7 @@ function OverviewMetrics({ metrics, unit }: { metrics: Metric[]; unit: string })
   </dl>;
 }
 
-export function PlayerOverview({ data }: { data: Overview }) {
+export function PlayerOverview({ data, onError }: { data: Overview; onError: (error: unknown) => boolean }) {
   const visits = data.guestWorldVisits;
   return <>
     <section aria-labelledby="ops-metrics-title">
@@ -59,6 +61,7 @@ export function PlayerOverview({ data }: { data: Overview }) {
         { title: "최근 7일 방문", value: visits.lastSevenDays, note: "오늘 포함" },
         { title: "누적 방문", value: visits.total, note: "기록을 시작한 날부터" },
       ]} />
+      {data.recentGuestVisits && <GuestActivity recent={data.recentGuestVisits} onError={onError} />}
     </section> : null}
   </>;
 }
@@ -99,14 +102,9 @@ export function PlayerDirectory({ data, onLoad, onOpen }: {
             <Button type="submit" variant="outline"><Search aria-hidden="true" strokeWidth={1.5} />검색</Button>
             {query.filter && <Button type="reset" variant="ghost">검색 지우기</Button>}
           </form>
-          <div className="kordi-ops-sort">
-            <label htmlFor="ops-order">등록 순서</label>
-            <select id="ops-order" value={query.order} onChange={(event) =>
-              onLoad({ ...query, order: event.currentTarget.value === "OLDEST" ? "OLDEST" : "RECENT", cursors: [null] })}>
-              <option value="RECENT">최근 등록순</option>
-              <option value="OLDEST">오래된 등록순</option>
-            </select>
-          </div>
+          <ChoiceField<PlayerOrder> inline label="등록 순서" value={query.order}
+            options={[{ value: "RECENT", label: "최근 등록순" }, { value: "OLDEST", label: "오래된 등록순" }]}
+            onChange={(order) => onLoad({ ...query, order, cursors: [null] })} />
         </div>
       </div>
 

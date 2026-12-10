@@ -10,7 +10,9 @@ const players = names.map((nickname, index) => ({
 }));
 const player = players[16];
 const operator = { id: "3", nickname: "운영계정" };
-const overview = { totalPlayers: players.length, joinedToday: 4, joinedLastSevenDays: 22, guestWorldVisits: { today: 0, lastSevenDays: 14, total: 37 }, asOf: "2026-12-07T06:15:00Z" };
+const visitId = "baddcafe-0000-4000-8000-000000000001";
+const enteredAt = "2026-12-06T06:15:00Z";
+const overview = { recentGuestVisits: [{ visitId, enteredAt }], totalPlayers: players.length, joinedToday: 4, joinedLastSevenDays: 22, guestWorldVisits: { today: 0, lastSevenDays: 14, total: 37 }, asOf: "2026-12-07T06:15:00Z" };
 
 function playerPage(name, order, cursor) {
   const oldest = order === "OLDEST";
@@ -53,7 +55,7 @@ createServer(async (req, res) => {
     const token = randomBytes(32).toString("base64url");
     const scope = email === "root@example.test" ? "root" : "studio";
     sessions.set(token, scope);
-    return reply(res, 200, { token, expiresIn: 1800, scope });
+    return reply(res, 200, { token, expiresIn: 604800, scope });
   }
   const token = req.headers.authorization?.slice("Bearer ".length);
   const scope = sessions.get(token);
@@ -81,6 +83,9 @@ createServer(async (req, res) => {
     return res.writeHead(200, { "content-type": "model/gltf-binary" }).end(studio.bytes);
   }
   if (scope !== "root") return reply(res, 403);
+  if (url.pathname === `/api/admin/guest-visits/${visitId}`) return reply(res, 200, { hasMore: false, events:
+    [["region",""],["wake","tower"],["warp","plaza"],["cast","front"],["catch","minnow"]].map(([kind, detail], i) =>
+      ({ id: String(i + 1), region: "hall", at: enteredAt, kind, detail })) });
   if (url.pathname === "/api/admin/session") return reply(res, 200, operator);
   if (url.pathname === "/api/admin/dashboard") return reply(res, 200, { operator, overview, players: playerPage() });
   if (url.pathname === "/api/admin/players") {

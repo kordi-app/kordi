@@ -166,6 +166,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     sendWhale,
     sendCave,
     sendMusicBox,
+    reportGuestAction,
     sendFishingFx,
   } = useWorldPresence(name, region.id, !isGuest, {
     guestTailoring: isGuest ? tailoring : undefined,
@@ -203,13 +204,14 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       warpNearbyRef.current = id;
       setWarpNearbyState(id);
       if (id && wake(id)) {
+        reportGuestAction("wake", id);
         warpEffect("wake");
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           setWarpAwakening({ id, startedAt: performance.now() });
         }
       }
     },
-    [wake, warpEffect],
+    [wake, warpEffect, reportGuestAction],
   );
 
   const warpTo = useCallback(
@@ -219,9 +221,12 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       if (!stone) return;
       silence();
       warpEffect("depart");
-      warp(warpArrival(stone), () => warpEffect("arrive"));
+      warp(warpArrival(stone), () => {
+        reportGuestAction("warp", to);
+        warpEffect("arrive");
+      });
     },
-    [setPanel, silence, warp, warpEffect],
+    [setPanel, silence, warp, warpEffect, reportGuestAction],
   );
 
   const [fishingCanMove, setFishingCanMove] = useState(false);
@@ -581,7 +586,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       ) : null}
       {panel?.kind === "tailor" && <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />}
       {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonMarket" ? <NeonFishingPanel onMovementChange={atWater ? setFishingCanMove : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
+      {panel?.kind === "neonMarket" ? <NeonFishingPanel onGuestFishing={isGuest ? reportGuestAction : undefined} onMovementChange={atWater ? setFishingCanMove : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel
           card={panel.card}

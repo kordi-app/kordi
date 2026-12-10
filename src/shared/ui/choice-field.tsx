@@ -12,7 +12,7 @@ import { cn } from "@/shared/lib/utils";
 type Option<Value> = { value: Value; label: string; detail?: string };
 type OptionGroup<Value> = { label: string; options: readonly Option<Value>[] };
 
-export function ChoiceField<Value extends string | number>({ label, value, options, onChange, className, triggerClassName, inline = false }: {
+export function ChoiceField<Value extends string | number>({ label, value, options, onChange, className, triggerClassName, inline = false, disabled = false }: {
   label: string;
   value: Value;
   options: readonly (Option<Value> | OptionGroup<Value>)[];
@@ -20,6 +20,7 @@ export function ChoiceField<Value extends string | number>({ label, value, optio
   className?: string;
   triggerClassName?: string;
   inline?: boolean;
+  disabled?: boolean;
 }) {
   const id = useId();
   const selected = options.flatMap((entry) => "options" in entry ? entry.options : [entry]).find((option) => option.value === value);
@@ -35,7 +36,7 @@ export function ChoiceField<Value extends string | number>({ label, value, optio
     <div className={cn("min-w-0 text-xs text-muted-foreground", inline ? "inline-flex shrink-0 items-center gap-2" : "grid gap-1", className)}>
       <label id={id + "-label"} htmlFor={id} className={inline ? "shrink-0 whitespace-nowrap" : undefined}>{label}</label>
       <DropdownMenu>
-        <DropdownMenuTrigger id={id} aria-labelledby={id + "-label " + id + "-value"}
+        <DropdownMenuTrigger disabled={disabled} id={id} aria-labelledby={id + "-label " + id + "-value"}
           render={<Button variant="outline" size={inline ? "sm" : "default"}
             className={cn("min-w-0 justify-between gap-1 px-2.5", inline ? "min-w-16 pointer-coarse:min-h-11" : "h-11 w-full", triggerClassName)} />}>
           <span id={id + "-value"} className="truncate">{selected?.label}</span>

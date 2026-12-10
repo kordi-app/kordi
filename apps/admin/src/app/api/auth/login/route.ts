@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     if (wantsStudio || data.scope === "studio") destination.pathname = "/studio";
     const response = privateRedirect(destination);
     response.cookies.set(config.sessionCookie, data.token, {
-      ...config.cookie, maxAge: Math.min(data.expiresIn, 30 * 60),
+      ...config.cookie, maxAge: data.expiresIn,
     });
     return response;
   } catch {

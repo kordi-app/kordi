@@ -158,7 +158,18 @@ test("two guest tabs share one line across shores and only the successful reel e
 
 
 test("the xylophone creek reels with R and shows a fresh-water catch in the scene", async ({ page }) => {
+  const activity: string[] = [];
+  await page.routeWebSocket(/\/ws\/world\?/, (socket) => {
+    socket.onMessage((frame) => {
+      const packet = JSON.parse(frame.toString());
+      if (packet.t === "guestAction") activity.push(packet.kind + "/" + packet.detail);
+    });
+    socket.send(JSON.stringify({ t: "welcome", id: "guest", ch: 1, online: 1, region: "hall",
+      players: [], guestVisits: true, guestActivity: true }));
+  });
   await openWorld(page, "hall");
+  await teleport(page, { x: 8, y: 0.5, z: -34 });
+  await expect.poll(() => activity).toContain("wake/tower");
   await teleport(page, { x: 49, y: 0.5, z: 0 });
   await page.getByRole("button", { name: "실로폰 다리에서 낚시" }).click();
 
@@ -202,6 +213,7 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await page.keyboard.press("r");
   await expect(page.locator("[data-fishing-catch]")).toContainText(/피라미|송어|민물가재/);
   await expect(page.locator("[data-fishing-catch] img")).toBeVisible();
+  await expect.poll(() => activity).toEqual(["wake/tower", "cast/stream", "cast/stream", "catch/" + line.fish]);
   const guide = dialog.getByRole("button", { name: /이곳의 어종/ });
   await expect(guide).toHaveAttribute("aria-expanded", "false");
   await guide.click();

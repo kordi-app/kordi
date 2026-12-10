@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
+import { ChoiceField } from "@/shared/ui/choice-field";
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 import { AI_PROMPT_LIMIT, buildPropObject, disposeGeneratedModel, encodeModel, parsePropRecipe,
@@ -140,17 +141,13 @@ export default function StudioGenerator({ onShare, sharing, canvas }: {
           <label htmlFor="pairing-code">터미널 연결 코드</label>
           <Input id="pairing-code" type="password" autoComplete="off" value={code} disabled={busy} onChange={(e) => setCode(e.target.value)} />
         </> : <>
-          <label htmlFor="ai-provider">생성 도구</label>
-          <select id="ai-provider" value={provider} disabled={busy || reading} onChange={(event) => {
-            if (isAiProvider(event.target.value)) { setProvider(event.target.value); setModel(""); setMessage(""); }
-          }}>
-            {providers.map((item) => <option key={item.id} value={item.id}>{names[item.id]}{item.status !== "connected" ? " (설정 필요)" : ""}</option>)}
-          </select>
-          <label htmlFor="ai-model">모델</label>
-          <select id="ai-model" value={model} disabled={busy || selected?.status !== "connected"} onChange={(event) => setModel(event.target.value)}>
-            <option value="">{provider === "meshy" ? "Meshy 기본 모델" : "CLI 기본 모델"}</option>
-            {selected?.models.map((id) => <option key={id} value={id}>{id}</option>)}
-          </select>
+          <ChoiceField<AiProvider> label="생성 도구" value={provider} disabled={busy || reading}
+            options={providers.map((item) => ({ value: item.id, label: names[item.id] + (item.status !== "connected" ? " (설정 필요)" : "") }))}
+            onChange={(value) => { setProvider(value); setModel(""); setMessage(""); }} />
+          <ChoiceField label="모델" value={model} disabled={busy || selected?.status !== "connected"}
+            options={[{ value: "", label: provider === "meshy" ? "Meshy 기본 모델" : "CLI 기본 모델" },
+              ...(selected?.models ?? []).map((id) => ({ value: id, label: id }))]}
+            onChange={setModel} />
           {selected?.status !== "connected" && <p role="status">{setup[provider]}</p>}
           <Button type="button" variant="ghost" disabled={busy || reading} onClick={() => { setProviders([]); setMessage(""); }}>다시 연결</Button>
           {history.length > 0 && <ol aria-label="모델 수정 기록" className="kordi-ops-requests">

@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/guest-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["olderGuestVisits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/guest-visits/{visit}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["guestActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/players": {
         parameters: {
             query?: never;
@@ -737,6 +769,18 @@ export interface components {
             type: string;
             useBait: boolean;
         };
+        Activity: {
+            /** Format: date-time */
+            at: string;
+            detail: string;
+            id: string;
+            kind: string;
+            region: string;
+        };
+        ActivityPage: {
+            events: components["schemas"]["Activity"][];
+            hasMore: boolean;
+        };
         AdventureBest: {
             /** Format: date-time */
             achievedAt: string;
@@ -801,6 +845,9 @@ export interface components {
         ApiResponseAccompanimentProgressResponse: {
             data: components["schemas"]["AccompanimentProgressResponse"];
         };
+        ApiResponseActivityPage: {
+            data: components["schemas"]["ActivityPage"];
+        };
         ApiResponseAdventureGrade: {
             data: components["schemas"]["AdventureGrade"];
         };
@@ -848,6 +895,9 @@ export interface components {
         };
         ApiResponseListScoreResponse: {
             data: components["schemas"]["ScoreResponse"][];
+        };
+        ApiResponseListVisitSummary: {
+            data: components["schemas"]["VisitSummary"][];
         };
         ApiResponseOperator: {
             data: components["schemas"]["Operator"];
@@ -1048,6 +1098,7 @@ export interface components {
             joinedLastSevenDays: number;
             /** Format: int64 */
             joinedToday: number;
+            recentGuestVisits: components["schemas"]["VisitSummary"][];
             /** Format: int64 */
             totalPlayers: number;
         };
@@ -1317,6 +1368,11 @@ export interface components {
         UserUpdateRequest: {
             nickname: string;
         };
+        VisitSummary: {
+            /** Format: date-time */
+            enteredAt: string;
+            visitId: string;
+        };
         Wardrobe: {
             look: {
                 [key: string]: string;
@@ -1545,6 +1601,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseDashboard"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    olderGuestVisits: {
+        parameters: {
+            query: {
+                before: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseListVisitSummary"];
+                };
+            };
+            /** @description Error (CoreExceptionCode) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    guestActivity: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                visit: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponseActivityPage"];
                 };
             };
             /** @description Error (CoreExceptionCode) */

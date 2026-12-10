@@ -130,6 +130,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   });
   const socketRef = useRef<WebSocket | null>(null);
   // One admission per mounted world, including region hops and socket retries.
+  const guestActivitySocket = useRef<WebSocket | null>(null);
   const guestVisitId = useRef<string | undefined>(undefined);
   const courierSession = useRef<string | undefined>(undefined);
   const myId = useRef<string | null>(null);
@@ -218,6 +219,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
               guestVisitId.current ??= globalThis.crypto?.randomUUID?.();
               if (guestVisitId.current) {
                 socket.send(encodeClientMessage({ t: "guestVisit", visitId: guestVisitId.current }));
+                if (message.guestActivity) guestActivitySocket.current = socket;
               }
             }
             if (signedIn) {
@@ -371,6 +373,10 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     return true;
   }, []);
 
+  const reportGuestAction = useCallback((kind: Extract<ClientMessage, { t: "guestAction" }>["kind"], detail: string) => {
+    if (guestActivitySocket.current === socketRef.current) send({ t: "guestAction", kind, detail });
+  }, [send]);
+
   /** Tell the channel I rang the bell at night. */
   const sendFishingFx = useCallback(
     (packet: FishingFx) => {
@@ -410,5 +416,5 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     return send({ t: "musicbox" }) ? "sent" : "offline";
   }, [region, send]);
 
-  return { remotes, takeBallNews, info, sendFishingFx, sendPosition, sendBell, sendBall, sendWhale, sendCave, sendMusicBox };
+  return { remotes, takeBallNews, info, reportGuestAction, sendFishingFx, sendPosition, sendBell, sendBall, sendWhale, sendCave, sendMusicBox };
 }

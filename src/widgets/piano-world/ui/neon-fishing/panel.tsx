@@ -43,6 +43,7 @@ type PanelProps = {
   onClose: () => void;
   onMovementChange?: (enabled: boolean) => void;
   aim?: RefObject<FishingAim | null>;
+  onGuestFishing?: (kind: "cast" | "catch", detail: FishingSite | Fish) => void;
   onRod?: (action: RodAction, fish?: Fish) => void;
 };
 const primary =
@@ -86,7 +87,7 @@ export function NeonFishingPanel(props: PanelProps) {
   return <FishingPanelContent key={JSON.stringify([props.owner, props.kind])} {...props} />;
 }
 
-function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChange }: PanelProps) {
+function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim, onMovementChange }: PanelProps) {
   const t = useTranslations("neonFishing");
   const accountCopy = useTranslations("tailor");
   const [ledger, setLedger] = useState<FishingLedger | null>(null);
@@ -205,6 +206,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
       latest.current = change.ledger;
       setLedger(change.ledger);
       if (action?.type === "cast" && (change.receipt?.type === "cast" || change.receipt?.type === "dry") && change.ledger.cast?.id === action.id) {
+        onGuestFishing?.("cast", action.site);
         onRod?.(castRod(change.ledger.cast, action));
       } else if (
         action?.type === "reel" &&
@@ -224,7 +226,10 @@ function FishingPanelContent({ kind, owner, onClose, onRod, aim, onMovementChang
         onRod?.(restoredRod(change.ledger.cast, site));
       }
       if (action?.type === "cast" && change.receipt?.type !== "stale") setBait(false);
-      if (change.receipt?.type === "caught") setRecentCatch(change.receipt.fish);
+      if (change.receipt?.type === "caught") {
+        onGuestFishing?.("catch", change.receipt.fish);
+        setRecentCatch(change.receipt.fish);
+      }
       setReceipt(change.receipt);
       setNow(Date.now());
       setFailed(false);

@@ -169,7 +169,7 @@ export function AdminConsole({ gameHref, loginError, nextStudio }: { gameHref: s
         <div className="kordi-ops-heading">
           <div>
             <h1>플레이어 대시보드</h1>
-            <p className="kordi-ops-muted">가입 현황을 보고 플레이어별 재화와 인벤토리를 조회해요.</p>
+            <p className="kordi-ops-muted">가입 현황과 비회원 월드 활동, 플레이어별 재화와 인벤토리를 조회해요.</p>
           </div>
           {access.kind === "ready" && <div className="kordi-ops-operator">
             <Link href="/studio" prefetch={false} className={buttonVariants({ variant: "outline", size: "sm" })}>3D 검사소</Link>
@@ -182,7 +182,7 @@ export function AdminConsole({ gameHref, loginError, nextStudio }: { gameHref: s
         {access.kind !== "ready" ? <AdminAccess state={access.kind} loginError={loginError} nextStudio={nextStudio} /> : (
           <>
             <div className="kordi-ops-dashboard" hidden={Boolean(activeId)}>
-              <PlayerOverview data={access.dashboard.overview} />
+              <PlayerOverview data={access.dashboard.overview} onError={handleRejection} />
               <PlayerDirectory data={directory} onLoad={(query) => void loadPlayers(query)} onOpen={(id, trigger) => void openPlayer(id, trigger)} />
             </div>
             {activeId && <section className="kordi-ops-detail-view" aria-label="플레이어 상세">
