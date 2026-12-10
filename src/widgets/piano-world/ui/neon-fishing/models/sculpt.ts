@@ -6,6 +6,44 @@ export type Point = readonly [number, number, number];
 export type Ring = readonly [x: number, y: number, height: number, breadth: number, z?: number];
 type Tint = (x: number, y: number, z: number, up: number, angle: number) => string | undefined;
 
+function stationSlope(prev: Ring, station: Ring, next: Ring, axis: number) {
+  const spanA = station[0] - prev[0], spanB = next[0] - station[0];
+  if (spanA <= 0 || spanB <= 0) return 0;
+  const dA = ((station[axis] ?? 0) - (prev[axis] ?? 0)) / spanA;
+  const dB = ((next[axis] ?? 0) - (station[axis] ?? 0)) / spanB;
+  if (dA * dB <= 0) return 0;
+  const wA = 2 * spanB + spanA, wB = spanB + 2 * spanA;
+  return (wA + wB) / (wA / dA + wB / dB);
+}
+
+function ringAt(rings: readonly Ring[], i: number, t: number): Ring {
+  const a = rings[i], b = rings[i + 1];
+  const span = b[0] - a[0];
+  const t2 = t * t, t3 = t2 * t;
+  const at = (axis: number) => {
+    const from = a[axis] ?? 0, to = b[axis] ?? 0;
+    if (span <= 0 || from === to) return THREE.MathUtils.lerp(from, to, t);
+    const secant = (to - from) / span;
+    const mA = i > 0 ? stationSlope(rings[i - 1], a, b, axis) : secant;
+    const mB = rings[i + 2] ? stationSlope(a, b, rings[i + 2], axis) : secant;
+    const v = (2 * t3 - 3 * t2 + 1) * from + (t3 - 2 * t2 + t) * span * mA
+      + (-2 * t3 + 3 * t2) * to + (t3 - t2) * span * mB;
+    return THREE.MathUtils.clamp(v, Math.min(from, to), Math.max(from, to));
+  };
+  return [THREE.MathUtils.lerp(a[0], b[0], t), at(1), at(2), at(3), at(4)];
+}
+
+/** Rounded cross sections through the supplied design stations, shared by skin and markings. */
+export function sampleBodyRing(rings: readonly Ring[], x: number): Ring {
+  const last = rings.length - 1;
+  if (x <= rings[0][0]) return rings[0];
+  if (x >= rings[last][0]) return rings[last];
+  let i = 0;
+  while (i < last - 1 && rings[i + 1][0] < x) i++;
+  const span = rings[i + 1][0] - rings[i][0];
+  return ringAt(rings, i, span > 0 ? (x - rings[i][0]) / span : 0);
+}
+
 function geometry(positions: number[], indices: number[], colors?: number[]) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -27,12 +65,14 @@ function connectRings(indices: number[], row: number, sides: number) {
 export class FishSculpt {
   private parts: THREE.BufferGeometry[] = [];
 
-  add(g: THREE.BufferGeometry, color: string) {
-    const count = g.getAttribute("position").count;
-    const rgb = new THREE.Color(color);
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) rgb.toArray(colors, i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  add(g: THREE.BufferGeometry, color?: string) {
+    if (color) {
+      const count = g.getAttribute("position").count;
+      const rgb = new THREE.Color(color);
+      const colors = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) rgb.toArray(colors, i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    }
     this.parts.push(g);
   }
 
@@ -51,13 +91,7 @@ export class FishSculpt {
         b = rings[j + 1];
       const steps = Math.max(2, Math.ceil(Math.abs(b[0] - a[0]) * 30));
       for (let k = 0; k < steps + (j === rings.length - 2 ? 1 : 0); k++, row++) {
-        const f = k / steps;
-        const at = (i: number) => THREE.MathUtils.lerp(a[i] ?? 0, b[i] ?? 0, f);
-        const x = at(0),
-          cy = at(1),
-          ry = at(2),
-          rz = at(3),
-          cz = at(4);
+        const [x, cy, ry, rz, cz = 0] = ringAt(rings, j, k / steps);
         for (let i = 0; i < sides; i++) {
           const angle = (i / sides) * 2 * Math.PI;
           const up = Math.sin(angle),
@@ -125,7 +159,7 @@ export class FishSculpt {
     this.add(geometry(positions, indices), color);
   }
 
-  /** A thin volumetric fin, triangulated in its dominant plane (including notched/forked outlines). */
+  /** A rounded thin fin with a solid edge, including notched/forked outlines. */
   fin(outline: readonly Point[], color: string, thickness = 0.024, rimColor = color) {
     const points = outline.map((p) => new THREE.Vector3(...p));
     if (points.length < 3) return;
@@ -136,34 +170,53 @@ export class FishSculpt {
     const u = new THREE.Vector3().subVectors(points[1], points[0]).normalize();
     const v = new THREE.Vector3().crossVectors(normal, u);
     const contour = points.map((p) => new THREE.Vector2(p.dot(u), p.dot(v)));
-    const faces = THREE.ShapeUtils.triangulateShape(contour, []);
+    const winding = Math.sign(THREE.ShapeUtils.area(contour)) || 1;
+    const n = points.length;
+    const bevels = contour.map((p, i) => {
+      const enter = p.clone().sub(contour[(i + n - 1) % n]);
+      const leave = contour[(i + 1) % n].clone().sub(p);
+      const inset = Math.min(thickness * 0.36, enter.length() * 0.12, leave.length() * 0.12);
+      enter.normalize();
+      leave.normalize();
+      const bx = (enter.y + leave.y) * -winding, by = (enter.x + leave.x) * winding;
+      const size = Math.hypot(bx, by);
+      return size > 1e-5 ? new THREE.Vector2(bx * inset / size, by * inset / size) : new THREE.Vector2();
+    });
+    const faces = THREE.ShapeUtils.triangulateShape(contour.map((p, i) => p.clone().add(bevels[i])), []);
     const positions: number[] = [],
       indices: number[] = [],
       colors: number[] = [];
     const face = new THREE.Color(color),
       rim = new THREE.Color(rimColor);
-    const n = points.length;
-    // Three loops form the gently bevelled leading and trailing edges.
-    for (const depth of [-0.5, 0, 0.5]) {
-      points.forEach((p) => {
-        const edge = p.clone().addScaledVector(normal, thickness * depth);
+    const bevel = face.clone().lerp(rim, 0.42);
+    const loops = [
+      { depth: -0.5, inset: 1, tint: face },
+      { depth: -0.29, inset: 0.14, tint: bevel },
+      { depth: 0, inset: 0, tint: rim },
+      { depth: 0.29, inset: 0.14, tint: bevel },
+      { depth: 0.5, inset: 1, tint: face },
+    ];
+    for (const loop of loops) {
+      points.forEach((p, i) => {
+        const edge = p.clone().addScaledVector(normal, thickness * loop.depth)
+          .addScaledVector(u, bevels[i].x * loop.inset)
+          .addScaledVector(v, bevels[i].y * loop.inset);
         positions.push(edge.x, edge.y, edge.z);
-        const c = depth === 0 ? rim : face;
-        colors.push(c.r, c.g, c.b);
+        colors.push(loop.tint.r, loop.tint.g, loop.tint.b);
       });
     }
-    faces.forEach(([a, b, c]) => indices.push(c, b, a, 2 * n + a, 2 * n + b, 2 * n + c));
+    const last = (loops.length - 1) * n;
+    faces.forEach(([a, b, c]) => indices.push(c, b, a, last + a, last + b, last + c));
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      for (const offset of [0, n])
+      for (let offset = 0; offset < last; offset += n)
         indices.push(offset + i, offset + j, offset + n + i, offset + j, offset + n + j, offset + n + i);
     }
     this.parts.push(geometry(positions, indices, colors));
   }
 
-  eye(center: Point, radius: number, iris = "#eebc66") {
-    const [x, y, z] = center,
-      out = Math.sign(z) || 1;
+  eye(center: Point, radius: number, iris = "#eebc66", out = Math.sign(center[2]) || 1) {
+    const [x, y, z] = center;
     this.oval(center, [radius, radius * 0.97, radius * 0.48], "#17232b");
     this.oval([x, y, z + out * radius * 0.26], [radius * 0.85, radius * 0.8, radius * 0.36], iris);
     this.oval(

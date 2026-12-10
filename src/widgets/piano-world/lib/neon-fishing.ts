@@ -1,7 +1,7 @@
 import type { CastTarget } from "../fishing-target";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, tailorSlot, tryTailorItem, type TailorItemId, type TailorLook, type TailorSlot } from "@/entities/character/catalog";
 
-import { FISH, SPECIES, fishingDay, fishAt, seasonalFishAt, type Fish, type FishingSite } from "./fishing-catalog";
+import { FISH, SPECIES, fishReelWindow, fishingDay, fishAt, seasonalFishAt, type Fish, type FishingSite } from "./fishing-catalog";
 import { baitSpecies, shadowForCast, shadowSpecies, schoolTime, SHADOW_COOLDOWN_MS } from "../fishing-water";
 
 export * from "./fishing-catalog";
@@ -11,8 +11,6 @@ export const BAIT_PACK = 3;
 export const TOURNEY_LENGTH = 180_000;
 
 export type CatchRound = { end: number; site: FishingSite; count: number; day: number };
-
-export const REEL_WINDOW = { standard: 1100, upgraded: 1900 };
 
 export interface FishingCast {
   site: FishingSite;
@@ -139,7 +137,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
       const fish = shadow ? shadowSpecies(action.site, shadow, school) : dry ? undefined
         : baited && action.target ? baitSpecies(action.site, action.target, school)
         : action.hunt ? seasonalFishAt(action.site, action.fishRoll, action.at) : fishAt(action.site, action.fishRoll);
-      const end = bite + (ledger.upgraded ? REEL_WINDOW.upgraded : REEL_WINDOW.standard);
+      const end = bite + fishReelWindow(fish, ledger.upgraded);
       return result({ type: dry ? "dry" : "cast" }, {
         ...ledger, shy, bait: ledger.bait - Number(baited),
         cast: { id: action.id, site: action.site, fish, bite, end, started: action.at, target: action.target, dry, lure,

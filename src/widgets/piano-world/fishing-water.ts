@@ -37,9 +37,13 @@ export function baitSpecies(site: FishingSite, target: CastTarget, at: number): 
 /** Silhouettes hint at species without spelling out the answer. Scale is in marker mesh units. */
 export const SHADOW_PROFILES: Readonly<Record<Fish, readonly [shape: number, scale: number]>> = {
   smelt: [1, .77], wrasse: [0, 1.0], amberjack: [1, 1.24], cod: [0, 1.18], halibut: [3, 1.29],
-  wolffish: [1, 1.33], herring: [1, .87], rockfish: [2, 1.04], dogfish: [2, 1.48], monkfish: [0, 1.52],
-  clownfish: [0, .79], butterflyfish: [0, .98], seahorse: [4, .79], lionfish: [2, 1.18], stingray: [3, 1.51],
+  wolffish: [1, 1.33], herring: [1, .87], rockfish: [2, 1.04], dogfish: [6, 1.58], monkfish: [0, 1.52],
+  sardine: [1, .68], mackerel: [1, 1.05], haddock: [0, 1.22], redSnapper: [0, 1.35], atlanticSalmon: [1, 1.48],
+  seaRobin: [3, 1.19], bluefinTuna: [6, 1.82], swordfish: [9, 2.14], oarfish: [7, 2.33], coelacanth: [0, 1.91],
+  clownfish: [0, .79], butterflyfish: [0, .98], seahorse: [4, .79], lionfish: [2, 1.18], stingray: [10, 1.93],
   pufferfish: [0, 1.18], flyingfish: [3, 1.02], needlefish: [1, 1.16], parrotfish: [0, 1.35], blueTang: [0, 1.12],
+  goby: [1, .74], royalGramma: [0, .82], triggerfish: [0, 1.17], morayEel: [7, 1.60], mahiMahi: [1, 1.68],
+  oceanSunfish: [0, 2.10], hammerhead: [8, 2.07], mantaRay: [11, 2.50], sailfish: [9, 2.22], whaleShark: [6, 2.63],
   minnow: [1, .70], trout: [1, 1.27], crayfish: [5, .88],
 };
 

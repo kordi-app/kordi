@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FISH_BY_SITE, type Fish, type NorthFish, type StreamFish } from "../../../lib/neon-fishing";
+import { FISH_BY_SITE, type Fish, type NorthFish, type StreamFish } from "../../../lib/fishing-catalog";
 import { buildNorthFish } from "./north";
 import { buildStreamFish } from "./stream";
 import { buildSouthFish } from "./south";
@@ -17,14 +17,31 @@ export function buildFishModel(id: Fish) {
 const HOME_YAW = 0.17;
 const HOME_PITCH = 0.16;
 
+// Views of flattened species expose their dorsal anatomy. Stingray and flyingfish also bank in the world.
+const homeAngles: Partial<Record<Fish, readonly [yaw: number, pitch: number]>> = {
+  crayfish: [0.04, 1],
+  stingray: [0.33, 0.62],
+  mantaRay: [1.04, 0.98],
+  flyingfish: [0.24, 0.46],
+  seaRobin: [0.22, 0.51],
+  hammerhead: [0.34, 0.72],
+  whaleShark: [0.25, 0.36],
+  pufferfish: [0.36, 0.17],
+};
+
 /** The interactive viewer and its lightweight thumbnails use exactly the same mesh, framing and lights. */
 export class SpecimenStudio {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 25);
-  private material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0.04 });
+  private material = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    roughness: 0.47,
+    metalness: 0.06,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.38,
+  });
   private model?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private size = new THREE.Vector3();
   private width = 320;
   private height = 170;
   private yaw = HOME_YAW;
@@ -33,12 +50,15 @@ export class SpecimenStudio {
   constructor(canvas: HTMLCanvasElement, preserveDrawingBuffer = false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer });
     this.renderer.setClearColor(0x000000, 0);
-    this.scene.add(new THREE.HemisphereLight(0xfffaf1, 0x88b0c7, 1.7));
-    const key = new THREE.DirectionalLight(0xfff3df, 2.05);
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.scene.add(new THREE.HemisphereLight(0xf8faf4, 0x8ca3af, 1.05));
+    const key = new THREE.DirectionalLight(0xfff2dc, 2.55);
     key.position.set(3, 4, 5);
-    const rim = new THREE.DirectionalLight(0xa2e2ee, 1.85);
+    const fill = new THREE.DirectionalLight(0xd8edf7, 0.75);
+    fill.position.set(-4, 0.7, 4);
+    const rim = new THREE.DirectionalLight(0x9cd9e4, 1.65);
     rim.position.set(-3, 3, -4);
-    this.scene.add(key, rim);
+    this.scene.add(key, fill, rim);
   }
 
   resize(width: number, height: number, density = 1) {
@@ -56,13 +76,9 @@ export class SpecimenStudio {
       this.model.geometry.dispose();
     }
     const g = buildFishModel(fish);
-    g.computeBoundingBox();
-    g.boundingBox!.getSize(this.size);
     this.model = new THREE.Mesh(g, this.material);
     this.scene.add(this.model);
-    // From above, the claws separate instead of overlapping in profile.
-    this.yaw = fish === "crayfish" ? 0.04 : HOME_YAW;
-    this.pitch = fish === "crayfish" ? 1 : HOME_PITCH;
+    [this.yaw, this.pitch] = homeAngles[fish] ?? [HOME_YAW, HOME_PITCH];
     this.draw();
   }
 
@@ -74,20 +90,35 @@ export class SpecimenStudio {
 
   private draw() {
     if (!this.model) return;
-    const { x, y, z } = this.size;
     const aspect = this.width / this.height;
     const sy = Math.sin(this.yaw),
       cy = Math.cos(this.yaw);
     const sp = Math.sin(this.pitch),
       cp = Math.cos(this.pitch);
-    // Keep the entire specimen visible when rotating a long bill or a wide set of wings.
-    const projectedWidth = Math.abs(cy) * x + Math.abs(sy) * z;
-    const projectedHeight = Math.abs(sp * sy) * x + cp * y + Math.abs(sp * cy) * z;
-    const halfHeight = Math.max(projectedHeight, projectedWidth / aspect, Math.max(x, y, z) * 0.32) * 0.56;
-    this.camera.top = halfHeight;
-    this.camera.bottom = -halfHeight;
-    this.camera.right = halfHeight * aspect;
-    this.camera.left = -this.camera.right;
+    // Fit the projected silhouette, including swept wings and curved tails, around its actual screen center.
+    const points = this.model.geometry.getAttribute("position");
+    let left = Infinity,
+      right = -Infinity,
+      bottom = Infinity,
+      top = -Infinity;
+    for (let i = 0; i < points.count; i++) {
+      const x = points.getX(i),
+        y = points.getY(i),
+        z = points.getZ(i);
+      const horizontal = cy * x - sy * z;
+      const vertical = cp * y - sp * (sy * x + cy * z);
+      left = Math.min(left, horizontal);
+      right = Math.max(right, horizontal);
+      bottom = Math.min(bottom, vertical);
+      top = Math.max(top, vertical);
+    }
+    const halfHeight = Math.max(top - bottom, (right - left) / aspect) * 0.56;
+    const centerX = (right + left) / 2,
+      centerY = (top + bottom) / 2;
+    this.camera.top = centerY + halfHeight;
+    this.camera.bottom = centerY - halfHeight;
+    this.camera.right = centerX + halfHeight * aspect;
+    this.camera.left = centerX - halfHeight * aspect;
     this.camera.position.set(sy * cp * 6, sp * 6, cy * cp * 6);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateProjectionMatrix();

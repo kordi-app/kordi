@@ -57,6 +57,10 @@ const shadowFragment = /* glsl */ `
     if (vForm > 1.5 && vForm < 2.5) bodySize = vec2(0.098, 0.31);
     if (vForm > 2.5 && vForm < 3.5) bodySize = vec2(0.17, 0.21);
     if (vForm > 3.5 && vForm < 4.5) bodySize = vec2(0.074, 0.22);
+    if (vForm > 5.5 && vForm < 6.5) bodySize = vec2(0.128, 0.294);
+    if (vForm > 7.5 && vForm < 8.5) bodySize = vec2(0.083, 0.293);
+    if (vForm > 8.5 && vForm < 9.5) bodySize = vec2(0.067, 0.286);
+    if (vForm > 9.5) bodySize = vec2(0.166, 0.22);
     float body = length((p - vec2(0.0, 0.10)) / bodySize);
     float peduncle = length((p - vec2(0.0, -0.16)) / vec2(0.046, 0.16));
     float finWidth = mix(0.025, 0.110, smoothstep(0.20, 0.40, -p.y));
@@ -76,9 +80,36 @@ const shadowFragment = /* glsl */ `
       float hook = length((p - vec2(-0.036, -0.13)) / vec2(0.062, 0.10));
       edge = min(body, min(head, hook));
     }
-    if (vForm > 4.5) {
+    if (vForm > 4.5 && vForm < 5.5) {
       float claw = length((vec2(abs(p.x), p.y) - vec2(0.129, 0.27)) / vec2(0.063, 0.12));
       edge = min(edge, claw);
+    }
+    if ((vForm > 5.5 && vForm < 6.5) || (vForm > 7.5 && vForm < 8.5)) {
+      // Long body with swept fins, and the shovel-shaped head for hammerheads.
+      float swept = abs(abs(p.x) - 0.108) / 0.107
+        + abs(p.y - 0.086 + abs(p.x) * 0.83) / 0.092;
+      edge = min(edge, swept);
+      if (vForm > 7.5) {
+        float hammer = length((p - vec2(0.0, 0.315)) / vec2(0.195, 0.061));
+        edge = min(edge, hammer);
+      }
+    }
+    if (vForm > 6.5 && vForm < 7.5) {
+      float bend = 0.040 * sin(p.y * 12.0 + phase * 0.12);
+      edge = length(vec2((p.x - bend) / 0.043, (p.y - 0.025) / 0.437));
+    }
+    if (vForm > 8.5 && vForm < 9.5) {
+      float bill = length((p - vec2(0.0, 0.357)) / vec2(0.022, 0.15));
+      edge = min(edge, bill);
+    }
+    if (vForm > 9.5) {
+      // Rays have a full-width disc and whip tail, unlike the flying fish's short wings.
+      float manta = step(10.5, vForm);
+      float span = abs(p.x);
+      float wing = span / mix(0.253, 0.294, manta)
+        + abs(p.y - 0.105 + span * mix(0.30, 0.54, manta)) / 0.205;
+      float whip = length(vec2((p.x + 0.012) / 0.022, (p.y + 0.225) / mix(0.27, 0.21, manta)));
+      edge = min(body, min(wing, whip));
     }
     float silhouette = 1.0 - smoothstep(0.64, 1.20, edge);
     float opacity = mix(0.34, 0.46, uStream) * (0.93 + 0.07 * ripple);

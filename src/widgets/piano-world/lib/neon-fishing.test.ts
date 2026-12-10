@@ -10,6 +10,8 @@ import {
   CATCH_CHANCE,
   SPECIES,
   fishAt,
+  fishReelWindow,
+  catchWeight,
   readFishingLedger,
   type FishingLedger,
 } from "./neon-fishing";
@@ -19,17 +21,30 @@ const cast = (ledger = emptyFishingLedger(), fishRoll = 0) =>
 const reel = (ledger: FishingLedger, at: number, id = "cast-1") =>
   applyFishing(ledger, { type: "reel", site: "north", at, id });
 
+function northRoll(fish: typeof FISH_BY_SITE.north[number]) {
+  const first = FISH_BY_SITE.north.indexOf(fish);
+  return FISH_BY_SITE.north.slice(0, first).reduce((sum, id) => sum + CATCH_CHANCE[id], 0)
+    + CATCH_CHANCE[fish] / 2;
+}
+
 describe("neon fishing", () => {
   it.each([
-    [0, "smelt"],
-    [0.24, "wrasse"],
-    [0.34, "amberjack"],
-  ] as const)("roll %f can land %s once", (roll, fish) => {
-    const waiting = cast(emptyFishingLedger(), roll);
+    "smelt", "wrasse", "amberjack", "coelacanth",
+  ] as const)("can land %s only once per cast", (fish) => {
+    const waiting = cast(emptyFishingLedger(), northRoll(fish));
     expect(reel(waiting, 5010, "old").ledger).toBe(waiting);
     const landed = reel(waiting, 5010);
     expect(landed.ledger.basket[fish]).toBe(1);
     expect(reel(landed.ledger, 5011).ledger).toBe(landed.ledger);
+  });
+  it("shortens the response window for rare fish without an extra roll", () => {
+    const waiting = cast(emptyFishingLedger(), northRoll("coelacanth"));
+    expect(waiting.cast?.fish).toBe("coelacanth");
+    const { bite, end } = waiting.cast!;
+    expect(end - bite).toBe(780);
+    expect(fishReelWindow("coelacanth", true)).toBe(1580);
+    expect(reel(waiting, end).receipt).toEqual({ type: "caught", fish: "coelacanth" });
+    expect(reel(waiting, end + 1).receipt).toEqual({ type: "late" });
   });
   it("misses both early and late reels and rejects replacing a live cast", () => {
     const waiting = cast();
@@ -60,13 +75,13 @@ describe("neon fishing", () => {
   });
 });
 
-describe("the two Grand Hall fishing grounds", () => {
+describe("the Grand Hall fishing grounds", () => {
   it("offers disjoint and reachable catches at each fishing spot", () => {
-    expect(new Set(SPECIES).size).toBe(23);
+    expect(new Set(SPECIES).size).toBe(43);
     for (const site of ["front", "north", "stream"] as const) {
-      const rolled = Array.from({ length: 100 }, (_, i) => fishAt(site, (i + 0.5) / 100));
+      const rolled = Array.from({ length: 8_192 }, (_, i) => fishAt(site, (i + 0.5) / 8_192));
       expect(new Set(rolled)).toEqual(new Set(FISH_BY_SITE[site]));
-      expect(new Set(rolled).size).toBe(site === "stream" ? 3 : 10);
+      expect(new Set(rolled).size).toBe(site === "stream" ? 3 : 20);
     }
   });
   it("restores three-species saves without losing currency, gear, or a live northern cast", () => {
@@ -131,6 +146,24 @@ it("every more valuable fish has lower odds, and each pier's displayed odds matc
       expect(fishAt(site, cumulative - 1e-9)).toBe(id);
     }
     expect(cumulative).toBeCloseTo(1, 10);
+  }
+});
+
+it("keeps sale prices higher for rarer coexisting fish in the day and night pools", () => {
+  for (const day of [Date.UTC(2026, 11, 8), Date.UTC(2026, 6, 8)]) {
+    for (const at of [day + 3 * 3_600_000, day + 15 * 3_600_000]) {
+      for (const site of ["front", "north", "stream"] as const) {
+        const available = FISH_BY_SITE[site].filter((fish) => catchWeight(fish, at) > 0);
+        for (const cheap of available) {
+          for (const rare of available) {
+            if (FISH[cheap].price < FISH[rare].price) {
+              expect(catchWeight(rare, at)).toBeLessThan(catchWeight(cheap, at));
+              expect(fishReelWindow(rare, false)).toBeLessThanOrEqual(fishReelWindow(cheap, false));
+            }
+          }
+        }
+      }
+    }
   }
 });
 

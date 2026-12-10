@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
-import { FISH_BY_SITE } from "../../../lib/neon-fishing";
+import { SPECIES } from "../../../lib/fishing-catalog";
 import { buildFishModel } from "./specimen";
 
-describe.each(FISH_BY_SITE.stream)("stream specimen %s", (fish) => {
+describe.each(SPECIES)("specimen %s", (fish) => {
   it("builds a centered, colored mesh for the catch and specimen views", () => {
     const model = buildFishModel(fish);
     try {
@@ -17,6 +17,8 @@ describe.each(FISH_BY_SITE.stream)("stream specimen %s", (fish) => {
       expect(model.getAttribute("color").count).toBe(position.count);
       expect(model.getAttribute("normal").count).toBe(position.count);
       expect(model.index!.count).toBeGreaterThan(0);
+      expect(model.index!.count % 3).toBe(0);
+      expect(model.index!.array.every((index) => index < position.count)).toBe(true);
     } finally {
       model.dispose();
     }
@@ -28,4 +30,20 @@ describe.each(FISH_BY_SITE.stream)("stream specimen %s", (fish) => {
     expect(header.toString("ascii", 0, 4)).toBe("RIFF");
     expect(header.toString("ascii", 8, 12)).toBe("WEBP");
   });
+});
+
+it("preserves the distinct proportions of the manta, sunfish and oarfish", () => {
+  const extent = (fish: "mantaRay" | "oceanSunfish" | "oarfish") => {
+    const geometry = buildFishModel(fish);
+    geometry.computeBoundingBox();
+    const size = geometry.boundingBox!.getSize(new Vector3());
+    geometry.dispose();
+    return size;
+  };
+  const manta = extent("mantaRay");
+  expect(manta.z).toBeGreaterThan(manta.x * 1.25);
+  const sunfish = extent("oceanSunfish");
+  expect(sunfish.y).toBeGreaterThan(sunfish.x * 1.4);
+  const oarfish = extent("oarfish");
+  expect(oarfish.x).toBeGreaterThan(oarfish.z * 7);
 });

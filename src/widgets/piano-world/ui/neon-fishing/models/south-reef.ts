@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
-import { FishSculpt, type Point, type Ring } from "./sculpt";
+import { FishSculpt, sampleBodyRing, type Point, type Ring } from "./sculpt";
 
-/** Sample the colour pattern between shape stations without changing the body profile. */
+/** Add enough stations to keep bold stripes sharp on the curved skin. */
 export function skinRings(stations: Ring[], maxStep = 0.045): Ring[] {
   return stations.flatMap((start, i) => {
     const end = stations[i + 1];
@@ -9,7 +9,7 @@ export function skinRings(stations: Ring[], maxStep = 0.045): Ring[] {
     const n = Math.ceil((end[0] - start[0]) / maxStep);
     return Array.from({ length: n }, (_, k): Ring => {
       const t = k / n;
-      return [start[0] + t * (end[0] - start[0]), start[1] + t * (end[1] - start[1]), start[2] + t * (end[2] - start[2]), start[3] + t * (end[3] - start[3])];
+      return sampleBodyRing(stations, start[0] + t * (end[0] - start[0]));
     });
   });
 }
@@ -62,6 +62,10 @@ export function seahorse(s: FishSculpt) {
   const gold = "#d49945", light = "#f0c278", darker = "#ac743f";
   const spine: Point[] = [[.11, .70, 0], [-.12, .72, 0], [-.25, .59, 0], [-.26, .39, 0], [-.14, .19, 0], [-.085, -.04, 0], [-.12, -.26, 0], [-.23, -.43, 0], [-.38, -.60, 0], [-.40, -.77, 0], [-.28, -.89, 0], [-.10, -.91, 0], [.04, -.81, 0], [.055, -.69, 0], [-.025, -.62, 0], [-.12, -.65, 0], [-.13, -.73, 0], [-.09, -.76, 0]];
   s.tube(spine, [.11, .145, .145, .13, .17, .205, .17, .11, .080, .069, .061, .053, .045, .037, .030, .025, .018, .009], gold, 12);
+  // The convex breast and keel meet the tightly segmented tail beneath the neck.
+  s.oval([-.05, -.015, 0], [.232, .302, .17], gold, [0, 0, .16]);
+  s.tube([[.045, .24, 0], [.128, .13, 0], [.178, -.016, 0], [.137, -.146, 0], [.048, -.277, 0]],
+    [.019, .03, .037, .026, .011], light, 7);
   s.oval([.002, .70, 0], [.25, .18, .15], gold, [0, 0, -.26]);
   s.tube([[.14, .69, 0], [.28, .60, 0], [.48, .51, 0], [.53, .50, 0]], [.11, .081, .053, .069], light, 10);
   s.oval([.534, .50, 0], [.024, .047, .057], darker, [0, 0, -.30]);
@@ -72,6 +76,9 @@ export function seahorse(s: FishSculpt) {
   for (const side of [-1, 1]) {
     for (const [x, y, r] of [[-.215, .34, .13], [-.15, .19, .16], [-.08, .04, .192], [-.08, -.10, .19], [-.12, -.24, .16], [-.20, -.38, .12], [-.29, -.5, .086]]) {
       s.tube([[x - .64 * r, y + .055, .65 * r * side], [x, y, r * side], [x + .67 * r, y - .025, .66 * r * side]], [.012, .018, .009], light, 6);
+    }
+    for (const [x,y] of [[-.034,.123],[.004,.012],[-.01,-.095]]) {
+      s.tube([[x-.1,y+.046,.131*side],[x,y,.176*side],[x+.12,y-.041,.123*side]], [.012,.02,.009], light, 6);
     }
     s.fin([[-.085, .55, .12 * side], [-.15, .50, .23 * side], [-.22, .52, .25 * side], [-.18, .60, .19 * side]], light, .018);
   }
@@ -112,14 +119,11 @@ function ribbon(s: FishSculpt, rings: Ring[], color: string, curve: (t: number) 
     const vertices: number[] = [], indices: number[] = [];
     for (let i = 0;i <= 42;i++) {
       const [x, centerY, halfWidth] = curve(i / 42);
-      let j = 0;
-      while (j < rings.length - 2 && rings[j + 1][0] < x) j++;
-      const a = rings[j], b = rings[j + 1], f = (x - a[0]) / (b[0] - a[0]);
-      const cy = a[1] + f * (b[1] - a[1]), ry = a[2] + f * (b[2] - a[2]), rz = a[3] + f * (b[3] - a[3]);
+      const [, cy, ry, rz, cz = 0] = sampleBodyRing(rings, x);
       for (let v = 0;v < 5;v++) {
         const y = centerY + (v / 2 - 1) * halfWidth;
         const z = rz * Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2)) + .003;
-        vertices.push(x, y, z * side);
+        vertices.push(x, y, cz + z * side);
       }
       if (i) {
         for (let v = 0;v < 4;v++) {

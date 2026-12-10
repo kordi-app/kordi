@@ -29,9 +29,20 @@ describe("fishing habitats", () => {
     expect(shadowForCast({ x: fish.x + dx, z: fish.z + dz }, single)?.key).toBe(fish.key);
     expect(shadowForCast({ x: fish.x - dx, z: fish.z - dz }, single)).toBeUndefined();
     const at = Date.UTC(2026, 11, 8, 3);
-    expect(shadowSpecies("front", fish, at)).toBe("seahorse");
+    expect(shadowSpecies("front", fish, at)).toBe("pufferfish");
     expect(SHADOW_PROFILES.seahorse[0]).not.toBe(SHADOW_PROFILES.needlefish[0]);
-    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("halibut");
+    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("rockfish");
+  });
+
+  it("gives rare giants the same territory as HarborSchools and distinct large silhouettes", () => {
+    expect(shadowSpecies("front", { cellX: -1, cellZ: 13 }, 1796716800000)).toBe("mantaRay");
+    expect(shadowSpecies("front", { cellX: 2, cellZ: 17 }, 1796781600000)).toBe("whaleShark");
+    expect(shadowSpecies("north", { cellX: 7, cellZ: -21 }, 1796749200000)).toBe("coelacanth");
+    expect(SHADOW_PROFILES.mantaRay[1]).toBeGreaterThan(SHADOW_PROFILES.stingray[1]);
+    expect(SHADOW_PROFILES.mantaRay[0]).not.toBe(SHADOW_PROFILES.flyingfish[0]);
+    expect(SHADOW_PROFILES.whaleShark[1]).toBeGreaterThan(SHADOW_PROFILES.mantaRay[1]);
+    expect(SHADOW_PROFILES.whaleShark[0]).not.toBe(SHADOW_PROFILES.mantaRay[0]);
+    expect(SHADOW_PROFILES.swordfish[0]).not.toBe(SHADOW_PROFILES.oarfish[0]);
   });
 
   it("has no silhouettes on dry land, on the bridge, or outside the creek", () => {

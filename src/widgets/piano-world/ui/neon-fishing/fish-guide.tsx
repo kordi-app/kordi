@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { catchWeight, FISH, FISH_BY_SITE, fishPeriod, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
+import { catchWeight, FISH, FISH_BY_SITE, fishPeriod, fishReelWindow, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 import journal from "./journal.module.css";
 
@@ -34,7 +34,7 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
   const period = fishPeriod(selected);
   return (
     <div className="grid gap-2">
-      <h3 className="text-base font-extrabold text-[#28463a]">{t(site === "stream" ? "guideStream" : site === "front" ? "guideFront" : "guideNorth")}</h3>
+      <h3 className="text-base font-extrabold text-[#28463a]">{t(site === "stream" ? "guideStream" : site === "front" ? "guideFront" : "guideNorth", { count: species.length })}</h3>
       {ledger && (
         <div className="grid gap-1 rounded-xl border border-[#d1d7b8] bg-[#edf0da] p-2.5 text-xs text-[#40564b]">
           <p className="font-semibold">{t("collectionProgress", { discovered, total: species.length, donated, modeled })}</p>
@@ -49,8 +49,11 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
           <span>{t("fishPrice", { price: FISH[selected].price })}</span>
           <span>{t(period === "day" ? "fishOnlyDay" : period === "night" ? "fishOnlyNight" : "fishAllDay")}</span>
           <span>{chance > 0 ? t("catchChance", {
-            chance: format.number(chance, { style: "percent", maximumFractionDigits: 1 }),
+            chance: format.number(chance, { style: "percent", maximumFractionDigits: 2 }),
           }) : t("notAvailableNow")}</span>
+          <span>{t("reelTime", {
+            seconds: format.number(fishReelWindow(selected, ledger?.upgraded ?? false) / 1000, { maximumFractionDigits: 2 }),
+          })}</span>
           {ledger && <span>{t("caughtTotal", { count: ledger.discovered[selected] ?? 0 })}</span>}
         </div>
       )}

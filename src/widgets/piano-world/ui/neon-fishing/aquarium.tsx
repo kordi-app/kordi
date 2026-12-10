@@ -56,7 +56,11 @@ function ExhibitFish({ fish, replica = false, displayX = 0, join }: {
     model.computeBoundingBox();
     const size = model.boundingBox!.getSize(new THREE.Vector3());
     const length = replica ? .24 : .60 * SHADOW_PROFILES[fish][1];
-    const scale = length / Math.max(.01, size.x, size.y, size.z);
+    const scale = Math.min(
+      length / Math.max(.01, size.x, size.y, size.z),
+      1.10 / Math.max(.01, size.y),
+      1.46 / Math.max(.01, Math.hypot(size.x, size.z)),
+    );
     return model.scale(scale, scale, scale);
   }, [fish, replica]);
   useEffect(() => () => geometry.dispose(), [geometry]);

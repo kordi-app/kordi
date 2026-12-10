@@ -1,0 +1,63 @@
+import { Vector3 } from "three";
+import { describe, expect, it } from "vitest";
+import { FishSculpt, sampleBodyRing, type Point, type Ring } from "./sculpt";
+
+describe("fish sculpt detail", () => {
+  it("smoothly joins body stations without changing the authored outline", () => {
+    const rings: Ring[] = [
+      [0, 0, .07, .05],
+      [.27, -.015, .36, .21],
+      [.94, .048, .51, .4],
+      [1.16, 0, .12, .08],
+    ];
+    const epsilon = 1e-5;
+    for (const [x, y, ry, rz] of rings) {
+      const section = sampleBodyRing(rings, x);
+      expect(section.slice(0, 4)).toEqual([x, y, ry, rz]);
+    }
+    const [, , left] = sampleBodyRing(rings, .27 - epsilon);
+    const [, , right] = sampleBodyRing(rings, .27 + epsilon);
+    expect((.36 - left) / epsilon).toBeCloseTo((right - .36) / epsilon, 3);
+
+    for (let i = 1; i < rings.length; i++) {
+      const from = rings[i - 1], to = rings[i];
+      for (let j = 0; j <= 20; j++) {
+        const [, , height, breadth] = sampleBodyRing(rings, from[0] + (to[0] - from[0]) * (j / 20));
+        expect(height).toBeGreaterThanOrEqual(Math.min(from[2], to[2]));
+        expect(height).toBeLessThanOrEqual(Math.max(from[2], to[2]));
+        expect(breadth).toBeGreaterThanOrEqual(Math.min(from[3], to[3]));
+        expect(breadth).toBeLessThanOrEqual(Math.max(from[3], to[3]));
+      }
+    }
+  });
+
+  it("rounds a forked fin while keeping the pointed lobes and notch at the rim", () => {
+    const outline: Point[] = [
+      [0, -.06, 0], [-.41, -.25, 0], [-.26, 0, 0],
+      [-.42, .25, 0], [0, .06, 0],
+    ];
+    const sculpt = new FishSculpt();
+    sculpt.fin(outline, "#658493", .024, "#c3d6d9");
+    const fin = sculpt.finish();
+    try {
+      const positions = fin.getAttribute("position");
+      const index = fin.getIndex()!;
+      expect(positions.count).toBe(outline.length * 5);
+      const v0 = new Vector3(), v1 = new Vector3(), v2 = new Vector3();
+      for (let i = 0; i < outline.length; i++) {
+        v0.fromBufferAttribute(positions, outline.length * 2 + i);
+        expect(v0.x).toBeCloseTo(outline[i][0]);
+        expect(v0.y).toBeCloseTo(outline[i][1]);
+        expect(v0.z).toBeCloseTo(0);
+      }
+      for (let i = 0; i < index.count; i += 3) {
+        v0.fromBufferAttribute(positions, index.getX(i));
+        v1.fromBufferAttribute(positions, index.getX(i + 1));
+        v2.fromBufferAttribute(positions, index.getX(i + 2));
+        expect(v1.sub(v0).cross(v2.sub(v0)).lengthSq()).toBeGreaterThan(1e-12);
+      }
+    } finally {
+      fin.dispose();
+    }
+  });
+});

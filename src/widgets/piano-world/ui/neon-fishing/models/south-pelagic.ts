@@ -1,15 +1,25 @@
 import { FishSculpt, type Point } from "./sculpt";
+import { rayWing, type WingSection } from "./ray-wing";
 import { skinRings } from "./south-reef";
 
 export function stingray(s: FishSculpt) {
-  const top = "#70858a", underside = "#ced4c6", wing = "#718b8d";
+  const top = "#70858a", underside = "#ced4c6";
   s.body([[-.68, 0, .024, .075], [-.50, 0, .072, .19], [-.26, .016, .13, .29], [.08, .02, .15, .33], [.31, .022, .13, .26], [.47, .006, .095, .16], [.65, -.028, .025, .03]], top, underside, "#85a09e");
-  // Each broad disc wing is a shallow pitched surface. The swept tips bend up.
+  const disc: WingSection[] = [
+    [.075,.60,-.64,.015,.089], [.22,.49,-.62,.019,.083], [.41,.361,-.63,.033,.07],
+    [.63,.19,-.592,.051,.055], [.83,.005,-.51,.075,.041], [.99,-.17,-.425,.123,.025],
+    [1.071,-.275,-.374,.165,.012], [1.10,-.329,-.339,.187,.004],
+  ];
   for (const side of [-1, 1]) {
-    const keel: Point = [.035, .145, .24 * side];
-    const edge: Point[] = [[.63, -.02, .015 * side], [.44, .002, .22 * side], [.23, .04, .49 * side], [-.04, .09, .78 * side], [-.26, .20, 1.05 * side], [-.34, .23, 1.10 * side], [-.39, .14, .89 * side], [-.49, .065, .67 * side], [-.54, .018, .46 * side], [-.59, -.011, .26 * side], [-.62, 0, .09 * side]];
-    for (let i = 0;i < edge.length - 1;i++)s.fin([keel, edge[i], edge[i + 1]], i < 5 ? "#849a96" : wing, .027);
-    for (const [x, z, r] of [[.09, .42, .038], [-.10, .51, .052], [-.18, .72, .029], [-.29, .44, .041], [-.32, .82, .025], [-.31, .60, .026]]) s.oval([x, .117 + Math.max(0, z - .62) * .22, z * side], [r, .014, r * .72], "#8ec2c5");
+    rayWing(s,side,disc,(x,z,up) => {
+      if (up < -.20) return underside;
+      if (up < .15) return "#99aaa4";
+      const row = Math.round(z * 8);
+      const across = x * 8 + row * .38 + .15 * Math.sin(12*z);
+      const dx = across - Math.round(across), dz = z * 8 - row;
+      if (z > .26 && dx*dx + dz*dz < .052 && Math.cos(row*1.8 + Math.round(across)*2.2) > -.22) return "#98c5c3";
+      return "#738d8c";
+    });
     s.oval([.28, .125, .145 * side], [.094, .064, .060], "#839797");
     s.oval([.32, .168, .15 * side], [.038, .024, .031], "#253b43");
     s.oval([.333, .185, .152 * side], [.010, .008, .01], "#e8efe0");
@@ -29,11 +39,11 @@ export function pufferfish(s: FishSculpt) {
   s.fin([[-.59, .10, 0], [-.79, .17, 0], [-.90, .13, 0], [-.92, -.085, 0], [-.84, -.11, 0], [-.62, -.045, 0]], "#b39a69", .038, "#746842");
   s.fin([[-.51, .27, 0], [-.54, .39, 0], [-.46, .435, 0], [-.32, .385, 0]], "#a99968", .032);
   // Small porcupine-like spines follow the surface instead of radiating from one point.
-  for (const [x, ry, rz] of [[-.40, .407, .355], [-.20, .51, .475], [.005, .535, .49], [.22, .48, .432]]) {
-    for (let j = 0;j < 10;j++) {
-      const angle = j * Math.PI * 2 / 10 + (x + .42) * 1.6, y = Math.sin(angle), z = Math.cos(angle);
-      const root: Point = [x, .055 + ry * y, rz * z], tip: Point = [x - .055, .055 + (ry + .086) * y, (rz + .078) * z];
-      s.tube([root, tip], [.032, .003], y < -.1 ? "#e1d2ac" : "#c6af75", 6);
+  for (const [x, ry, rz] of [[-.46, .353, .31], [-.32, .442, .397], [-.13, .514, .48], [.07, .516, .471], [.258, .456, .409], [.397, .37, .338]]) {
+    for (let j = 0;j < 11;j++) {
+      const angle = j * Math.PI * 2 / 11 + (x + .46) * 3.9, y = Math.sin(angle), z = Math.cos(angle);
+      const root: Point = [x, .055 + ry * y, rz * z], tip: Point = [x - .069, .055 + (ry + .118) * y, (rz + .104) * z];
+      s.tube([root, tip], [.038, .002], y < -.1 ? "#e6d4a8" : "#cbb17b", 6);
     }
   }
   for (const side of [-1, 1]) {

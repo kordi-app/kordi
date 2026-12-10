@@ -19,6 +19,16 @@ type Story = StoryObj<typeof meta>;
 export const PianoBeach: Story = { args: { site: "front" } };
 export const NorthShore: Story = { args: { site: "north" } };
 
+export const MantaRay: Story = {
+  args: { site: "front", initialFish: "mantaRay", now: Date.UTC(2026, 6, 7, 4) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: /20종|20 species/ })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /^(만타가오리|Manta Ray)$/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.getByText(/출현 확률|Spawn chance/)).toBeVisible();
+    await expect(canvas.getByText(/0\.86초|0\.86s/)).toBeVisible();
+  },
+};
+
 const creekLedger = emptyFishingLedger();
 export const CreekCollection: Story = {
   args: {

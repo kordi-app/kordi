@@ -1,10 +1,15 @@
+import { goby, mahiMahi, morayEel, royalGramma, triggerfish } from "./south-coastal";
+import { hammerhead, mantaRay, oceanSunfish, sailfish, whaleShark } from "./south-giants";
 import type { BufferGeometry } from "three";
 import type { SouthFish } from "../../../lib/neon-fishing";
 import { FishSculpt } from "./sculpt";
 import { blueTang, butterflyfish, clownfish, lionfish, seahorse } from "./south-reef";
 import { flyingfish, needlefish, parrotfish, pufferfish, stingray } from "./south-pelagic";
 
-const sculptors = { clownfish, butterflyfish, seahorse, lionfish, stingray, pufferfish, flyingfish, needlefish, parrotfish, blueTang } satisfies Record<SouthFish, (sculpt: FishSculpt) => void>;
+const sculptors = {
+  clownfish, butterflyfish, seahorse, lionfish, stingray, pufferfish, flyingfish, needlefish, parrotfish, blueTang,
+  goby, royalGramma, triggerfish, morayEel, mahiMahi, oceanSunfish, hammerhead, mantaRay, whaleShark, sailfish,
+} satisfies Record<SouthFish, (sculpt: FishSculpt) => void>;
 
 export function buildSouthFish(id: SouthFish): BufferGeometry {
   const sculpt = new FishSculpt();
