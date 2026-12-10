@@ -12,6 +12,28 @@ async function walkThrough(page: Page, key: string, destination: string) {
   }
 }
 
+test("guest visits keep their ID across a portal and get a new ID on refresh", async ({ page }) => {
+  const visits: { region: string | null; id: string }[] = [];
+  await page.routeWebSocket(/\/ws\/world\?/, (socket) => {
+    const region = new URL(socket.url()).searchParams.get("region");
+    socket.onMessage((frame) => {
+      const message = JSON.parse(frame.toString());
+      if (message.t === "guestVisit") visits.push({ region, id: message.visitId });
+    });
+    socket.send(JSON.stringify({ t: "welcome", region, id: "guest", players: [], online: 1, ch: 1, guestVisits: true }));
+  });
+  await openWorld(page, "clouds");
+  await expect.poll(() => visits.at(-1)?.region).toBe("clouds");
+  const firstId = visits.at(-1)!.id;
+  expect(firstId).toMatch(/^[0-9a-f-]{36}$/i);
+  const gate = goalSpots(COURSES.clouds).portal;
+  await teleport(page, { x: gate.x, y: gate.y, z: gate.z + 1.5 });
+  await walkThrough(page, "ArrowUp", "night");
+  await expect.poll(() => visits.at(-1)).toEqual({ region: "night", id: firstId });
+  await page.reload();
+  await expect.poll(() => visits.at(-1)?.id).not.toBe(firstId);
+});
+
 test("taking a course portal and refreshing preserves the destination and landing", async ({ page }) => {
   await openWorld(page, "clouds");
 

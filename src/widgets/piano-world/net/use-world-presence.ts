@@ -129,6 +129,8 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     regionCounts: {},
   });
   const socketRef = useRef<WebSocket | null>(null);
+  // One admission per mounted world, including region hops and socket retries.
+  const guestVisitId = useRef<string | undefined>(undefined);
   const courierSession = useRef<string | undefined>(undefined);
   const myId = useRef<string | null>(null);
   const encodeMove = useRef<ReturnType<typeof createMoveEncoder> | null>(null);
@@ -212,6 +214,12 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             ballNews.current = (message.balls ?? []).map(({ age, ...state }) => ({ state, age, fromMe: false }));
             // always, even 0: the sky I opened elsewhere isn't open in this channel
             if (message.sky !== undefined) reportBell(message.sky, false);
+            if (!signedIn && message.guestVisits === true) {
+              guestVisitId.current ??= globalThis.crypto?.randomUUID?.();
+              if (guestVisitId.current) {
+                socket.send(encodeClientMessage({ t: "guestVisit", visitId: guestVisitId.current }));
+              }
+            }
             if (signedIn) {
               // the auth cookie is httpOnly: trade it (via the BFF) for a ticket the socket can carry
               bffClient

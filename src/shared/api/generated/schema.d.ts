@@ -996,6 +996,14 @@ export interface components {
         };
         /** @enum {string} */
         FriendshipStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED";
+        GuestWorldVisitCounts: {
+            /** Format: int64 */
+            lastSevenDays: number;
+            /** Format: int64 */
+            today: number;
+            /** Format: int64 */
+            total: number;
+        };
         HarborLedger: {
             /** Format: int32 */
             bait: number;
@@ -1035,6 +1043,7 @@ export interface components {
         Overview: {
             /** Format: date-time */
             asOf: string;
+            guestWorldVisits: components["schemas"]["GuestWorldVisitCounts"];
             /** Format: int64 */
             joinedLastSevenDays: number;
             /** Format: int64 */

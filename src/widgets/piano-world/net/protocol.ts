@@ -66,6 +66,7 @@ export interface WelcomeMessage {
   fishFx?: boolean;
   t: "welcome";
   tailorSync?: boolean;
+  guestVisits?: boolean;
   id: string;
   /** absent on servers that predate regions */
   region?: string;
@@ -244,6 +245,7 @@ export interface PingMessage {
 export const PING_INTERVAL_MS = 25_000;
 
 export type ClientMessage =
+  | { t: "guestVisit"; visitId: string }
   | { t: "tailor"; tailoring: Partial<TailorLook> }
   | FishingFx
   | MoveMessage

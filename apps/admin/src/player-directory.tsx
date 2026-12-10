@@ -21,29 +21,46 @@ export type Directory = { query: DirectoryQuery } & (
 
 export const firstPage: DirectoryQuery = { filter: "", order: "RECENT", cursors: [null] };
 
+type Metric = { title: string; value: number; note: string };
+
+function OverviewMetrics({ metrics, unit }: { metrics: Metric[]; unit: string }) {
+  return <dl className="kordi-ops-metrics">
+    {metrics.map(({ title, value, note }) => (
+      <div key={title} className="kordi-ops-metric">
+        <dt>{title}</dt>
+        <dd>{number.format(value)} <small>{unit}</small></dd>
+        <dd className="kordi-ops-metric-note">{note}</dd>
+      </div>
+    ))}
+  </dl>;
+}
+
 export function PlayerOverview({ data }: { data: Overview }) {
-  const metrics = [
-    { title: "전체 플레이어", value: data.totalPlayers, note: "현재 등록된 계정" },
-    { title: "오늘 가입", value: data.joinedToday, note: "한국 시간 자정부터" },
-    { title: "최근 7일 가입", value: data.joinedLastSevenDays, note: "오늘 포함" },
-  ];
-  return (
+  const visits = data.guestWorldVisits;
+  return <>
     <section aria-labelledby="ops-metrics-title">
       <div className="kordi-ops-metrics-header">
         <h2 id="ops-metrics-title">가입 현황</h2>
         <p className="kordi-ops-muted"><time dateTime={data.asOf}>{timestamp.format(new Date(data.asOf))}</time> KST 기준</p>
       </div>
-      <dl className="kordi-ops-metrics">
-        {metrics.map(({ title, value, note }) => (
-          <div key={title} className="kordi-ops-metric">
-            <dt>{title}</dt>
-            <dd>{number.format(value)} <small>명</small></dd>
-            <dd className="kordi-ops-metric-note">{note}</dd>
-          </div>
-        ))}
-      </dl>
+      <OverviewMetrics unit="명" metrics={[
+        { title: "전체 플레이어", value: data.totalPlayers, note: "현재 등록된 계정" },
+        { title: "오늘 가입", value: data.joinedToday, note: "한국 시간 자정부터" },
+        { title: "최근 7일 가입", value: data.joinedLastSevenDays, note: "오늘 포함" },
+      ]} />
     </section>
-  );
+    {visits ? <section aria-labelledby="ops-guest-world-title">
+      <div className="kordi-ops-metrics-header">
+        <h2 id="ops-guest-world-title">비회원 3D 월드 방문</h2>
+        <p className="kordi-ops-muted">월드를 새로 열면 1회로 집계해요. 지역 이동과 재연결은 같은 방문이에요.</p>
+      </div>
+      <OverviewMetrics unit="회" metrics={[
+        { title: "오늘 방문", value: visits.today, note: "한국 시간 자정부터" },
+        { title: "최근 7일 방문", value: visits.lastSevenDays, note: "오늘 포함" },
+        { title: "누적 방문", value: visits.total, note: "기록을 시작한 날부터" },
+      ]} />
+    </section> : null}
+  </>;
 }
 
 export function PlayerDirectory({ data, onLoad, onOpen }: {

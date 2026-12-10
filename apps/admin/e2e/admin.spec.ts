@@ -37,6 +37,10 @@ test("the dashboard opens with real table semantics and supports sorting and pag
   const dashboardPayload = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/admin/dashboard" && response.ok());
   await signIn(page);
   expect((await dashboardPayload).headers()["cache-control"]).toContain("no-store");
+  const visits = page.getByRole("region", { name: "비회원 3D 월드 방문" });
+  await expect(visits).toContainText("오늘 방문0 회");
+  await expect(visits).toContainText("최근 7일 방문14 회");
+  await expect(visits).toContainText("누적 방문37 회");
   const summary = page.getByRole("region", { name: "가입 현황" });
   await expect(summary.getByText("전체 플레이어")).toBeVisible();
   await expect(summary).toContainText("22 명");

@@ -10,7 +10,7 @@ const players = names.map((nickname, index) => ({
 }));
 const player = players[16];
 const operator = { id: "3", nickname: "운영계정" };
-const overview = { totalPlayers: players.length, joinedToday: 4, joinedLastSevenDays: 22, asOf: "2026-12-07T06:15:00Z" };
+const overview = { totalPlayers: players.length, joinedToday: 4, joinedLastSevenDays: 22, guestWorldVisits: { today: 0, lastSevenDays: 14, total: 37 }, asOf: "2026-12-07T06:15:00Z" };
 
 function playerPage(name, order, cursor) {
   const oldest = order === "OLDEST";
