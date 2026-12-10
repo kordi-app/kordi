@@ -3,13 +3,12 @@
 import type { Fish } from "../lib/neon-fishing";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IDLE_ROD, type FishingMotion, type RodAction } from "@/entities/character";
+import { CATCH_SHOW_MS, IDLE_ROD, type FishingMotion, type RodAction } from "@/entities/character";
 import { Vector3 } from "three";
 import { useTranslations } from "next-intl";
 import { CASE_H, SPAWN } from "../engine/layout";
 import type { NeonRelayEvent } from "../engine/neon-relay";
 import { NeonMap, NeonMapButton } from "./neon-district";
-import { FishPlate } from "./neon-fishing/specimen-view";
 import { NeonFishingPanel } from "./neon-fishing/panel";
 import type { FishingAim } from "./neon-fishing/aim";
 import { Canvas } from "@react-three/fiber";
@@ -451,7 +450,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const [catchCard, setCatchCard] = useState<Fish | null>(null);
   useEffect(() => {
     if (!catchCard) return;
-    const timer = window.setTimeout(() => setCatchCard(null), 2800);
+    const timer = window.setTimeout(() => setCatchCard(null), CATCH_SHOW_MS);
     return () => window.clearTimeout(timer);
   }, [catchCard]);
   const [hookFish, setHookFish] = useState<Fish | null>(null);
@@ -480,7 +479,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         sendFishingFx({ t: "fishFx", phase: "stop" });
       }
       const castAt = action.reelAt && last.castAt ? last.castAt : action.castAt;
-      Object.assign(last, action, { castAt, target: action.target, dry: action.dry, lure: action.lure, lureProfile: action.lureProfile });
+      // Judge the reel at its input time, then play the full lift when the ledger confirms the catch.
+      Object.assign(last, action, { castAt, reelAt: action.caught ? now : action.reelAt,
+        target: action.target, dry: action.dry, lure: action.lure, lureProfile: action.lureProfile });
     },
     [sendFishingFx],
   );
@@ -540,8 +541,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       </Canvas>
 
       {atWater && catchCard && (
-        <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[17%] z-[60] w-56 -translate-x-1/2 rounded-xl border border-[#e7ca8a] bg-[#182932]/95 p-3 text-center text-[#ffe1a3] shadow-xl sm:w-64" aria-hidden>
-          <FishPlate fish={catchCard} className="block h-24 w-full sm:h-28" />
+        <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[12%] z-[60] -translate-x-1/2 whitespace-nowrap rounded-full border border-[#e7ca8a] bg-[#182932]/95 px-4 py-1.5 text-center text-sm text-[#ffe1a3] shadow-lg" aria-hidden>
           <strong>{fishingCopy("caught", { fish: fishingCopy(catchCard) })}</strong>
         </div>
       )}

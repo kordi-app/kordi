@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "reac
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { rodPose, type FishingMotion } from "../model/fishing-motion";
+import { catchPose, rodPose, type FishingMotion } from "../model/fishing-motion";
 
 type P = [number, number, number];
 const tip: P = [0.042, 1.53, 0.13];
@@ -86,6 +86,7 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
     ring = useRef<THREE.Mesh>(null);
   const thread = useRef<THREE.Line>(null);
   const hook = useRef<THREE.Group>(null);
+  const specimenPivot = useRef<THREE.Group>(null);
   const line = useMemo(() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(25 * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -109,6 +110,7 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
     const now = Date.now(),
       m = state.current,
       p = rodPose(m, now, m.reduced);
+    const show = catchPose(m, now);
     const gy = 0.654 + 0.15 * p.lift,
       gz = 0.475 - 0.035 * p.lift;
     shaft.current.position.set(0.223, gy, gz);
@@ -126,10 +128,26 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
     let fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress);
     if (!m.reduced) fy += 4 * p.progress * (1 - p.progress) * (p.pulling ? 0.47 : 0.59);
     float.current.position.set(fx, fy, fz);
-    if (hook.current) {
-      hook.current.visible = m.caught && p.reel >= 0 && p.reel < 1.6;
-      hook.current.position.set(fx, fy - 0.102, fz);
-      hook.current.rotation.y = m.reduced ? 0 : Math.sin(p.reel * 11) * 0.63;
+    // Stow the tackle while both mittens are occupied. It returns as the fish slips into the pocket.
+    const rodScale = 1 - (show?.armWeight ?? 0);
+    shaft.current.scale.setScalar(rodScale);
+    shaft.current.visible = rodScale > 0.01;
+    float.current.visible = thread.current.visible = !show || show.hands < 0.5 || show.pocket >= 1;
+    if (hook.current && specimenPivot.current) {
+      hook.current.visible = Boolean(show && show.pocket < 1);
+      if (show) {
+        const h = show.hands;
+        hook.current.position.set(
+          THREE.MathUtils.lerp(fx, show.x, h),
+          THREE.MathUtils.lerp(fy - 0.102, show.y, h),
+          THREE.MathUtils.lerp(fz, show.z, h),
+        );
+        const wriggle = m.reduced ? 0 : Math.sin(p.reel * 13) * (0.24 - 0.21 * h);
+        hook.current.rotation.set(0, wriggle, THREE.MathUtils.lerp(1.17, 0.045, h));
+        hook.current.scale.setScalar(1 - show.pocket);
+        // The line meets the mouth on the way out of the water. The hands support the body.
+        specimenPivot.current.position.set(...show.mouth).multiplyScalar(h - 1);
+      }
     }
     float.current.rotation.z = m.reduced ? 0 : Math.sin(now * (p.biting ? 0.018 : 0.005)) * (p.biting ? 0.21 : 0.035);
     const attr = thread.current.geometry.attributes.position;
@@ -158,8 +176,8 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       <group ref={shaft} name="fishing-rod">
         <mesh geometry={blank} material={skin} />
       </group>
-      <group ref={hook} visible={false}>
-        {catchModel}
+      <group ref={hook} visible={false} name="caught-fish-pose">
+        <group ref={specimenPivot}>{catchModel}</group>
       </group>
       <primitive ref={thread} object={line} />
       <mesh name="fishing-float" ref={float} geometry={bob} material={skin} />

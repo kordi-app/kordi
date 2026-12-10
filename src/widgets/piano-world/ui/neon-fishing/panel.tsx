@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
+import { CATCH_SHOW_MS, IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
 import { BookOpen, Timer, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
@@ -72,6 +72,10 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
   const fish = cast.fish ?? (cast.school == null ? undefined
     : cast.shadow ? shadowSpecies(cast.site, shadowCell(cast.shadow), cast.school)
       : cast.lure && cast.target ? baitSpecies(cast.site, cast.target, cast.school) : undefined);
+  if (fish) {
+    // Warm this species while the float is out, including when a saved line is restored.
+    void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
+  }
   return { ...IDLE_ROD, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
     target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
@@ -96,6 +100,12 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
   const [guide, setGuide] = useState(false);
   const guideId = useId();
   const [receipt, setReceipt] = useState<FishingReceipt | null>(null);
+  const [settledCatch, setSettledCatch] = useState<FishingReceipt | null>(null);
+  useEffect(() => {
+    if (receipt?.type !== "caught") return;
+    const timer = setTimeout(() => setSettledCatch(receipt), CATCH_SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [receipt]);
   const [recentCatch, setRecentCatch] = useState<Fish | undefined>();
   const [aimStatus, setAimStatus] = useState<AimResult | null>(null);
   const [failed, setFailed] = useState(false);
@@ -321,6 +331,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     };
   }, [site]);
   const caught = receipt?.type === "caught" ? receipt.fish : null;
+  const showingCatch = Boolean(caught && receipt !== settledCatch);
   const sold = receipt?.type === "sold" ? receipt.coins : null;
   const stock = ledger ? SPECIES.reduce((sum, id) => sum + ledger.basket[id], 0) : 0;
   const value = ledger ? basketValue(ledger) : 0;
@@ -403,7 +414,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                   </div>
                   {!guide && (
                     <>
-                      {caught && !line ? <div className={journal.catchMount}><FishSpecimen fish={caught} /></div> : null}
+                      {caught && !line && !showingCatch ? <div className={journal.catchMount}><FishSpecimen fish={caught} /></div> : null}
                       <div className={journal.status} data-phase={caught && !line ? "caught" : phase} role="status">
                         <FloatStamp submerged={phase === "bite"} />
                         <strong>{fishingStatus()}</strong>
@@ -412,7 +423,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                         {t(showReel ? "reel" : "cast")}
                         <kbd aria-hidden>R</kbd>
                       </button>
-                      {aim && !lineBlocksCast && (
+                      {aim && !lineBlocksCast && !showingCatch && (
                         <>
                           <p className={cn(journal.hint, journal.aimLegend)}>
                             <strong className={journal.keyBadge}>{t("aimKeyboard")}</strong>

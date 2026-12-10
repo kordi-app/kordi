@@ -19,6 +19,41 @@ export interface FishingMotion extends RodAction {
   aimPitch?: number;
   waterY: number;
   reduced: boolean;
+  /** Dimensions of the specimen in the mascot's local units, once fitted for its hands. */
+  catchGrip?: CatchGrip;
+  catchShownAt?: number;
+}
+export interface CatchGrip {
+  mouth: readonly [number, number, number];
+  palmSpan: number;
+  belly: number;
+  depth: number;
+}
+export const CATCH_SHOW_MS = 3400;
+
+const smooth = (value: number, start: number, end: number) => {
+  const x = Math.max(0, Math.min(1, (value - start) / (end - start)));
+  return x * x * (3 - 2 * x);
+};
+
+/** One clock for the transfer from the hook, two-handed display and pocketing the catch. */
+export function catchPose(state: FishingMotion, now: number) {
+  const elapsed = now - (state.catchShownAt ?? state.reelAt);
+  const grip = state.catchGrip;
+  if (!state.caught || !state.reelAt || !grip || elapsed < 0 || elapsed >= CATCH_SHOW_MS) return null;
+  const hands = smooth(elapsed, 480, 980);
+  const raise = smooth(elapsed, 780, 1240);
+  const pocket = smooth(elapsed, 2730, 3210);
+  const release = smooth(elapsed, 3100, CATCH_SHOW_MS);
+  const centerY = 0.48 + 0.23 * raise - Math.max(0, grip.belly - 0.12) * 0.55;
+  return {
+    hands, pocket, armWeight: hands * (1 - release),
+    framing: smooth(elapsed, 550, 1230) * (1 - smooth(elapsed, 2830, CATCH_SHOW_MS)),
+    x: 0.02 - 0.36 * pocket,
+    y: centerY * (1 - pocket) + 0.36 * pocket,
+    z: (0.48 + grip.depth * 0.64) * (1 - pocket) + 0.28 * pocket,
+    span: grip.palmSpan * (1 - pocket), belly: grip.belly * (1 - pocket), mouth: grip.mouth,
+  };
 }
 export const IDLE_ROD: RodAction = { castAt: 0, biteAt: 0, endAt: 0, reelAt: 0, caught: false };
 

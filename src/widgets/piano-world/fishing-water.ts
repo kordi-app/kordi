@@ -35,7 +35,8 @@ export function baitSpecies(site: FishingSite, target: CastTarget, at: number): 
 }
 
 /** Silhouettes hint at species without spelling out the answer. Scale is in marker mesh units. */
-export const SHADOW_PROFILES: Readonly<Record<Fish, readonly [shape: number, scale: number]>> = {
+export type ShadowProfile = readonly [shape: number, scale: number];
+export const SHADOW_PROFILES: Readonly<Record<Fish, ShadowProfile>> = {
   smelt: [1, .77], wrasse: [0, 1.0], amberjack: [1, 1.24], cod: [0, 1.18], halibut: [3, 1.29],
   wolffish: [1, 1.33], herring: [1, .87], rockfish: [2, 1.04], dogfish: [6, 1.58], monkfish: [0, 1.52],
   sardine: [1, .68], mackerel: [1, 1.05], haddock: [0, 1.22], redSnapper: [0, 1.35], atlanticSalmon: [1, 1.48],
@@ -43,9 +44,21 @@ export const SHADOW_PROFILES: Readonly<Record<Fish, readonly [shape: number, sca
   clownfish: [0, .79], butterflyfish: [0, .98], seahorse: [4, .79], lionfish: [2, 1.18], stingray: [10, 1.93],
   pufferfish: [0, 1.18], flyingfish: [3, 1.02], needlefish: [1, 1.16], parrotfish: [0, 1.35], blueTang: [0, 1.12],
   goby: [1, .74], royalGramma: [0, .82], triggerfish: [0, 1.17], morayEel: [7, 1.60], mahiMahi: [1, 1.68],
-  oceanSunfish: [0, 2.10], hammerhead: [8, 2.07], mantaRay: [11, 2.50], sailfish: [9, 2.22], whaleShark: [6, 2.63],
+  oceanSunfish: [0, 2.10], hammerhead: [8, 2.62], mantaRay: [11, 2.50], sailfish: [9, 2.22], whaleShark: [6, 2.63],
   minnow: [1, .70], trout: [1, 1.27], crayfish: [5, .88],
 };
+
+/** Body motion is cosmetic. The server still sees the original school position and bearing. */
+export const SWIM_STYLE = { cruise: 0, dart: 1, sweep: 2, slither: 3, ray: 4, hover: 5, surge: 6 } as const;
+
+export function shadowSwimStyle([form, size]: ShadowProfile) {
+  if (form >= 10) return SWIM_STYLE.ray;
+  if (form === 7) return SWIM_STYLE.slither;
+  if (form === 8 || (form === 6 && (size < 1.65 || size > 2))) return SWIM_STYLE.sweep;
+  if (form === 9 || form === 6) return SWIM_STYLE.surge;
+  if (form === 4 || form === 5) return SWIM_STYLE.hover;
+  return size <= 1.1 ? SWIM_STYLE.dart : SWIM_STYLE.cruise;
+}
 
 /** The lattice is just an index. A stable seed scatters the fish within it and leaves holes. */
 export function shadowAtCell(x: number, z: number): FishShadow | null {

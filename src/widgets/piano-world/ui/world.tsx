@@ -40,7 +40,7 @@ import {
 import { PORTAL_RADIUS, isDrawn, isWalkThrough, type RegionDef } from "../engine/regions";
 import { crownLabelLift, EmoteBubble } from "./emote-bubble";
 import { debugSeam } from "../lib/debug-seam";
-import { rodLineActive, type KordiMotion, type FishingMotion } from "@/entities/character";
+import { catchPose, rodLineActive, type KordiMotion, type FishingMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { Portal } from "./portal";
 import { NeonWorldDressing } from "./neon-world-dressing";
@@ -48,6 +48,7 @@ import { FishingShadows } from "./neon-fishing/shadows";
 import type { FishingAim } from "./neon-fishing/aim";
 import { useFishingAim } from "./neon-fishing/use-fishing-aim";
 import { CastPreviewContext } from "./neon-fishing/cast-preview";
+import { createFishingSight, FishingSightContext, updateFishingSight } from "./neon-fishing/fishing-sight";
 import { RegionDecor } from "./region-decor";
 import { RemoteKordi } from "./remote-kordi";
 import { StepEffects, type StepEffectsApi } from "./step-effects";
@@ -132,6 +133,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const sim = useRef(createPlayerSim(playerPos));
   const { update: updateAim, focus: aimFocus, landing: aimLanding } = useFishingAim(sim, fishingAim, streamFishing);
   const castPreview = useMemo(() => new THREE.Uniform(new THREE.Vector3()), []);
+  const fishingSight = useMemo(createFishingSight, []);
+  const sightTargets = useRef({ angler: new THREE.Vector3(), float: new THREE.Vector3() });
   const turn = useRef<number | null>(null);
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
@@ -352,12 +355,16 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       stepFootsteps(feet.current, now, region, s.pos, !s.airborne, ground, remotes.current, events.onFootstep, view[0], view[2]);
     }
     const tackle = island ? fishing?.current : undefined;
-    const line = tackle?.target && rodLineActive(tackle, Date.now()) ? tackle.target : null;
+    const fishingTime = Date.now();
+    const presentation = tackle && catchPose(tackle, fishingTime);
+    const line = tackle?.target && rodLineActive(tackle, fishingTime) ? tackle.target : null;
     const preview = tackle && !steering && !s.airborne ? aimFocus.current : null;
     const aimed = line ?? preview?.point;
     const bearing = aimed ? Math.atan2(aimed.x - s.pos.x, aimed.z - s.pos.z) : s.heading;
     if (tackle && !steering && !s.airborne) {
-      turn.current = lerpAngle(turn.current ?? s.heading, bearing, 1 - Math.exp(-dt * 12));
+      const towardViewer = Math.atan2(camera.position.x - s.pos.x, camera.position.z - s.pos.z);
+      const facing = presentation ? lerpAngle(bearing, towardViewer, presentation.framing) : bearing;
+      turn.current = lerpAngle(turn.current ?? s.heading, facing, 1 - Math.exp(-dt * 12));
     } else {
       turn.current = null;
     }
@@ -541,6 +548,19 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         );
         wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + 5.1 + near * 0.55, look.z - fz * setback - fx * shoulder);
       }
+      if (presentation && tackle.target) {
+        // Hold the shot on the bank where the player cast. Keep their face and hands above the fishing controls.
+        const yaw = Math.atan2(tackle.target.x - s.pos.x, tackle.target.z - s.pos.z) - 0.15;
+        const portrait = camera instanceof THREE.PerspectiveCamera && camera.aspect < 1;
+        const distance = portrait ? 5.6 : 5.0;
+        const weight = presentation.framing * (tackle.reduced ? 0.48 : 1);
+        wantCamera.x = THREE.MathUtils.lerp(wantCamera.x, s.pos.x - Math.sin(yaw) * distance, weight);
+        wantCamera.z = THREE.MathUtils.lerp(wantCamera.z, s.pos.z - Math.cos(yaw) * distance, weight);
+        wantCamera.y = THREE.MathUtils.lerp(wantCamera.y, s.pos.y + 2.45, weight);
+        look.x = THREE.MathUtils.lerp(look.x, s.pos.x, weight);
+        look.z = THREE.MathUtils.lerp(look.z, s.pos.z, weight);
+        look.y = THREE.MathUtils.lerp(look.y, s.pos.y + (portrait ? 0.62 : 1.08), weight);
+      }
     }
     camera.position.lerp(wantCamera, follow);
     lookTarget.current.lerp(look, follow);
@@ -549,12 +569,28 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const landingPoint = fishingReady ? aimLanding.current : null;
     if (landingPoint) castPreview.value.set(landingPoint.x, landingPoint.z, streamFishing ? 2 : 1);
     else castPreview.value.set(0, 0, 0);
-    if (debugSeam) debugSeam.fishingView = tackle ? {
-      target: line ?? aimFocus.current?.point ?? null,
-      landing: landingPoint,
-      heading: bodyHeading, pitch: tackle.aimPitch ?? 0,
-      cameraX: camera.position.x, cameraZ: camera.position.z,
-    } : undefined;
+    if (tackle) {
+      const { angler, float } = sightTargets.current;
+      const target = line ?? landingPoint ?? aimFocus.current?.point;
+      angler.set(s.pos.x, s.pos.y + 0.95, s.pos.z);
+      updateFishingSight(fishingSight, camera.position, angler, target
+        ? float.set(target.x, streamFishing ? STREAM_LEVEL : SEA.level, target.z)
+        : null);
+    } else {
+      fishingSight.active = false;
+    }
+    if (debugSeam) {
+      const pose = presentation && caughtFish ? kordi.current?.getObjectByName("caught-fish-pose") : null;
+      const held = pose?.visible && pose.scale.x > 0.99 && Math.abs(pose.rotation.z) < 0.06;
+      debugSeam.fishingView = tackle ? {
+        target: line ?? aimFocus.current?.point ?? null,
+        landing: landingPoint,
+        heading: bodyHeading, pitch: tackle.aimPitch ?? 0,
+        cameraX: camera.position.x, cameraZ: camera.position.z,
+        catchShownAt: tackle.catchShownAt,
+        heldFish: held && caughtFish && pose.getObjectByName(`caught-${caughtFish}`) ? caughtFish : null,
+      } : undefined;
+    }
   });
 
   return (
@@ -580,21 +616,23 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
 
       <CastPreviewContext.Provider value={castPreview}>
-        <RegionScene
-          region={region}
-          player={playerPos}
-          pressed={pressed}
-          rewards={rewards}
-          caveLight={caveLight}
-          hasNecklace={hasNecklace}
-          cosmicCrown={cosmicCrown}
-          remotes={remotes}
-          awake={awake}
-          warpAwakening={warpAwakening}
-          skyFound={skyFound}
-          dreamFound={dreamFound}
-          fishCollection={fishCollection}
-        />
+        <FishingSightContext.Provider value={fishingSight}>
+          <RegionScene
+            region={region}
+            player={playerPos}
+            pressed={pressed}
+            rewards={rewards}
+            caveLight={caveLight}
+            hasNecklace={hasNecklace}
+            cosmicCrown={cosmicCrown}
+            remotes={remotes}
+            awake={awake}
+            warpAwakening={warpAwakening}
+            skyFound={skyFound}
+            dreamFound={dreamFound}
+            fishCollection={fishCollection}
+          />
+        </FishingSightContext.Provider>
       </CastPreviewContext.Provider>
       <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />
       {region.id === "neon" ? <NeonWorldDressing /> : null}
@@ -648,7 +686,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       ))}
 
       {/* scaled up so the character reads at a glance against the giant keys */}
-      <KordiModel catchModel={caughtFish && <Suspense fallback={null}><HookedFish fish={caughtFish}/></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
+      <KordiModel catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {cosmicCrown && region.feature !== "cave" ? (
         <pointLight ref={crownLight} name="Starlight from worn crown" color="#c8caff" intensity={0.2} distance={3.2} decay={2} />
       ) : null}

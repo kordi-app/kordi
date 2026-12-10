@@ -8,7 +8,7 @@ import { isFishingWater } from "../../engine/hall-shore";
 import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
 import { lerpAngle } from "../../engine/physics";
-import { oceanShadowPose, SHADOW_PROFILES, schoolTime, shadowOpacity, shadowSpecies, shadowsNear, type FishShadow } from "../../fishing-water";
+import { oceanShadowPose, SHADOW_PROFILES, SWIM_STYLE, schoolTime, shadowOpacity, shadowSpecies, shadowsNear, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
 import type { FishingLedger, FishingSite } from "../../lib/neon-fishing";
 import { SEA_SURFACE_GLSL } from "../island/sea-surface";
 
@@ -17,15 +17,20 @@ const shadowVertex = /* glsl */ `
   uniform float uStream;
   attribute float fishOpacity;
   attribute float fishForm;
+  attribute float fishSwim;
   varying vec2 vUv;
   varying float vFishOpacity;
   varying float vForm;
+  varying float vSwim;
+  varying float vSwimPhase;
   varying vec2 vWaterXZ;
   ${SEA_SURFACE_GLSL}
   void main() {
     vUv = uv;
     vFishOpacity = fishOpacity;
     vForm = fishForm;
+    vSwim = fishSwim;
+    vSwimPhase = dot(instanceMatrix[3].xz, vec2(0.55, 0.83));
     vec4 instancePosition = instanceMatrix * vec4(position, 1.0);
     vec4 world = modelMatrix * instancePosition;
     vWaterXZ = world.xz;
@@ -43,14 +48,47 @@ const shadowFragment = /* glsl */ `
   varying vec2 vUv;
   varying float vFishOpacity;
   varying float vForm;
+  varying float vSwim;
+  varying float vSwimPhase;
   varying vec2 vWaterXZ;
 
   void main() {
     vec2 p = (vUv - 0.5) * vec2(0.62, 1.12);
     float phase = dot(vWaterXZ, vec2(2.4, 4.1));
     float ripple = sin(phase - uTime * 2.1) * uMotion;
-    float tail = smoothstep(0.02, 0.4, -p.y);
-    p.x += ripple * 0.014 + tail * sin(uTime * 6.0 + phase) * 0.038 * uMotion;
+    float tail = smoothstep(-0.09, 0.43, -p.y);
+    float style = floor(vSwim + 0.5);
+    float beat = vSwimPhase + uTime * 5.6;
+    float amplitude = 0.044;
+    p.x += ripple * 0.012;
+    if (style == ${SWIM_STYLE.dart}.0) {
+      beat = vSwimPhase + uTime * 10.5;
+      // Tiny fish paddle in short spurts rather than beating in sync.
+      amplitude = mix(0.022, 0.074, pow(0.5 + 0.5 * sin(uTime * 2.8 + vSwimPhase), 2.0));
+    } else if (style == ${SWIM_STYLE.sweep}.0) {
+      beat = vSwimPhase + uTime * 3.3;
+      amplitude = 0.075;
+    } else if (style == ${SWIM_STYLE.surge}.0) {
+      beat = vSwimPhase + uTime * 7.5;
+      amplitude = mix(0.025, 0.061, pow(0.5 + 0.5 * cos(uTime * 1.9 + vSwimPhase), 2.0));
+    } else if (style == ${SWIM_STYLE.hover}.0) {
+      beat = vSwimPhase + uTime * 3.8;
+      amplitude = 0.024;
+    }
+    if (style == ${SWIM_STYLE.slither}.0) {
+      // A wave runs along the entire eel, building from head to tail.
+      float spine = smoothstep(-0.32, 0.35, -p.y);
+      p.x += sin(vSwimPhase + uTime * 4.5 + p.y * 15.0) * mix(0.017, 0.074, spine) * uMotion;
+    } else if (style == ${SWIM_STYLE.ray}.0) {
+      // Rays flap their wings in waves and steer with a much softer tail motion.
+      float wing = smoothstep(0.04, 0.29, abs(p.x));
+      float flap = sin(vSwimPhase + uTime * 3.5 - abs(p.x) * 8.0);
+      p.y += flap * wing * 0.052 * uMotion;
+      p.x *= 1.0 + (0.5 + 0.5 * flap) * wing * 0.15 * uMotion;
+      p.x += tail * sin(beat + p.y * 5.0) * 0.027 * uMotion;
+    } else {
+      p.x += tail * sin(beat + p.y * 6.0) * amplitude * uMotion;
+    }
 
     vec2 bodySize = vec2(0.147, 0.263);
     if (vForm > 0.5 && vForm < 1.5) bodySize = vec2(0.065, 0.34);
@@ -58,7 +96,7 @@ const shadowFragment = /* glsl */ `
     if (vForm > 2.5 && vForm < 3.5) bodySize = vec2(0.17, 0.21);
     if (vForm > 3.5 && vForm < 4.5) bodySize = vec2(0.074, 0.22);
     if (vForm > 5.5 && vForm < 6.5) bodySize = vec2(0.128, 0.294);
-    if (vForm > 7.5 && vForm < 8.5) bodySize = vec2(0.083, 0.293);
+    if (vForm > 7.5 && vForm < 8.5) bodySize = vec2(0.100, 0.302);
     if (vForm > 8.5 && vForm < 9.5) bodySize = vec2(0.067, 0.286);
     if (vForm > 9.5) bodySize = vec2(0.166, 0.22);
     float body = length((p - vec2(0.0, 0.10)) / bodySize);
@@ -90,7 +128,7 @@ const shadowFragment = /* glsl */ `
         + abs(p.y - 0.086 + abs(p.x) * 0.83) / 0.092;
       edge = min(edge, swept);
       if (vForm > 7.5) {
-        float hammer = length((p - vec2(0.0, 0.315)) / vec2(0.195, 0.061));
+        float hammer = length((p - vec2(0.0, 0.323)) / vec2(0.215, 0.067));
         edge = min(edge, hammer);
       }
     }
@@ -135,7 +173,7 @@ function stayInWater(creek: boolean, from: { x: number; z: number }, to: { x: nu
 }
 
 type LureCue = { castAt: number; biteAt: number; endAt: number; x: number; z: number; tx: number; tz: number; key?: string | null;
-  profile: readonly [number, number]; caught?: boolean };
+  profile: ShadowProfile; swim: number; caught?: boolean };
 
 export function FishingShadows({ position, stream, fishing, collection }: {
   position: THREE.Vector3;
@@ -144,7 +182,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
   collection?: Pick<FishingLedger, "shy" | "clockOffset">;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
-  const cache = useRef<{ x: number; z: number; site?: FishingSite; school: number; shadows: Array<FishShadow & { profile: readonly [number, number] }> }>({
+  const cache = useRef<{ x: number; z: number; site?: FishingSite; school: number; shadows: Array<FishShadow & { profile: ShadowProfile; swim: number }> }>({
     x: Infinity, z: Infinity, school: -1, shadows: [],
   });
   const lastCue = useRef<LureCue | null>(null);
@@ -164,6 +202,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     const opacity = new THREE.InstancedBufferAttribute(new Float32Array(SHADOW_CAP), 1).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute("fishOpacity", opacity);
     geometry.setAttribute("fishForm", new THREE.InstancedBufferAttribute(new Float32Array(SHADOW_CAP), 1).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute("fishSwim", new THREE.InstancedBufferAttribute(new Float32Array(SHADOW_CAP), 1).setUsage(THREE.DynamicDrawUsage));
     const material = new THREE.ShaderMaterial({
       vertexShader: shadowVertex,
       fragmentShader: shadowFragment,
@@ -198,7 +237,10 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       cache.current = {
         x: position.x, z: position.z, site, school,
         shadows: shadowsNear(position, 16, point => isFishingWater(creek, point))
-          .map(fish => ({ ...fish, profile: SHADOW_PROFILES[shadowSpecies(site, fish, school)] })),
+          .map(fish => {
+            const profile = SHADOW_PROFILES[shadowSpecies(site, fish, school)];
+            return { ...fish, profile, swim: shadowSwimStyle(profile) };
+          }),
       };
     }
     const { shadows } = cache.current;
@@ -211,10 +253,11 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     shader.uniforms.uStream.value = creek ? 1 : 0;
     const y = (creek ? STREAM_LEVEL : SEA.level) + .012;
     if (state?.castAt && state.target && state.lure && lastCue.current?.castAt !== state.castAt) {
+      const profile = state.lureProfile ?? [1, 1] as const;
       lastCue.current = {
         castAt: state.castAt, biteAt: state.biteAt, endAt: state.endAt,
         x: state.lure.x, z: state.lure.z, tx: state.target.x, tz: state.target.z,
-        key: state.lureKey, profile: state.lureProfile ?? [1, 1],
+        key: state.lureKey, profile, swim: shadowSwimStyle(profile),
       };
       releaseAt.current = 0;
     }
@@ -232,8 +275,9 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     if (leave && elapsed > 2400) lastCue.current = null;
     const opacity = layer.geometry.getAttribute("fishOpacity") as THREE.InstancedBufferAttribute;
     const form = layer.geometry.getAttribute("fishForm") as THREE.InstancedBufferAttribute;
+    const swimStyle = layer.geometry.getAttribute("fishSwim") as THREE.InstancedBufferAttribute;
     let count = 0;
-    function place(x: number, z: number, heading: number, profile: readonly [number, number], alpha: number) {
+    function place(x: number, z: number, heading: number, profile: ShadowProfile, swim: number, alpha: number) {
       const visible = alpha * shadowOpacity(Math.hypot(position.x - x, position.z - z));
       if (visible < .002 || count >= SHADOW_CAP) return;
       transform.position.set(x, y, z);
@@ -242,6 +286,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       transform.updateMatrix();
       layer!.setMatrixAt(count, transform.matrix);
       form.setX(count, profile[0]);
+      swimStyle.setX(count, swim);
       opacity.setX(count++, visible);
     }
     for (const fish of shadows) {
@@ -249,7 +294,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       if (matched || (collection?.shy[fish.key] ?? 0) > now) continue;
       if (!creek) {
         const swam = oceanShadowPose(fish, now - offset, oceanWater, swimPose.current);
-        place(swam.x, swam.z, swam.facing, fish.profile, 1);
+        place(swam.x, swam.z, swam.facing, fish.profile, fish.swim, 1);
         continue;
       }
       const phase = time * .54 + fish.x * .83 + fish.z * .37;
@@ -261,7 +306,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       const x = fish.x + sin * along + cos * across;
       const z = fish.z + cos * along - sin * across;
       const swim = stayInWater(creek, fish, { x, z });
-      place(swim.x, swim.z, heading, fish.profile, 1);
+      place(swim.x, swim.z, heading, fish.profile, fish.swim, 1);
     }
     if (cue && !cue.caught && (!leave || elapsed < 1150)) {
       const baited = !cue.key && Math.hypot(cue.x - cue.tx, cue.z - cue.tz) < .01;
@@ -289,12 +334,13 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         ({ x, z } = stayInWater(creek, { x, z }, next));
       }
       const fade = (baited ? smooth(time, cue.castAt + 700, cue.castAt + 1240) : 1) * (leave ? 1 - smooth(elapsed, 120, 1150) : 1);
-      place(x, z, heading, cue.profile, fade);
+      place(x, z, heading, cue.profile, cue.swim, fade);
     }
     layer.count = count;
     layer.instanceMatrix.needsUpdate = true;
     opacity.needsUpdate = true;
     form.needsUpdate = true;
+    swimStyle.needsUpdate = true;
   });
 
   return <instancedMesh name="fish-shadows" ref={mesh} args={[assets.geometry, assets.material, SHADOW_CAP]} frustumCulled={false} renderOrder={4} />;

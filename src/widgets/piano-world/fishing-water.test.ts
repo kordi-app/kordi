@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isFishingWater } from "./engine/hall-shore";
-import { oceanShadowPose, SHADOW_PROFILES, shadowAtCell, shadowForCast, shadowOpacity, shadowsNear, shadowSpecies } from "./fishing-water";
+import { oceanShadowPose, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowForCast, shadowOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
 
 describe("fishing habitats", () => {
   it("finds the fish in front of a selected spot but does not reward an empty splash", () => {
@@ -42,6 +42,9 @@ describe("fishing habitats", () => {
     expect(SHADOW_PROFILES.mantaRay[0]).not.toBe(SHADOW_PROFILES.flyingfish[0]);
     expect(SHADOW_PROFILES.whaleShark[1]).toBeGreaterThan(SHADOW_PROFILES.mantaRay[1]);
     expect(SHADOW_PROFILES.whaleShark[0]).not.toBe(SHADOW_PROFILES.mantaRay[0]);
+    expect(SHADOW_PROFILES.hammerhead[1]).toBeGreaterThan(SHADOW_PROFILES.dogfish[1] * 1.5);
+    expect(SHADOW_PROFILES.hammerhead[1]).toBeGreaterThan(SHADOW_PROFILES.mantaRay[1]);
+    expect(SHADOW_PROFILES.hammerhead[0]).not.toBe(SHADOW_PROFILES.whaleShark[0]);
     expect(SHADOW_PROFILES.swordfish[0]).not.toBe(SHADOW_PROFILES.oarfish[0]);
   });
 
@@ -51,6 +54,17 @@ describe("fishing habitats", () => {
     expect(schools.length).toBeGreaterThan(2);
     expect(schools.every(point => creek(point) && Math.abs(point.z) > 2.15)).toBe(true);
     expect(shadowsNear({ x: Infinity, z: 0 }, 12, creek)).toEqual([]);
+  });
+
+  it("animates the fish by their swimming style, not just their size", () => {
+    expect(shadowSwimStyle(SHADOW_PROFILES.minnow)).toBe(SWIM_STYLE.dart);
+    expect(shadowSwimStyle(SHADOW_PROFILES.hammerhead)).toBe(SWIM_STYLE.sweep);
+    expect(shadowSwimStyle(SHADOW_PROFILES.whaleShark)).toBe(SWIM_STYLE.sweep);
+    expect(shadowSwimStyle(SHADOW_PROFILES.bluefinTuna)).toBe(SWIM_STYLE.surge);
+    expect(shadowSwimStyle(SHADOW_PROFILES.morayEel)).toBe(SWIM_STYLE.slither);
+    expect(shadowSwimStyle(SHADOW_PROFILES.stingray)).toBe(SWIM_STYLE.ray);
+    expect(shadowSwimStyle(SHADOW_PROFILES.mantaRay)).toBe(SWIM_STYLE.ray);
+    expect(shadowSwimStyle(SHADOW_PROFILES.seahorse)).toBe(SWIM_STYLE.hover);
   });
 
   it("follows the same moving saltwater fish as the account server", () => {

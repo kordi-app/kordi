@@ -212,7 +212,18 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "bite");
   await page.keyboard.press("r");
   await expect(page.locator("[data-fishing-catch]")).toContainText(/피라미|송어|민물가재/);
-  await expect(page.locator("[data-fishing-catch] img")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
+  const shownAt = await page.evaluate(() => window.__kordi!.fishingView!.catchShownAt!);
+  await page.clock.setFixedTime(shownAt + 1600);
+  await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe(line.fish);
+  await expect.poll(() => page.evaluate(() => {
+    const { pos, fishingView: view } = window.__kordi!;
+    if (!view) return -1;
+    const toCamera = Math.atan2(view.cameraX - pos.x, view.cameraZ - pos.z);
+    return Math.cos(view.heading - toCamera);
+  })).toBeGreaterThan(0.95);
+  await page.clock.setFixedTime(shownAt + 4200);
+  await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBeNull();
   await expect.poll(() => activity).toEqual(["wake/tower", "cast/stream", "cast/stream", "catch/" + line.fish]);
   const guide = dialog.getByRole("button", { name: /이곳의 어종/ });
   await expect(guide).toHaveAttribute("aria-expanded", "false");

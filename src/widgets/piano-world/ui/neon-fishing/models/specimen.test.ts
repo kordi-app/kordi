@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Vector3 } from "three";
+import { Mesh, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { SPECIES } from "../../../lib/fishing-catalog";
 import { buildFishModel } from "./specimen";
+import { fitForHands } from "./caught-specimen";
 
 describe.each(SPECIES)("specimen %s", (fish) => {
   it("builds a centered, colored mesh for the catch and specimen views", () => {
@@ -29,6 +31,36 @@ describe.each(SPECIES)("specimen %s", (fish) => {
     const header = readFileSync(asset);
     expect(header.toString("ascii", 0, 4)).toBe("RIFF");
     expect(header.toString("ascii", 8, 12)).toBe("WEBP");
+  });
+
+  it("loads the species' colored 3D catch into a two-hand grip", async () => {
+    const file = new URL(`../../../../../../public/world/fish/models/${fish}.glb`, import.meta.url);
+    const bytes = Uint8Array.from(readFileSync(file)).buffer;
+    const { scene } = await new GLTFLoader().parseAsync(bytes, "");
+    const mesh = scene.getObjectByName(fish);
+    expect(mesh).toBeInstanceOf(Mesh);
+    if (!(mesh instanceof Mesh)) throw new Error(fish);
+    expect(mesh.geometry.hasAttribute("color")).toBe(true);
+    const source = buildFishModel(fish);
+    const position = mesh.geometry.getAttribute("position");
+    // Changing a sculpt must also update its catch asset.
+    expect(position.count).toBe(source.attributes.position.count);
+    expect(mesh.geometry.index?.count).toBe(source.index?.count);
+    for (let i = 0; i < position.count; i += 53) {
+      expect(position.getX(i)).toBe(source.attributes.position.getX(i));
+      expect(position.getY(i)).toBe(source.attributes.position.getY(i));
+      expect(position.getZ(i)).toBe(source.attributes.position.getZ(i));
+    }
+    source.dispose();
+    const { grip, geometry } = fitForHands(fish, mesh.geometry);
+    geometry.computeBoundingBox();
+    const bounds = geometry.boundingBox!;
+    expect(grip.palmSpan).toBeLessThan(bounds.max.x);
+    expect(grip.belly).toBeLessThan(bounds.max.y);
+    expect(grip.depth).toBeCloseTo(bounds.max.z);
+    expect(grip.mouth.every(Number.isFinite)).toBe(true);
+    geometry.dispose();
+    mesh.material.dispose();
   });
 });
 

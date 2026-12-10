@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { rodLineActive, rodPose, type FishingMotion } from "./fishing-motion";
+import { CATCH_SHOW_MS, catchPose, rodLineActive, rodPose, type FishingMotion } from "./fishing-motion";
 
 const cast: FishingMotion = {
   castAt: 10000,
@@ -11,6 +11,23 @@ const cast: FishingMotion = {
   waterY: -0.19,
   reduced: false,
 };
+
+it("passes the confirmed catch from line to both hands, holds it, then pockets it", () => {
+  const time = 12300;
+  const caught: FishingMotion = { ...cast, reelAt: time, caught: true,
+    catchGrip: { mouth: [0.6, 0, 0], palmSpan: 0.3, belly: 0.13, depth: 0.18 } };
+  expect(catchPose({ ...caught, caught: false }, time + 1600)).toBeNull();
+  expect(catchPose(caught, time)).toMatchObject({ hands: 0, framing: 0 });
+  const transfer = catchPose(caught, time + 750)!;
+  expect(transfer.hands).toBeGreaterThan(0);
+  expect(transfer.hands).toBeLessThan(1);
+  const held = catchPose(caught, time + 1600)!;
+  expect(held).toMatchObject({ hands: 1, framing: 1, pocket: 0, armWeight: 1, span: 0.3 });
+  expect(held.y).toBeGreaterThan(transfer.y);
+  expect(catchPose(caught, time + 2500)).toEqual(held);
+  expect(catchPose(caught, time + 3140)!.pocket).toBeGreaterThan(0.9);
+  expect(catchPose(caught, time + CATCH_SHOW_MS)).toBeNull();
+});
 
 it("lands before the bite and follows the actual bite window", () => {
   expect(rodPose(cast, 10100).progress).toBe(0);

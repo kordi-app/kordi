@@ -12,7 +12,7 @@ export interface KordiDebugSeam {
   markerVisible?: boolean;
   projectFishingPoint?: (point: { x: number; y: number; z: number }) => { x: number; y: number };
   aquarium?: (site?: "north" | "front" | "stream") => string[];
-  fishingView?: { target: { x: number; z: number } | null; landing: { x: number; z: number } | null; heading: number; pitch: number; cameraX: number; cameraZ: number };
+  fishingView?: { target: { x: number; z: number } | null; landing: { x: number; z: number } | null; heading: number; pitch: number; cameraX: number; cameraZ: number; catchShownAt?: number; heldFish: string | null };
   /** island voices struck (bridge, drums, pipes, harp, crystals, bell) */
   voices: { id: string; midi: number; t: number }[];
   /** keys stepped on */

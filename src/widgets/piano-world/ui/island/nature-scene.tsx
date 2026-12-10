@@ -1,12 +1,13 @@
 "use client";
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
 import { useWorldModelUrl } from "../world-model-url";
+import { blocksFishingSight, FishingSightContext } from "../neon-fishing/fishing-sight";
 import { grassTuft, shrubSprigs } from "./ground-plants";
 import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
 import { weatheredStone } from "./weathered-stone";
@@ -359,6 +360,8 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
   inspect: boolean;
 }) {
   const camera = useThree((state) => state.camera);
+  const sight = useContext(FishingSightContext);
+  const occlusion = useRef({ sampledAt: -Infinity, active: false, hit: new THREE.Vector3() });
   const last = useRef(new THREE.Vector2(Infinity, Infinity));
   const [lowTrunk, lowLeaf] = low;
   const [highTrunk, highLeaf] = high ?? [];
@@ -374,7 +377,6 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
     const euler = new THREE.Euler(0, 0, 0, "YXZ");
     const at = new THREE.Vector3(), size = new THREE.Vector3();
     const p: Pose = { sink: 0, tiltX: 0, tiltZ: 0, sx: 1, sy: 1, sz: 1 };
-    const scratch = new THREE.Box3();
     return spatialBatches(items, 28).map(({ key, items, indices }) => {
       const bounds = new THREE.Box3();
       const cells = items.map((item, localIndex) => {
@@ -385,11 +387,12 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
         at.set(item.x, -p.sink, item.z);
         size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
         const matrix = new THREE.Matrix4().compose(at, q, size);
-        bounds.union(scratch.copy(localBounds).applyMatrix4(matrix));
+        const treeBounds = localBounds.clone().applyMatrix4(matrix).expandByScalar(0.28);
+        bounds.union(treeBounds);
         color(i, tone);
         const leaf = tone.clone();
         trunkColor(i, tone);
-        return { matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z };
+        return { matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z, bounds: treeBounds, hidden: false };
       });
       return {
         key,
@@ -410,6 +413,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
       if (!farA || !farB) continue;
       let nearCount = 0, farCount = 0;
       for (const item of cells) {
+        if (item.hidden) continue;
         const distance = (item.x - x) ** 2 + (item.z - z) ** 2;
         if (shortRange && distance > 68 ** 2) continue; // beyond the minimal-tier Hall fog
         const near = nearA && nearB && distance < range ** 2;
@@ -437,8 +441,26 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
     update(camera.position);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, batches, shortRange]);
-  useFrame(({ camera }) => {
-    if ((detailed || shortRange) && (camera.position.x - last.current.x) ** 2 + (camera.position.z - last.current.y) ** 2 > 16) {
+  useFrame(({ camera, clock }) => {
+    const view = occlusion.current;
+    const fishing = !inspect && !!sight?.active;
+    const time = clock.elapsedTime;
+    let hiddenChanged = false;
+    if (fishing !== view.active || (fishing && time - view.sampledAt >= 0.075)) {
+      view.sampledAt = time;
+      view.active = fishing;
+      // Skip only trees on the finite camera-to-angler or camera-to-float lines.
+      // Physics keeps the trees solid. The normal batches restore them when fishing ends.
+      for (const { cells } of batches) {
+        for (const tree of cells) {
+          const hidden = fishing && sight ? blocksFishingSight(sight, tree.bounds, view.hit) : false;
+          if (hidden === tree.hidden) continue;
+          tree.hidden = hidden;
+          hiddenChanged = true;
+        }
+      }
+    }
+    if (hiddenChanged || (detailed || shortRange) && (camera.position.x - last.current.x) ** 2 + (camera.position.z - last.current.y) ** 2 > 16) {
       update(camera.position);
     }
   });

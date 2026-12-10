@@ -7,7 +7,7 @@ import { BODY_COLORS, DEFAULT_APPEARANCE } from "../model/catalog";
 import type { Appearance, BodyColor, KordiEmote } from "../model/types";
 import { Accessory, Eyes, Hat } from "./character-parts";
 import { MoonWhale } from "./moon-whale";
-import { rodPose, type FishingMotion } from "../model/fishing-motion";
+import { catchPose, rodPose, type FishingMotion } from "../model/fishing-motion";
 import { makeArm, makeBody, makeFoot } from "./kordi-geometry";
 
 import type { TailorLook } from "../model/tailor";
@@ -211,7 +211,9 @@ export const KordiModel = forwardRef<
     poseArm(leftArm.current, -1, leftArmX, -leftArmZ, 0, weights.clap, t);
     poseArm(rightArm.current, 1, rightArmX, -rightArmZ, weights.wave, weights.clap, t);
     if (fishing && leftArm.current && rightArm.current) {
-      const { lift, pulling, reel } = rodPose(fishing.current, Date.now(), fishing.current.reduced);
+      const now = Date.now();
+      const { lift, pulling, reel } = rodPose(fishing.current, now, fishing.current.reduced);
+      const show = catchPose(fishing.current, now);
       const gripY = 0.659 + 0.15 * lift,
         gripZ = 0.475 - 0.035 * lift;
       // The second hand turns the crank while the right mitten stays on the cork.
@@ -220,13 +222,22 @@ export const KordiModel = forwardRef<
         [leftArm.current, -1],
         [rightArm.current, 1],
       ] as const) {
-        const palmX = side === 1 ? 0.259 : 0.085,
+        let palmX = side === 1 ? 0.259 : 0.085,
           palmY = gripY + (side === 1 ? 0 : -0.067 + turn * 0.028),
           palmZ = gripZ + (side === 1 ? 0.012 : -0.031);
         armDirection.set(side === 1 ? -0.29 : 0.77, side === 1 ? -0.18 : -0.26, side === 1 ? 0.94 : 0.59).normalize();
+        if (show) {
+          const w = show.armWeight;
+          palmX = THREE.MathUtils.lerp(palmX, show.x + side * show.span, w);
+          palmY = THREE.MathUtils.lerp(palmY, show.y - show.belly - 0.025 + side * 0.045 * show.span, w);
+          palmZ = THREE.MathUtils.lerp(palmZ, show.z - 0.048, w);
+          armDirection.lerp(shoulder.set(-side * 0.42, -0.18, 0.89), w).normalize();
+        }
         arm.position.set(palmX, palmY, palmZ).addScaledVector(armDirection, -0.235);
         arm.quaternion.setFromUnitVectors(DOWN, armDirection);
       }
+      // A small rise as the catch is lifted, with both feet staying planted.
+      if (show && !fishing.current.reduced) bodyY += 0.036 * show.framing;
     }
     if (body.current) {
       body.current.position.y = bodyY;

@@ -1,24 +1,24 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { SHADOW_PROFILES } from "../../fishing-water";
+import { use, useLayoutEffect, type RefObject } from "react";
+import { MeshStandardMaterial } from "three";
+import type { FishingMotion } from "@/entities/character";
 import type { Fish } from "../../lib/neon-fishing";
-import { buildFishModel } from "./models/specimen";
+import { prepareCaughtSpecimen } from "./models/caught-specimen";
 
-/** Hang the same specimen shown in the catch card from its mouth (+X). */
-export default function HookedFish({ fish }: { fish: Fish }) {
-  const geometry = useMemo(() => {
-    const g = buildFishModel(fish);
-    g.computeBoundingBox();
-    const box = g.boundingBox!;
-    const visualSize = Math.min(.84, .30 + SHADOW_PROFILES[fish][1] * .214);
-    const scale = visualSize / Math.max(0.01, box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z);
-    return g.translate(-box.max.x, 0, 0).scale(scale, scale, scale).rotateZ(1.14).rotateY(0.54);
-  }, [fish]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return (
-    <mesh name="hooked-specimen" geometry={geometry}>
-      <meshStandardMaterial vertexColors roughness={0.47} />
-    </mesh>
-  );
+const skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.47, metalness: 0.06 });
+
+export default function HookedFish({ fish, tackleRef }: { fish: Fish; tackleRef: RefObject<FishingMotion> }) {
+  const model = use(prepareCaughtSpecimen(fish));
+  useLayoutEffect(() => {
+    const state = tackleRef.current;
+    state.catchGrip = model.grip;
+    // On a cold load the reel might already be back. Give the arriving model its full display beat.
+    state.catchShownAt = Math.max(state.reelAt, Date.now() - 480);
+    return () => {
+      state.catchGrip = undefined;
+      state.catchShownAt = undefined;
+    };
+  }, [tackleRef, model]);
+  return <mesh name={`caught-${fish}`} geometry={model.geometry} material={skin} dispose={null} />;
 }
