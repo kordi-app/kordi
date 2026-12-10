@@ -1,6 +1,7 @@
+import { useCallback, useEffect } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn } from "storybook/test";
-import type { ActiveNote } from "@/entities/note";
+import { useActiveNotes, type ActiveNote } from "@/entities/note";
 import { PianoKeyboard } from "./piano-keyboard";
 
 const notes = (midis: number[], source: ActiveNote["source"] = "keyboard"): ActiveNote[] =>
@@ -33,6 +34,26 @@ export const BlackKeys: Story = { args: { activeNotes: notes([54, 57, 61, 64], "
 /** Sustain pedal: the released bass note keeps a lighter "ringing" highlight. */
 export const WithRinging: Story = {
   args: { activeNotes: notes([64, 67, 71]), ringingNotes: [48, 55] },
+};
+
+export const HeldOnTwoInputs: Story = {
+  render: function HeldMidiNote(args) {
+    const { activeNotes, noteOn, noteOff } = useActiveNotes();
+    useEffect(() => {
+      noteOn(60, 0.8, "midi");
+      return () => { noteOff(60, "midi"); };
+    }, [noteOn, noteOff]);
+    const press = useCallback((midi: number) => noteOn(midi, 0.8, "mouse"), [noteOn]);
+    const release = useCallback((midi: number) => noteOff(midi, "mouse"), [noteOff]);
+    return <PianoKeyboard {...args} activeNotes={activeNotes} onNoteOn={press} onNoteOff={release} />;
+  },
+  play: async ({ canvas, userEvent }) => {
+    const middleC = canvas.getByRole("button", { name: "C4" });
+    await expect(middleC).toHaveAttribute("aria-pressed", "true");
+    middleC.focus();
+    await userEvent.keyboard("[Space>][/Space]");
+    await expect(middleC).toHaveAttribute("aria-pressed", "true");
+  },
 };
 
 export const NoShortcuts: Story = {

@@ -1,6 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getCourseRankings } from "./get-course-rankings";
-import { getRankings } from "./get-rankings";
+import { getCourseRankings, getRankings } from "./get-rankings";
 import type { RankedCourse, RankingDifficulty, RankingScope } from "../model/types";
 
 export const rankingQueries = {

@@ -103,6 +103,25 @@ test("piano releases held keys and sustain when MIDI disconnects and resumes on 
   await expect(middleC).not.toHaveAttribute("data-ringing", "true");
 });
 
+test("a pitch held on two inputs stays active until the last input releases it", async ({ page }) => {
+  await page.goto("/ko/piano");
+  await page.getByRole("button", { name: "소리 켜고 시작하기" }).click();
+  await expect.poll(() => page.evaluate(() => window.testMidi.isListening())).toBe(true);
+  const c = page.locator('[data-midi="48"]');
+  await page.keyboard.down("a");
+  await expect(c).toHaveAttribute("data-active", "true");
+  await sendMidi(page, [0x90, 48, 110], [0xb0, 64, 127], [0x80, 48, 0], [0x90, 64, 100]);
+  // Wait for the MIDI batch to render before inspecting the overlapping key.
+  await expect(page.locator('[data-midi="64"]')).toHaveAttribute("data-active", "true");
+  await expect(c).toHaveAttribute("data-active", "true", { timeout: 2000 });
+  await expect(c).not.toHaveAttribute("data-ringing", "true");
+  await page.keyboard.up("a");
+  await expect(c).toHaveAttribute("data-ringing", "true");
+  await sendMidi(page, [0xb0, 64, 0]);
+  await expect(c).not.toHaveAttribute("data-ringing", "true");
+  await expect(c).not.toHaveAttribute("data-active", "true");
+});
+
 test("MIDI notes answer the chord shown in practice", async ({ page }) => {
   await page.goto("/ko/chord-practice", { waitUntil: "domcontentloaded" });
   await page.getByRole("link", { name: "바로 연습" }).click();
@@ -114,6 +133,40 @@ test("MIDI notes answer the chord shown in practice", async ({ page }) => {
   const notes = await hintedKeys.evaluateAll((keys) => keys.map((key) => Number(key.getAttribute("data-midi"))));
   await sendMidi(page, ...notes.map((note) => [0x90, note, 100]));
   await expect(page.getByText("정확도", { exact: true }).locator("..")).toContainText("100%");
+});
+
+test("review grades a settled chord and reuses its submission when the response is lost", async ({ page, context }) => {
+  const chord = { id: 19, name: "C", chordKey: "C", chordType: "MAJOR", notes: "C,E,G", difficulty: "EASY" };
+  await context.addCookies([{ name: "kordi_at", value: "review-fixture", domain: "localhost", path: "/" }]);
+  await page.route("**/api/backend/review/deck?*", route => route.fulfill({ json: {
+    dueCount: 1, cards: [{ chord, due: true, correctCount: 0, wrongCount: 1, box: 1 }],
+  } }));
+  const submissions: { id: string | null; body: unknown }[] = [];
+  await page.route("**/api/backend/review/results*", route => {
+    const request = route.request();
+    submissions.push({ id: new URL(request.url()).searchParams.get("attemptId"), body: request.postDataJSON() });
+    return submissions.length === 1 ? route.abort() : route.fulfill({ json: { recorded: 1, dueCount: 0 } });
+  });
+  await page.clock.install({ time: new Date("2026-01-01T10:00:00Z") });
+  await page.goto("/ko/chord-practice/review");
+  await page.getByRole("button", { name: "복습 시작" }).click();
+  await expect.poll(() => page.evaluate(() => window.testMidi.isListening())).toBe(true);
+  await page.clock.pauseAt(new Date("2026-01-01T10:01:00Z"));
+  await page.clock.runFor(650);
+  const on = [60, 64, 67].map(note => [0x90, note, 100]);
+  await sendMidi(page, ...on);
+  await expect(page.locator('[data-midi="60"]')).toHaveAttribute("data-active", "true");
+  await sendMidi(page, ...on.map(([, note]) => [0x80, note, 0]));
+  await expect(page.locator('[data-midi="60"]')).not.toHaveAttribute("data-active", "true");
+  await page.clock.runFor(200);
+  await expect(page.getByRole("button", { name: "건너뛰기" })).toBeVisible({ timeout: 2000 });
+  await page.clock.resume();
+  await sendMidi(page, ...on);
+  await page.getByRole("button", { name: "다시 저장" }).click({ timeout: 10000 });
+  await expect(page.getByText("오늘 복습 끝!")).toBeVisible();
+  expect(submissions).toHaveLength(2);
+  expect(submissions[0]).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), body: { results: [{ chordId: 19, correct: true }] } });
+  expect(submissions[1]).toEqual(submissions[0]);
 });
 
 test("piano distinguishes idle, searching and blocked MIDI permissions", async ({ page }) => {

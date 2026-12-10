@@ -12,7 +12,8 @@ import {
 
 interface UseSoundEngineOptions {
   noteOn: (midi: number, velocity: number, source: ActiveNote["source"]) => void;
-  noteOff: (midi: number) => void;
+  /** Return false when this input did not release the pitch's last hold. */
+  noteOff: (midi: number, source: ActiveNote["source"]) => boolean | void;
 }
 
 export function useSoundEngine({ noteOn, noteOff }: UseSoundEngineOptions) {
@@ -73,8 +74,8 @@ export function useSoundEngine({ noteOn, noteOff }: UseSoundEngineOptions) {
   );
 
   const handleNoteOff = useCallback(
-    (midi: number, _source: ActiveNote["source"]) => {
-      noteOff(midi);
+    (midi: number, source: ActiveNote["source"]) => {
+      if (noteOff(midi, source) === false) return;
       if (sustainRef.current) {
         sustainedNotes.current.add(midi);
         setRingingNotes([...sustainedNotes.current]);

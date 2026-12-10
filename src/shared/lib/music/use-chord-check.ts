@@ -55,42 +55,26 @@ export function useChordCheck({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** which target+notes the pending debounced check is for */
   const pendingKeyRef = useRef<string | null>(null);
-  const enabledRef = useRef(enabled);
   const reportCorrect = useEffectEvent((notes: number[]) => onCorrect(notes));
   const reportIncorrect = useEffectEvent((notes: number[]) => onIncorrect(notes));
+
+  const cancelPending = useCallback(() => {
+    if (debounceRef.current !== null) clearTimeout(debounceRef.current);
+    debounceRef.current = null;
+    pendingKeyRef.current = null;
+  }, []);
 
   useEffect(() => {
     answeredRef.current = false;
     lastChangeRef.current = performance.now();
-    // a check still pending for the previous question must not judge this one
-    // (e.g. a chord finished just before a timeout would score the next question)
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-      pendingKeyRef.current = null;
-    }
-  }, [targetChordName, questionKey]);
+    return cancelPending;
+  }, [targetChordName, questionKey, cancelPending]);
 
   useEffect(() => {
-    enabledRef.current = enabled;
-    if (!enabled && debounceRef.current) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-      pendingKeyRef.current = null;
+    if (!enabled || !targetChordName || answeredRef.current || midiNotes.length < minNotesToCheck) {
+      cancelPending();
+      return;
     }
-  }, [enabled]);
-
-  // drop a pending check on unmount
-  useEffect(
-    () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!enabled || !targetChordName || answeredRef.current) return;
-    if (midiNotes.length < minNotesToCheck) return;
     if (performance.now() - lastChangeRef.current < cooldownMs) return;
 
     const check = () => {
@@ -116,10 +100,11 @@ export function useChordCheck({
       debounceRef.current = setTimeout(() => {
         debounceRef.current = null;
         pendingKeyRef.current = null;
-        if (enabledRef.current && !answeredRef.current) check();
+        if (!answeredRef.current) check();
       }, debounceMs);
       return;
     }
+    cancelPending();
     check();
   }, [
     midiNotes,
@@ -132,12 +117,14 @@ export function useChordCheck({
     finalizeIncorrect,
     revalidateKey,
     rivals,
+    cancelPending,
   ]);
 
   const reset = useCallback(() => {
+    cancelPending();
     answeredRef.current = false;
     lastChangeRef.current = 0;
-  }, []);
+  }, [cancelPending]);
 
   return { reset };
 }

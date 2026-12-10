@@ -1,6 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { quizQueries, type QuizChordItem } from "@/entities/chord-quiz";
-import type { ChordDifficulty } from "@/entities/chord-adventure";
+import {
+  BOSS_CHORDS,
+  isBossStage,
+  pickDifficulty,
+  warmUpBossProgression,
+  warmUpChordsFor,
+  type AdventureView,
+  type ChordDifficulty,
+} from "@/entities/chord-adventure";
 
 const DIFFICULTIES: ChordDifficulty[] = ["EASY", "MEDIUM", "HARD"];
 /** Top a pile back up when it gets this low (the server deals ten at a time). */
@@ -28,6 +36,35 @@ export class ChordDeck {
     this.bag = [];
     this.bagKey = "";
     await Promise.all(DIFFICULTIES.map((d) => this.refill(d)));
+  }
+
+  /** Deal one chord for a fight, or a progression for a boss. A retry can use the previous fight's chords. */
+  drawStage(stage: number, previous: Pick<AdventureView, "stage" | "boss" | "chord">): QuizChordItem[] | null {
+    const boss = isBossStage(stage);
+    const warmUp = warmUpChordsFor(stage);
+    const previousProgression =
+      previous.stage === stage ? previous.boss?.chords.map(({ name }) => name) : undefined;
+    if (warmUp) {
+      if (!boss) return [this.drawFrom(warmUp)];
+      return this.named(warmUpBossProgression(Math.random(), previous.chord?.name, previousProgression));
+    }
+
+    const chords: QuizChordItem[] = [];
+    const count = boss ? BOSS_CHORDS : 1;
+    for (let index = 0; index < count; index++) {
+      // If the retry so far matches the old progression, prefer a different final chord.
+      const avoid =
+        index === count - 1 && chords.every(({ name }, step) => name === previousProgression?.[step])
+          ? previousProgression?.[index]
+          : undefined;
+      const chord = this.draw(pickDifficulty(stage, Math.random()), {
+        previous: index === 0 ? previous.chord?.name : chords[index - 1].name,
+        avoid,
+      });
+      if (!chord) return null;
+      chords.push(chord);
+    }
+    return chords;
   }
 
   draw(

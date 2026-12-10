@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ActiveNote } from "@/entities/note";
-import { reviewQueries, type ReviewOutcome } from "@/entities/chord-review";
+import { reviewQueries } from "@/entities/chord-review";
 import { postReviewResults } from "../api/post-review-results";
 import {
   reviewDrillReducer,
@@ -26,7 +26,7 @@ export function useReviewDrill(activeNotes: ActiveNote[]) {
   const [state, setState] = useState<ReviewDrillState | null>(null);
 
   const save = useMutation({
-    mutationFn: (outcomes: ReviewOutcome[]) => postReviewResults(outcomes),
+    mutationFn: postReviewResults,
     onSettled: () => queryClient.invalidateQueries({ queryKey: reviewQueries.all() }),
   });
 
@@ -35,7 +35,7 @@ export function useReviewDrill(activeNotes: ActiveNote[]) {
     const next = reviewDrillReducer(state, { type });
     setState(next);
     if (state.status === "playing" && next.status === "done" && next.outcomes.length > 0) {
-      save.mutate(next.outcomes);
+      save.mutate({ attemptId: next.attemptId, results: next.outcomes });
     }
   };
 
@@ -56,7 +56,7 @@ export function useReviewDrill(activeNotes: ActiveNote[]) {
   };
 
   const retrySave = () => {
-    if (state && state.outcomes.length > 0) save.mutate(state.outcomes);
+    if (save.isError && save.variables) save.mutate(save.variables);
   };
 
   return {

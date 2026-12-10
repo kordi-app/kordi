@@ -101,13 +101,14 @@ export function useKeyboardInput({
 
       e.preventDefault();
       pressedKeys.current.delete(code);
-      releaseNote(midi);
+      // An octave change can put a second physical key on the same pitch.
+      if (![...pressedKeys.current.values()].includes(midi)) releaseNote(midi);
     }
 
     // keys held while focus leaves (Alt-Tab, switching tabs, navigating away) never get a
     // keyup: let them all go, or a sustaining instrument drones forever
     function releaseAll() {
-      for (const midi of pressedKeys.current.values()) releaseNote(midi);
+      for (const midi of new Set(pressedKeys.current.values())) releaseNote(midi);
       pressedKeys.current.clear();
     }
     function handleVisibility() {

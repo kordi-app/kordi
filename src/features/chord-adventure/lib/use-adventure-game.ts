@@ -11,23 +11,18 @@ import {
   ADVENTURE_MISS_COOLDOWN_MS,
   ADVENTURE_VICTORY_MS,
   BOSS_STEP_GRACE_MS,
-  BOSS_CHORDS,
   BOSS_TIME_FACTOR,
   adventureQueries,
   gradeFor,
   isBossStage,
   missPenaltyFor,
-  pickDifficulty,
   sceneFor,
   scoreFor,
   timeLimitFor,
-  warmUpBossProgression,
-  warmUpChordsFor,
   type AdventureClock,
   type AdventureRecordResult,
   type AdventureView,
 } from "@/entities/chord-adventure";
-import type { QuizChordItem } from "@/entities/chord-quiz";
 import { useChordCheck } from "@/shared/lib/music/use-chord-check";
 import { finishGuestAdventure, saveAdventureRecord, startAdventureRun } from "../api/save-adventure-record";
 import { ChordDeck } from "./chord-deck";
@@ -140,39 +135,6 @@ export function useAdventureGame({
   /** A new chord is up: check again once its cooldown ends, so one already held still counts. */
   const revalidateAfterCooldown = useCallback(() => schedule(() => setCheckTick((n) => n + 1), CHECK_COOLDOWN_MS + 20), [schedule]);
 
-  /** Draw one chord for an ordinary fight, or a full progression for a boss. */
-  const drawChords = useCallback((stage: number): QuizChordItem[] | null => {
-    const cards = deck.current;
-    if (!cards) return null;
-
-    const previous = viewRef.current;
-    const boss = isBossStage(stage);
-    const warmUp = warmUpChordsFor(stage);
-    const previousProgression =
-      previous.stage === stage ? previous.boss?.chords.map(({ name }) => name) : undefined;
-    if (warmUp) {
-      if (!boss) return [cards.drawFrom(warmUp)];
-      return cards.named(warmUpBossProgression(Math.random(), previous.chord?.name, previousProgression));
-    }
-
-    const chords: QuizChordItem[] = [];
-    const count = boss ? BOSS_CHORDS : 1;
-    for (let index = 0; index < count; index++) {
-      // If the retry so far matches the old progression, prefer a different final chord.
-      const avoid =
-        index === count - 1 && chords.every(({ name }, step) => name === previousProgression?.[step])
-          ? previousProgression?.[index]
-          : undefined;
-      const chord = cards.draw(pickDifficulty(stage, Math.random()), {
-        previous: index === 0 ? previous.chord?.name : chords[index - 1].name,
-        avoid,
-      });
-      if (!chord) return null;
-      chords.push(chord);
-    }
-    return chords;
-  }, []);
-
   /**
    * The nth monster (again, after a life is lost): draw its chord — a boss's
    * whole progression — and start its clock, waiting a moment if the deck is
@@ -180,7 +142,7 @@ export function useAdventureGame({
    */
   const fight = useCallback(
     function fight(stage: number) {
-      const chords = drawChords(stage);
+      const chords = deck.current?.drawStage(stage, viewRef.current);
       if (!chords) {
         if (++run.current.emptyDraws > MAX_EMPTY_DRAWS) {
           setProblem("chords");
@@ -207,7 +169,7 @@ export function useAdventureGame({
       });
       revalidateAfterCooldown();
     },
-    [commit, schedule, drawChords, revalidateAfterCooldown],
+    [commit, schedule, revalidateAfterCooldown],
   );
 
   const start = useCallback(async () => {

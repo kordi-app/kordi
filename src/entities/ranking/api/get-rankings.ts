@@ -1,18 +1,22 @@
 import { bffClient, publicApiClient, unwrap, type ApiEnvelope } from "@/shared/api";
-import type { RankingEntry, RankingDifficulty, RankingScope } from "../model/types";
+import type { CourseRankingEntry, RankedCourse, RankingDifficulty, RankingEntry, RankingScope } from "../model/types";
 
-/** Quiz best scores. The friends board needs the signed-in user, so it goes through the BFF. */
-export function getRankings(
-  difficulty: RankingDifficulty,
-  scope: RankingScope = "ALL",
-): Promise<RankingEntry[]> {
+/** Friends boards use the session-aware BFF. Public boards receive Spring's response envelope. */
+function fetchRanking<Entry>(
+  path: string,
+  filter: Record<string, string>,
+  scope: RankingScope,
+): Promise<Entry[]> {
   if (scope === "FRIENDS") {
-    return bffClient
-      .get("rankings", { searchParams: { difficulty, scope } })
-      .json<RankingEntry[]>();
+    return bffClient.get(path, { searchParams: { ...filter, scope } }).json<Entry[]>();
   }
-  return publicApiClient
-    .get("rankings", { searchParams: { difficulty } })
-    .json<ApiEnvelope<RankingEntry[]>>()
-    .then(unwrap);
+  return publicApiClient.get(path, { searchParams: filter }).json<ApiEnvelope<Entry[]>>().then(unwrap);
+}
+
+export function getRankings(difficulty: RankingDifficulty, scope: RankingScope = "ALL") {
+  return fetchRanking<RankingEntry>("rankings", { difficulty }, scope);
+}
+
+export function getCourseRankings(course: RankedCourse, scope: RankingScope = "ALL") {
+  return fetchRanking<CourseRankingEntry>("course-rankings", { course }, scope);
 }

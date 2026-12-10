@@ -8,7 +8,6 @@ import {
   toSubmission,
   type QuizAnswer,
   type QuizDifficulty,
-  type QuizSession,
 } from "@/entities/chord-quiz";
 import { useQuizGameState } from "./use-quiz-game-state";
 import { useQuizFeedback } from "./use-quiz-feedback";
@@ -25,12 +24,6 @@ interface UseQuizOrchestratorArgs {
   isAudioStarted: boolean;
   startAudio: () => void;
   guest?: boolean;
-}
-
-/** A session opened on the server, waiting for the countdown to finish. */
-interface PendingQuiz {
-  difficulty: QuizDifficulty;
-  session: QuizSession;
 }
 
 /**
@@ -53,10 +46,22 @@ export function useQuizOrchestrator({
   startAudio,
   guest = false,
 }: UseQuizOrchestratorArgs) {
-  const [isFetching, setIsFetching] = useState(false);
-  /** the last question set could not be loaded (network, server, or no questions) */
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [pendingQuiz, setPendingQuiz] = useState<PendingQuiz | null>(null);
+  const {
+    mutate: loadQuiz,
+    reset: clearPendingQuiz,
+    data: pendingQuiz,
+    isPending: isFetching,
+    isError: loadFailed,
+  } = useMutation({
+    mutationFn: async (difficulty: QuizDifficulty) => {
+      const session = await startQuizSession(difficulty, guest);
+      if (!session.questions.length) throw new Error("Quiz session has no questions");
+      return { difficulty, session };
+    },
+    // Starting a round should report failure immediately, including when offline.
+    networkMode: "always",
+    retry: false,
+  });
 
   const { state, startQuiz, answer, reset } = useQuizGameState();
   // The countdown changes every frame. Kept out of React state so only the
@@ -78,22 +83,6 @@ export function useQuizOrchestrator({
 
   const currentChord =
     state.phase === "playing" ? state.questions[state.currentIndex] : null;
-
-  /** Opens a new server session (a fresh random question set) and shows the countdown. */
-  const loadQuiz = useCallback(async (difficulty: QuizDifficulty) => {
-    setIsFetching(true);
-    setLoadFailed(false);
-    try {
-      const session = await startQuizSession(difficulty, guest);
-      if (session.questions.length > 0) setPendingQuiz({ difficulty, session });
-      else setLoadFailed(true);
-    } catch {
-      // stay on the select screen with a message; the user can pick again
-      setLoadFailed(true);
-    } finally {
-      setIsFetching(false);
-    }
-  }, [guest]);
 
   /** the last question index answered — a timeout and an answer landing together count once */
   const answeredIndex = useRef(-1);
@@ -166,7 +155,7 @@ export function useQuizOrchestrator({
     (difficulty: QuizDifficulty) => {
       if (isFetching) return;
       if (!isAudioStarted) startAudio();
-      void loadQuiz(difficulty);
+      loadQuiz(difficulty);
     },
     [isFetching, isAudioStarted, startAudio, loadQuiz],
   );
@@ -177,14 +166,14 @@ export function useQuizOrchestrator({
     timeLeftRef.current = pendingQuiz.session.timePerQuestionMs;
     timeLeftStore.set(pendingQuiz.session.timePerQuestionMs);
     startQuiz(pendingQuiz.difficulty, pendingQuiz.session);
-    setPendingQuiz(null);
-  }, [pendingQuiz, startQuiz, timeLeftStore]);
+    clearPendingQuiz();
+  }, [pendingQuiz, clearPendingQuiz, startQuiz, timeLeftStore]);
 
   const handleRetry = useCallback(() => {
     const difficulty = state.difficulty;
     resultMutation.reset();
     reset();
-    if (difficulty) void loadQuiz(difficulty);
+    if (difficulty) loadQuiz(difficulty);
   }, [state.difficulty, resultMutation, reset, loadQuiz]);
 
   /** Hands the same answers in again after a failed submit (the server answers a repeat with the same result). */
@@ -194,9 +183,9 @@ export function useQuizOrchestrator({
 
   const handleBackToSelect = useCallback(() => {
     resultMutation.reset();
-    setPendingQuiz(null);
+    clearPendingQuiz();
     reset();
-  }, [resultMutation, reset]);
+  }, [resultMutation, clearPendingQuiz, reset]);
 
   return {
     // flow state
@@ -204,7 +193,7 @@ export function useQuizOrchestrator({
     currentChord,
     feedbackState,
     timeLeft: timeLeftStore,
-    showCountdown: pendingQuiz !== null,
+    showCountdown: pendingQuiz !== undefined,
     /** the server's countdown length, in whole seconds */
     countdownSeconds: pendingQuiz ? Math.round(pendingQuiz.session.countdownMs / 1000) : 0,
     isFetching,

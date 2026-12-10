@@ -8,6 +8,7 @@ export interface ReviewItem {
 }
 
 export interface ReviewDrillState {
+  attemptId: string;
   status: "playing" | "done";
   /** what is left to play; the head is the current chord */
   queue: ReviewItem[];
@@ -30,6 +31,7 @@ export type ReviewDrillAction =
 
 export function startReviewDrill(items: ReviewItem[]): ReviewDrillState {
   return {
+    attemptId: crypto.randomUUID(),
     status: items.length === 0 ? "done" : "playing",
     queue: items,
     total: items.length,

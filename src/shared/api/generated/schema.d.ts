@@ -2715,7 +2715,9 @@ export interface operations {
     };
     results: {
         parameters: {
-            query?: never;
+            query?: {
+                attemptId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

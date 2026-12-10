@@ -20,6 +20,17 @@ async function loadDeck(names: string[]) {
 }
 
 describe("adventure chord deck", () => {
+  it("deals a different progression when retrying a boss after the warm-up", async () => {
+    const deck = await loadDeck(["C", "F", "G", "B"]);
+    const chords = ["C", "F", "G"].map((name, id) => ({ id, name }));
+    const retry = deck.drawStage(15, {
+      stage: 15,
+      chord: chords[1],
+      boss: { chords, index: 1 },
+    });
+    expect(retry?.map(({ name }) => name)).toEqual(["C", "F", "B"]);
+  });
+
   it("skips the boss's last chord when resuming the same warm-up bag", () => {
     const deck = new ChordDeck(new QueryClient());
     const random = vi.spyOn(Math, "random").mockReturnValue(0.99);

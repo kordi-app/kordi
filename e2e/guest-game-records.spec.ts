@@ -12,6 +12,24 @@ async function simulateOAuthReturn(page: Page, context: BrowserContext, path: st
   });
 }
 
+test("a guest can pick again after a quiz session returns no questions", async ({ page }) => {
+  let starts = 0;
+  await page.route("**/api/backend/guest-play/quiz/start", (route) => {
+    starts++;
+    return route.fulfill({ json: {
+      sessionId: "recovery", timePerQuestionMs: 20_000, countdownMs: 1000, maxTotalScore: 200,
+      questions: starts === 1 ? [] : [chord],
+    } });
+  });
+  await page.goto("/ko/chord-quiz");
+  const easy = page.getByRole("button", { name: /쉬움/ });
+  await easy.click();
+  await expect(page.getByRole("alert").filter({ hasText: "문제를 불러오지 못했어요" })).toBeVisible();
+  await easy.click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  expect(starts).toBe(2);
+});
+
 test("a guest finishes a quiz, can dismiss login, then saves the same round on return", async ({ page, context }) => {
   const id = "c85a7f24-572e-4691-9ed6-1a30c1a525b7";
   let claims = 0;
