@@ -2,11 +2,12 @@ import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/shared/config/messages/en.json";
 import ko from "@/shared/config/messages/ko.json";
-import { AssetStudio, WorldModelUrls, localPropAiClient, parseStudioWorkshop } from "@/widgets/piano-world/asset-studio";
+import { AssetStudio, StudioSessionPreview, WorldModelUrls, localPropAiClient, parseStudioWorkshop } from "@/widgets/piano-world/asset-studio";
 import "./style.css";
 
 const params = new URLSearchParams(window.location.search);
 const locale = params.get("lang") === "en" ? "en" : "ko";
+const previewHref = import.meta.env.DEV ? `?preview=session${locale === "en" ? "&lang=en" : ""}` : undefined;
 const { character, neonFishing, tailor, home } = locale === "en" ? en : ko;
 const fishImages = import.meta.glob<string>([
   "../../../public/world/fish/*.webp",
@@ -26,9 +27,10 @@ document.title = locale === "en" ? "Kordi 3D Asset Studio" : "Kordi 3D 검수실
 createRoot(document.getElementById("root")!).render(
   <NextIntlClientProvider locale={locale} messages={{ character, neonFishing, tailor, home: { world: { regions: home.world.regions } } }} timeZone="Asia/Seoul">
     <WorldModelUrls source={resolveWorldModel}>
-      <AssetStudio initialWorkshop={parseStudioWorkshop(params.get("workshop"))}
+      {previewHref && params.get("preview") === "session" ? <StudioSessionPreview locale={locale} /> :
+      <AssetStudio initialWorkshop={parseStudioWorkshop(params.get("workshop"))} sessionPreviewHref={previewHref}
         aiClient={import.meta.env.DEV ? localPropAiClient : undefined}
-        fishPlateSource={(fish) => fishPlates.get(fish)} />
+        fishPlateSource={(fish) => fishPlates.get(fish)} />}
     </WorldModelUrls>
   </NextIntlClientProvider>,
 );

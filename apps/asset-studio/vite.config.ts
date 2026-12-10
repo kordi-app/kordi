@@ -1,11 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { propAiPlugin } from "./prop-ai-server";
+import { studioPreviewPlugin } from "./preview-server.mjs";
 
 export default defineConfig({
   base: "./",
   publicDir: false,
-  plugins: [propAiPlugin()],
+  plugins: [propAiPlugin(), studioPreviewPlugin()],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("../../src", import.meta.url)),
@@ -25,6 +26,12 @@ export default defineConfig({
     "three/examples/jsm/utils/BufferGeometryUtils.js",
     "three/examples/jsm/utils/SkeletonUtils.js",
   ] },
-  server: { host: "127.0.0.1", port: 6010, strictPort: true },
+  server: {
+    host: "127.0.0.1",
+    port: 6010,
+    strictPort: true,
+    fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.studio-preview/**"] },
+    watch: { ignored: ["**/.studio-preview/**"] },
+  },
   build: { outDir: "build" },
 });

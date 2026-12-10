@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLocale } from "next-intl";
+import { buttonVariants } from "@/shared/ui/button-variants";
 import { SectionHeader } from "@/shared/ui/section-header";
 import { AssetLibrary, type FishPlateSource } from "./asset-library";
 import { STUDIO_COPY } from "./copy";
@@ -14,10 +15,11 @@ import { isCreationPage, type StudioCreationPage, type StudioPage } from "./stud
 import { StudioWorkshop } from "./studio-workshop";
 import { useInspectionSession } from "./use-inspection-session";
 
-export function AssetStudio({ fishPlateSource, initialWorkshop = null, aiClient }: {
+export function AssetStudio({ fishPlateSource, initialWorkshop = null, aiClient, sessionPreviewHref }: {
   fishPlateSource?: FishPlateSource;
   initialWorkshop?: StudioCreationPage | null;
   aiClient?: PropAiClient;
+  sessionPreviewHref?: string;
 } = {}) {
   const locale = useLocale() === "ko" ? "ko" : "en";
   const copy = STUDIO_COPY[locale];
@@ -39,9 +41,14 @@ export function AssetStudio({ fishPlateSource, initialWorkshop = null, aiClient 
 
   return (
     <main className="mx-auto min-h-dvh max-w-[1600px] bg-background px-4 py-5 text-foreground sm:px-6 lg:py-6">
-      <header className="mb-4 border-b border-border pb-4">
-        <SectionHeader as="h1" size="lg">{copy.title}</SectionHeader>
-        <p className="mt-1 text-sm text-muted-foreground">{creation ? copy.workshopIntro : copy.intro}</p>
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <div>
+          <SectionHeader as="h1" size="lg">{copy.title}</SectionHeader>
+          <p className="mt-1 text-sm text-muted-foreground">{creation ? copy.workshopIntro : copy.intro}</p>
+        </div>
+        {sessionPreviewHref && <a className={buttonVariants({ variant: "outline" })} href={sessionPreviewHref} target="_blank" rel="noopener">
+          {locale === "ko" ? "세션 미리보기 (새 탭)" : "Session preview (new tab)"}
+        </a>}
       </header>
       <div className={`grid items-start gap-4 ${creation || library.galleryOpen
         ? "lg:grid-cols-[12rem_minmax(0,1fr)]"
