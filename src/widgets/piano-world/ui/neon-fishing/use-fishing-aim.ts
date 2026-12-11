@@ -10,9 +10,9 @@ import { AIM_ARROWS, type AimArrow, type AimPointer, type AimResult, type Fishin
 
 const TAP_YAW = Math.PI / 180;
 const TAP_REACH = 0.08;
-const HOLD_YAW_PER_SECOND = Math.PI / 4;
-const HOLD_REACH_PER_SECOND = 3;
-const TAP_WINDOW_MS = 70;
+const MAX_YAW_PER_SECOND = THREE.MathUtils.degToRad(150);
+const MAX_REACH_PER_SECOND = 6;
+const ACCELERATION_SECONDS = 0.55;
 type AimFocus = { point: CastTarget; source: "keyboard" | "pointer" | "cast" };
 
 export function useFishingAim(
@@ -40,7 +40,7 @@ export function useFishingAim(
     const hits: THREE.Intersection[] = [];
     let selection: { pointer: AimPointer } | { keyboard: CastTarget } | null = null;
     let held: AimFocus | null = null;
-    const arrows = new Map<AimArrow, { horizontal: number; radial: number; sampledAt: number }>();
+    const arrows = new Map<AimArrow, { horizontal: number; radial: number; sampledAt: number; heldFor: number }>();
     let reportAim: ((status: AimResult) => void) | undefined;
     let lastPick = -Infinity;
     let blockersAt = -Infinity;
@@ -226,7 +226,7 @@ export function useFishingAim(
         // Keep left/right consistent through the camera orbit until this key is released.
         const right = camera.matrixWorld.elements;
         const horizontal = dx * (Math.cos(angle) * right[0] - Math.sin(angle) * right[2] >= 0 ? 1 : -1);
-        arrows.set(arrow, { horizontal, radial: -dy, sampledAt: performance.now() + TAP_WINDOW_MS });
+        arrows.set(arrow, { horizontal, radial: -dy, sampledAt: performance.now(), heldFor: 0 });
         reportAim = onStatus;
         onStatus(adjust(start, horizontal * TAP_YAW, -dy * TAP_REACH));
       },
@@ -259,11 +259,13 @@ export function useFishingAim(
       if (arrows.size && selection && "keyboard" in selection) {
         let yaw = 0, reach = 0;
         for (const key of arrows.values()) {
-          if (now <= key.sampledAt) continue;
           const dt = Math.min(now - key.sampledAt, 100) / 1000;
           key.sampledAt = now;
-          yaw += key.horizontal * HOLD_YAW_PER_SECOND * dt;
-          reach += key.radial * HOLD_REACH_PER_SECOND * dt;
+          // Sample the middle of the frame so the same hold feels similar at different frame rates.
+          const speed = THREE.MathUtils.smoothstep(key.heldFor + dt / 2, 0, ACCELERATION_SECONDS);
+          key.heldFor += dt;
+          yaw += key.horizontal * MAX_YAW_PER_SECOND * speed * dt;
+          reach += key.radial * MAX_REACH_PER_SECOND * speed * dt;
         }
         if (yaw || reach) {
           const wasValid = landingRef.current !== null;

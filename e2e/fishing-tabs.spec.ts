@@ -1,5 +1,6 @@
 import { openPier, seedGuestLine } from "./fishing-fixtures";
 import { expect, test, type Page } from "@playwright/test";
+import { WARP_STONES } from "../src/widgets/piano-world/engine/island";
 import { HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
 import type { FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
 import { openWorld, teleport, waitForRegion, where } from "./world";
@@ -140,7 +141,8 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
       players: [], guestVisits: true, guestActivity: true }));
   });
   await openWorld(page, "hall");
-  await teleport(page, { x: 8, y: 0.5, z: -34 });
+  const northStone = WARP_STONES.find(stone => stone.id === "tower")!;
+  await teleport(page, { x: northStone.x, y: 0.5, z: northStone.z });
   await expect.poll(() => activity).toContain("wake/tower");
   await teleport(page, { x: 49, y: 0.5, z: 0 });
   await page.getByRole("button", { name: "실로폰 다리에서 낚시" }).click();
