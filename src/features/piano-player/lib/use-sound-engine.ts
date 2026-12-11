@@ -100,11 +100,13 @@ export function useSoundEngine({ noteOn, noteOff }: UseSoundEngineOptions) {
   }, []);
 
   const toggleMute = useCallback(() => {
-    setIsMuted((prev) => {
-      const next = !prev;
-      mutedRef.current = next;
-      return next;
-    });
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setIsMuted(next);
+    if (next) {
+      for (const midi of playingNotes.current) playNoteOff(midi);
+      playingNotes.current.clear();
+    }
   }, []);
 
   return {

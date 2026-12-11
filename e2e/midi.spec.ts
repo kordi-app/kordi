@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 declare global {
   interface Window {
@@ -261,6 +261,45 @@ test("changing the piano key keeps the label, MIDI message and keyboard in place
 
 test.describe("touch free play", () => {
   test.use({ hasTouch: true, isMobile: true });
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    test(`operate the toolbar while holding a note at ${viewport.width}×${viewport.height}`, async ({ page, context }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/ko/piano");
+      await page.getByRole("button", { name: "소리 켜고 시작하기" }).tap();
+      const key = page.locator('[data-midi="55"]');
+      const box = (await key.boundingBox())!;
+      const held = { id: 1, x: box.x + box.width / 2, y: box.y + box.height * 0.85 };
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [held] });
+      await expect(key).toHaveAttribute("data-active", "true");
+
+      async function secondFingerTap(button: Locator) {
+        const rect = (await button.boundingBox())!;
+        const tap = { id: 2, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [held, tap] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [tap] });
+      }
+
+      const octave = page.getByRole("group", { name: "옥타브", exact: true });
+      await secondFingerTap(octave.getByRole("button", { name: "옥타브 올리기" }));
+      await expect(octave).toHaveText("옥타브 4");
+      await secondFingerTap(octave.getByRole("button", { name: "옥타브 내리기" }));
+      await expect(octave).toHaveText("옥타브 3");
+      await secondFingerTap(page.getByRole("button", { name: "소리 끄기", exact: true }));
+      const unmute = page.getByRole("button", { name: "소리 켜기", exact: true });
+      await expect(unmute).toHaveAttribute("aria-pressed", "true");
+      await secondFingerTap(unmute);
+      const pedal = page.getByRole("button", { name: "서스테인", exact: true });
+      await secondFingerTap(pedal);
+      await expect(pedal).toHaveAttribute("aria-pressed", "true");
+      await expect(key).toHaveAttribute("data-active", "true");
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(key).toHaveAttribute("data-ringing", "true");
+      await pedal.tap();
+      await expect(key).not.toHaveAttribute("data-ringing", "true");
+    });
+  }
 
   test("play and rotate without requesting MIDI, then connect explicitly", async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });

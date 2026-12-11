@@ -12,6 +12,7 @@ import {
   PianoKeyboard,
 } from "@/widgets/piano-keyboard";
 import { Minus, Plus, Volume2, VolumeX } from "lucide-react";
+import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useMediaQuery } from "@/shared/lib/react/use-media-query";
 import { MAX_OCTAVE, MIN_OCTAVE, offsetToMidi, type KeySignature } from "@/shared/lib/music";
 
@@ -120,10 +121,10 @@ function TouchPianoControls({ piano }: { piano: ReturnType<typeof usePianoInput>
   return (
     <div className="mb-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs">
       <div role="group" aria-label={t("octave")} className="flex items-center gap-1">
-        <button type="button" aria-label={t("octaveDown")} disabled={keyboard.octave === MIN_OCTAVE}
+        <button {...secondaryTouchButton} type="button" aria-label={t("octaveDown")} disabled={keyboard.octave === MIN_OCTAVE}
           className={TOUCH_BUTTON} onClick={() => keyboard.changeOctave(-1)}><Minus size={16} /></button>
         <span className="tabular-nums">{t("octave")} {keyboard.octave}</span>
-        <button type="button" aria-label={t("octaveUp")} disabled={keyboard.octave === MAX_OCTAVE}
+        <button {...secondaryTouchButton} type="button" aria-label={t("octaveUp")} disabled={keyboard.octave === MAX_OCTAVE}
           className={TOUCH_BUTTON} onClick={() => keyboard.changeOctave(1)}><Plus size={16} /></button>
       </div>
       <label className="flex h-11 items-center gap-1">
@@ -131,11 +132,11 @@ function TouchPianoControls({ piano }: { piano: ReturnType<typeof usePianoInput>
         <input type="range" min={1} max={127} value={keyboard.velocity}
           onChange={event => keyboard.setVelocity(event.target.valueAsNumber)} className="h-11 w-16 accent-primary" />
       </label>
-      <button type="button" aria-pressed={keyboard.sustain} onClick={keyboard.toggleSustain}
+      <button {...secondaryTouchButton} type="button" aria-pressed={keyboard.sustain} onClick={keyboard.toggleSustain}
         className="h-11 rounded-md border border-border px-2 aria-pressed:bg-primary aria-pressed:text-primary-foreground">
         {t("sustain")}
       </button>
-      <button type="button" aria-label={t(sound.isMuted ? "soundOff" : "soundOn")} aria-pressed={sound.isMuted}
+      <button {...secondaryTouchButton} type="button" aria-label={t(sound.isMuted ? "soundOff" : "soundOn")} aria-pressed={sound.isMuted}
         className={TOUCH_BUTTON} onClick={sound.toggleMute}>{sound.isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
       {piano.isAudioStarted && !piano.isLoaded && <p role="status" className="text-muted-foreground">{t("loadingSamples")}</p>}
     </div>
