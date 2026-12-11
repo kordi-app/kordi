@@ -1,11 +1,54 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { NEON_QUAY, NEON_SHOPS, type NeonShop } from "../engine/neon-city";
 import { useBuilt } from "./island/shared";
 import { shopGeometry, skylineGeometry, streetGeometry, trainGeometry } from "./neon-city-geometry";
+import { makeSceneMeshesHook } from "./scene-mesh-kit";
+
+const useArchitecture = makeSceneMeshesHook("neon-architecture.glb", [
+  "motelShell", "motelLight", "noodlesShell", "noodlesLight", "recordsShell", "recordsLight",
+  "workshopShell", "workshopLight", "pylonShell", "pylonLight",
+] as const);
+type Architecture = NonNullable<ReturnType<typeof useArchitecture>>;
+
+// The arms point along the pedestrian route. Each finish shares one instanced draw.
+const PYLONS = [
+  [-29, 1.7, 1.3], [-17.1, -2, 0.8], [-4.9, -10.3, 0.4], [6.9, -12.9, -0.5],
+  [20.2, -16, -0.9], [19.9, -4.1, -1.4], [15, 13.25, 1.5], [-22, -18.3, 1.4],
+  [-17.6, -23.5, 0.8], [32.8, 17.5, -1.4],
+] as const;
+
+function StreetLights({ kit }: { kit: Architecture }) {
+  const posts = useRef<THREE.InstancedMesh>(null);
+  const lights = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const placement = new THREE.Object3D();
+    for (const mesh of [posts.current, lights.current]) {
+      if (!mesh) continue;
+      PYLONS.forEach(([x, z, yaw], i) => {
+        placement.position.set(x, 0, z);
+        placement.rotation.y = yaw;
+        placement.updateMatrix();
+        mesh.setMatrixAt(i, placement.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, [kit]);
+  return (
+    <>
+      <instancedMesh ref={posts} args={[kit.pylonShell, undefined, PYLONS.length]}>
+        <meshStandardMaterial vertexColors roughness={0.55} metalness={0.2} />
+      </instancedMesh>
+      <instancedMesh ref={lights} args={[kit.pylonLight, undefined, PYLONS.length]}>
+        <meshBasicMaterial vertexColors toneMapped={false} />
+      </instancedMesh>
+    </>
+  );
+}
 
 function pavement() {
   const canvas = document.createElement("canvas");
@@ -20,9 +63,9 @@ function pavement() {
     g.fillStyle = c;
     g.fillRect(x, z, w, d);
   };
-  rect(-36, -29, 72, 50, "#41435b");
+  rect(-36, -29, 72, 50, "#35485a");
   g.lineWidth = 0.026;
-  g.strokeStyle = "#56596b";
+  g.strokeStyle = "#435769";
   for (let x = -36; x < 36; x += 1.38) {
     g.beginPath();
     g.moveTo(x, -29);
@@ -36,10 +79,10 @@ function pavement() {
     g.stroke();
   }
   // Service street behind the piano, cross streets and a pedestrian crossing on the quay.
-  rect(-36, -9.05, 58, 4.5, "#282b42");
-  rect(-18.55, -29, 3.52, 50, "#2d3048");
-  rect(7.43, -29, 3.28, 50, "#2d3048");
-  rect(-36, 8.0, 56, 3.75, "#2d3048");
+  rect(-36, -9.05, 58, 4.5, "#263346");
+  rect(-18.55, -29, 3.52, 50, "#29384a");
+  rect(7.43, -29, 3.28, 50, "#29384a");
+  rect(-36, 8.0, 56, 3.75, "#29384a");
   for (let x = -34; x < 21; x += 3.05) {
     if ((x > -19 && x < -14) || (x > 6 && x < 11)) continue;
     rect(x, -6.93, 1.28, 0.065, "#b4a389");
@@ -65,11 +108,11 @@ function pavement() {
     for (let i = 0; i < 10; i++) rect(x + 0.08 + i * 0.091, z + 0.03, 0.031, 0.28, "#737782");
   }
   // The original three-octave dance pad remains the central pedestrian square.
-  rect(-12.6, -3.5, 25.2, 7.82, "#323149");
-  for (let x = -12.6; x <= 12.6; x += 1.08) rect(x, -3.5, 0.021, 7.82, "#57536b");
-  for (let z = -3.5; z < 4.4; z += 1.08) rect(-12.6, z, 25.2, 0.025, "#57536b");
+  rect(-12.6, -3.5, 25.2, 7.82, "#28394b");
+  for (let x = -12.6; x <= 12.6; x += 1.08) rect(x, -3.5, 0.021, 7.82, "#415369");
+  for (let z = -3.5; z < 4.4; z += 1.08) rect(-12.6, z, 25.2, 0.025, "#415369");
   rect(-12.6, 4.28, 25.2, 0.1, "#737184");
-  rect(NEON_QUAY.x, 5.48, 36 - NEON_QUAY.x, 15.5, "#776878");
+  rect(NEON_QUAY.x, 5.48, 36 - NEON_QUAY.x, 15.5, "#49596a");
   for (let x = 21.45; x < 36; x += 0.31) {
     rect(x, 5.48, 0.025, 15.5, "#494957");
   }
@@ -91,14 +134,17 @@ function pavement() {
   };
   for (const [x, z, w, d, rgb] of [
     [-22, -1.2, 5.1, 3.2, "250,125,94"],
-    [15, -10.9, 5.3, 4.3, "103,207,206"],
-    [0.5, -10.3, 6, 4.4, "235,117,169"],
-    [-2.3, -9.8, 1.3, 5.2, "255,92,151"],
+    [15, -10.9, 5.3, 4.3, "231,90,167"],
+    [0.5, -10.3, 6, 4.4, "72,210,225"],
+    [-2.3, -9.8, 1.3, 5.2, "105,234,247"],
     [-29.4, -5.8, 3.3, 2.6, "120,203,217"],
     [20.9, 4.6, 2.5, 7.2, "105,195,211"],
     [-7, 2.8, 6.2, 2.1, "142,86,171"],
   ] as const)
     light(x, z, w, d, rgb, 0.49);
+  for (const [x, z, yaw] of PYLONS) {
+    light(x + Math.sin(yaw), z + Math.cos(yaw), 2.25, 2.1, "106,192,215", 0.36);
+  }
   let seed = 613;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -113,8 +159,8 @@ function pavement() {
   // Broken reflections turn the light pools into wet pavement without a reflection render pass.
   for (const [x, z, c] of [
     [-22, -1.1, "#ffd3ab"],
-    [15, -11.5, "#b2e9ed"],
-    [-2.3, -10.3, "#ffa0c0"],
+    [15, -11.5, "#ff95c7"],
+    [-2.3, -10.3, "#99f4ff"],
     [-29.6, -6.2, "#a5edf0"],
   ] as const) {
     for (let i = 0; i < 140; i++) {
@@ -135,7 +181,7 @@ function shopSign(kind: NeonShop["kind"]) {
   canvas.height = kind === "motel" ? 448 : 144;
   const g = canvas.getContext("2d")!;
   const { width: w, height: h } = canvas;
-  g.fillStyle = kind === "noodles" ? "#4b2538" : kind === "motel" ? "#342f4e" : "#28354a";
+  g.fillStyle = kind === "noodles" ? "#4b2538" : kind === "motel" ? "#192f44" : "#28354a";
   g.fillRect(0, 0, w, h);
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -148,8 +194,8 @@ function shopSign(kind: NeonShop["kind"]) {
     g.shadowBlur = 0;
   };
   if (kind === "motel") {
-    for (let i = 0; i < 5; i++) letters("MOTEL"[i], w / 2, 47 + i * 86, 82, "#ffc7bd");
-    g.fillStyle = "#ff829d";
+    for (let i = 0; i < 5; i++) letters("MOTEL"[i], w / 2, 47 + i * 86, 82, "#bbfaff");
+    g.fillStyle = "#52d7ed";
     g.fillRect(5, 8, 4, h - 16);
     g.fillRect(w - 9, 8, 4, h - 16);
   } else {
@@ -316,7 +362,7 @@ function showroomTexture(shop: NeonShop) {
   return texture;
 }
 
-function Baked({ parts }: { parts: ReturnType<typeof shopGeometry> }) {
+function Baked({ parts }: { parts: Pick<ReturnType<typeof shopGeometry>, "shell" | "lit"> }) {
   return (
     <>
       <mesh geometry={parts.shell}>
@@ -329,9 +375,13 @@ function Baked({ parts }: { parts: ReturnType<typeof shopGeometry> }) {
   );
 }
 
-function Shop({ shop, player }: { shop: NeonShop; player: THREE.Vector3 }) {
-  const parts = useBuilt(() => shopGeometry(shop)),
-    sign = useBuilt(() => shopSign(shop.kind));
+function ShopFallback({ shop }: { shop: NeonShop }) {
+  const parts = useBuilt(() => shopGeometry(shop));
+  return <Baked parts={parts} />;
+}
+
+function Shop({ shop, player, kit }: { shop: NeonShop; player: THREE.Vector3; kit: Architecture | null }) {
+  const sign = useBuilt(() => shopSign(shop.kind));
   const glass = useBuilt(() => showroomTexture(shop));
   const group = useRef<THREE.Group>(null);
   const { x, z, w, h, d, kind } = shop;
@@ -353,7 +403,7 @@ function Shop({ shop, player }: { shop: NeonShop; player: THREE.Vector3 }) {
     signH = vertical ? 4.1 : 1.0;
   return (
     <group ref={group} position={[x, 0, z]}>
-      <Baked parts={parts} />
+      {kit ? <Baked parts={{ shell: kit[`${kind}Shell`], lit: kit[`${kind}Light`] }} /> : <ShopFallback shop={shop} />}
       <mesh position={[0, 1.27, d / 2 + 0.119]}>
         <planeGeometry args={[w - 0.65, 1.58]} />
         <meshBasicMaterial map={glass} toneMapped={false} />
@@ -385,11 +435,11 @@ varying vec3 world;
 void main(){
   vec2 p=world.xz; float ripple=sin(p.y*6.4+sin(p.x*2.1+p.y*.8+time*.6)*1.8+sin(p.x*4.-p.y*.65)*.52+time*.85);
   float broad=sin(p.y*1.9+p.x*.43+sin(p.x*.91+time*.23));
-  vec3 color=mix(vec3(.021,.039,.094),vec3(.043,.092,.17),.5+.5*broad);
+  vec3 color=mix(vec3(.004,.014,.031),vec3(.012,.045,.078),.5+.5*broad);
   float broken=smoothstep(.46,.95,ripple)*smoothstep(-.4,.77,broad)*(.55+.45*sin(p.x*1.4-p.y*.5+time*.25));
-  float coral=exp(-abs(p.x-32.8+sin(p.y*.7)*1.2)*.57);
+  float pink=exp(-abs(p.x-32.8+sin(p.y*.7)*1.2)*.57);
   float teal=exp(-abs(p.x-24.5+sin(p.y*.5)*.55)*.63);
-  color+=broken*(coral*vec3(.41,.14,.17)+teal*vec3(.045,.28,.34)+vec3(.012,.027,.04));
+  color+=broken*(pink*vec3(.37,.045,.16)+teal*vec3(.045,.28,.34)+vec3(.012,.027,.04));
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -397,13 +447,16 @@ void main(){
 
 const skyVertex = `varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 const skyFragment = `varying vec3 dir;
-void main(){vec3 d=normalize(dir);float h=d.y;vec3 horizon=mix(vec3(.34,.16,.28),vec3(.63,.28,.35),pow(max(0.,dot(d,normalize(vec3(.66,.08,-1.)))),3.));
-vec3 c=mix(horizon,vec3(.045,.068,.17),smoothstep(-.025,.45,h));
-vec3 axis=normalize(vec3(.53,.096,-1.));float dist=length(axis-d);c+=vec3(.28,.085,.045)*exp(-15.*dist);
-float disc=(1.-smoothstep(.050,.052,dist))*smoothstep(.11,.23,fract((d.y+.012)*109.));c=mix(c,vec3(1.,.69,.48),disc);
-gl_FragColor=vec4(c,1.);}`;
+void main(){
+  vec3 d=normalize(dir);
+  float cityGlow=pow(max(0.,dot(d,normalize(vec3(.58,.02,-1.)))),5.);
+  vec3 horizon=mix(vec3(.06,.11,.19), vec3(.09,.18,.26),cityGlow);
+  vec3 night=mix(horizon,vec3(.012,.026,.073),smoothstep(-.04,.5,d.y));
+  gl_FragColor=vec4(night,1.);
+}`;
 
 export function NeonCity({ player }: { player: THREE.Vector3 }) {
+  const kit = useArchitecture();
   const floor = useBuilt(pavement),
     skyline = useBuilt(skylineGeometry),
     streets = useBuilt(streetGeometry),
@@ -445,8 +498,9 @@ export function NeonCity({ player }: { player: THREE.Vector3 }) {
       </mesh>
       <Baked parts={skyline} />
       <Baked parts={streets} />
+      {kit ? <StreetLights kit={kit} /> : null}
       {NEON_SHOPS.map((shop) => (
-        <Shop key={shop.kind} shop={shop} player={player} />
+        <Shop key={shop.kind} shop={shop} player={player} kit={kit} />
       ))}
       <group ref={trainGroup} position={[0, 4.47, -31.7]}>
         <Baked parts={train} />
