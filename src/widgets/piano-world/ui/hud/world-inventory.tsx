@@ -6,8 +6,11 @@ import { Backpack, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HarborInventory } from "../harbor-inventory";
 import { Button } from "@/shared/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
+import { Dialog, DialogClose, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { cn } from "@/shared/lib/utils";
+import { FieldNotebookContent } from "./field-notebook-content";
+import { InventoryWallet } from "./note-balance";
+import { hasNoteWallet } from "../../lib/neon-fishing";
 import { FishBasket } from "./fish-basket";
 import { HUD_FOCUS } from "./surface";
 import field from "./field-notebook.module.css";
@@ -72,13 +75,12 @@ export function WorldInventory({ owner, open, onOpenChange, returnFocus, disable
       >
         <Backpack aria-hidden size={20} />
       </DialogTrigger>
-      <DialogContent
+      <FieldNotebookContent
         data-world-inventory=""
-        showCloseButton={false} initialFocus={close} finalFocus={false}
-        backdropClassName="bg-[#1f342e]/44 supports-backdrop-filter:backdrop-blur-none"
-        className={cn(field.paper, "h-[min(50rem,92dvh)] max-w-[calc(100%-1rem)] grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[min(54rem,94vw)]")}
+        initialFocus={close} finalFocus={false}
+        className="grid-rows-[minmax(0,1fr)]"
       >
-        <Tabs.Root defaultValue="gear" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)]">
+        <Tabs.Root defaultValue="gear" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
           <div className={cn(field.heading, "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 min-[540px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-5")}>
             <div className="flex flex-wrap items-center gap-x-3 py-0.5">
               <div className="py-1.5">
@@ -101,8 +103,9 @@ export function WorldInventory({ owner, open, onOpenChange, returnFocus, disable
           <Tabs.Panel value="fish" className={field.tabPanel}>
             <FishBasket owner={owner} />
           </Tabs.Panel>
+          {hasNoteWallet(owner) ? <InventoryWallet owner={owner} /> : null}
         </Tabs.Root>
-      </DialogContent>
+      </FieldNotebookContent>
     </Dialog>
   );
 }

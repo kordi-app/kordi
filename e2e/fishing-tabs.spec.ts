@@ -1,16 +1,8 @@
+import { openPier, seedGuestLine } from "./fishing-fixtures";
 import { expect, test, type Page } from "@playwright/test";
-import { HALL_FRONT_PIER, HALL_PIER } from "../src/widgets/piano-world/engine/hall-pier";
-import { emptyFishingLedger, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
-import { openWorld, teleport, waitForRegion, walkUntilMoved, where } from "./world";
-
-async function openPier(page: Page, north: boolean) {
-  const pier = north ? HALL_PIER : HALL_FRONT_PIER;
-  await teleport(page, { x: pier.x, y: 0.067, z: pier.z });
-  await expect.poll(() => page.evaluate(() => window.__kordi?.pos.z)).toBeCloseTo(pier.z);
-  await walkUntilMoved(page, north ? "ArrowUp" : "ArrowDown", 0.7);
-  await page.getByRole("button", { name: north ? /그랜드홀 바다낚시/ : /피아노 앞바다 낚시/ }).click();
-  return page.getByRole("dialog");
-}
+import { HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
+import type { FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
+import { openWorld, teleport, waitForRegion, where } from "./world";
 
 async function hoverFishingPoint(page: Page, point: { x: number; y: number; z: number }) {
   const project = () => page.evaluate((p) => window.__kordi?.projectFishingPoint?.(p), point);
@@ -48,26 +40,6 @@ function readGuestCast(page: Page) {
       tx.oncomplete = () => db.close();
     };
   }));
-}
-
-/** This test begins with a committed line. The creek test exercises spatial casting. */
-async function seedGuestLine(page: Page, cast: FishingCast | null, bait = 0) {
-  await page.evaluate(async ({ ledger, cast, bait }) => {
-    await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open("kordi-neon-fishing-v1");
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const db = open.result;
-        const tx = db.transaction("ledgers", "readwrite");
-        tx.objectStore("ledgers").put({ ...ledger, cast, bait }, "guest");
-        tx.onerror = () => reject(tx.error);
-        tx.oncomplete = () => { db.close(); resolve(); };
-      };
-    });
-    const channel = new BroadcastChannel("kordi-harbor-update");
-    channel.postMessage("guest");
-    channel.close();
-  }, { ledger: emptyFishingLedger(), cast, bait });
 }
 
 test("two guest tabs share one line across shores and only the successful reel earns a catch", async ({
@@ -342,24 +314,23 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
   expect(replacement.target).toEqual(selected);
 });
 
-test("the arrow keys and R still aim and cast with the bait checkbox focused", async ({ page }) => {
+test("guest aiming works with the guide button focused and ignores locally saved paid bait", async ({ page }) => {
   await page.setViewportSize({ width: 1320, height: 850 });
   await openWorld(page, "hall");
   await seedGuestLine(page, null, 1);
   await teleport(page, { x: HALL_FRONT_PIER.x, y: .067, z: 50.9 });
   await page.getByRole("button", { name: /피아노 앞바다 낚시/ }).click();
   const dock = page.getByRole("dialog", { name: "피아노 앞바다 낚시터" });
-  const bait = dock.getByRole("checkbox");
+  await expect(dock.getByRole("checkbox")).toHaveCount(0);
+  const guideButton = dock.getByRole("button", { name: "이곳의 어종" });
   await expect(dock.getByText("방향키 조준")).toBeVisible();
   await expect.poll(landing.bind(null, page)).not.toBeNull();
   const initial = (await landing(page))!;
 
-  await bait.focus();
-  await page.keyboard.press("Space");
-  await expect(bait).toBeChecked();
+  await guideButton.focus();
   await page.keyboard.press("ArrowRight");
   await expect.poll(async () => Math.abs(((await landing(page))?.x ?? initial.x) - initial.x)).toBeGreaterThan(.2);
-  await expect(bait).toBeFocused();
+  await expect(guideButton).toBeFocused();
   const target = await landing(page);
   await page.keyboard.press("r");
   await expect(dock.getByRole("button", { name: "줄 감기" })).toBeEnabled();

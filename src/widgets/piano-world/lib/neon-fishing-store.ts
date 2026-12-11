@@ -1,8 +1,9 @@
-import { HTTPError } from "ky";
 import { bffClient } from "@/shared/api";
 import { EMPTY_TAILOR_LOOK } from "@/entities/character";
 import {
   applyFishing,
+  emptyFishingLedger,
+  hasNoteWallet,
   readFishingLedger,
   type FishingAction,
   type FishingChange,
@@ -73,14 +74,28 @@ async function accountTransaction(action?: FishingAction) {
 }
 
 async function persist(owner: string, action?: FishingAction) {
-  if (!owner.startsWith("member:")) return localFishingTransaction(owner, action);
-  try {
-    return await accountTransaction(action);
-  } catch (error) {
-    // The browser may be deployed before the server image. Preserve the previous wallet on that image.
-    if (!(error instanceof HTTPError) || ![404, 405].includes(error.response.status)) throw error;
-    const change = await localFishingTransaction(owner, action);
-    return { ...change, ledger: { ...change.ledger, deviceOnly: true } };
+  if (hasNoteWallet(owner)) return accountTransaction(action);
+  return localFishingTransaction(owner, action);
+}
+
+/** Only free fishing progress crosses the guest storage boundary, including on legacy saves. */
+function guestProgress({ basket, cast, discovered, donated, models, shy, tourney }: FishingLedger) {
+  return { basket, cast, discovered, donated, models, shy, tourney };
+}
+
+function guestChange(ledger: FishingLedger, action: FishingAction): FishingChange {
+  switch (action.type) {
+    case "cast":
+    case "reel":
+    case "startTourney":
+    case "donateFish":
+    case "makeFishModel":
+      return applyFishing(ledger, action);
+    case "claimTourney":
+      if (!ledger.tourney || action.at < ledger.tourney.end) return { ledger, receipt: { type: "stale" } };
+      return { ledger: { ...ledger, tourney: null }, receipt: { type: "tourneyFinished" } };
+    default:
+      return { ledger, receipt: { type: "stale" } };
   }
 }
 
@@ -98,10 +113,10 @@ function localFishingTransaction(owner: string, action?: FishingAction): Promise
       let change: FishingChange;
       let changed = false;
       get.onsuccess = () => {
-        const ledger = readFishingLedger(get.result);
-        change = action ? applyFishing(ledger, action) : { ledger, receipt: null };
+        const ledger = { ...emptyFishingLedger(), ...guestProgress(readFishingLedger(get.result)) };
+        change = action ? guestChange(ledger, action) : { ledger, receipt: null };
         changed = Boolean(action && change.ledger !== ledger);
-        if (changed) store.put(change.ledger, owner);
+        if (changed) store.put(guestProgress(change.ledger), owner);
       };
       tx.oncomplete = () => {
         db.close();

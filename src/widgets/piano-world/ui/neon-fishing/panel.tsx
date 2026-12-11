@@ -9,6 +9,7 @@ import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
 import { cn } from "@/shared/lib/utils";
 import {
   BAIT_PRICE,
+  hasNoteWallet,
   BAIT_PACK,
   basketValue,
   castBlocksNewLine,
@@ -34,6 +35,9 @@ import { FishPlate, FishSpecimen } from "./specimen-view";
 import { playFishingBite } from "../../audio/fishing-bite";
 import { FishingArt } from "./art";
 import { isAimArrow, type AimResult, type FishingAim } from "./aim";
+import { Link } from "@/shared/config/i18n/navigation";
+import { ROUTES } from "@/shared/config/routes";
+import { NoteBalance } from "../hud/note-balance";
 import field from "../hud/field-notebook.module.css";
 import journal from "./journal.module.css";
 
@@ -93,7 +97,8 @@ export function NeonFishingPanel(props: PanelProps) {
 
 function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim, onMovementChange }: PanelProps) {
   const t = useTranslations("neonFishing");
-  const accountCopy = useTranslations("tailor");
+  const wallet = useTranslations("wallet");
+  const member = hasNoteWallet(owner);
   const [ledger, setLedger] = useState<FishingLedger | null>(null);
   const site: FishingSite | null = kind === "hallStreamFishing" ? "stream" : kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
   const [bait, setBait] = useState(false);
@@ -343,6 +348,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
     if (phase === "dry") return t(now < drySettles ? "watchFloat" : "dryWater");
     if (receipt?.type === "retracted") return t("lineRetracted");
+    if (receipt?.type === "walletFull") return wallet("limit");
+    if (!member && receipt?.type === "tourneyFinished") return wallet("practiceFinished");
     if (receipt?.type === "tourneyReward") return t("tourneyReward", { coins: receipt.coins });
     if (receipt?.type === "tourneyFinished") return t("tourneyFinished");
     if (phase === "waiting") return t("nibbleHint");
@@ -499,13 +506,13 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                   <button
                     type="button"
                     className={primary}
-                    disabled={busy || !value}
+                    disabled={!member || busy || !value}
                     onClick={() => void run({ type: "sell" })}
                   >
                     {value ? t("sell", { coins: value }) : t("empty")}
                   </button>
                   <p role="status" className="text-sm text-[#e6d4a4]">
-                    {sold !== null ? t("sold", { coins: sold }) : t("balance", { coins: ledger.coins })}
+                    {member && (receipt?.type === "walletFull" ? wallet("limit") : sold !== null ? t("sold", { coins: sold }) : <NoteBalance amount={ledger.coins} />)}
                   </p>
                 </>
               ) : (
@@ -525,24 +532,24 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                     </div>
                   </div>
                   <div className="flex justify-between gap-2 text-sm">
-                    <span>{t("balance", { coins: ledger.coins })}</span>
+                    {member ? <NoteBalance amount={ledger.coins} /> : null}
                     <span>{t("price", { coins: REEL_PRICE })}</span>
                   </div>
                   <button
                     type="button"
                     className={primary}
-                    disabled={busy || ledger.upgraded || ledger.coins < REEL_PRICE}
+                    disabled={!member || busy || ledger.upgraded || ledger.coins < REEL_PRICE}
                     onClick={() => void run({ type: "upgrade" })}
                   >
                     {t(ledger.upgraded ? "equipped" : "buy")}
                   </button>
-                  <button type="button" className={primary} disabled={busy || ledger.coins < BAIT_PRICE}
+                  <button type="button" className={primary} disabled={!member || busy || ledger.coins < BAIT_PRICE}
                     onClick={() => void run({ type: "buyBait" })}>{t("baitBuy", { pack: BAIT_PACK, price: BAIT_PRICE })}</button>
                   <p role="status" className="text-sm text-[#e6d4a4]">{t("baitCount", { count: ledger.bait })}</p>
                   <p role="status" className="text-sm text-[#e6d4a4]">
                     {ledger.upgraded
                       ? t("upgradeOwned")
-                      : ledger.coins < REEL_PRICE
+                      : member && ledger.coins < REEL_PRICE
                         ? t("short", { coins: REEL_PRICE - ledger.coins })
                         : null}
                   </p>
@@ -552,9 +559,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
           )}
         </div>
         <p className={docked ? "sr-only" : site ? cn(journal.hint, "border-t border-[#d5c8a6] px-4 py-2.5") : "border-t border-[#42565c] px-4 py-2.5 text-xs text-[#c1cfca]"}>
-          {t("local")}
+          {member ? wallet("account") : site ? wallet("practice") : <>{wallet("guestTrade")} <Link className="font-bold underline" href={ROUTES.LOGIN}>{wallet("signIn")}</Link></>}
         </p>
-        {ledger?.deviceOnly && <p className="px-3 text-xs">{accountCopy("deviceOnly")}</p>}
       </DialogContent>
     </Dialog>
   );

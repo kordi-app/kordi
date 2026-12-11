@@ -1,16 +1,16 @@
 import type { HatId } from "./types";
 
 const garmentPrices = {
-  "tide-sailor": 12, "apricot-frock": 18, "kelp-haori": 24, "rain-slicker": 28,
-  "velvet-maestro": 38, "cloud-cape": 48, "lantern-kimono": 60, "aurora-mantle": 80,
+  "tide-sailor": 36, "apricot-frock": 54, "kelp-haori": 72, "rain-slicker": 84,
+  "velvet-maestro": 114, "cloud-cape": 144, "lantern-kimono": 180, "aurora-mantle": 240,
 };
 const headwearPrices = {
-  "shell-bonnet": 10, "buoy-cap": 8, "koi-comb": 21,
-  "brass-visor": 30, "orchid-fascinator": 36, "orrery-halo": 70,
+  "shell-bonnet": 30, "buoy-cap": 24, "koi-comb": 63,
+  "brass-visor": 90, "orchid-fascinator": 108, "orrery-halo": 210,
 };
 const trinketPrices = {
-  "pearl-collar": 9, "courier-satchel": 15, "tide-lantern": 27,
-  "moth-wings": 55, "compass-pin": 18, "comet-ribbon": 45,
+  "pearl-collar": 27, "courier-satchel": 45, "tide-lantern": 81,
+  "moth-wings": 165, "compass-pin": 54, "comet-ribbon": 135,
 };
 export type GarmentId = keyof typeof garmentPrices;
 export type HeadwearId = keyof typeof headwearPrices;

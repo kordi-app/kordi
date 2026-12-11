@@ -3,7 +3,7 @@ import { NEON_STOPS } from "../src/widgets/piano-world/engine/neon-stops";
 import { HALL_TAILOR } from "../src/widgets/piano-world/engine/hall-tailor";
 import { collectErrors, openWorld, teleport } from "./world";
 
-test("fish proceeds buy a fitted outfit that stays in the bag on reload", async ({ page }) => {
+test("guest fishing survives while legacy browser funds and paid outfits do not unlock trading", async ({ page }) => {
   const errors = collectErrors(page);
   await page.addInitScript(() => localStorage.setItem(
     "kordi:v1:world.guest-outfit",
@@ -20,7 +20,7 @@ test("fish proceeds buy a fitted outfit that stays in the bag on reload", async 
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("ledgers", "readwrite");
-        tx.objectStore("ledgers").put({ coins: 0, basket: { smelt: 2 }, upgraded: false, cast: null }, "guest");
+        tx.objectStore("ledgers").put({ coins: 500, basket: { smelt: 2 }, upgraded: true, cast: null, wardrobe: { owned: ["tide-sailor"], look: { garment: "tide-sailor" } } }, "guest");
         tx.oncomplete = () => { db.close(); resolve(); };
         tx.onabort = () => reject(tx.error);
       };
@@ -35,6 +35,7 @@ test("fish proceeds buy a fitted outfit that stays in the bag on reload", async 
   const fishTab = inventory.getByRole("tab", { name: "어망", exact: true });
   const basket = inventory.getByRole("tabpanel", { name: "어망", exact: true });
   await page.keyboard.press("KeyI");
+  await expect(inventory.getByText("보유 노트")).toHaveCount(0);
   await inventory.getByRole("tab", { name: "장비", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
@@ -50,14 +51,8 @@ test("fish proceeds buy a fitted outfit that stays in the bag on reload", async 
   await teleport(page, { x: vendor.x, y: 0, z: vendor.z });
   await page.getByRole("button", { name: /어시장 상인과 거래/ }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: /어망 비우고/ }).click();
-  await expect(dialog.getByText(/주화 12개를 받았어요/)).toBeVisible();
-  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
-  await page.keyboard.press("KeyI");
-  await fishTab.click();
-  await expect(basket.getByText("어망이 비었어요")).toBeVisible();
-  await expect(basket.getByRole("status")).toHaveText("총 0마리");
-  await expect(smelt).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /어망 비우고/ })).toBeDisabled();
+  await expect(dialog.getByRole("link", { name: "로그인" })).toBeVisible();
 
   await openWorld(page, "hall");
   await teleport(page, { x: HALL_TAILOR.x, y: 0, z: HALL_TAILOR.customerZ });
@@ -65,21 +60,11 @@ test("fish proceeds buy a fitted outfit that stays in the bag on reload", async 
   await expect(dialog.getByRole("heading", { name: "파도실 재단소" })).toBeVisible();
   await dialog.getByRole("button", { name: "머리장식", exact: true }).click();
   await dialog.getByRole("button", { name: /천구의 관/ }).click();
-  await expect(dialog.getByRole("button", { name: /70개로 구매/ })).toBeDisabled();
-  await dialog.getByRole("button", { name: "의상", exact: true }).click();
-  const outfit = page.waitForResponse(response => response.url().endsWith("/wardrobe/tide-sailor.glb"));
-  await dialog.getByRole("button", { name: /12개로 구매하고 장착/ }).click();
-  expect((await outfit).ok()).toBe(true);
-  await expect(dialog.getByRole("button", { name: "장착 중" })).toBeDisabled();
+  await expect(dialog.getByRole("link", { name: "로그인" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /구매하고 장착/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await openWorld(page, "hall");
   await page.keyboard.press("KeyI");
   await dialog.getByRole("button", { name: "의상", exact: true }).click();
-  const garment = dialog.getByRole("button", { name: /밀물 세일러복 ·/ });
-  await expect(garment).toHaveAttribute("aria-pressed", "true");
-  await garment.click();
-  await expect(garment).toHaveAttribute("aria-pressed", "false");
-  await garment.click();
-  await expect(garment).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: /밀물 세일러복 ·/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

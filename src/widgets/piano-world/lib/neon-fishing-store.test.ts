@@ -1,3 +1,4 @@
+import ky from "ky";
 import { afterEach, expect, it, vi } from "vitest";
 import { castBlocksNewLine, emptyFishingLedger } from "./neon-fishing";
 import { fishingTransaction, subscribeHarbor } from "./neon-fishing-store";
@@ -157,4 +158,15 @@ it("the world, inventory and fishing panel share one member GET and the committe
       expect(api.get).toHaveBeenCalledTimes(2);
     } finally { stopPanel(); }
   } finally { stopScene(); stopInventory(); }
+});
+
+it("does not open a browser ledger when a member wallet is unavailable", async () => {
+  const open = vi.fn();
+  vi.stubGlobal("indexedDB", { open });
+  vi.stubGlobal("BroadcastChannel", undefined);
+  api.get.mockImplementationOnce(() => ky.get("https://wallet.invalid", {
+    retry: 0, fetch: async () => new Response(null, { status: 404 }),
+  }));
+  await expect(fishingTransaction(owner)).rejects.toMatchObject({ response: { status: 404 } });
+  expect(open).not.toHaveBeenCalled();
 });

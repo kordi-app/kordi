@@ -20,8 +20,7 @@ of Google. The real OAuth callback, session cookies, WebSocket tickets, harbor r
 database migrations still run. A fresh browser has to log in again, with no cookies or
 storage from the first session. The test checks both the saved API state and what the bag
 shows. At the front pier the browser aims at a swimming fish and checks the landing marker
-before casting. It avoids fish still in their post-catch cooldown. Two catches cover the
-outfit price for every species at that pier.
+before casting. It avoids fish still in their post-catch cooldown. The test fishes until the haul covers the outfit price.
 
 ## Triage a failure
 

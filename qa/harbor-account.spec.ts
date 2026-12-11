@@ -1,18 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
-import { collectErrors, openWorld, teleport, walkUntilMoved, where } from "../e2e/world";
+import { collectErrors, openWorld, teleport, walkUntilMoved } from "../e2e/world";
 import { HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
-import { hallFishingTargetAt, HALL_AIM_RANGE, isFishingWater } from "../src/widgets/piano-world/engine/hall-shore";
-import { SEA } from "../src/widgets/piano-world/engine/water";
-import { oceanShadowPose, shadowsNear } from "../src/widgets/piano-world/fishing-water";
+import { aimAtFish } from "../e2e/fishing-fixtures";
 import { HALL_TAILOR } from "../src/widgets/piano-world/engine/hall-tailor";
 import { NEON_STOPS } from "../src/widgets/piano-world/engine/neon-stops";
+import { TAILOR_PRICES } from "../src/entities/character/model/tailor";
 import { FISH, type Fish } from "../src/widgets/piano-world/lib/neon-fishing";
 import type { ApiSchema } from "../src/shared/api";
 
 const HARBOR = "/api/backend/harbor/me";
 const ACCOUNT = "/api/backend/users/me";
-const PRICE = 12;
 const GARMENT = "tide-sailor";
+const PRICE = TAILOR_PRICES[GARMENT];
 type Harbor = ApiSchema<"Change">;
 type Ledger = Harbor["ledger"];
 
@@ -46,39 +45,7 @@ async function enterWorld(page: Page, region: string) {
   await Promise.all([openWorld(page, region), ticket]);
 }
 
-async function aimAtFish(page: Page, shy: Ledger["shy"]) {
-  const pos = await where(page);
-  const water = (point: { x: number; z: number }) => isFishingWater(false, point);
-  const homes = shadowsNear(pos, HALL_AIM_RANGE + 2, water);
-  let castPoint: { x: number; y: number } | undefined;
-  await expect(async () => {
-    for (const home of homes) {
-      const now = Date.now();
-      if (shy[home.key] > now) continue;
-      const target = oceanShadowPose(home, now, water, { x: 0, z: 0, facing: 0 });
-      if (!hallFishingTargetAt(pos.x, pos.z, target)) continue;
-      const screen = await page.evaluate(point => {
-        const p = window.__kordi?.projectFishingPoint?.(point);
-        const hit = p && document.elementFromPoint(p.x, p.y);
-        return hit instanceof HTMLCanvasElement && !hit.closest('[role="dialog"]') ? p : null;
-      }, { ...target, y: SEA.level });
-      if (!screen) continue;
-      await page.mouse.move(screen.x, screen.y);
-      const landing = await page.evaluate(() => new Promise<{ x: number; z: number } | null>(resolve => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.__kordi?.fishingView?.landing ?? null)));
-      }));
-      // A deck edge or a rock can hide a fish even when its world position projects onto the canvas.
-      if (landing && Math.hypot(landing.x - target.x, landing.z - target.z) < 0.35) {
-        castPoint = screen;
-        return;
-      }
-    }
-    throw new Error("No reachable fish under the cast marker");
-  }).toPass({ timeout: 55_000, intervals: [150, 300] });
-  return castPoint!;
-}
-
-async function takeAction(page: Page, act: () => Promise<void>, receipt: string) {
+async function takeAction(page: Page, act: () => Promise<void>, receipt: string, alternative?: string) {
   const [response] = await Promise.all([
     // The player action is the only harbor writer in this context. Fetch's streaming
     // request body is not exposed consistently to Playwright, so verify the receipt instead.
@@ -87,7 +54,7 @@ async function takeAction(page: Page, act: () => Promise<void>, receipt: string)
   ]);
   expect(response.status(), `Harbor ${receipt} action status`).toBe(200);
   const body = (await response.json()) as Harbor;
-  expect(body.receipt?.type).toBe(receipt);
+  expect(alternative ? [receipt, alternative] : [receipt]).toContain(body.receipt?.type);
   return body;
 }
 
@@ -101,7 +68,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     return user;
   });
 
-  const proceeds = await test.step("catch two fish at the front pier using the live account", async () => {
+  const proceeds = await test.step("catch enough fish at the front pier to buy an outfit", async () => {
     await enterWorld(page, "hall");
     await teleport(page, { x: HALL_FRONT_PIER.x, y: 0.067, z: HALL_FRONT_PIER.z });
     await expect.poll(() => page.evaluate(() => window.__kordi?.pos.z)).toBeCloseTo(HALL_FRONT_PIER.z);
@@ -109,13 +76,20 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await page.getByRole("button", { name: /피아노 앞바다 낚시/ }).click();
     const panel = page.getByRole("dialog", { name: "피아노 앞바다 낚시터" });
 
-    // Every two front-pier catches cover the outfit, without controlling server RNG.
+    // Stop once the actual haul covers the outfit.
     let value = 0;
     let shy: Ledger["shy"] = {};
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; value < PRICE; i++) {
       await expect(panel.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
-      const screen = await aimAtFish(page, shy);
-      await takeAction(page, () => page.mouse.click(screen.x, screen.y), "cast");
+      // Fish can swim outside the unbaited lure range between aiming and the server receiving the cast.
+      await expect(async () => {
+        const screen = await aimAtFish(page, shy);
+        const result = await takeAction(page, () => page.mouse.click(screen.x, screen.y), "cast", "dry");
+        if (result.receipt?.type === "dry") {
+          await takeAction(page, () => page.keyboard.press("r"), "retracted");
+        }
+        expect(result.receipt?.type).toBe("cast");
+      }).toPass({ timeout: 35_000 });
       await expect(panel.getByText("입질이다! 지금 감으세요!")).toBeVisible();
       const result = await takeAction(page, () => panel.getByRole("button", { name: "줄 감기" }).click(), "caught");
       const fish = FISH[result.receipt?.fish as Fish];
@@ -134,10 +108,15 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await teleport(page, { x: stall.x, y: 0, z: stall.z });
     await page.getByRole("button", { name: /어시장 상인과 거래/ }).click();
     const panel = page.getByRole("dialog");
-    const sale = await takeAction(page, () => panel.getByRole("button", { name: `어망 비우고 ${proceeds}주화 받기` }).click(), "sold");
+    const sale = await takeAction(page, () => panel.getByRole("button", { name: `어망 비우고 ${proceeds} 노트 받기` }).click(), "sold");
     expect(sale.ledger.coins).toBe(proceeds);
     expect(sale.ledger.basket).toEqual({});
     await expect(panel.getByRole("button", { name: "어망이 비었어요" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("KeyI");
+    const bag = page.getByRole("dialog", { name: "인벤토리" });
+    await expect(bag.getByText(`${proceeds} 노트`, { exact: true })).toBeVisible();
+    await test.info().attach("inventory-wallet", { body: await bag.screenshot(), contentType: "image/png" });
   });
 
   const expected = {
@@ -151,7 +130,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await page.getByRole("button", { name: /재단소 둘러보기/ }).click();
     const panel = page.getByRole("dialog");
     await panel.getByRole("button", { name: "의상", exact: true }).click();
-    const purchase = await takeAction(page, () => panel.getByRole("button", { name: /12개로 구매하고 장착/ }).click(), "bought");
+    const purchase = await takeAction(page, () => panel.getByRole("button", { name: `${PRICE} 노트로 구매하고 장착` }).click(), "bought");
     expect(savedState(purchase.ledger)).toEqual(expected);
     await expect(panel.getByRole("button", { name: "장착 중", exact: true })).toBeDisabled();
     expect(errors).toEqual([]);
@@ -169,6 +148,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
       await enterWorld(returning, "hall");
       await returning.keyboard.press("KeyI");
       const bag = returning.getByRole("dialog");
+      await expect(bag.getByText(`${expected.coins} 노트`, { exact: true })).toBeVisible();
       await bag.getByRole("button", { name: "의상", exact: true }).click();
       await expect(bag.getByRole("button", { name: /밀물 세일러복 ·/ })).toHaveAttribute("aria-pressed", "true");
       expect(returningErrors).toEqual([]);

@@ -168,7 +168,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     reportGuestAction,
     sendFishingFx,
   } = useWorldPresence(name, region.id, !isGuest, {
-    guestTailoring: isGuest ? tailoring : undefined,
     onRecord: handleRecord,
     onBell: sky.handleRemoteBell,
     onReward: (item) => {

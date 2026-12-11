@@ -61,13 +61,13 @@ describe("neon fishing", () => {
     expect(next.ledger).toBe(first.ledger);
   });
   it("sells the actual basket, then buys a permanent longer reel window only once", () => {
-    const ledger = readFishingLedger({ ...emptyFishingLedger(), basket: { smelt: 2, wrasse: 1, amberjack: 0 } });
+    const ledger = readFishingLedger({ ...emptyFishingLedger(), basket: { smelt: 5, wrasse: 1, amberjack: 0 } });
     expect(applyFishing(ledger, { type: "upgrade" }).ledger).toBe(ledger);
     const sold = applyFishing(ledger, { type: "sell" }).ledger;
-    expect(sold.coins).toBe(22);
+    expect(sold.coins).toBe(40);
     expect(applyFishing(sold, { type: "sell" }).ledger).toBe(sold);
     const upgraded = applyFishing(sold, { type: "upgrade" }).ledger;
-    expect(upgraded.coins).toBe(22 - REEL_PRICE);
+    expect(upgraded.coins).toBe(40 - REEL_PRICE);
     expect(applyFishing(upgraded, { type: "upgrade" }).ledger).toBe(upgraded);
     const next = cast(upgraded).cast!;
     expect(next.end - next.bite).toBe(REEL_WINDOW.upgraded);
@@ -169,7 +169,7 @@ it("keeps sale prices higher for rarer coexisting fish in the day and night pool
 
 describe("harbor wardrobe", () => {
   it("spends the fish seller’s proceeds once and retains outfits across reads", () => {
-    const original = readFishingLedger({ coins: 0, basket: { smelt: 2 }, cast: null, upgraded: true });
+    const original = readFishingLedger({ coins: 0, basket: { smelt: 6 }, cast: null, upgraded: true });
     const sold = applyFishing(original, { type: "sell" }).ledger;
     const purchase = { type: "buyFashion", item: "tide-sailor" } as const;
     const dressed = applyFishing(sold, purchase).ledger;

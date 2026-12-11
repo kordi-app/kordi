@@ -5,8 +5,10 @@ import { FISH, SPECIES, fishReelWindow, fishingDay, fishAt, seasonalFishAt, type
 import { baitSpecies, shadowForCast, shadowSpecies, schoolTime, SHADOW_COOLDOWN_MS } from "../fishing-water";
 
 export * from "./fishing-catalog";
-export const REEL_PRICE = 18;
-export const BAIT_PRICE = 3;
+export const hasNoteWallet = (owner: string) => owner.startsWith("member:");
+
+export const REEL_PRICE = 36;
+export const BAIT_PRICE = 6;
 export const BAIT_PACK = 3;
 export const TOURNEY_LENGTH = 180_000;
 
@@ -33,7 +35,6 @@ export interface FishingCast {
 export const castBlocksNewLine = (cast: FishingCast | null | undefined, now: number) =>
   Boolean(cast && now <= (cast.recastAfter ?? cast.end));
 export interface FishingLedger {
-  deviceOnly?: boolean;
   bait: number;
   discovered: Partial<Record<Fish, number>>;
   donated: Fish[];
@@ -105,7 +106,7 @@ export type FishingAction =
   | { type: "buyBait" | "sell" | "upgrade" | "dispatchBonus" };
 
 export type FishingReceipt =
-  | { type: "dry" | "retracted" | "baitBought" | "donatedFish" | "modeledFish" | "tourneyStarted" | "tourneyFinished" | "cast" | "early" | "late" | "empty" | "poor" | "owned" | "bought" | "stale" | "dispatchClaimed" }
+  | { type: "dry" | "retracted" | "baitBought" | "donatedFish" | "modeledFish" | "tourneyStarted" | "tourneyFinished" | "cast" | "early" | "late" | "empty" | "poor" | "owned" | "bought" | "stale" | "dispatchClaimed" | "walletFull" }
   | { type: "caught"; fish: Fish }
   | { type: "sold" | "dispatchPaid" | "tourneyReward"; coins: number };
 export interface FishingChange {

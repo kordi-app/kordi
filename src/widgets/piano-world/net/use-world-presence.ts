@@ -1,6 +1,5 @@
 "use client";
 
-import type { TailorLook } from "@/entities/character";
 import { IDLE_ROD } from "@/entities/character";
 import type { FishingFx } from "./protocol";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -85,8 +84,6 @@ export function createMoveEncoder() {
  */
 /** What the server tells me that the page acts on (beyond who's where). */
 export interface PresenceHandlers {
-  /** Guest fittings belong to this socket. Member fittings come from the authenticated harbor ledger. */
-  guestTailoring?: TailorLook;
   /** a jump-course finish the server timed */
   onRecord: (record: CourseRecordMessage) => void;
   /**
@@ -112,11 +109,6 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   const reportCaveReply = useEffectEvent((reply: CaveReplyMessage) => handlers.onCaveReply(reply));
   const reportMusicBoxReply = useEffectEvent((reply: MusicBoxReplyMessage) => handlers.onMusicBoxReply(reply));
   const serverVersion = useRef(0);
-  const guestTailorAllowed = useRef(false);
-  const guestLook = handlers.guestTailoring;
-  const guestPacket = !signedIn && guestLook
-    ? encodeClientMessage({ t: "tailor", tailoring: Object.fromEntries(Object.entries(guestLook).filter(([, item]) => item !== null)) })
-    : null;
   const supportsFishFx = useRef(false);
   const remotes = useRef(new Map<string, RemotePlayer>());
   /** ball news not yet taken by the scene (see takeBallNews) */
@@ -135,16 +127,6 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   const courierSession = useRef<string | undefined>(undefined);
   const myId = useRef<string | null>(null);
   const encodeMove = useRef<ReturnType<typeof createMoveEncoder> | null>(null);
-
-  // Debounce rapid fitting changes so the final selection always clears the server's cosmetic rate limit.
-  useEffect(() => {
-    const socket = socketRef.current;
-    if (!socket || !guestPacket || info.status !== "online" || !guestTailorAllowed.current) return;
-    const timer = window.setTimeout(() => {
-      if (socketRef.current === socket && socket.readyState === WebSocket.OPEN) socket.send(guestPacket);
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [guestPacket, info.status, info.channel, region]);
 
   const syncOthers = useCallback(() => {
     const others = [...remotes.current.values()].map(({ id, name }) => ({ id, name }));
@@ -170,7 +152,6 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
         `${WORLD_SOCKET_URL}?region=${encodeURIComponent(region)}&name=${encodeURIComponent(name)}&v=${PROTOCOL_VERSION}`,
       );
       serverVersion.current = 0;
-      guestTailorAllowed.current = false;
       live = socket;
       socketRef.current = socket;
       setInfo((prev) => ({ ...prev, status: "connecting" }));
@@ -192,7 +173,6 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             }
             retryMs = 1_000;
             myId.current = message.id;
-            guestTailorAllowed.current = message.tailorSync === true;
             serverVersion.current = message.v ?? 1;
             supportsFishFx.current = message.fishFx === true;
             clearInterval(heartbeat);

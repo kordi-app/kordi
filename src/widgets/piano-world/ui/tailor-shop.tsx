@@ -2,13 +2,19 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Coins, X } from "lucide-react";
+import { X } from "lucide-react";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, TAILOR_STOCK, tryTailorItem, type Appearance, type TailorItemId, type TailorSlot } from "@/entities/character";
 import { CharacterPreview } from "@/features/character-customize";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
+import { Dialog, DialogClose, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { fishingTransaction } from "../lib/neon-fishing-store";
-import type { FishingLedger } from "../lib/neon-fishing";
+import { hasNoteWallet, type FishingLedger } from "../lib/neon-fishing";
 import { useHarborLedger } from "./hooks/use-harbor-ledger";
+import { cn } from "@/shared/lib/utils";
+import { FieldNotebookContent } from "./hud/field-notebook-content";
+import field from "./hud/field-notebook.module.css";
+import { NoteBalance } from "./hud/note-balance";
+import { Link } from "@/shared/config/i18n/navigation";
+import { ROUTES } from "@/shared/config/routes";
 import styles from "./tailor-shop.module.css";
 
 interface Props {
@@ -31,16 +37,19 @@ export function TailorShop({ owner, appearance, snapshot, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const inFlight = useRef(false);
+  const close = useRef<HTMLButtonElement>(null);
   const ledger = snapshot?.ledger;
   const owned = ledger?.wardrobe.owned.includes(selected);
   const look = ledger?.wardrobe.look ?? EMPTY_TAILOR_LOOK;
   const equipped = look[slot] === selected;
   const price = TAILOR_PRICES[selected];
+  const member = hasNoteWallet(owner);
+  const wallet = useTranslations("wallet");
   const balance = ledger?.coins ?? 0;
 
   function select(item: TailorItemId) { setSelected(item); setNotice(""); }
   async function purchase() {
-    if (inFlight.current || !ledger || equipped) return;
+    if (!member || inFlight.current || !ledger || equipped) return;
     inFlight.current = true;
     setBusy(true);
     try {
@@ -52,12 +61,12 @@ export function TailorShop({ owner, appearance, snapshot, onClose }: Props) {
   }
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className={styles.dialog} showCloseButton={false}>
-        <header className={styles.header}>
+      <FieldNotebookContent initialFocus={close} className="grid-rows-[auto_minmax(0,1fr)_auto]">
+        <header className={cn(field.heading, styles.header)}>
           <div><DialogTitle className={styles.title}>{t("title")}</DialogTitle>
-            <DialogDescription className={styles.intro}>{t("intro")}{ledger?.deviceOnly && <> {t("deviceOnly")}</>}</DialogDescription></div>
-          <span className={styles.purse}><Coins size={16} aria-hidden />{t("balance", { count: balance })}</span>
-          <DialogClose className={styles.close} aria-label={t("close")}><X size={20} aria-hidden /></DialogClose>
+            <DialogDescription className={styles.intro}>{t("intro")}</DialogDescription></div>
+          {member ? <span className={styles.purse}><NoteBalance amount={ledger?.coins} /></span> : null}
+          <DialogClose ref={close} className={cn(field.close, !member && "ml-auto")} aria-label={t("close")}><X size={20} aria-hidden /></DialogClose>
         </header>
         <div className={styles.main}>
           <div className={styles.fitting}>
@@ -79,12 +88,12 @@ export function TailorShop({ owner, appearance, snapshot, onClose }: Props) {
           </div>
         </div>
         <footer className={styles.footer}>
-          <p role="status">{notice || (snapshot && !ledger ? t("unavailable") : !owned && ledger && balance < price ? t("short", { count: price - balance }) : "")}</p>
-          <button type="button" disabled={!ledger || busy || equipped || (!owned && balance < price)} onClick={() => void purchase()}>
+          <p role="status">{!member ? wallet("guestFitting") : notice || (snapshot && !ledger ? t("unavailable") : !owned && ledger && balance < price ? t("short", { count: price - balance }) : "")}</p>
+          {member ? <button type="button" disabled={!ledger || busy || equipped || (!owned && balance < price)} onClick={() => void purchase()}>
             {equipped ? t("equipped") : owned ? t("equip") : t("buy", { count: price })}
-          </button>
+          </button> : <Link href={ROUTES.LOGIN} className="font-bold underline">{wallet("signIn")}</Link>}
         </footer>
-      </DialogContent>
+      </FieldNotebookContent>
     </Dialog>
   );
 }

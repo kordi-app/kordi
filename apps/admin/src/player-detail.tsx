@@ -30,7 +30,7 @@ export function PlayerDetails({ data, titleRef }: { data: PlayerDetail; titleRef
   const owned = [...new Set([...data.wardrobe, ...data.unlocked])];
   const joins = data.player.createdAt && new Date(data.player.createdAt);
   const facts = [
-    { label: "항구 주화", amount: number.format(BigInt(data.coins)), unit: "주화" },
+    { label: "노트 잔액", amount: number.format(BigInt(data.coins)), unit: "노트" },
     { label: "누적 포획", amount: number.format(caught), unit: "마리" },
     { label: "획득 아이템", amount: number.format(owned.length), unit: "개" },
   ];

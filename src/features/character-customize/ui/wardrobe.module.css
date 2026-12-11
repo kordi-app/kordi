@@ -123,30 +123,30 @@
   border-radius: 17px;
   box-shadow: 0 2px 0 #9a8f6e2c;
 }
-:global([data-world-inventory]) .preview {
+:global([data-field-notebook]) .preview {
   background:
     radial-gradient(ellipse at 50% 87%, #eef1ce 0%, #c7dfbe 48%, #abcdb5 100%);
   color: #263e33;
   border-color: #b2c3a4;
 }
-:global([data-world-inventory]) .preview::before {
+:global([data-field-notebook]) .preview::before {
   background: radial-gradient(circle at 12% 58%, #f7fbdf 0 2px, transparent 3px),
     radial-gradient(circle at 84% 48%, #f7fbdf 0 1.5px, transparent 2.5px),
     radial-gradient(circle at 75% 25%, #f7fbdf 0 2px, transparent 3px);
 }
-:global([data-world-inventory]) .preview::after {
+:global([data-field-notebook]) .preview::after {
   inset: 15% 10% 20%;
   border-radius: 44% 46% 41% 43%;
   border: 1px solid #fbf8ddc9;
   box-shadow: 0 0 0 7px #f8f3d333;
 }
 :global([data-world-inventory]) :is(.stageHeading,.equipment h2 svg) { display: none; }
-:global([data-world-inventory]) .rotation { gap: 8px; padding-bottom: 7px; }
-:global([data-world-inventory]) .rotation button {
+:global([data-field-notebook]) .rotation { gap: 8px; padding-bottom: 7px; }
+:global([data-field-notebook]) .rotation button {
   height: 32px; width: 38px; border-radius: 999px;
   color: #355442; background: #f2efd4; border: 1px solid #a3b697;
 }
-:global([data-world-inventory]) .rotation span { color: #355442; font-size: .7rem; }
+:global([data-field-notebook]) .rotation span { color: #355442; font-size: .7rem; }
 :global([data-world-inventory]) .equipment {
   padding: 10px 12px 11px; margin-top: 9px; background: #f4ebd4;
 }
