@@ -42,7 +42,7 @@ function InventoryDialog({ kind, owner, open, onOpenChange, disabled, guest, clo
       className={cn(HUD_FOCUS, "flex size-10 items-center justify-center rounded-card text-foreground hover:bg-muted hud-compact:size-8")}>
       <Icon aria-hidden size={20} />
     </DialogTrigger>
-    <FieldNotebookContent data-world-inventory="" initialFocus={close} finalFocus={false} className="h-[min(32rem,92dvh)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-[min(39rem,94vw)]">
+    <FieldNotebookContent data-world-inventory="" initialFocus={close} finalFocus={false} className={cn("grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-[min(39rem,94vw)]", equipment ? "h-[min(32rem,92dvh)]" : "h-[min(44rem,95dvh)]")}>
       <header className={field.inventoryHeading}>
         <DialogTitle className={field.inventoryTitle}><Icon size={21} aria-hidden />{title}</DialogTitle>
         <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={field.close} />}><X aria-hidden /></DialogClose>

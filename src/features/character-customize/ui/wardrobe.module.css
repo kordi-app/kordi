@@ -135,3 +135,43 @@
   .inventory[data-view="equipment"] .slots { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; }
   .inventory[data-view="equipment"] .scene { aspect-ratio: 1.5; }
 }
+
+/* The scroll panel supplies the available height after the tabs and wallet. */
+.bagGrid {
+  --bag-columns: 6;
+  display: grid;
+  grid-template-columns: repeat(var(--bag-columns), minmax(0,1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bagGrid > li { min-width: 0; }
+.bagGrid .itemIcon, .emptyBagSlot { width: min(100%, var(--bag-icon)); }
+.bagGrid .itemButton > span:last-child {
+  display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.emptyBagSlot {
+  justify-self: center; align-self: start; aspect-ratio: 1;
+  border: 1px solid #e0d7be; border-radius: 10px; background: #f7f1e2;
+}
+/* Blank slots fill the first four rows. Real possessions can continue below. */
+.emptyBagSlot:nth-child(n+25) { display: none; }
+@container wardrobe (max-width: 31rem) {
+  .bagGrid { --bag-columns: 4; }
+  .emptyBagSlot:nth-child(n+17) { display: none; }
+}
+@container wardrobe (max-width: 23rem) {
+  .bagGrid { --bag-columns: 3; }
+  .emptyBagSlot:nth-child(n+13) { display: none; }
+}
+@media (max-height: 540px) {
+  .bagGrid { row-gap: 4px; }
+  @container wardrobe (min-width: 31rem) {
+    .bagGrid { --bag-columns: 4; }
+    .emptyBagSlot:nth-child(n+17) { display: none; }
+  }
+  .bagGrid .itemButton { display: flex; align-items: center; gap: 4px; text-align: start; }
+  .bagGrid .itemIcon { flex: none; }
+  .emptyBagSlot { justify-self: start; }
+}

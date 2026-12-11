@@ -93,6 +93,22 @@ async function boundsOf(anchors: Locator[]) {
   }));
 }
 
+async function expectFourRows(panel: Locator) {
+  const rows = await panel.evaluate(el => {
+    const slots = [...el.querySelectorAll("li")].map(slot => slot.getBoundingClientRect()).filter(r => r.height > 0);
+    const tops = [...new Set(slots.map(r => r.top))];
+    return {
+      count: tops.length,
+      scroll: el.scrollTop,
+      fourthBottom: Math.max(...slots.filter(r => r.top === tops[3]).map(r => r.bottom)),
+      panelBottom: el.getBoundingClientRect().bottom,
+    };
+  });
+  expect(rows.count).toBeGreaterThanOrEqual(4);
+  expect(rows.scroll).toBe(0);
+  expect(rows.fourthBottom).toBeLessThanOrEqual(rows.panelBottom + 1);
+}
+
 for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 }, { width: 820, height: 420 }, { width: 667, height: 375 }]) {
   test(`inventory controls stay in place across categories at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -107,8 +123,10 @@ for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 
     expect(bounds[3][1]).toBeGreaterThanOrEqual(bounds[2][1] + bounds[2][3] - 1);
     const outfit = dialog.getByRole("button", { name: /^베레모 ·/ });
     await expect(outfit).toBeVisible();
+    await expectFourRows(dialog.getByRole("tabpanel", { name: "의상" }));
     await dialog.getByRole("tab", { name: "아이템", exact: true }).click();
     await expect(dialog.getByRole("tabpanel", { name: "아이템" })).toBeVisible();
+    await expectFourRows(dialog.getByRole("tabpanel", { name: "아이템" }));
     await expect(outfit).toBeVisible();
     expect(await boundsOf(anchors)).toEqual(bounds);
     await dialog.getByRole("tab", { name: "의상", exact: true }).click();

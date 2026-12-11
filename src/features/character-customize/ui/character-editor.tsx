@@ -128,14 +128,14 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
         {view !== "equipment" && <section aria-label={t("bag")} aria-busy={!appearance && !loadFailed}>
           {!view && <h2 className="mb-3 font-bold">{t("bag")}</h2>}
           {loadFailed ? <p role="alert">{t("loadFailed")}</p> : !appearance ? <Skeleton className={styles.loadingTile} /> :
-            <ul className={styles.itemGrid}>
+            <ul className={view ? styles.bagGrid : styles.itemGrid}>
               {children}
               {SLOTS.filter(category => view !== "outfits" || category !== "pet").flatMap(category =>
                 items[category].map(item => {
                   const selected = worn(category) === item;
                   const name = label(category, item);
                   return <li key={item}><button type="button" className={styles.itemButton} aria-pressed={selected}
-                    aria-label={`${name} · ${t(selected ? "unequip" : "equip")}`} disabled={pending || saving}
+                    title={name} aria-label={`${name} · ${t(selected ? "unequip" : "equip")}`} disabled={pending || saving}
                     onClick={() => equip(category, item)}>
                     <span className={styles.itemIcon}><ItemArt slot={category} item={item} tailored={isTailored(item)} />
                       {selected && <span className={styles.wornMark}><Check aria-hidden size={12} /></span>}
@@ -143,6 +143,8 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
                     <span>{name}</span>
                   </button></li>;
                 }))}
+              {view && Array.from({ length: 24 }, (_, index) =>
+                <li key={index} aria-hidden="true" className={styles.emptyBagSlot} />)}
             </ul>}
         </section>}
         <p className={failed ? styles.error : "sr-only"} role="status">{failed ? t("saveFailed") : pending ? t("saving") : announcement}</p>

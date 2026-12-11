@@ -103,3 +103,21 @@
 .bagToolbar h2 { margin-bottom: 6px; font-size: .94rem; font-weight: 700; }
 .bagToolbar .tabs { background: transparent; gap: 4px; }
 .bagToolbar .tab { min-width: 72px; border-radius: 8px 8px 0 0; }
+
+.itemBag > .tabPanel {
+  container-type: size;
+  --bag-icon: min(5.75rem, calc(25cqh - 1.75rem));
+}
+.basketSlot { width: min(100%, var(--bag-icon)); margin-inline: auto; }
+.fishStack > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-height: 540px) {
+  .itemBag > .tabPanel {
+    --bag-icon: min(3.25rem, calc(25cqh - 4px));
+    padding-block: 4px;
+  }
+  .bagToolbar { padding-top: 2px; }
+  .bagToolbar h2 { margin-bottom: 0; }
+  .bagToolbar .tab { min-height: 32px; }
+  .fishStack { display: flex; align-items: center; gap: 4px; text-align: start; }
+  .basketSlot { flex: none; margin: 0; }
+}

@@ -25,6 +25,6 @@ export function FishStacks({ owner }: { owner: string }) {
         <span aria-hidden>×{basket[id]}</span><span className="sr-only">{t("basketCount", { count: basket[id] })}</span>
       </span>
     </div>
-    {t(id)}
+    <span title={t(id)}>{t(id)}</span>
   </li>);
 }
