@@ -32,7 +32,7 @@ function MirrorEditor({ appearance, tailoring, save, onClose }: EditorProps) {
     catch { setFailed(true); setBusy(false); }
   }
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
-    <DialogContent className={styles.dialog} aria-describedby={undefined}>
+    <DialogContent backdropClassName="bg-[#0a1221]/55 supports-backdrop-filter:backdrop-blur-none" className={styles.dialog} aria-describedby={undefined}>
       <DialogTitle className={styles.title}>{t("mirror")}</DialogTitle>
       <div className={styles.layout}>
         <div className={styles.glass}><CharacterPortrait appearance={next} tailoring={tailoring ?? EMPTY_TAILOR_LOOK} label={t("preview")} unavailable={t("previewUnavailable")} /></div>
@@ -59,7 +59,7 @@ function MemberMirror(props: Props) {
   const t = useTranslations("character");
   const { data, isError, mutation } = useMemberAppearance();
   if (data) return <MirrorEditor {...props} appearance={data.appearance} save={mutation.mutateAsync} />;
-  return <Dialog open onOpenChange={open => { if (!open) props.onClose(); }}><DialogContent className={styles.dialog} aria-describedby={undefined}>
+  return <Dialog open onOpenChange={open => { if (!open) props.onClose(); }}><DialogContent backdropClassName="bg-[#0a1221]/55 supports-backdrop-filter:backdrop-blur-none" className={styles.dialog} aria-describedby={undefined}>
     <DialogTitle>{t("mirror")}</DialogTitle><div aria-busy={!isError}>{isError && <p role="alert">{t("loadFailed")}</p>}</div>
   </DialogContent></Dialog>;
 }
