@@ -15,7 +15,8 @@ import { CharacterPreview } from "./character-preview";
 import { StarterRodSlot } from "./starter-rod-slot";
 import styles from "./wardrobe.module.css";
 
-const SLOTS = ["body", "garment", "hat", "face", "accessory", "pet"] as const;
+const EQUIPPED_SLOTS = ["garment", "hat", "accessory", "pet", "rod", "body", "face"] as const;
+const SLOTS = EQUIPPED_SLOTS.filter((category) => category !== "rod");
 type Slot = typeof SLOTS[number];
 const ICONS = { garment: Shirt, body: Palette, hat: Crown, face: Smile, accessory: Gem, pet: PawPrint };
 /** Keep the original atlas coordinates for accessories. Faces are rendered from the live design. */
@@ -113,7 +114,8 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed 
           <section className={styles.equipment} aria-label={t("equipment")}>
             <h2><Shirt aria-hidden />{t("equipment")}</h2>
             <div className={styles.slots}>
-              {SLOTS.map((category) => {
+              {EQUIPPED_SLOTS.map((category) => {
+                if (category === "rod") return <StarterRodSlot key={category} />;
                 const id = worn(category);
                 const name = id ? label(category, id) : t("emptySlot");
                 return <button key={category} type="button" className={styles.slot} disabled={!appearance} onClick={() => setSlot(category)}
@@ -122,7 +124,6 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed 
                   <span>{t(`sections.${category}`)}</span>
                 </button>;
               })}
-              <StarterRodSlot />
             </div>
           </section>
         </div>

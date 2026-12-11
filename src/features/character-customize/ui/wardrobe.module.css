@@ -48,13 +48,8 @@
 .equipment h2, .bagHeader h2, .shelfHeading h3 { margin: 0; color: var(--ink); font-weight: 750; }
 .equipment h2 { display: flex; align-items: center; gap: 7px; font-size: .9rem; }
 .equipment h2 svg { width: 17px; height: 17px; color: #695681; }
-.slots { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 7px; margin-top: 12px; }
-.slot { min-width: 0; color: var(--muted); display: grid; justify-items: center; font-weight: 600; gap: 5px; font-size: .68rem; line-height: 1.2; }
-.rodSlot {
-  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-top: 4px;
-  color: var(--ink); font-size: .75rem; font-weight: 600;
-}
-.rodSlot .socket { max-width: 38px; }
+.slots { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; margin-top: 12px; }
+.slot { align-content: start; text-align: center; min-width: 0; color: var(--muted); display: grid; justify-items: center; font-weight: 600; gap: 5px; font-size: .68rem; line-height: 1.2; }
 .socket { display: grid; place-items: center; width: 100%; aspect-ratio: 1.18; max-height: 58px; border-radius: 11px; border: 1px solid #dfd6e6; background: linear-gradient(145deg,#faf7fc,#eee7f2); }
 .socket[data-empty="true"] { background: #f7f4f8; border-style: dashed; }
 .ghost { width: 37%; height: 37%; stroke-width: 1.35; color: #897d94; }
@@ -93,7 +88,7 @@
 .contents:focus-visible { outline: 2px solid #5986bd; outline-offset: -2px; }
 .inventory button:focus-visible, .preview button:focus-visible { outline: 3px solid #5986bd; outline-offset: 2px; }
 @media (hover:hover) {
-  .tile:hover, .slot:hover .socket { border-color: #9278a2; }
+  .tile:hover, button.slot:hover .socket { border-color: #9278a2; }
   .categories button:not([aria-pressed="true"]):hover { background: #f2ebf4; }
   .rotation button:hover { background: #423d60; }
 }
@@ -210,7 +205,7 @@
 :global([data-world-inventory]) .contents:focus-visible,
 :global([data-world-inventory]) .inventory button:focus-visible { outline-color: #185a56; outline-offset: 1px; }
 @media (hover:hover) {
-  :global([data-world-inventory]) .tile:hover, :global([data-world-inventory]) .slot:hover .socket { border-color: #587553; }
+  :global([data-world-inventory]) .tile:hover, :global([data-world-inventory]) button.slot:hover .socket { border-color: #587553; }
   :global([data-world-inventory]) .categories button:hover { background: #e8ebd2; }
   :global([data-world-inventory]) .rotation button:hover { background: #fffbdf; }
 }
@@ -224,7 +219,7 @@
     :global([data-world-inventory]) .scene { aspect-ratio: 1.12; }
     :global([data-world-inventory]) .equipment { margin: 0; padding: 9px; }
     :global([data-world-inventory]) .slots { display: grid; grid-template-columns: 1fr; gap: 3px; margin-top: 5px; }
-    :global([data-world-inventory]) .slot { grid-template-columns: 28px 1fr; align-items: center; justify-items: start; gap: 8px; min-height: 29px; text-align: left; }
+    :global([data-world-inventory]) .slot { grid-template-columns: 28px 1fr; align-content: center; align-items: center; justify-items: start; gap: 8px; min-height: 29px; text-align: left; }
     :global([data-world-inventory]) .socket { width: 27px; }
     :global([data-world-inventory]) .rotation { gap: 5px; }
     :global([data-world-inventory]) .rotation span { display: none; }
@@ -239,7 +234,7 @@
   :global([data-world-inventory]) .layout { height: 100%; grid-template-rows: minmax(0,1fr); }
   :global([data-world-inventory]) .loadout { max-height: 100%; overflow-y: auto; }
   :global([data-world-inventory]) .scene { max-height: max(4.5rem, calc(92dvh - 17.25rem)); }
-  :global([data-world-inventory]) .rodSlot .socket { width: 28px; }
+  :global([data-world-inventory]) .socket { width: 28px; }
   @container wardrobe (max-width: 699px) {
     :global([data-world-inventory]) .layout { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); }
     :global([data-world-inventory]) .bag { align-self: stretch; display: flex; flex-direction: column; }

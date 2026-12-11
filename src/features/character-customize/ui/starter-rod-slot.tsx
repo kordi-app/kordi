@@ -4,7 +4,7 @@ import styles from "./wardrobe.module.css";
 export function StarterRodSlot() {
   const t = useTranslations("character");
   return (
-    <div className={styles.rodSlot}>
+    <div className={styles.slot}>
       <span className={styles.socket}>
         <svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" className="size-full">
           <g fill="none" strokeLinecap="round" strokeLinejoin="round">
