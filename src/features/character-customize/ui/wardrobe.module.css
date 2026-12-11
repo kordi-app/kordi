@@ -54,6 +54,7 @@
 .socket[data-empty="true"] { background: #f7f4f8; border-style: dashed; }
 .ghost { width: 37%; height: 37%; stroke-width: 1.35; color: #897d94; }
 .art { display: block; width: 83%; height: auto; aspect-ratio: 1; max-height: 100%; background-image: url('/kordi/wardrobe-items.webp'); background-repeat: no-repeat; background-size: 400% 400%; }
+.faceArt { display: block; width: 84%; height: 88%; }
 .swatch { width: 48%; aspect-ratio: 1; border-radius: 50%; border: 1px solid #59446528; background-color: var(--swatch); background-image: radial-gradient(circle at 32% 20%, #ffffffdb, transparent 42%), linear-gradient(150deg, transparent 40%, #57415e45 100%); box-shadow: 0 2px 3px #41334e26; }
 .bagHeader { display: flex; align-items: center; gap: 11px; padding: 20px 22px 15px; }
 .bagHeader h2 { font-size: 1.25rem; letter-spacing: -.035em; }

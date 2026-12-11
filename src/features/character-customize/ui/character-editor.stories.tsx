@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { useState } from "react";
+import { userEvent, within } from "storybook/test";
+import { DEFAULT_APPEARANCE } from "@/entities/character";
 import type { MyCharacter } from "@/entities/character";
 import { CharacterEditor } from "./character-editor";
 
@@ -25,6 +28,19 @@ export const CrownUnlocked: Story = {};
 export const Fresh: Story = {
   parameters: {
     queries: [[ME, { appearance: { body: "cream", hat: null, face: "default", accessory: null, pet: null }, unlocked: [] }]],
+  },
+};
+
+function FaceChoices() {
+  const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
+  return <CharacterEditor guest={{ appearance, unlocked: [], onEquip: setAppearance }} />;
+}
+
+export const MatchingFacePreviews: Story = {
+  render: () => <FaceChoices />,
+  play: async ({ canvasElement }) => {
+    const categories = within(canvasElement).getByRole("group");
+    await userEvent.click(within(categories).getByRole("button", { name: /얼굴|face/i }));
   },
 };
 

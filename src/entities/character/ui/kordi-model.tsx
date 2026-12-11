@@ -4,6 +4,7 @@ import { forwardRef, lazy, Suspense, useRef, type MutableRefObject, type ReactNo
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BODY_COLORS, DEFAULT_APPEARANCE } from "../model/catalog";
+import { FACE_DESIGN } from "../model/face-design";
 import type { Appearance, BodyColor, FaceId, KordiEmote } from "../model/types";
 import { useWardrobeSculpt } from "./blender-wardrobe";
 import { Accessory, Hat } from "./character-parts";
@@ -107,7 +108,7 @@ function bodySkin(color: BodyColor, face: FaceId) {
   if (!skin) {
     skin = new THREE.MeshStandardMaterial({ color: BODY_COLORS[color], vertexColors: true, roughness: 0.54 });
     skin.onBeforeCompile = (shader) => {
-      shader.uniforms.kordiBlush = { value: new THREE.Color("#efa49d") };
+      shader.uniforms.kordiBlush = { value: new THREE.Color(FACE_DESIGN.blush) };
       shader.uniforms.kordiExpression = { value: FACE_STYLE[face] };
       shader.vertexShader = "varying vec3 vMascotPoint;\n" + shader.vertexShader.replace(
         "#include <begin_vertex>", "#include <begin_vertex>\nvMascotPoint = position;",

@@ -5,9 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CircleDashed, Crown, Gem, Palette, PawPrint, Shirt, Smile } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
-  ACCESSORY_IDS, BODY_COLORS, BODY_IDS, FACE_IDS, HAT_IDS, PET_IDS, characterQueries,
+  ACCESSORY_IDS, BODY_COLORS, BODY_IDS, FACE_IDS, HAT_IDS, PET_IDS, KordiFaceSample, characterQueries,
   equippedHeadwear, tailorSlot, type TailorItemId, type TailorLook, type TailorSlot,
-  isRewardAccessory, isRewardHat, type Appearance, type BodyColor, type MyCharacter, type RewardId,
+  isRewardAccessory, isRewardHat, type Appearance, type BodyColor, type FaceId, type MyCharacter, type RewardId,
 } from "@/entities/character";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { updateCharacter } from "../api/update-character";
@@ -17,13 +17,13 @@ import styles from "./wardrobe.module.css";
 const SLOTS = ["body", "garment", "hat", "face", "accessory", "pet"] as const;
 type Slot = typeof SLOTS[number];
 const ICONS = { garment: Shirt, body: Palette, hat: Crown, face: Smile, accessory: Gem, pet: PawPrint };
-/** The 4×4 atlas is rendered from the same hats, accessories, faces and whale as the stage. */
+/** Keep the original atlas coordinates for accessories. Faces are rendered from the live design. */
 const ART = [
-  "crown", "star-crown", "flame-crown", "ribbon", "beret", "headphones", "flower", "default",
-  "smile", "sparkle", "sleepy", "scarf", "bowtie", "glasses", "gold-necklace", "moon-whale",
+  "crown", "star-crown", "flame-crown", "ribbon", "beret", "headphones", "flower", null,
+  null, null, null, "scarf", "bowtie", "glasses", "gold-necklace", "moon-whale",
 ];
 
-function ItemArt({ slot, item, tailored }: { slot: Slot; item: string | null; tailored?: boolean }) {
+function ItemArt({ slot, item, tailored, body }: { slot: Slot; item: string | null; tailored?: boolean; body?: BodyColor }) {
   if (item && tailored) return <span aria-hidden className={styles.tailoredArt} style={{ backgroundImage: `url(/world/tailor/${item}.webp)` }} />;
   if (!item) {
     const Icon = ICONS[slot];
@@ -32,6 +32,7 @@ function ItemArt({ slot, item, tailored }: { slot: Slot; item: string | null; ta
   if (slot === "body") {
     return <span aria-hidden className={styles.swatch} style={{ "--swatch": BODY_COLORS[item as BodyColor] } as CSSProperties} />;
   }
+  if (slot === "face") return <KordiFaceSample face={item as FaceId} body={body} className={styles.faceArt} />;
   if (item === "musicbox-brooch") {
     return <span aria-hidden className={styles.art} style={{ background: "url('/kordi/musicbox-brooch.webp') center / contain no-repeat" }} />;
   }
@@ -116,7 +117,7 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed 
                 const name = id ? label(category, id) : t("emptySlot");
                 return <button key={category} type="button" className={styles.slot} disabled={!appearance} onClick={() => setSlot(category)}
                   aria-label={`${t(`sections.${category}`)} · ${name}`} title={name}>
-                  <span className={styles.socket} data-empty={!id}><ItemArt slot={category} tailored={Boolean(id && isTailored(id))} item={id} /></span>
+                  <span className={styles.socket} data-empty={!id}><ItemArt slot={category} tailored={Boolean(id && isTailored(id))} item={id} body={appearance?.body} /></span>
                   <span>{t(`sections.${category}`)}</span>
                 </button>;
               })}
@@ -150,7 +151,7 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed 
                   aria-label={`${label(slot, item)} · ${action}`} disabled={pending || saving}
                   aria-disabled={pending || (required && selected)} onClick={() => equip(item)}>
                   <span className={styles.itemStage}>
-                    <ItemArt slot={slot} tailored={isTailored(item)} item={item} />
+                    <ItemArt slot={slot} tailored={isTailored(item)} item={item} body={appearance.body} />
                     {selected ? <span className={styles.check} aria-label={t("equipped")}><Check aria-hidden /></span> : null}
                   </span>
                   <span className={styles.itemName}>{label(slot, item)}</span>
