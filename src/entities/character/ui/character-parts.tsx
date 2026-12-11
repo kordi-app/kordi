@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import type { AccessoryId, FaceId, HatId } from "../model/types";
+import { SculptMeshes, useWardrobeSculpt } from "./blender-wardrobe";
 import { CrownMesh } from "./crown-mesh";
 
 /**
@@ -138,6 +139,15 @@ export function Eyes({ face }: { face: FaceId }) {
 }
 
 export function Hat({ hat }: { hat: HatId }) {
+  const parts = useWardrobeSculpt(hat);
+  if (hat === "crown" || hat === "star-crown" || hat === "flame-crown") {
+    return <><BaseHat hat={hat} />{parts ? <SculptMeshes parts={parts} /> : null}</>;
+  }
+  return parts ? <SculptMeshes parts={parts} /> : <BaseHat hat={hat} />;
+}
+
+/** The built-in fit and the source for the Blender workshop. */
+export function BaseHat({ hat }: { hat: HatId }) {
   switch (hat) {
     case "crown":
     case "star-crown":
@@ -191,6 +201,11 @@ export function Hat({ hat }: { hat: HatId }) {
 }
 
 export function Accessory({ accessory }: { accessory: AccessoryId }) {
+  const parts = useWardrobeSculpt(accessory);
+  return parts ? <SculptMeshes parts={parts} /> : <BaseAccessory accessory={accessory} />;
+}
+
+export function BaseAccessory({ accessory }: { accessory: AccessoryId }) {
   switch (accessory) {
     case "musicbox-brooch":
       return (

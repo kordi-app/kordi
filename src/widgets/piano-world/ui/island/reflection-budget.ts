@@ -9,9 +9,11 @@ const bounds = (x0: number, x1: number, z0: number, z1: number) =>
 const coastInset = SEA.halfX - SEA.radius;
 const dryNorth = SEA.zMin + 2;
 const drySouth = SEA.zMax - 2;
-const patches = [
+const seaPatches = [
   bounds(-350, 350, -300, dryNorth), bounds(-350, 350, drySouth, 300),
   bounds(-350, -coastInset, dryNorth, drySouth), bounds(coastInset, 350, dryNorth, drySouth),
+];
+const inlandPatches = [
   bounds(POOL.x - POOL.r - 2, POOL.x + POOL.r + 2, POOL.z - POOL.r - 2, POOL.z + POOL.r + 2),
 ];
 
@@ -19,10 +21,16 @@ for (let start = 0; start < STREAM_SECTIONS.length - 1; start += 24) {
   const section = STREAM_SECTIONS.slice(start, start + 25);
   const left = Math.min(...section.map((row) => row.x - row.halfWidth));
   const right = Math.max(...section.map((row) => row.x + row.halfWidth));
-  patches.push(bounds(left - 1, right + 1, section[0].z - 1, section[section.length - 1].z + 1));
+  inlandPatches.push(bounds(left - 1, right + 1, section[0].z - 1, section[section.length - 1].z + 1));
 }
 
-export const waterInView = (frustum: Frustum) => patches.some((patch) => frustum.intersectsBox(patch));
+export type ReflectionWater = "sea" | "inland";
+export const REFLECTION_WATERS = ["sea", "inland"] as const;
+
+export function waterInView(frustum: Frustum, water?: ReflectionWater) {
+  if (water !== "inland" && seaPatches.some((patch) => frustum.intersectsBox(patch))) return true;
+  return water !== "sea" && inlandPatches.some((patch) => frustum.intersectsBox(patch));
+}
 
 /** Roughly 30 updates a second, with a small margin for the 60 Hz clock. */
 export const MIRROR_INTERVAL = .032;

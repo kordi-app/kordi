@@ -13,6 +13,7 @@ import {
   trinketDesigns,
 } from "./tailor-trinket-designs";
 import { finishes, TailorSculpt, type Batch, type Point } from "./tailor-sculpt";
+import { SculptMeshes, useWardrobeSculpt } from "./blender-wardrobe";
 
 type HeadwearId = keyof typeof headDesigns;
 type TrinketId = keyof typeof trinketDesigns;
@@ -79,18 +80,20 @@ function MovingPart({ effect, pivot, make }: { effect: Effect; pivot: Point; mak
 }
 
 export function TailorHeadwear({ id }: { id: HeadwearId }) {
+  const parts = useWardrobeSculpt(id);
   return (
     <>
-      <Part make={headDesigns[id]} />
+      {parts ? <SculptMeshes parts={parts} /> : <Part make={headDesigns[id]} />}
       {id === "orrery-halo" ? <MovingPart effect="orbit" pivot={[0, 1.619, 0]} make={orreryPlanets} /> : null}
     </>
   );
 }
 
 export function TailorAccessory({ id }: { id: TrinketId }) {
+  const parts = useWardrobeSculpt(id);
   return (
     <>
-      <Part make={trinketDesigns[id]} />
+      {parts ? <SculptMeshes parts={parts} /> : <Part make={trinketDesigns[id]} />}
       {id === "tide-lantern" ? (
         <MovingPart effect="flame" pivot={[-0.358, 0.371, 0.385]} make={lanternFlame} />
       ) : null}

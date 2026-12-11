@@ -549,14 +549,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + 5.1 + near * 0.55, look.z - fz * setback - fx * shoulder);
       }
       if (presentation && tackle.target) {
-        // Hold the shot on the bank where the player cast. Keep their face and hands above the fishing controls.
+        // Stay on the bank and leave room for the whole character and the larger catches.
         const yaw = Math.atan2(tackle.target.x - s.pos.x, tackle.target.z - s.pos.z) - 0.15;
         const portrait = camera instanceof THREE.PerspectiveCamera && camera.aspect < 1;
-        const distance = portrait ? 5.6 : 5.0;
+        const distance = portrait ? 8.25 : 7.15;
         const weight = presentation.framing * (tackle.reduced ? 0.48 : 1);
         wantCamera.x = THREE.MathUtils.lerp(wantCamera.x, s.pos.x - Math.sin(yaw) * distance, weight);
         wantCamera.z = THREE.MathUtils.lerp(wantCamera.z, s.pos.z - Math.cos(yaw) * distance, weight);
-        wantCamera.y = THREE.MathUtils.lerp(wantCamera.y, s.pos.y + 2.45, weight);
+        wantCamera.y = THREE.MathUtils.lerp(wantCamera.y, s.pos.y + 3.05, weight);
         look.x = THREE.MathUtils.lerp(look.x, s.pos.x, weight);
         look.z = THREE.MathUtils.lerp(look.z, s.pos.z, weight);
         look.y = THREE.MathUtils.lerp(look.y, s.pos.y + (portrait ? 0.62 : 1.08), weight);
@@ -582,13 +582,15 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     if (debugSeam) {
       const pose = presentation && caughtFish ? kordi.current?.getObjectByName("caught-fish-pose") : null;
       const held = pose?.visible && pose.scale.x > 0.99 && Math.abs(pose.rotation.z) < 0.06;
+      const specimen = caughtFish ? pose?.getObjectByName(`caught-${caughtFish}`) : null;
       debugSeam.fishingView = tackle ? {
         target: line ?? aimFocus.current?.point ?? null,
         landing: landingPoint,
         heading: bodyHeading, pitch: tackle.aimPitch ?? 0,
         cameraX: camera.position.x, cameraZ: camera.position.z,
         catchShownAt: tackle.catchShownAt,
-        heldFish: held && caughtFish && pose.getObjectByName(`caught-${caughtFish}`) ? caughtFish : null,
+        tailSweep: specimen instanceof THREE.Mesh ? specimen.morphTargetInfluences?.[0] : undefined,
+        heldFish: held && specimen ? (caughtFish ?? null) : null,
       } : undefined;
     }
   });

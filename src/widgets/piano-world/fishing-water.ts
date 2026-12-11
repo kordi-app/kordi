@@ -5,6 +5,9 @@ export type FishShadow = CastTarget & { facing: number; size: number; cellX: num
 export const SHADOW_SPACING = 4;
 export const SHADOW_COOLDOWN_MS = 48_000;
 const OCEAN_ROAM = 1.56;
+const FADE_EDGE = 14;
+export const SHADOW_CACHE_UPDATE = 1.25;
+export const SHADOW_CACHE_RADIUS = Math.ceil(FADE_EDGE + SHADOW_CACHE_UPDATE + OCEAN_ROAM);
 const OCEAN_PERIOD = 192_000;
 export const schoolTime = (at: number) => Math.floor(at / 3_600_000) * 3_600_000;
 
@@ -75,7 +78,7 @@ export function shadowAtCell(x: number, z: number): FishShadow | null {
 }
 
 export function shadowsNear(point: CastTarget, distance: number, water: (p: CastTarget) => boolean) {
-  if (!Number.isFinite(point.x) || !Number.isFinite(point.z) || !Number.isFinite(distance) || distance < 0 || distance > 16
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.z) || !Number.isFinite(distance) || distance < 0 || distance > SHADOW_CACHE_RADIUS
     || Math.abs(point.x) > 500 || Math.abs(point.z) > 500) return [];
   const shadows: FishShadow[] = [];
   for (let x = Math.floor((point.x - distance) / SHADOW_SPACING); x <= Math.floor((point.x + distance) / SHADOW_SPACING); x++) {
@@ -87,10 +90,25 @@ export function shadowsNear(point: CastTarget, distance: number, water: (p: Cast
   return shadows;
 }
 
+const fadeProgress = (t: number) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
 /** Fish fade entirely before a far-away cell leaves the renderer's cache. */
 export function shadowOpacity(distance: number) {
-  const t = Math.min(1, Math.max(0, (distance - 8) / 6));
-  return 1 - t * t * (3 - 2 * t);
+  return 1 - fadeProgress((distance - 8) / (FADE_EDGE - 8));
+}
+
+export function shadowCooldownOpacity(until: number | undefined, now: number) {
+  if (until === undefined) return 1;
+  const remaining = until - now;
+  if (remaining <= 0) return fadeProgress(-remaining / 800);
+  return 1 - fadeProgress((SHADOW_COOLDOWN_MS - remaining) / 480);
+}
+
+export function shadowReleaseOpacity(caught: boolean, elapsed: number) {
+  return caught ? 1 - fadeProgress(elapsed / 240) : 1 - fadeProgress((elapsed - 120) / 1030);
 }
 
 export type ShadowPose = CastTarget & { facing: number };

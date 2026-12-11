@@ -5,6 +5,10 @@ import { collectErrors, openWorld, teleport } from "./world";
 
 test("fish proceeds buy a fitted outfit that stays in the bag on reload", async ({ page }) => {
   const errors = collectErrors(page);
+  await page.addInitScript(() => localStorage.setItem(
+    "kordi:v1:world.guest-outfit",
+    JSON.stringify({ hat: "beret", accessory: "scarf" }),
+  ));
   // Install the pre-wardrobe save before the current world first reads this guest's bag.
   await page.route("**/legacy-save", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }), { times: 1 });
   await page.goto("/legacy-save");
@@ -22,7 +26,11 @@ test("fish proceeds buy a fitted outfit that stays in the bag on reload", async 
       };
     });
   });
+  const models = ["kordi", "beret", "scarf"].map(id =>
+    page.waitForResponse(response => response.url().endsWith(`/wardrobe/${id}.glb`), { timeout: 120_000 }),
+  );
   await openWorld(page, "neon");
+  for (const response of await Promise.all(models)) expect(response.ok()).toBe(true);
   const inventory = page.getByRole("dialog", { name: "인벤토리" });
   const fishTab = inventory.getByRole("tab", { name: "어망", exact: true });
   const basket = inventory.getByRole("tabpanel", { name: "어망", exact: true });
@@ -59,7 +67,9 @@ test("fish proceeds buy a fitted outfit that stays in the bag on reload", async 
   await dialog.getByRole("button", { name: /천구의 관/ }).click();
   await expect(dialog.getByRole("button", { name: /70개로 구매/ })).toBeDisabled();
   await dialog.getByRole("button", { name: "의상", exact: true }).click();
+  const outfit = page.waitForResponse(response => response.url().endsWith("/wardrobe/tide-sailor.glb"));
   await dialog.getByRole("button", { name: /12개로 구매하고 장착/ }).click();
+  expect((await outfit).ok()).toBe(true);
   await expect(dialog.getByRole("button", { name: "장착 중" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await openWorld(page, "hall");

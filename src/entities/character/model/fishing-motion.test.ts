@@ -15,7 +15,7 @@ const cast: FishingMotion = {
 it("passes the confirmed catch from line to both hands, holds it, then pockets it", () => {
   const time = 12300;
   const caught: FishingMotion = { ...cast, reelAt: time, caught: true,
-    catchGrip: { mouth: [0.6, 0, 0], palmSpan: 0.3, belly: 0.13, depth: 0.18 } };
+    catchGrip: { mouth: [0.6, 0, 0], palmSpan: 0.3, belly: 0.13, depth: 0.18, effort: 0.4 } };
   expect(catchPose({ ...caught, caught: false }, time + 1600)).toBeNull();
   expect(catchPose(caught, time)).toMatchObject({ hands: 0, framing: 0 });
   const transfer = catchPose(caught, time + 750)!;
@@ -27,6 +27,18 @@ it("passes the confirmed catch from line to both hands, holds it, then pockets i
   expect(catchPose(caught, time + 2500)).toEqual(held);
   expect(catchPose(caught, time + 3140)!.pocket).toBeGreaterThan(0.9);
   expect(catchPose(caught, time + CATCH_SHOW_MS)).toBeNull();
+});
+
+it("braces and lifts a heavy catch more slowly without changing when it goes in the bag", () => {
+  const reelAt = 12300;
+  const grip = { mouth: [0.6, 0, 0] as const, palmSpan: 0.3, belly: 0.13, depth: 0.18 };
+  const light: FishingMotion = { ...cast, reelAt, caught: true, catchGrip: { ...grip, effort: 0 } };
+  const heavy: FishingMotion = { ...light, catchGrip: { ...grip, effort: 1 } };
+  expect(catchPose(heavy, reelAt + 670)!.brace).toBeGreaterThan(0.95);
+  expect(catchPose({ ...heavy, reduced: true }, reelAt + 670)!.brace).toBe(0);
+  expect(catchPose(heavy, reelAt + 1000)!.hands).toBeLessThan(catchPose(light, reelAt + 1000)!.hands);
+  expect(catchPose(heavy, reelAt + 1600)!.y).toBeLessThan(catchPose(light, reelAt + 1600)!.y);
+  expect(catchPose(heavy, reelAt + CATCH_SHOW_MS)).toBeNull();
 });
 
 it("lands before the bite and follows the actual bite window", () => {

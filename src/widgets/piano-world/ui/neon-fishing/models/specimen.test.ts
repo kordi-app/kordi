@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Mesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { SPECIES } from "../../../lib/fishing-catalog";
-import { buildFishModel } from "./specimen";
+import { GIANT_CATCH_MODELS, buildFishModel } from "./specimen";
 import { fitForHands } from "./caught-specimen";
 
 describe.each(SPECIES)("specimen %s", (fish) => {
@@ -36,22 +36,20 @@ describe.each(SPECIES)("specimen %s", (fish) => {
   it("loads the species' colored 3D catch into a two-hand grip", async () => {
     const file = new URL(`../../../../../../public/world/fish/models/${fish}.glb`, import.meta.url);
     const bytes = Uint8Array.from(readFileSync(file)).buffer;
-    const { scene } = await new GLTFLoader().parseAsync(bytes, "");
+    const { scene, scenes } = await new GLTFLoader().parseAsync(bytes, "");
+    expect(scenes).toHaveLength(1);
+    expect(scene.children).toHaveLength(1);
     const mesh = scene.getObjectByName(fish);
     expect(mesh).toBeInstanceOf(Mesh);
     if (!(mesh instanceof Mesh)) throw new Error(fish);
     expect(mesh.geometry.hasAttribute("color")).toBe(true);
-    const source = buildFishModel(fish);
     const position = mesh.geometry.getAttribute("position");
-    // Changing a sculpt must also update its catch asset.
-    expect(position.count).toBe(source.attributes.position.count);
-    expect(mesh.geometry.index?.count).toBe(source.index?.count);
-    for (let i = 0; i < position.count; i += 53) {
-      expect(position.getX(i)).toBe(source.attributes.position.getX(i));
-      expect(position.getY(i)).toBe(source.attributes.position.getY(i));
-      expect(position.getZ(i)).toBe(source.attributes.position.getZ(i));
+    expect(mesh.morphTargetDictionary).toEqual({ TailSweep: 0, FinFlex: 1 });
+    expect(mesh.geometry.morphTargetsRelative).toBe(true);
+    expect(mesh.geometry.morphAttributes.position).toHaveLength(2);
+    if (GIANT_CATCH_MODELS.has(fish)) {
+      expect(mesh.geometry.morphAttributes.normal).toHaveLength(2);
     }
-    source.dispose();
     const { grip, geometry } = fitForHands(fish, mesh.geometry);
     geometry.computeBoundingBox();
     const bounds = geometry.boundingBox!;
@@ -59,6 +57,17 @@ describe.each(SPECIES)("specimen %s", (fish) => {
     expect(grip.belly).toBeLessThan(bounds.max.y);
     expect(grip.depth).toBeCloseTo(bounds.max.z);
     expect(grip.mouth.every(Number.isFinite)).toBe(true);
+    if (GIANT_CATCH_MODELS.has(fish)) expect(grip.effort).toBeGreaterThan(0.8);
+    for (const offsets of geometry.morphAttributes.position!) {
+      expect(offsets.count).toBe(position.count);
+      const delta = new Vector3();
+      let farthest = 0;
+      for (let i = 0; i < offsets.count; i++) {
+        farthest = Math.max(farthest, delta.fromBufferAttribute(offsets, i).length());
+      }
+      expect(farthest).toBeGreaterThan(0.001);
+      expect(farthest).toBeLessThan(0.45);
+    }
     geometry.dispose();
     mesh.material.dispose();
   });

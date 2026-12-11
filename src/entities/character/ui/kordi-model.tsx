@@ -4,8 +4,10 @@ import { forwardRef, lazy, Suspense, useRef, type MutableRefObject, type ReactNo
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BODY_COLORS, DEFAULT_APPEARANCE } from "../model/catalog";
-import type { Appearance, BodyColor, KordiEmote } from "../model/types";
-import { Accessory, Eyes, Hat } from "./character-parts";
+import type { Appearance, BodyColor, FaceId, KordiEmote } from "../model/types";
+import { useWardrobeSculpt } from "./blender-wardrobe";
+import { Accessory, Hat } from "./character-parts";
+import { FACE_PAINT, FACE_STYLE } from "./kordi-face";
 import { MoonWhale } from "./moon-whale";
 import { catchPose, rodPose, type FishingMotion } from "../model/fishing-motion";
 import { makeArm, makeBody, makeFoot } from "./kordi-geometry";
@@ -39,7 +41,6 @@ export interface KordiMotion {
 const ARM_STIFFNESS = 90;
 const ARM_DAMPING = 9;
 
-const INK = "#221d19";
 const UP = new THREE.Vector3(0, 1, 0);
 const hip = new THREE.Vector3();
 const heel = new THREE.Vector3();
@@ -92,35 +93,31 @@ const PARTS = {
   ankle: new THREE.SphereGeometry(1, 16, 12),
   body: makeBody(),
   arm: makeArm(),
-  smile: new THREE.TorusGeometry(0.05, 0.011, 8, 24, Math.PI),
 };
 const SKIN = {
   foot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52 }),
   ankle: new THREE.MeshStandardMaterial({ color: "#b58d66", roughness: 0.65 }),
-  ink: new THREE.MeshStandardMaterial({ color: INK, roughness: 0.4 }),
 };
 
-/** One shared body material per colour (created on first use). */
-const BODY_SKINS = new Map<BodyColor, THREE.MeshStandardMaterial>();
-function bodySkin(color: BodyColor) {
-  let skin = BODY_SKINS.get(color);
+/** Share each paint scheme across characters without adding meshes to the face. */
+const BODY_SKINS = new Map<string, THREE.MeshStandardMaterial>();
+function bodySkin(color: BodyColor, face: FaceId) {
+  const key = `${color}/${face}`;
+  let skin = BODY_SKINS.get(key);
   if (!skin) {
     skin = new THREE.MeshStandardMaterial({ color: BODY_COLORS[color], vertexColors: true, roughness: 0.54 });
-    // Paint the cheeks on the curved surface so the blush stays smooth even in the wardrobe close-up.
     skin.onBeforeCompile = (shader) => {
       shader.uniforms.kordiBlush = { value: new THREE.Color("#efa49d") };
+      shader.uniforms.kordiExpression = { value: FACE_STYLE[face] };
       shader.vertexShader = "varying vec3 vMascotPoint;\n" + shader.vertexShader.replace(
         "#include <begin_vertex>", "#include <begin_vertex>\nvMascotPoint = position;",
       );
-      shader.fragmentShader = "varying vec3 vMascotPoint; uniform vec3 kordiBlush;\n" + shader.fragmentShader.replace(
+      shader.fragmentShader = `varying vec3 vMascotPoint; uniform vec3 kordiBlush; uniform float kordiExpression;\n${FACE_PAINT}\n` + shader.fragmentShader.replace(
         "#include <color_fragment>",
-        `#include <color_fragment>
-        vec2 cheek = (vec2(abs(vMascotPoint.x), vMascotPoint.y) - vec2(0.325, 0.856)) / vec2(0.081, 0.059);
-        float blush = (1.0 - smoothstep(0.78, 1.04, length(cheek))) * step(0.2, vMascotPoint.z);
-        diffuseColor.rgb = mix(diffuseColor.rgb, kordiBlush, 0.78 * blush);`,
+        "#include <color_fragment>\ndiffuseColor.rgb = kordiFace(diffuseColor.rgb, vMascotPoint, kordiBlush, kordiExpression);",
       );
     };
-    BODY_SKINS.set(color, skin);
+    BODY_SKINS.set(key, skin);
   }
   return skin;
 }
@@ -143,7 +140,11 @@ export const KordiModel = forwardRef<
     glow?: number | RefObject<number>;
   }
 >(function KordiModel({ motion, scale = 1, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, glow = 0 }, ref) {
-  const skin = bodySkin(appearance.body);
+  const skin = bodySkin(appearance.body, appearance.face);
+  const sculpt = useWardrobeSculpt("kordi");
+  const footGeometry = sculpt?.find((part) => part.name === "Boot")?.geometry ?? PARTS.foot;
+  const armGeometry = sculpt?.find((part) => part.name === "Mitten")?.geometry ?? PARTS.arm;
+  const bodyGeometry = sculpt?.find((part) => part.name === "Body")?.geometry ?? PARTS.body;
   const leftFoot = useRef<THREE.Mesh>(null);
   const rightFoot = useRef<THREE.Mesh>(null);
   const leftAnkle = useRef<THREE.Mesh>(null);
@@ -177,6 +178,7 @@ export const KordiModel = forwardRef<
     let rightArmZ = -0.5;
     let bodyY = Math.abs(swing) * 0.045;
     let bodyRotY = 0;
+    let catchLean = 0;
     const bodyRotZ = Math.sin(phase) * 0.05 * amount;
     let feetForward = 0;
 
@@ -236,15 +238,18 @@ export const KordiModel = forwardRef<
         arm.position.set(palmX, palmY, palmZ).addScaledVector(armDirection, -0.235);
         arm.quaternion.setFromUnitVectors(DOWN, armDirection);
       }
-      // A small rise as the catch is lifted, with both feet staying planted.
-      if (show && !fishing.current.reduced) bodyY += 0.036 * show.framing;
+      // Brace the body under a heavy catch before lifting. The feet stay on the bank.
+      if (show && !fishing.current.reduced) {
+        bodyY += 0.036 * show.framing - 0.084 * show.brace;
+        catchLean = 0.13 * show.brace - 0.055 * (fishing.current.catchGrip?.effort ?? 0) * show.framing;
+      }
     }
     if (body.current) {
       body.current.position.y = bodyY;
       // lean into acceleration and bank into turns (emotes keep their own posture)
       const lean = m.emote ? 0 : m.lean * 0.22 + run * 0.42;
       const bank = m.emote ? 0 : -m.bank * 0.18;
-      body.current.rotation.set(lean, bodyRotY, bodyRotZ + bank);
+      body.current.rotation.set(lean + catchLean, bodyRotY, bodyRotZ + bank);
       const reach = swing * (0.12 + run * 0.11);
       const lift = Math.cos(phase) * run * 0.22;
       poseFoot(leftFoot.current, leftAnkle.current, body.current, -1, 0.04 + feetForward + reach, Math.max(0, lift));
@@ -260,23 +265,19 @@ export const KordiModel = forwardRef<
   return (
     <group ref={ref} scale={scale}>
       <group ref={squash}>
-      <mesh ref={leftFoot} position={[-0.189, 0.064, 0.04]} castShadow geometry={PARTS.foot} material={SKIN.foot} />
-      <mesh ref={rightFoot} position={[0.189, 0.064, 0.04]} castShadow geometry={PARTS.foot} material={SKIN.foot} />
+      <mesh ref={leftFoot} position={[-0.189, 0.064, 0.04]} castShadow geometry={footGeometry} material={SKIN.foot} />
+      <mesh ref={rightFoot} position={[0.189, 0.064, 0.04]} castShadow geometry={footGeometry} material={SKIN.foot} />
       <mesh ref={leftAnkle} position={[-0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={PARTS.ankle} material={SKIN.ankle} />
       <mesh ref={rightAnkle} position={[0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={PARTS.ankle} material={SKIN.ankle} />
 
       <group ref={body}>
-        <mesh castShadow geometry={PARTS.body} material={skin} />
-        <mesh ref={leftArm} position={[-0.451, 0.754, 0.02]} rotation={[0, 0, -0.5]} castShadow geometry={PARTS.arm} material={skin}>
+        <mesh castShadow geometry={bodyGeometry} material={skin} />
+        <mesh ref={leftArm} position={[-0.451, 0.754, 0.02]} rotation={[0, 0, -0.5]} castShadow geometry={armGeometry} material={skin}>
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
-        <mesh ref={rightArm} position={[0.451, 0.754, 0.02]} rotation={[0, 0, 0.5]} castShadow geometry={PARTS.arm} material={skin}>
+        <mesh ref={rightArm} position={[0.451, 0.754, 0.02]} rotation={[0, 0, 0.5]} castShadow geometry={armGeometry} material={skin}>
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
-        {/* face: big glossy eyes by default, set into the head's curve so they
-            shine from the front without poking out in profile */}
-        <Eyes face={appearance.face} />
-        <mesh position={[0, 0.9, 0.447]} rotation={[0, 0, Math.PI]} geometry={PARTS.smile} material={SKIN.ink} />
 
         {fishing && <Suspense fallback={null}><FishingRod state={fishing} catchModel={catchModel}/></Suspense>}
         {tailoring?.garment && <Suspense fallback={null}><TailorGarment id={tailoring.garment} /></Suspense>}

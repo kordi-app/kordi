@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isFishingWater } from "./engine/hall-shore";
-import { oceanShadowPose, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowForCast, shadowOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
+import { oceanShadowPose, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_COOLDOWN_MS, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowCooldownOpacity, shadowForCast, shadowOpacity, shadowReleaseOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
 
 describe("fishing habitats", () => {
   it("finds the fish in front of a selected spot but does not reward an empty splash", () => {
@@ -19,6 +19,24 @@ describe("fishing habitats", () => {
     expect(shadowOpacity(8)).toBe(1);
     expect(shadowOpacity(11)).toBe(.5);
     expect(shadowOpacity(14)).toBe(0);
+  });
+
+  it("keeps roaming fish until their opacity is zero, even before the next cache update", () => {
+    const furthestRoam = 1.56;
+    expect(shadowOpacity(SHADOW_CACHE_RADIUS - furthestRoam - SHADOW_CACHE_UPDATE)).toBe(0);
+    expect(shadowsNear({ x: 0, z: 55 }, SHADOW_CACHE_RADIUS, () => true).length).toBeGreaterThan(0);
+  });
+
+  it("fades the shadow during the lift or escape and fades it back in after the cooldown", () => {
+    const now = 30_000;
+    const until = now + SHADOW_COOLDOWN_MS;
+    expect(shadowCooldownOpacity(until, now)).toBe(1);
+    expect(shadowCooldownOpacity(until, now + 240)).toBe(.5);
+    expect(shadowCooldownOpacity(until, now + 480)).toBe(0);
+    expect(shadowCooldownOpacity(until, until + 400)).toBe(.5);
+    expect(shadowReleaseOpacity(true, 120)).toBe(.5);
+    expect(shadowReleaseOpacity(false, 635)).toBe(.5);
+    expect(shadowReleaseOpacity(false, 1150)).toBe(0);
   });
 
   it("only attracts a visible shadow from its face and matches the account school's species", () => {

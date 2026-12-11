@@ -10,7 +10,7 @@ import { quality } from "../quality";
 import { PIANO_SURF_PHASE_GLSL } from "./piano-surf";
 import { SEA_SURFACE_GLSL } from "./sea-surface";
 import type { SurfImpact } from "./surf-contact";
-import { registerSurface } from "./water-reflection";
+import { excludeFromWaterReflection } from "./water-reflection";
 
 const VERTEX = /* glsl */ `
   attribute vec3 aImpact;
@@ -114,5 +114,5 @@ export function SurfSpray({ impacts }: { impacts: readonly SurfImpact[] }) {
     }
     uniforms.uTime.value = time;
   });
-  return <group ref={registerSurface}><mesh ref={mesh} geometry={geometry} material={material} /></group>;
+  return <group ref={excludeFromWaterReflection}><mesh ref={mesh} geometry={geometry} material={material} /></group>;
 }

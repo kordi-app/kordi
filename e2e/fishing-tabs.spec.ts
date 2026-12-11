@@ -222,6 +222,16 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
     const toCamera = Math.atan2(view.cameraX - pos.x, view.cameraZ - pos.z);
     return Math.cos(view.heading - toCamera);
   })).toBeGreaterThan(0.95);
+  let wideFrames = 0;
+  await expect.poll(async () => {
+    const distance = await page.evaluate(() => {
+      const { pos, fishingView: view } = window.__kordi!;
+      return view ? Math.hypot(view.cameraX - pos.x, view.cameraZ - pos.z) : 0;
+    });
+    // Check the settled shot, not the moment the camera passes through it.
+    wideFrames = distance >= 7 && distance <= 7.3 ? wideFrames + 1 : 0;
+    return wideFrames;
+  }, { intervals: [150] }).toBeGreaterThanOrEqual(3);
   await page.clock.setFixedTime(shownAt + 4200);
   await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBeNull();
   await expect.poll(() => activity).toEqual(["wake/tower", "cast/stream", "cast/stream", "catch/" + line.fish]);
@@ -236,6 +246,33 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect.poll(inTank).toContain(`donated-${line.fish}`);
   await openWorld(page, "hall");
   await expect.poll(inTank).toContain(`donated-${line.fish}`);
+});
+
+test("a Blender hammerhead flexes as it comes out of the water and settles in both hands", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openWorld(page, "hall");
+  const pier = await openPier(page, false);
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  const model = page.waitForResponse(response => response.url().endsWith("/models/hammerhead.glb"));
+  await seedGuestLine(page, {
+    id: "blender-hammerhead", site: "front", fish: "hammerhead", started: start,
+    bite: start + 5000, end: start + 6100, target: { x: -2, z: 58 },
+  });
+  await expect(pier.getByRole("button", { name: "줄 감기" })).toBeEnabled();
+  expect((await model).ok()).toBe(true);
+  await page.clock.setFixedTime(start + 5000);
+  await expect(pier.getByRole("status")).toHaveAttribute("data-phase", "bite");
+  await page.keyboard.press("r");
+  await expect(page.locator("[data-fishing-catch]")).toContainText("귀상어");
+  await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
+  const shownAt = await page.evaluate(() => window.__kordi!.fishingView!.catchShownAt!);
+  const tailSweep = () => page.evaluate(() => window.__kordi?.fishingView?.tailSweep);
+  await page.clock.setFixedTime(shownAt + 360);
+  await expect.poll(async () => Math.abs((await tailSweep()) ?? 0)).toBeGreaterThan(0.4);
+  await page.clock.setFixedTime(shownAt + 1700);
+  await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe("hammerhead");
+  await expect.poll(async () => Math.abs((await tailSweep()) ?? 1)).toBeLessThan(0.2);
 });
 
 test("keyboard aim turns Kordi, the rod and the camera without sliding the cast point", async ({ page }) => {

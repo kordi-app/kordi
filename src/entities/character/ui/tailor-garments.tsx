@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { useWardrobeSculpt } from "./blender-wardrobe";
 import { bands, shell, TailorPattern } from "./tailor-pattern";
 import { makeTailorGarment, type TailorGarmentId } from "./tailor-garment-patterns";
 
@@ -60,13 +61,24 @@ function AuroraSheen() {
 
 /** Follows the torso from Kordi's broad lower body up to the collar below its cheeks. */
 export function TailorGarment({ id }: { id: TailorGarmentId }) {
+  const sculpt = useWardrobeSculpt(id);
+  const fabric =
+    id === "rain-slicker" ? oiledCotton : id === "aurora-mantle" ? auroraSilk : id === "lantern-kimono" ? silk : cloth;
+  if (sculpt?.some((part) => part.name === "Cloth")) {
+    return (
+      <group dispose={null}>
+        {sculpt.filter(({ name }) => name !== "Sleeve").map(({ name, geometry, material }, i) =>
+          <mesh key={`${name}/${i}`} castShadow geometry={geometry} material={name === "Cloth" ? fabric : material} />,
+        )}
+        {id === "aurora-mantle" ? <AuroraSheen /> : null}
+      </group>
+    );
+  }
   let garment = collection.get(id);
   if (!garment) {
     garment = makeTailorGarment(id);
     collection.set(id, garment);
   }
-  const fabric =
-    id === "rain-slicker" ? oiledCotton : id === "aurora-mantle" ? auroraSilk : id === "lantern-kimono" ? silk : cloth;
   return (
     <group dispose={null}>
       <mesh castShadow geometry={garment.cloth} material={fabric} />
@@ -87,8 +99,8 @@ const sleeves = {
 } as const;
 const sleeveMeshes = new Map<string, THREE.BufferGeometry>();
 
-/** Attached to the upper arm itself so the hollow cuff follows all gestures. */
-export function TailorSleeve({ id }: { id: TailorGarmentId }) {
+/** The cuff's local pivot is the same as the arm. */
+export function makeSleeveGeometry(id: TailorGarmentId) {
   if (id === "cloud-cape" || id === "aurora-mantle") return null;
   let geometry = sleeveMeshes.get(id);
   if (!geometry) {
@@ -108,5 +120,11 @@ export function TailorSleeve({ id }: { id: TailorGarmentId }) {
     geometry = p.finish().cloth;
     sleeveMeshes.set(id, geometry);
   }
-  return <mesh castShadow geometry={geometry} material={id === "rain-slicker" ? oiledCotton : cloth} dispose={null} />;
+  return geometry;
+}
+
+export function TailorSleeve({ id }: { id: TailorGarmentId }) {
+  const sculpt = useWardrobeSculpt(id);
+  const geometry = sculpt?.find(({ name }) => name === "Sleeve")?.geometry ?? makeSleeveGeometry(id);
+  return geometry ? <mesh castShadow geometry={geometry} material={id === "rain-slicker" ? oiledCotton : cloth} dispose={null} /> : null;
 }

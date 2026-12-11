@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { quality } from "../quality";
 import { skyAt } from "../../engine/day-night";
 import { SEA, STREAM_ROCKS, WATER_RIPPLES, WATER_RIPPLE_SECONDS, waterRipples } from "../../engine/water";
-import { reflectionUniforms, registerSurface } from "./water-reflection";
+import { excludeFromWaterReflection, reflectionUniforms } from "./water-reflection";
 import { CastPreviewContext } from "../neon-fishing/cast-preview";
 
 /**
@@ -369,12 +369,15 @@ const FRAGMENT = /* glsl */ `
     if (uReflOn > 0.0 && vRefl.w > 0.0) {
       // the mirror: a small picture of the scene, blurred and wobbled by the ripples, laid in weakly
       // (it is already tone-mapped, so it goes in here; where it is empty the sky colour above stays)
-      vec2 uv = vRefl.xy / vRefl.w + n.xz * 0.03;
-      vec2 t = uReflTexel * 1.5;
-      vec4 mirrored = texture2D(uRefl, uv) * 0.3
+      vec2 uv = vRefl.xy / vRefl.w + n.xz * 0.014;
+      vec2 t = uReflTexel * 1.35;
+      vec4 mirrored = texture2D(uRefl, uv) * 0.28
+        + (texture2D(uRefl, uv + vec2(t.x, 0.0)) + texture2D(uRefl, uv + vec2(-t.x, 0.0))
+        + texture2D(uRefl, uv + vec2(0.0, t.y)) + texture2D(uRefl, uv + vec2(0.0, -t.y))) * 0.12
         + (texture2D(uRefl, uv + vec2(t.x, t.y)) + texture2D(uRefl, uv + vec2(-t.x, t.y))
-        + texture2D(uRefl, uv + vec2(t.x, -t.y)) + texture2D(uRefl, uv - vec2(t.x, t.y))) * 0.175;
-      float k = (0.24 + 0.5 * fresnel) * (1.0 - foam);
+        + texture2D(uRefl, uv + vec2(t.x, -t.y)) + texture2D(uRefl, uv - vec2(t.x, t.y))) * 0.06;
+      float border = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+      float k = (0.11 + 0.35 * fresnel) * (1.0 - foam) * smoothstep(0.0, 0.035, border);
       gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - mirrored.a * k) + mirrored.rgb * k;
     }
 #endif
@@ -478,7 +481,7 @@ export function Water({
     built.uniforms.uCastPreview = castPreview ?? { value: new THREE.Vector3() };
     built.uniforms.uSurfAtlas = { value: surfAtlas ?? null };
     built.uniforms.uSurfOn = { value: surfAtlas ? 1 : 0 };
-    Object.assign(built.uniforms, reflectionUniforms);
+    Object.assign(built.uniforms, reflectionUniforms(kind));
     return built;
   }, [kind, shore, opacity, surfAtlas, castPreview]);
   useEffect(() => () => material.dispose(), [material]);
@@ -486,7 +489,7 @@ export function Water({
   useFrame(({ clock }) => {
     const m = mesh.current?.material as THREE.ShaderMaterial | undefined;
     if (!m) return;
-    const now = clock.getElapsedTime();
+    const now = clock.elapsedTime;
     m.uniforms.uTime.value = now;
     if (now - last.current < 0.25) return;
     last.current = now;
@@ -503,7 +506,7 @@ export function Water({
 
   return (
     // the group is what the mirror hides while it draws (a ref callback: there for as long as the water is)
-    <group ref={registerSurface}>
+    <group ref={excludeFromWaterReflection}>
       <mesh ref={mesh} geometry={geometry} material={material} position={position} receiveShadow />
     </group>
   );

@@ -28,6 +28,8 @@ export interface CatchGrip {
   palmSpan: number;
   belly: number;
   depth: number;
+  /** How much effort the pose suggests (a visual cue, not a gameplay weight). */
+  effort: number;
 }
 export const CATCH_SHOW_MS = 3400;
 
@@ -41,13 +43,15 @@ export function catchPose(state: FishingMotion, now: number) {
   const elapsed = now - (state.catchShownAt ?? state.reelAt);
   const grip = state.catchGrip;
   if (!state.caught || !state.reelAt || !grip || elapsed < 0 || elapsed >= CATCH_SHOW_MS) return null;
-  const hands = smooth(elapsed, 480, 980);
-  const raise = smooth(elapsed, 780, 1240);
+  const effort = grip.effort;
+  const hands = smooth(elapsed, 440 + 100 * effort, 890 + 310 * effort);
+  const raise = smooth(elapsed, 700 + 160 * effort, 1120 + 400 * effort);
   const pocket = smooth(elapsed, 2730, 3210);
   const release = smooth(elapsed, 3100, CATCH_SHOW_MS);
-  const centerY = 0.48 + 0.23 * raise - Math.max(0, grip.belly - 0.12) * 0.55;
+  const brace = state.reduced ? 0 : effort * smooth(elapsed, 210, 620) * (1 - smooth(elapsed, 780, 1520));
+  const centerY = 0.48 + (0.25 - 0.09 * effort) * raise - Math.max(0, grip.belly - 0.12) * 0.55 - 0.055 * brace;
   return {
-    hands, pocket, armWeight: hands * (1 - release),
+    hands, pocket, brace, armWeight: hands * (1 - release),
     framing: smooth(elapsed, 550, 1230) * (1 - smooth(elapsed, 2830, CATCH_SHOW_MS)),
     x: 0.02 - 0.36 * pocket,
     y: centerY * (1 - pocket) + 0.36 * pocket,

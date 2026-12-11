@@ -2,8 +2,8 @@ import { Frustum, Matrix4, PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 import { mirrorTick, waterInView } from "./reflection-budget";
 
-function lookingAt(x: number, z: number) {
-  const camera = new PerspectiveCamera(45, 1.6, .1, 150);
+function lookingAt(x: number, z: number, fov = 45) {
+  const camera = new PerspectiveCamera(fov, 1.6, .1, 150);
   camera.position.set(x, 16, z + 12);
   camera.lookAt(x, 0, z);
   camera.updateMatrixWorld();
@@ -15,6 +15,13 @@ it("skips the dry plaza but keeps the sea and the creek", () => {
   expect(waterInView(lookingAt(0, 0))).toBe(false);
   expect(waterInView(lookingAt(0, 52))).toBe(true);
   expect(waterInView(lookingAt(49, 5))).toBe(true);
+});
+
+it("uses the creek's reflection plane only for shots with inland water", () => {
+  expect(waterInView(lookingAt(0, 52), "sea")).toBe(true);
+  expect(waterInView(lookingAt(0, 52), "inland")).toBe(false);
+  expect(waterInView(lookingAt(49, 5, 22), "inland")).toBe(true);
+  expect(waterInView(lookingAt(49, 5, 22), "sea")).toBe(false);
 });
 
 it("refreshes visible reflections immediately after a resize and budgets normal frames", () => {

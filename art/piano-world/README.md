@@ -76,3 +76,50 @@ to regenerate the source and the three room-specific GLBs. Set `KORDI_VENUE_PREV
 the dream coral, cave geode and Music Box relief. These sit off the authored
 walkable routes and introduce no new gameplay blockers. Rebuild with
 `blender -b -t 4 --python-exit-code 1 --python scripts/model-world-waypoints.py`.
+
+## Giant fishing catches
+
+`giant-catches.blend` is the editable source of the hammerhead, manta ray,
+and whale shark models shown when Kordi pulls them out of the water. The source
+includes their vertex paint and two relative shape keys, `TailSweep` and
+`FinFlex`. The game blends these shapes as the fish comes off the line, then
+settles while Kordi supports the catch with both hands. The other fish can
+be edited in `fish-collection.blend`. Their glTF shape keys follow their fins
+and body type rather than using a rigid rotation of the whole fish.
+
+To regenerate the initial Blender scene and GLBs from the catalogue bases:
+
+```sh
+node scripts/export-fish-models.mjs --blender-bases /tmp/kordi-giant-catch-bases
+blender -b --factory-startup --python-exit-code 1 --python scripts/model-giant-catches.py
+```
+
+To keep hand edits, export each selected species directly from the .blend at
+its authoring origin with the vertex colors and shape keys enabled. The
+scene spreads the fish apart for review, so reset the display offsets and
+rotations before exporting.
+
+## Fish collection and Kordi's wardrobe
+
+`fish-collection.blend` contains the forty fish outside the giant-catch
+workshop, grouped by how they move. The catch sequence and live field guide
+both load the selected species from `public/world/fish/models`.
+
+`kordi-wardrobe.blend` contains the avatar, eight outfits, thirteen hats and
+headpieces, and eleven accessories. It preserves the live walk/reel pivots;
+cloth sleeves belong to the moving arm, not the jacket. Crown filigree
+layers over the reward crowns so their glow and movement stay in the game.
+Individual exports live in `public/world/wardrobe` and load only when worn.
+
+To rebuild from the original catalogue, run from `client`:
+
+```sh
+node scripts/export-fish-models.mjs
+blender -b --factory-startup --python-exit-code 1 --python scripts/model-fish-collection.py
+node scripts/export-wardrobe-bases.mjs
+blender -b --factory-startup --python-exit-code 1 --python scripts/model-wardrobe.py
+```
+
+The Blender files are the editable finished models. Use these commands to
+redo the base sculpting pass, or export an individual item directly from the
+workshop to keep hand edits. Reset the review display offsets before exporting.

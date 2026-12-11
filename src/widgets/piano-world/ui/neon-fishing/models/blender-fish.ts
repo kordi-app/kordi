@@ -1,0 +1,30 @@
+import { Mesh, type BufferGeometry } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { Fish } from "../../../lib/fishing-catalog";
+
+type BlenderFish = {
+  geometry: BufferGeometry;
+  sweep?: number;
+  finFlex?: number;
+};
+const assets = new Map<Fish, Promise<BlenderFish | null>>();
+
+/** The catch and the catalogue use the same Blender asset. Keep its basis unposed. */
+export function loadBlenderFish(fish: Fish) {
+  let asset = assets.get(fish);
+  if (!asset) {
+    asset = new GLTFLoader().loadAsync(`/world/fish/models/${fish}.glb`).then(({ scene }) => {
+      const object = scene.getObjectByName(fish);
+      if (!(object instanceof Mesh)) return null;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material) => material.dispose());
+      return {
+        geometry: object.geometry,
+        sweep: object.morphTargetDictionary?.TailSweep,
+        finFlex: object.morphTargetDictionary?.FinFlex,
+      };
+    }).catch(() => null);
+    assets.set(fish, asset);
+  }
+  return asset;
+}

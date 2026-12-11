@@ -3,10 +3,14 @@ import { FISH_BY_SITE, type Fish, type NorthFish, type StreamFish } from "../../
 import { buildNorthFish } from "./north";
 import { buildStreamFish } from "./stream";
 import { buildSouthFish } from "./south";
+import { loadBlenderFish } from "./blender-fish";
 
 const inNorth = (id: Fish): id is NorthFish => (FISH_BY_SITE.north as readonly Fish[]).includes(id);
 
 const inStream = (id: Fish): id is StreamFish => (FISH_BY_SITE.stream as readonly Fish[]).includes(id);
+
+/** The separately sculpted and rigged giant catches also carry blended normals. */
+export const GIANT_CATCH_MODELS: ReadonlySet<Fish> = new Set(["hammerhead", "mantaRay", "whaleShark"]);
 
 export function buildFishModel(id: Fish) {
   const g = inStream(id) ? buildStreamFish(id) : inNorth(id) ? buildNorthFish(id) : buildSouthFish(id);
@@ -29,7 +33,7 @@ const homeAngles: Partial<Record<Fish, readonly [yaw: number, pitch: number]>> =
   pufferfish: [0.36, 0.17],
 };
 
-/** The interactive viewer and its lightweight thumbnails use exactly the same mesh, framing and lights. */
+/** Shared framing for the live sculpt and its lightweight poster/fallback. */
 export class SpecimenStudio {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -46,6 +50,7 @@ export class SpecimenStudio {
   private height = 170;
   private yaw = HOME_YAW;
   private pitch = HOME_PITCH;
+  private selection = 0;
 
   constructor(canvas: HTMLCanvasElement, preserveDrawingBuffer = false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer });
@@ -71,14 +76,21 @@ export class SpecimenStudio {
   }
 
   show(fish: Fish) {
+    const selection = ++this.selection;
+    [this.yaw, this.pitch] = homeAngles[fish] ?? [HOME_YAW, HOME_PITCH];
+    this.replace(buildFishModel(fish));
+    void loadBlenderFish(fish).then((asset) => {
+      if (asset && selection === this.selection) this.replace(asset.geometry.clone());
+    });
+  }
+
+  private replace(geometry: THREE.BufferGeometry) {
     if (this.model) {
       this.scene.remove(this.model);
       this.model.geometry.dispose();
     }
-    const g = buildFishModel(fish);
-    this.model = new THREE.Mesh(g, this.material);
+    this.model = new THREE.Mesh(geometry, this.material);
     this.scene.add(this.model);
-    [this.yaw, this.pitch] = homeAngles[fish] ?? [HOME_YAW, HOME_PITCH];
     this.draw();
   }
 
@@ -126,6 +138,7 @@ export class SpecimenStudio {
   }
 
   dispose() {
+    this.selection++;
     this.model?.geometry.dispose();
     this.material.dispose();
     this.renderer.dispose();

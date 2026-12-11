@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { FishingMotion } from "@/entities/character";
@@ -8,9 +8,10 @@ import { isFishingWater } from "../../engine/hall-shore";
 import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
 import { lerpAngle } from "../../engine/physics";
-import { oceanShadowPose, SHADOW_PROFILES, SWIM_STYLE, schoolTime, shadowOpacity, shadowSpecies, shadowsNear, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
+import { oceanShadowPose, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_PROFILES, SWIM_STYLE, schoolTime, shadowCooldownOpacity, shadowOpacity, shadowReleaseOpacity, shadowSpecies, shadowsNear, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
 import type { FishingLedger, FishingSite } from "../../lib/neon-fishing";
-import { SEA_SURFACE_GLSL } from "../island/sea-surface";
+import { SEA_GRID_HEIGHT_GLSL, SEA_SURFACE_GLSL } from "../island/sea-surface";
+import { excludeFromWaterReflection } from "../island/water-reflection";
 
 const shadowVertex = /* glsl */ `
   uniform float uTime;
@@ -25,6 +26,7 @@ const shadowVertex = /* glsl */ `
   varying float vSwimPhase;
   varying vec2 vWaterXZ;
   ${SEA_SURFACE_GLSL}
+  ${SEA_GRID_HEIGHT_GLSL}
   void main() {
     vUv = uv;
     vFishOpacity = fishOpacity;
@@ -34,8 +36,8 @@ const shadowVertex = /* glsl */ `
     vec4 instancePosition = instanceMatrix * vec4(position, 1.0);
     vec4 world = modelMatrix * instancePosition;
     vWaterXZ = world.xz;
-    // Follow the same swell as the sea so its surface doesn't swallow the decal.
-    if (uStream < 0.5) world.y += seaHeight(world.xz, uTime);
+    // Follow the ocean grid itself so the sea can't intermittently cover the decal.
+    if (uStream < 0.5) world.y += seaMeshHeight(world.xz, uTime);
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
@@ -182,10 +184,19 @@ export function FishingShadows({ position, stream, fishing, collection }: {
   collection?: Pick<FishingLedger, "shy" | "clockOffset">;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
+  const attach = useCallback((layer: THREE.InstancedMesh | null) => {
+    mesh.current = layer;
+    const restore = excludeFromWaterReflection(layer);
+    return () => {
+      mesh.current = null;
+      restore?.();
+    };
+  }, []);
   const cache = useRef<{ x: number; z: number; site?: FishingSite; school: number; shadows: Array<FishShadow & { profile: ShadowProfile; swim: number }> }>({
     x: Infinity, z: Infinity, school: -1, shadows: [],
   });
   const lastCue = useRef<LureCue | null>(null);
+  const seenCast = useRef(0);
   const releaseAt = useRef(0);
   const reduceMotion = useRef(false);
   useEffect(() => {
@@ -198,7 +209,8 @@ export function FishingShadows({ position, stream, fishing, collection }: {
   const pose = useRef(new THREE.Object3D());
   const swimPose = useRef({ x: 0, z: 0, facing: 0 });
   const assets = useMemo(() => {
-    const geometry = new THREE.PlaneGeometry(.62, 1.12).rotateX(Math.PI / 2);
+    // Small triangles on the decal also keep it close where the sea grid bends.
+    const geometry = new THREE.PlaneGeometry(.62, 1.12, 6, 10).rotateX(Math.PI / 2);
     const opacity = new THREE.InstancedBufferAttribute(new Float32Array(SHADOW_CAP), 1).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute("fishOpacity", opacity);
     geometry.setAttribute("fishForm", new THREE.InstancedBufferAttribute(new Float32Array(SHADOW_CAP), 1).setUsage(THREE.DynamicDrawUsage));
@@ -233,10 +245,10 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       layer.count = 0;
       return;
     }
-    if (cache.current.site !== site || cache.current.school !== school || Math.hypot(position.x - cache.current.x, position.z - cache.current.z) > 1.25) {
+    if (cache.current.site !== site || cache.current.school !== school || Math.hypot(position.x - cache.current.x, position.z - cache.current.z) > SHADOW_CACHE_UPDATE) {
       cache.current = {
         x: position.x, z: position.z, site, school,
-        shadows: shadowsNear(position, 16, point => isFishingWater(creek, point))
+        shadows: shadowsNear(position, SHADOW_CACHE_RADIUS, point => isFishingWater(creek, point))
           .map(fish => {
             const profile = SHADOW_PROFILES[shadowSpecies(site, fish, school)];
             return { ...fish, profile, swim: shadowSwimStyle(profile) };
@@ -246,13 +258,14 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     const { shadows } = cache.current;
     const transform = pose.current;
     const reduced = state?.reduced ?? reduceMotion.current;
-    const time = clock.getElapsedTime();
+    const time = clock.elapsedTime;
     const shader = layer.material as THREE.ShaderMaterial;
     shader.uniforms.uTime.value = time;
     shader.uniforms.uMotion.value = reduced ? 0 : 1;
     shader.uniforms.uStream.value = creek ? 1 : 0;
-    const y = (creek ? STREAM_LEVEL : SEA.level) + .012;
-    if (state?.castAt && state.target && state.lure && lastCue.current?.castAt !== state.castAt) {
+    const y = creek ? STREAM_LEVEL + .012 : SEA.level + .028;
+    if (state?.castAt && state.target && state.lure && seenCast.current !== state.castAt) {
+      seenCast.current = state.castAt;
       const profile = state.lureProfile ?? [1, 1] as const;
       lastCue.current = {
         castAt: state.castAt, biteAt: state.biteAt, endAt: state.endAt,
@@ -291,10 +304,12 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     }
     for (const fish of shadows) {
       const matched = cue && (cue.key ? cue.key === fish.key : Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01);
-      if (matched || (collection?.shy[fish.key] ?? 0) > now) continue;
+      const returning = matched ? (leave ? smooth(elapsed, 1200, 2400) : 0) : 1;
+      const alpha = shadowCooldownOpacity(collection?.shy[fish.key], now) * returning;
+      if (alpha <= 0) continue;
       if (!creek) {
         const swam = oceanShadowPose(fish, now - offset, oceanWater, swimPose.current);
-        place(swam.x, swam.z, swam.facing, fish.profile, fish.swim, 1);
+        place(swam.x, swam.z, swam.facing, fish.profile, fish.swim, alpha);
         continue;
       }
       const phase = time * .54 + fish.x * .83 + fish.z * .37;
@@ -306,9 +321,10 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       const x = fish.x + sin * along + cos * across;
       const z = fish.z + cos * along - sin * across;
       const swim = stayInWater(creek, fish, { x, z });
-      place(swim.x, swim.z, heading, fish.profile, fish.swim, 1);
+      place(swim.x, swim.z, heading, fish.profile, fish.swim, alpha);
     }
-    if (cue && !cue.caught && (!leave || elapsed < 1150)) {
+    const leavingOpacity = leave ? shadowReleaseOpacity(Boolean(cue?.caught), elapsed) : 1;
+    if (cue && leavingOpacity > 0) {
       const baited = !cue.key && Math.hypot(cue.x - cue.tx, cue.z - cue.tz) < .01;
       const time = leave || now;
       const toward = smooth(time, cue.castAt + 830, Math.max(cue.castAt + 1490, cue.biteAt - 970));
@@ -327,13 +343,13 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         z -= Math.sin(heading) * bend;
       }
       ({ x, z } = stayInWater(creek, cue, { x, z }));
-      if (leave && !reduced) {
+      if (leave && !cue.caught && !reduced) {
         heading += Math.PI * .77;
         const travel = 1.85 * smooth(elapsed, 0, 1150);
         const next = { x: x + Math.sin(heading) * travel, z: z + Math.cos(heading) * travel };
         ({ x, z } = stayInWater(creek, { x, z }, next));
       }
-      const fade = (baited ? smooth(time, cue.castAt + 700, cue.castAt + 1240) : 1) * (leave ? 1 - smooth(elapsed, 120, 1150) : 1);
+      const fade = (baited ? smooth(time, cue.castAt + 700, cue.castAt + 1240) : 1) * leavingOpacity;
       place(x, z, heading, cue.profile, cue.swim, fade);
     }
     layer.count = count;
@@ -343,5 +359,5 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     swimStyle.needsUpdate = true;
   });
 
-  return <instancedMesh name="fish-shadows" ref={mesh} args={[assets.geometry, assets.material, SHADOW_CAP]} frustumCulled={false} renderOrder={4} />;
+  return <instancedMesh name="fish-shadows" ref={attach} args={[assets.geometry, assets.material, SHADOW_CAP]} frustumCulled={false} renderOrder={4} />;
 }

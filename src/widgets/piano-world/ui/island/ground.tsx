@@ -8,7 +8,7 @@ import { BRIDGE_DEPTH, DRUMS, ISLAND_BOUNDS, LAMPS, PATHS, STREAM_SECTIONS, TOWE
 import { WHITE_L, keySpan } from "../../engine/layout";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
-import { SEA_SURFACE_GLSL } from "./sea-surface";
+import { SEA_MESH, SEA_SURFACE_GLSL } from "./sea-surface";
 import { PIANO_SURF_PHASE_GLSL } from "./piano-surf";
 import { SAND, roundedRect } from "./shared";
 import { Water } from "./water";
@@ -480,7 +480,7 @@ export function Ground({ surfAtlas }: { surfAtlas?: THREE.DataTexture } = {}) {
     return {
       beach: new THREE.PlaneGeometry(2 * (x + 9), zMax - zMin + 18).rotateX(-Math.PI / 2).translate(0, 0, (zMin + zMax) / 2),
       grass: roundedRect(GROUND.x0, GROUND.x1, GROUND.z0, GROUND.z1, GRASS_RADIUS),
-      sea: new THREE.PlaneGeometry(700, 600, 175, 150).rotateX(-Math.PI / 2),
+      sea: new THREE.PlaneGeometry(SEA_MESH.width, SEA_MESH.depth, SEA_MESH.width / SEA_MESH.step, SEA_MESH.depth / SEA_MESH.step).rotateX(-Math.PI / 2),
       stream: streamSurface(),
       painted: paintGround(),
       sand: beachMaterial(),

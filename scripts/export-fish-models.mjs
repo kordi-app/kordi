@@ -1,6 +1,7 @@
-// Run from the client directory: node scripts/export-fish-models.mjs
+// The catalogue sculpts are Blender inputs. Do not overwrite the authored runtime GLBs.
 import { mkdir, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Mesh, MeshStandardMaterial, Uint8BufferAttribute } from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { createServer } from "vite";
@@ -13,7 +14,11 @@ globalThis.FileReader = class {
   }
 };
 
-const destination = new URL("../public/world/fish/models/", import.meta.url);
+const [, , mode, baseDir] = process.argv;
+if (mode && (mode !== "--blender-bases" || !baseDir)) {
+  throw new Error("Usage: node scripts/export-fish-models.mjs [--blender-bases directory]");
+}
+const destination = pathToFileURL(resolve(baseDir ?? "/tmp/kordi-fish-bases") + "/");
 const source = await createServer({
   root: fileURLToPath(new URL("../", import.meta.url)),
   configFile: false,

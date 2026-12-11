@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
-import { mirrorTick, waterInView } from "./reflection-budget";
+import { mirrorTick, REFLECTION_WATERS, waterInView, type ReflectionWater } from "./reflection-budget";
 
 /**
  * A soft mirror for the water, on capable devices only: the scene drawn once
@@ -12,31 +12,34 @@ import { mirrorTick, waterInView } from "./reflection-budget";
  * samples blurred and wobbled by its ripples (see water.tsx, REFLECT). The
  * weaker tiers never mount this, so they never draw the scene twice.
  *
- * One mirror plane serves all three waters: the stream's and the pool's
- * height. The sea lies 0.3 lower, so what stands in it is mirrored a little
- * askew — lost in the blur.
+ * The sea and inland water have separate reflection planes. Draw at most one
+ * per frame and only while that water is in shot.
  */
 
 /** The target is this fraction of the canvas (in CSS pixels): low on purpose, the blur is the look */
-const SCALE = 0.4;
-const MIRROR_Y = STREAM_LEVEL;
+const SCALE = 0.45;
+const WATER_HEIGHT: Record<ReflectionWater, number> = { sea: SEA.level, inland: STREAM_LEVEL };
 
 /** What the water's materials read (shared uniform objects: every water sees the same mirror) */
-export const reflectionUniforms = {
+const createUniforms = () => ({
   uRefl: { value: null as THREE.Texture | null },
   uReflMatrix: { value: new THREE.Matrix4() },
   uReflTexel: { value: new THREE.Vector2(1 / 256, 1 / 256) },
   uReflOn: { value: 0 },
-};
+});
+const mirrors = { sea: createUniforms(), inland: createUniforms() };
+export function reflectionUniforms(kind: "sea" | "stream" | "pool") {
+  return mirrors[kind === "sea" ? "sea" : "inland"];
+}
 
-/** The water surfaces themselves: hidden while the mirror is drawn (a mirror doesn't reflect itself) */
-const surfaces: THREE.Object3D[] = [];
-export function registerSurface(surface: THREE.Object3D | null) {
+/** The water, and details painted onto it, do not appear in their own reflection. */
+const exclusions: THREE.Object3D[] = [];
+export function excludeFromWaterReflection(surface: THREE.Object3D | null) {
   if (!surface) return;
-  surfaces.push(surface);
+  exclusions.push(surface);
   return () => {
-    const i = surfaces.indexOf(surface);
-    if (i >= 0) surfaces.splice(i, 1);
+    const i = exclusions.indexOf(surface);
+    if (i >= 0) exclusions.splice(i, 1);
   };
 }
 
@@ -52,35 +55,31 @@ const clearColour = new THREE.Color();
 const view = new THREE.Matrix4();
 const frustum = new THREE.Frustum();
 const UP = new THREE.Vector3(0, 1, 0);
-/**
- * What the picture leaves out: everything under the lowest water, not under
- * the mirror — else a rock in the sea would be cut off above its waterline
- * and its reflection would float clear of it.
- */
-const ON_PLANE = new THREE.Vector3(0, SEA.level - 0.02, 0);
+const onPlane = new THREE.Vector3();
 const wasVisible: boolean[] = [];
 
-function drawMirror(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget) {
+function drawMirror(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget, water: ReflectionWater) {
   // the camera, mirrored in the water
   camera.getWorldPosition(eye);
   camera.getWorldDirection(ahead).add(eye);
   up.set(0, 1, 0).transformDirection(camera.matrixWorld);
-  mirror.position.set(eye.x, 2 * MIRROR_Y - eye.y, eye.z);
+  const level = WATER_HEIGHT[water];
+  mirror.position.set(eye.x, 2 * level - eye.y, eye.z);
   mirror.up.set(up.x, -up.y, up.z);
-  mirror.lookAt(ahead.x, 2 * MIRROR_Y - ahead.y, ahead.z);
+  mirror.lookAt(ahead.x, 2 * level - ahead.y, ahead.z);
   mirror.updateMatrixWorld();
   mirror.projectionMatrix.copy(camera.projectionMatrix);
   mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
 
   // world position → where to look in the mirror's picture
-  reflectionUniforms.uReflMatrix.value
+  mirrors[water].uReflMatrix.value
     .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
     .multiply(mirror.projectionMatrix)
     .multiply(mirror.matrixWorldInverse);
 
   // nothing under the water belongs in the picture: slant the near plane onto it
   // (Lengyel's oblique clipping, as three's Reflector does it)
-  plane.setFromNormalAndCoplanarPoint(UP, ON_PLANE).applyMatrix4(mirror.matrixWorldInverse);
+  plane.setFromNormalAndCoplanarPoint(UP, onPlane.set(0, level - 0.02, 0)).applyMatrix4(mirror.matrixWorldInverse);
   clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
   const p = mirror.projectionMatrix.elements;
   q.set((Math.sign(clip.x) + p[8]) / p[0], (Math.sign(clip.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]);
@@ -90,9 +89,9 @@ function drawMirror(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.C
   p[10] = clip.z + 1 - 0.003;
   p[14] = clip.w;
 
-  for (let i = 0; i < surfaces.length; i++) {
-    wasVisible[i] = surfaces[i].visible;
-    surfaces[i].visible = false;
+  for (let i = 0; i < exclusions.length; i++) {
+    wasVisible[i] = exclusions[i].visible;
+    exclusions[i].visible = false;
   }
   const background = scene.background;
   const shadows = gl.shadowMap.autoUpdate;
@@ -103,42 +102,44 @@ function drawMirror(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.C
   scene.background = null;
   gl.setClearColor(0x000000, 0);
   gl.shadowMap.autoUpdate = false; // the shadows of this frame's real pass will do
-  gl.setRenderTarget(target);
-  gl.clear();
-  gl.render(scene, mirror);
-  gl.setRenderTarget(previous);
-  gl.shadowMap.autoUpdate = shadows;
-  gl.setClearColor(clearColour, alpha);
-  scene.background = background;
-  for (let i = 0; i < surfaces.length; i++) surfaces[i].visible = wasVisible[i];
+  try {
+    gl.setRenderTarget(target);
+    gl.clear();
+    gl.render(scene, mirror);
+  } finally {
+    gl.setRenderTarget(previous);
+    gl.shadowMap.autoUpdate = shadows;
+    gl.setClearColor(clearColour, alpha);
+    scene.background = background;
+    for (let i = 0; i < exclusions.length; i++) exclusions[i].visible = wasVisible[i];
+  }
 }
 
 export function WaterReflection() {
-  const last = useRef(-Infinity);
-  const target = useMemo(() => {
-    const t = new THREE.WebGLRenderTarget(256, 160, { depthBuffer: true, stencilBuffer: false });
-    t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
-    t.texture.generateMipmaps = false;
-    /**
-     * Drawn as the screen is (tone-mapped, sRGB): three compiles a second
-     * variant of every material for an ordinary linear target, which would
-     * double the island's programs. Marking the target the way an XR layer's
-     * is keeps the screen's variants; the water blends the picture in after
-     * its own tone mapping, so the two meet in the same space.
-     */
-    t.texture.colorSpace = THREE.SRGBColorSpace;
-    (t as THREE.WebGLRenderTarget & { isXRRenderTarget: boolean }).isXRRenderTarget = true;
-    return t;
+  const last = useRef({ sea: -Infinity, inland: -Infinity });
+  const targets = useMemo(() => {
+    function makeTarget() {
+      const t = new THREE.WebGLRenderTarget(256, 160, { depthBuffer: true, stencilBuffer: false, samples: 2 });
+      t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
+      t.texture.generateMipmaps = false;
+      // Match the screen's tone-mapped color space without compiling a second set of materials.
+      t.texture.colorSpace = THREE.SRGBColorSpace;
+      (t as THREE.WebGLRenderTarget & { isXRRenderTarget: boolean }).isXRRenderTarget = true;
+      return t;
+    }
+    return { sea: makeTarget(), inland: makeTarget() };
   }, []);
 
   useEffect(() => {
-    reflectionUniforms.uRefl.value = target.texture;
+    for (const water of REFLECTION_WATERS) mirrors[water].uRefl.value = targets[water].texture;
     return () => {
-      reflectionUniforms.uRefl.value = null;
-      reflectionUniforms.uReflOn.value = 0;
-      target.dispose();
+      for (const water of REFLECTION_WATERS) {
+        mirrors[water].uRefl.value = null;
+        mirrors[water].uReflOn.value = 0;
+        targets[water].dispose();
+      }
     };
-  }, [target]);
+  }, [targets]);
 
   // Before the frame is drawn. (This runs ahead of the world's own frame, so the
   // mirror is one frame behind the camera: its picture and its matrix agree with
@@ -146,23 +147,29 @@ export function WaterReflection() {
   useFrame(({ gl, scene, camera, size, clock }) => {
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(view);
-    if (!waterInView(frustum)) {
-      reflectionUniforms.uReflOn.value = 0;
-      last.current = -Infinity;
-      return;
-    }
     const width = Math.max(64, Math.round(size.width * SCALE));
     const height = Math.max(64, Math.round(size.height * SCALE));
-    const resized = target.width !== width || target.height !== height;
     const now = clock.elapsedTime;
-    if (!mirrorTick(now, last.current, true, resized)) return;
-    if (resized) {
-      target.setSize(width, height);
-      reflectionUniforms.uReflTexel.value.set(1 / width, 1 / height);
+    let next: ReflectionWater | null = null;
+    for (const water of REFLECTION_WATERS) {
+      const target = targets[water];
+      if (!waterInView(frustum, water)) {
+        mirrors[water].uReflOn.value = 0;
+        last.current[water] = -Infinity;
+      } else if (mirrorTick(now, last.current[water], true, target.width !== width || target.height !== height)
+        && (next === null || last.current[water] < last.current[next])) {
+        next = water;
+      }
     }
-    drawMirror(gl, scene, camera, target);
-    last.current = now;
-    reflectionUniforms.uReflOn.value = 1;
+    if (!next) return;
+    const target = targets[next];
+    if (target.width !== width || target.height !== height) {
+      target.setSize(width, height);
+      mirrors[next].uReflTexel.value.set(1 / width, 1 / height);
+    }
+    drawMirror(gl, scene, camera, target, next);
+    last.current[next] = now;
+    mirrors[next].uReflOn.value = 1;
   });
 
   return null;
