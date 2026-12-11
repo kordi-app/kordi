@@ -561,8 +561,7 @@ def gorge():
     foam.object("Cascade_Impact","edfafa",[(0,1),(1,1),(1,0),(0,0)],.40)
 
 def organ():
-    # Body origin is midway up the pipe; organ mouths and forest-floor roots are
-    # separately mounted so short and tall notes share a natural ground datum.
+    # The body scales around its midpoint. Mount the mouth at a fixed height above ground.
     pipes=Mesh()
     rings=[(-.50,.78),(-.49,.97),(-.45,1),(-.38,.95),(-.26,.93),(-.07,.97),
            (.14,.975),(.33,.96),(.445,.98),(.471,1),(.49,1),(.499,.95),
@@ -599,22 +598,6 @@ def organ():
     for side in (-1,1):
         mouth.block((side*.32,-1.0,.075),(.052,.052,.065),201+side,[rgb("8b835d")],6)
     mouth.object("Forest_Organ_Mouth")
-
-    bed=Mesh()
-    moss=[rgb(v) for v in ("4d5f3d","61734a","748851","82935d","9caa67")]
-    for i,a in enumerate([0,.63,1.20,2.7,3.3,4.6,5.55]):
-        bed.block((1.01*cos(a),1.01*sin(a),.035),(.28+.09*sin(i),.23,.17),620+i,moss,7)
-    for angle in [.14,1.37,2.85,4.21,5.36]:
-        direction=Vector((cos(angle),sin(angle),0))
-        side=Vector((-sin(angle),cos(angle),0))
-        for j in range(6):
-            t=j/5
-            angle2=angle+(-1 if j%2 else 1)*.76
-            root=direction*(1.08-.16*t)+side*.12*sin(t*7)+Vector((0,0,.13+.77*t))
-            bend=Vector((cos(angle2),sin(angle2),0))
-            bed.leaf([root,root+bend*.14+Vector((0,0,.09)),root+bend*.30+Vector((0,0,.08-.07*t))],
-                     .086,angle2,rgb("80985a"),False)
-    bed.object("Forest_Organ_Growth")
 
 if __name__ == '__main__':
     plants();stones();gorge();organ();stream_and_coast();creek_character_stones();piano_reefs();piano_surfrocks()
@@ -672,8 +655,7 @@ if __name__ == '__main__':
         for x,y,h,r in [(-4,1,5.5,.43),(-2,2.5,7.5,.60),(.5,2,5.3,.42),
                         (3,1.5,8,.61),(4.8,3.5,6.4,.49),(0,5,9,.68),(-4,5,8,.56)]:
             for name,at,size in [
-              ("Forest_Organ",(x,y,h/2),(r,r,h)),("Forest_Organ_Mouth",(x,y,.9),(r,r,1)),
-              ("Forest_Organ_Growth",(x,y,0),(r,r,1))]:
+              ("Forest_Organ",(x,y,h/2),(r,r,h)),("Forest_Organ_Mouth",(x,y,.9),(r,r,1))]:
                 source=bpy.data.objects[name]
                 copy=source.copy();bpy.context.collection.objects.link(copy)
                 copy.location=at;copy.scale=size;copy.hide_render=False

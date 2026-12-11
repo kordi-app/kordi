@@ -1,10 +1,11 @@
 import type { KordiMotion } from "@/entities/character/three";
 import { GRAVITY, JUMP_SPEED, RUN_SPEED, SPEED } from "../../engine/physics";
+import { advanceLanding, landingImpulse } from "../../engine/landing";
 
 export const FRAME_COUNT = 48;
 const TAU = 2 * Math.PI;
 const FLIGHT = 2 * JUMP_SPEED / GRAVITY;
-const LAND_RECOVERY = 0.25;
+const LAND_RECOVERY = 0.42;
 
 export type Clip = "idle" | "walk" | "run" | "jump" | "swim";
 export const CLIP_SECONDS: Record<Clip, number> = {
@@ -25,7 +26,7 @@ export function samplePose(clip: Clip, frame: number, motion: KordiMotion) {
   if (clip !== "jump") return 0;
   const time = progress / (FRAME_COUNT - 1) * CLIP_SECONDS.jump;
   if (time >= FLIGHT) {
-    motion.land = Math.max(0, 1 - (time - FLIGHT) / LAND_RECOVERY);
+    if (progress < FRAME_COUNT - 1) advanceLanding(motion, landingImpulse(JUMP_SPEED), time - FLIGHT);
     return 0;
   }
   motion.stretch = Math.max(-0.4, (JUMP_SPEED - GRAVITY * time) / JUMP_SPEED);

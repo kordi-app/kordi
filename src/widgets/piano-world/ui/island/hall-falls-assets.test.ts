@@ -45,5 +45,5 @@ it("loads the Blender landscape kits with correct placement, detail levels and w
   expect(pipe.min.y).toBeCloseTo(-0.5);
   expect(pipe.max.y).toBeCloseTo(0.5);
   expect(pipe.max.x).toBeCloseTo(1, 1);
-  expect(new Box3().setFromObject(meshes.Forest_Organ_Growth).max.y).toBeGreaterThan(0.8);
+  expect(scene.getObjectByName("Forest_Organ_Growth")).toBeUndefined();
 });

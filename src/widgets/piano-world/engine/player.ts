@@ -1,4 +1,5 @@
 import { onHallWalkableShore, sharedFishingEdge } from "./hall-shore";
+import { advanceLanding, landingImpulse } from "./landing";
 import type { KordiMotion } from "@/entities/character";
 import {
   BOUNCE_BOOST,
@@ -15,7 +16,6 @@ import {
   GRAVITY,
   GROUND_ACCEL,
   GROUND_FRICTION,
-  HARD_LANDING,
   JUMP_CUT_GRAVITY,
   JUMP_SPEED,
   SPEED,
@@ -70,6 +70,7 @@ export interface PlayerSim {
   jumpBuffer: number;
   lastForward: number;
   bumpCooldown: number;
+  landingVelocity: number;
   midi: number | null;
   /** course platform underfoot */
   platform: number | null;
@@ -93,6 +94,7 @@ export const createPlayerSim = (pos: Vec3): PlayerSim => ({
   jumpBuffer: 0,
   lastForward: 0,
   bumpCooldown: 0,
+  landingVelocity: 0,
   midi: null,
   platform: null,
   solid: null,
@@ -104,6 +106,7 @@ export function placePlayer(s: PlayerSim, x: number, y: number, z: number) {
   s.pos.set(x, y, z);
   s.heading = 0; // face the camera on arrival
   s.vx = s.vz = s.vy = 0;
+  s.landingVelocity = 0;
   s.airborne = s.jumped = s.springing = s.drifting = false;
   s.platform = null;
   s.midi = null;
@@ -242,6 +245,7 @@ function pushAround(s: PlayerSim, dt: number, env: WalkEnv, m: KordiMotion) {
         s.vy = 3.2;
       }
       m.land = 0.5;
+      s.landingVelocity = 0;
       s.bumpCooldown = 0.4;
     }
   }
@@ -319,6 +323,13 @@ export function jumpAndFall(
   env: Pick<WalkEnv, "course" | "island"> & { drift?: Drift | null },
 ): Landing | null {
   const { course, island, drift = null } = env;
+  if (m.land || s.landingVelocity) {
+    s.landingVelocity = advanceLanding(m, s.landingVelocity, dt);
+    if (m.land < 0.0001 && Math.abs(s.landingVelocity) < 0.001) {
+      m.land = 0;
+      s.landingVelocity = 0;
+    }
+  }
   if (jump.pressed) s.jumpBuffer = jump.buffer;
   else s.jumpBuffer = Math.max(0, s.jumpBuffer - dt);
   s.sinceGrounded = s.airborne ? s.sinceGrounded + dt : 0;
@@ -373,7 +384,7 @@ export function jumpAndFall(
       s.drifting = false;
       s.vy = 0;
       s.restY = ground.height; // the camera settles here now, not a frame later
-      if (impact > HARD_LANDING) m.land = Math.min(1, (impact - HARD_LANDING) / 8 + 0.35); // squash
+      s.landingVelocity = landingImpulse(impact);
       const solid = island && ground.solid !== null ? island.solids[ground.solid] : null;
       landing = { impact, solid, drifted };
       // trampolines (course) and drums (island) fling you back up
@@ -386,7 +397,6 @@ export function jumpAndFall(
         s.jumped = true;
         s.springing = true;
         s.vy = JUMP_SPEED * boost;
-        m.land = 0.8;
       }
     }
   } else if (s.pos.y - ground.height > FALL_THRESHOLD) {

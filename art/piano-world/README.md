@@ -43,7 +43,7 @@ path via `KORDI_TREE_PREVIEW` to also render a model sheet.
 
 `hall-falls.blend` is the editable Blender source for two grass and shrub
 detail levels, dry and wet stones, the cave cliff, the waterfall and pool
-surfaces, and the patinated organ pipes with their planted bases. The GLB
+surfaces, and the patinated organ pipes with their bronze mouths. The GLB
 uses named meshes so the Hall can instance plants and pipes without changing
 navigation or instrument triggers. The game applies animated water and foam
 materials to the exported surfaces.

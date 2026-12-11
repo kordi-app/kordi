@@ -312,8 +312,6 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     inputs.scene = scene;
     inputs.hemi = hemi.current;
     for (const frame of steps) frame.after?.(ctx, inputs);
-    // squash on landing eases out; stretch while rising fast
-    m.land = Math.max(0, m.land - dt * 4);
     m.stretch = s.airborne ? THREE.MathUtils.clamp(s.vy / JUMP_SPEED, -0.4, 1) : 0;
 
     // --- what's underfoot: nothing is pressed while in the air

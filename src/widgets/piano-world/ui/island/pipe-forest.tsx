@@ -68,7 +68,6 @@ export function PipeForest() {
   const pipes = useRef<THREE.InstancedMesh>(null);
   const mouths = useRef<THREE.InstancedMesh>(null);
   const rings = useRef<THREE.InstancedMesh>(null);
-  const growth = useRef<THREE.InstancedMesh>(null);
   const scratch = useMemo(() => ({ matrix: new THREE.Matrix4(), color: new THREE.Color() }), []);
 
   useLayoutEffect(() => {
@@ -82,12 +81,11 @@ export function PipeForest() {
       // the mouth faces roughly toward the path, with a little scatter
       q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (hash(i, 44) - 0.5) * 1.2);
       mouths.current?.setMatrixAt(i, matrix.compose(p.set(pipe.x, MOUTH_Y, pipe.z), q, s.set(pipe.r, Math.max(0.8, pipe.r * 1.6), pipe.r)));
-      growth.current?.setMatrixAt(i, matrix.compose(p.set(pipe.x, -0.015, pipe.z), q, s.set(pipe.r, 0.9 + pipe.r * 0.7, pipe.r)));
       q.identity();
       rings.current?.setMatrixAt(i * 2, matrix.compose(p.set(pipe.x, pipe.height - 0.16, pipe.z), q, s.set(pipe.r * 1.02, 0.7, pipe.r * 1.02)));
       rings.current?.setMatrixAt(i * 2 + 1, matrix.compose(p.set(pipe.x, 0.12, pipe.z), q, s.set(pipe.r * 1.08, 1.6, pipe.r * 1.08)));
     });
-    for (const mesh of [pipes.current, mouths.current, rings.current, growth.current]) {
+    for (const mesh of [pipes.current, mouths.current, rings.current]) {
       if (!mesh) continue;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -123,9 +121,7 @@ export function PipeForest() {
       <instancedMesh ref={mouths} args={[models?.Forest_Organ_Mouth ?? mouth, undefined, PIPES.length]}>
         <meshStandardMaterial vertexColors metalness={0.35} roughness={0.45} />
       </instancedMesh>
-      {models ? <instancedMesh ref={growth} args={[models.Forest_Organ_Growth, undefined, PIPES.length]} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.94} />
-      </instancedMesh> : <instancedMesh ref={rings} args={[ring, undefined, PIPES.length * 2]} castShadow>
+      {!models && <instancedMesh ref={rings} args={[ring, undefined, PIPES.length * 2]} castShadow>
         <meshStandardMaterial color="#b89a5c" metalness={0.5} roughness={0.35} />
       </instancedMesh>}
     </group>

@@ -16,7 +16,7 @@ export const PIANO_SURFROCK_PARTS = [
 export const HALL_FALLS_PARTS = [
   "Meadow_Grass", "Meadow_Grass_Low", "Bramble", "Bramble_Low", "Slate_Boulder", "Shore_Stone",
   "Rubble_Chip", "Ravine_Cliff", "Ravine_Pool", "Cascade_Sheet", "Cascade_Impact",
-  "Forest_Organ", "Forest_Organ_Mouth", "Forest_Organ_Growth",
+  "Forest_Organ", "Forest_Organ_Mouth",
   ...CREEK_BOULDER_PARTS, ...CREEK_COBBLE_PARTS,
   "Piano_Reef_Ridge", "Piano_Reef_Cleft", ...PIANO_SURFROCK_PARTS,
   "Coast_Pebble", "Coast_Surfrock", "Coast_Scallop", "Coast_Star", "Coast_Driftwood",

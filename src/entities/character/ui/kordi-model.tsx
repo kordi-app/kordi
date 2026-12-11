@@ -28,7 +28,7 @@ export interface KordiMotion {
   amount: number;
   /** Emote being performed, if any */
   emote: KordiEmote | null;
-  /** 0–1: fresh hard landing → squash (decays in the scene) */
+  /** Current compression from ground contact or a bump. */
   land: number;
   /** -0.4–1: vertical speed while airborne → stretch when rising */
   stretch: number;

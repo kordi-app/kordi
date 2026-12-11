@@ -27,7 +27,7 @@ export const COYOTE_TIME = 0.1;
 export const JUMP_BUFFER = 0.12;
 /** Releasing jump early cuts the rise short: extra gravity while rising. */
 export const JUMP_CUT_GRAVITY = 2.4;
-/** Landing harder than this (downward speed) squashes Kordi and kicks up dust. */
+/** Landing harder than this (downward speed) kicks up dust. */
 export const HARD_LANDING = 6;
 
 /** Kordi's collision body on the keyboard floor (see course.ts for the climb). */
