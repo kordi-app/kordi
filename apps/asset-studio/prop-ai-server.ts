@@ -11,7 +11,7 @@ import {
 } from "../../src/widgets/piano-world/ui/asset-studio/prop-ai-plan";
 
 import { claudeModels, claudeRecipe, cliStatus, codexModels } from "./ai-cli";
-import { meshyCatalog, MeshyError, meshyGlb } from "./meshy";
+import { meshyCatalog, meshyConcepts, MeshyError, meshyGlb } from "./meshy";
 import type { ProviderInfo } from "../../src/widgets/piano-world/ui/asset-studio/ai-providers";
 
 const PREFIX = "/__studio/ai/";
@@ -43,7 +43,7 @@ async function providers(signal: AbortSignal): Promise<ProviderInfo[]> {
   return [
     { id: "codex", status: codex, models: codexList },
     { id: "claude", status: claude, models: claudeList },
-    { id: "meshy", status: meshyEnabled ? "connected" : "unavailable", models: mesh?.models ?? [] },
+    { id: "meshy", status: meshyEnabled ? "connected" : "unavailable", models: mesh?.models ?? [], imageTo3D: true },
   ];
 }
 
@@ -160,7 +160,8 @@ export function propAiPlugin(): Plugin {
           }
           return json(response, 200, { status: await cliStatus("codex", controller.signal) });
         }
-        if (path !== `${PREFIX}props` || request.method !== "POST") return json(response, 404, { reason: "failed" });
+        const concepts = path === `${PREFIX}concepts`;
+        if ((!concepts && path !== `${PREFIX}props`) || request.method !== "POST") return json(response, 404, { reason: "failed" });
         if (!/^application\/json(?:\s*;|$)/i.test(request.headers["content-type"] ?? "")) {
           return json(response, 415, { reason: "failed" });
         }
@@ -169,6 +170,7 @@ export function propAiPlugin(): Plugin {
         try {
           const body = await readRequest(request);
           if (!body || controller.signal.aborted) return json(response, 400, { reason: "failed" });
+          if (concepts && (body.provider !== "meshy" || body.referenceJpeg || body.shapeInput)) return json(response, 400, { reason: "failed" });
           if (body.model || (body.provider && body.provider !== "codex")) {
             if (!pairingKey) return json(response, 403, { reason: "failed" });
             if (body.model && body.provider !== "meshy") {
@@ -179,7 +181,9 @@ export function propAiPlugin(): Plugin {
           if (body.provider === "meshy") {
             const deadline = AbortSignal.timeout(15 * 60_000);
             try {
-              const glb = await meshyGlb(body, AbortSignal.any([controller.signal, deadline]));
+              const signal = AbortSignal.any([controller.signal, deadline]);
+              if (concepts) return json(response, 200, { concepts: await meshyConcepts(body.prompt, signal) });
+              const glb = await meshyGlb(body, signal);
               if (!response.destroyed) response.writeHead(200, { "Content-Type": "model/gltf-binary", "Cache-Control": "no-store" }).end(glb);
             } catch (error) {
               if (error instanceof MeshyError) return json(response, error.status, { reason: error.reason });

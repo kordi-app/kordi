@@ -45,19 +45,13 @@ async function taskResponse(response: Response) {
   return response.json();
 }
 
-export async function meshyGlb(request: PropAiRequest, signal: AbortSignal) {
+async function runTask(endpoint: string, payload: Record<string, unknown>, signal: AbortSignal) {
   const key = process.env.MESHY_API_KEY?.trim();
   if (!key) throw new MeshyError("meshy-key", 401);
-  const catalog = await meshyCatalog(signal);
-  if (request.model && !catalog.models.includes(request.model)) throw new MeshyError("unknown-model", 400);
   const auth = { Authorization: `Bearer ${key}` };
-  let response = await fetch(API + "/text-to-3d", {
+  let response = await fetch(API + endpoint, {
     method: "POST", signal, redirect: "error", headers: { ...auth, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      prompt: request.prompt, ai_model: request.model, target_formats: ["glb"],
-      should_remesh: true, target_polycount: 8000, should_texture: true, texture_model: catalog.textureModel,
-      texture_image_url: request.referenceJpeg ? `data:image/jpeg;base64,${request.referenceJpeg}` : undefined,
-    }),
+    body: JSON.stringify(payload),
   });
   let task = await taskResponse(response);
   if (typeof task.id !== "string" || !/^[\w-]+$/.test(task.id)) throw new MeshyError("meshy-failed", 502);
@@ -68,9 +62,50 @@ export async function meshyGlb(request: PropAiRequest, signal: AbortSignal) {
     response = await fetch(taskUrl, { headers: auth, signal, redirect: "error" });
     task = await taskResponse(response);
   }
-  if (task.status !== "SUCCEEDED" || typeof task.output?.model_urls?.glb !== "string") throw new MeshyError("meshy-failed", 502);
-  const url = new URL(task.output.model_urls.glb);
-  if (url.origin !== "https://assets.meshy.ai") throw new MeshyError("invalid-result", 502);
+  if (task.status !== "SUCCEEDED") throw new MeshyError("meshy-failed", 502);
+  return task;
+}
+
+function assetUrl(value: unknown) {
+  if (typeof value !== "string" || !value.startsWith("https://assets.meshy.ai/")) throw new MeshyError("invalid-result", 502);
+  return value;
+}
+
+export async function meshyConcepts(prompt: string, signal: AbortSignal) {
+  const directions = [
+    { label: "간결한 실루엣", direction: "Favor a compact, grounded silhouette with a clearly readable main volume." },
+    { label: "열린 실루엣", direction: "Explore a distinct silhouette using negative space and a more articulated outline." },
+  ];
+  const results = await Promise.allSettled(directions.map(async ({ direction, label }) => {
+    const task = await runTask("/text-to-image", {
+      ai_model: "nano-banana-2", aspect_ratio: "1:1", background: "transparent",
+      prompt: [prompt, "Single complete 3D prop concept, isolated, uncropped, three-quarter product view. Show the joints, openings and material boundaries. No labels or collage.",
+        "Respect the requested object, proportions, materials and style first.", direction].join("\n"),
+    }, signal);
+    return { label, taskId: task.id as string, image: assetUrl(task.output?.image_urls?.[0]) };
+  }));
+  signal.throwIfAborted();
+  const concepts = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
+  if (!concepts.length) {
+    const failure = results.find(result => result.status === "rejected");
+    throw failure?.reason ?? new MeshyError("meshy-failed", 502);
+  }
+  return concepts;
+}
+
+export async function meshyGlb(request: PropAiRequest, signal: AbortSignal) {
+  const catalog = await meshyCatalog(signal);
+  if (request.model && !catalog.models.includes(request.model)) throw new MeshyError("unknown-model", 400);
+  const image = request.referenceJpeg ? `data:image/jpeg;base64,${request.referenceJpeg}` : undefined;
+  const input = request.shapeInput === "photo" ? { image_url: image }
+    : request.shapeInput ? { input_task_id: request.shapeInput.taskId }
+    : { prompt: request.prompt, texture_image_url: image };
+  const task = await runTask(request.shapeInput ? "/image-to-3d" : "/text-to-3d", {
+    ...input, ...(request.shapeInput && catalog.textureModel === "meshy-7" && { enable_pbr: true }),
+    ai_model: request.model, target_formats: ["glb"],
+    should_remesh: true, target_polycount: 8000, should_texture: true, texture_model: catalog.textureModel,
+  }, signal);
+  const url = assetUrl(task.output?.model_urls?.glb);
   const file = await fetch(url, { signal, redirect: "error" });
   if (!file.ok || !file.body) throw new MeshyError("meshy-failed", 502);
   const reader = file.body.getReader();

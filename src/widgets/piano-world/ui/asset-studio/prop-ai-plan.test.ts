@@ -33,6 +33,17 @@ describe("Codex prop plans", () => {
     expect(parseAiRequest({ prompt, provider: "meshy", previous: parse(plan) })).toBeNull();
   });
 
+  it("accepts exactly one geometry reference for Meshy image jobs", () => {
+    const request = { provider: "meshy", prompt: "desk lamp" };
+    const photo = { ...request, shapeInput: "photo", referenceJpeg: "/9j/AAAA" };
+    const concept = { ...request, shapeInput: { taskId: "concept-2" } };
+    expect(parseAiRequest(photo)).toEqual(photo);
+    expect(parseAiRequest(concept)).toEqual(concept);
+    expect(parseAiRequest({ ...request, shapeInput: "photo" })).toBeNull();
+    expect(parseAiRequest({ ...concept, referenceJpeg: photo.referenceJpeg })).toBeNull();
+    expect(parseAiRequest({ ...concept, provider: "codex" })).toBeNull();
+  });
+
   it("sends a clean prompt and validated draft for a revision", () => {
     const previous = parse(plan)!;
     const request = parseAiRequest({ prompt: "  유리 색을 바꿔  ", previous });

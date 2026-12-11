@@ -62,7 +62,7 @@ export function parseAiPlan(text: string, request?: PropAiRequest): PropRecipe |
 
 // The renderer scales reference photos down to JPEG before transmission.
 export const MAX_REFERENCE_CHARS = 1_400_000;
-export type PropAiRequest = { prompt: string; lathe?: true; provider?: AiProvider; model?: string; previous?: PropRecipe; referenceJpeg?: string };
+export type PropAiRequest = { prompt: string; shapeInput?: "photo" | { taskId: string }; lathe?: true; provider?: AiProvider; model?: string; previous?: PropRecipe; referenceJpeg?: string };
 export function parseAiRequest(raw: unknown): PropAiRequest | null {
   if (!record(raw) || typeof raw.prompt !== "string") return null;
   const prompt = raw.prompt.trim();
@@ -75,6 +75,13 @@ export function parseAiRequest(raw: unknown): PropAiRequest | null {
   if (raw.provider !== undefined) {
     if (!isAiProvider(raw.provider)) return null;
     request.provider = raw.provider;
+  }
+  if (raw.shapeInput !== undefined) {
+    if (request.provider !== "meshy") return null;
+    if (raw.shapeInput === "photo" && reference) request.shapeInput = "photo";
+    else if (!reference && record(raw.shapeInput) && typeof raw.shapeInput.taskId === "string"
+      && /^[a-zA-Z0-9_-]{1,128}$/.test(raw.shapeInput.taskId)) request.shapeInput = { taskId: raw.shapeInput.taskId };
+    else return null;
   }
   if (raw.model !== undefined) {
     if (!isModelId(raw.model)) return null;

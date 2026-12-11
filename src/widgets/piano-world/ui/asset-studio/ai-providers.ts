@@ -4,6 +4,7 @@ export type ProviderInfo = {
   id: AiProvider;
   status: "connected" | "unavailable" | "signed-out";
   models: string[];
+  imageTo3D?: boolean;
 };
 
 export function isAiProvider(value: unknown): value is AiProvider {

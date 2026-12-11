@@ -320,3 +320,53 @@ test("a personal Codex draft can use a reference, be revised and explicitly shar
   await page.getByRole("button", { name: "작업 패널 열기" }).click();
   await expect(page.getByLabel("GLB 파일", { exact: true })).toBeVisible();
 });
+
+test("Meshy waits for a design choice and also accepts a photo as the shape", async ({ page }) => {
+  const models: { shapeInput: unknown; referenceJpeg?: string }[] = [];
+  let imageRequests = 0;
+  await page.route("https://assets.meshy.ai/design-*.png", route => route.fulfill({
+    contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j/ZkAAAAASUVORK5CYII=", "base64"),
+  }));
+  await page.route("http://127.0.0.1:6010/__studio/ai/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/status")) return route.fulfill({ json: { providers: [
+      { id: "meshy", status: "connected", models: ["latest"], imageTo3D: true },
+    ] } });
+    if (path.endsWith("/concepts")) {
+      imageRequests++;
+      return route.fulfill({ json: { concepts: ["a", "b"].map(id => ({
+        taskId: id, image: `https://assets.meshy.ai/design-${id}.png`, label: id,
+      })) } });
+    }
+    models.push(route.request().postDataJSON());
+    return route.fulfill({ contentType: "model/gltf-binary", body: triangleGlb() });
+  });
+  await page.goto("/studio");
+  await signIn(page);
+  await page.getByRole("button", { name: "AI로 만들기" }).click();
+  await page.getByLabel("터미널 연결 코드").fill("fixture");
+  await page.getByRole("button", { name: "AI 도구 연결" }).click();
+  const prompt = page.getByLabel("만들고 싶은 소품");
+  await prompt.fill("책상 램프");
+  await page.getByRole("button", { name: "시안 2개 생성" }).click();
+  const generate = page.getByRole("button", { name: "선택한 시안으로 3D 생성" });
+  await expect(generate).toBeDisabled();
+  await page.getByRole("radio").first().press("Space");
+  await prompt.fill("탁상 조명");
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await page.getByRole("button", { name: "시안 2개 생성" }).click();
+  await page.getByRole("radio").first().press("ArrowRight");
+  await expect(page.getByRole("radio").last()).toBeChecked();
+  expect(models).toHaveLength(0);
+  await generate.click();
+  await expect(page.getByRole("heading", { name: "탁상 조명" })).toBeVisible();
+  expect(models[0].shapeInput).toEqual({ taskId: "b" });
+  await expect(page.getByAltText("3D 생성에 사용한 원본 이미지")).toHaveAttribute("src", /design-b/);
+  const png = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
+  await page.getByLabel("형상 기준 사진").setInputFiles({ name: "lamp.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.getByRole("button", { name: "사진으로 3D 생성" }).click();
+  await expect(page.getByRole("heading", { name: "사진 소품" })).toBeVisible();
+  expect(models[1].shapeInput).toBe("photo");
+  expect(models[1].referenceJpeg).toMatch(/^\/9j\//);
+  expect(imageRequests).toBe(2);
+});
