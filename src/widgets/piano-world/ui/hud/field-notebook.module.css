@@ -89,22 +89,9 @@
   scrollbar-gutter: stable;
 }
 .tabPanel:focus-visible { outline: 2px solid #185a56; outline-offset: -2px; }
-.basketGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(30%, 7rem), 1fr));
-  gap: 12px 10px;
-}
-.basketSlot {
-  position: relative;
-  aspect-ratio: 6 / 5;
-  border-radius: 20px;
-  background: radial-gradient(ellipse at 50% 38%, #eff2dc, #e4e7c9 90%);
-}
-.basketCount {
-  color: var(--field-ink);
-  background: #fff9e8;
-  white-space: nowrap;
-}
+.fishStack { font-size: .78rem; line-height: 1.3; font-weight: 650; text-align: center; }
+.basketSlot { position: relative; aspect-ratio: 1; margin-bottom: 5px; border: 1px solid #b4c9b5; border-radius: 10px; background: #e4ecdf; }
+.basketCount { position: absolute; bottom: 4px; right: 4px; padding: 1px 5px; border-radius: 5px; color: #24433a; background: #f6f9ef; }
 @media (min-width: 640px) {
   .tabPanel { padding: 16px; }
 }
@@ -116,5 +103,3 @@
 .bagToolbar h2 { margin-bottom: 6px; font-size: .94rem; font-weight: 700; }
 .bagToolbar .tabs { background: transparent; gap: 4px; }
 .bagToolbar .tab { min-width: 72px; border-radius: 8px 8px 0 0; }
-.allItems { display: grid; gap: 16px; }
-.allItems > section { padding-bottom: 12px; border-bottom: 1px solid var(--field-line); }

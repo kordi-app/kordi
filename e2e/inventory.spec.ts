@@ -108,11 +108,11 @@ for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 
     const outfit = dialog.getByRole("button", { name: /^베레모 ·/ });
     await expect(outfit).toBeVisible();
     await dialog.getByRole("tab", { name: "아이템", exact: true }).click();
-    await expect(dialog.getByText("어망이 비었어요")).toBeVisible();
+    await expect(dialog.getByRole("tabpanel", { name: "아이템" })).toBeVisible();
     await expect(outfit).toBeVisible();
     expect(await boundsOf(anchors)).toEqual(bounds);
     await dialog.getByRole("tab", { name: "의상", exact: true }).click();
-    await expect(dialog.getByText("어망이 비었어요")).toHaveCount(0);
+    await expect(dialog.getByRole("tabpanel", { name: "아이템" })).toHaveCount(0);
     expect(await boundsOf(anchors)).toEqual(bounds);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "네온 거리", exact: true })).toBeFocused();

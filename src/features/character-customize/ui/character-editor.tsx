@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, Crown, Gem, PawPrint, Shirt } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -18,7 +18,7 @@ const EQUIPPED_SLOTS = ["garment", "hat", "accessory", "pet", "rod"] as const;
 const SLOTS = EQUIPPED_SLOTS.filter((category) => category !== "rod");
 type Slot = typeof SLOTS[number];
 const ICONS = { garment: Shirt, hat: Crown, accessory: Gem, pet: PawPrint };
-/** Keep the original atlas coordinates for accessories. Faces are rendered from the live design. */
+/** Empty cells preserve the positions baked into the wardrobe atlas. */
 const ART = [
   "crown", "star-crown", "flame-crown", "ribbon", "beret", "headphones", "flower", null,
   null, null, null, "scarf", "bowtie", "glasses", "gold-necklace", "moon-whale",
@@ -54,9 +54,10 @@ const shopSlots = { hat: "headwear", accessory: "trinket", garment: "garment" } 
 
 export type InventoryView = "equipment" | "outfits" | "items";
 
-function Bag({ appearance, unlocked, onEquip, wardrobe, view, pending = false, failed = false, loadFailed = false }: Omit<InventoryData, "appearance"> & {
+function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending = false, failed = false, loadFailed = false }: Omit<InventoryData, "appearance"> & {
   appearance?: Appearance;
   view?: InventoryView;
+  children?: ReactNode;
   wardrobe?: TailorBag;
   pending?: boolean;
   failed?: boolean;
@@ -106,6 +107,7 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, view, pending = false, f
       <div className={styles.layout}>
         {(!view || view === "equipment") && <div className={styles.loadout}>
           <CharacterPreview appearance={appearance} tailoring={wardrobe?.look} />
+          {view === "equipment" && loadFailed && <p role="alert">{t("loadFailed")}</p>}
           <section className={styles.equipment} aria-label={t("equipment")}>
             <h2>{t("equipment")}</h2>
             <div className={styles.slots}>
@@ -123,9 +125,11 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, view, pending = false, f
             </div>
           </section>
         </div>}
-        {view !== "equipment" && <section aria-label={t("bag")} className={styles.possessions} aria-busy={!appearance && !loadFailed}>
+        {view !== "equipment" && <section aria-label={t("bag")} aria-busy={!appearance && !loadFailed}>
+          {!view && <h2 className="mb-3 font-bold">{t("bag")}</h2>}
           {loadFailed ? <p role="alert">{t("loadFailed")}</p> : !appearance ? <Skeleton className={styles.loadingTile} /> :
             <ul className={styles.itemGrid}>
+              {children}
               {SLOTS.filter(category => view !== "outfits" || category !== "pet").flatMap(category =>
                 items[category].map(item => {
                   const selected = worn(category) === item;
@@ -141,20 +145,20 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, view, pending = false, f
                 }))}
             </ul>}
         </section>}
-          <p className={failed ? styles.error : "sr-only"} role="status">{failed ? t("saveFailed") : pending ? t("saving") : announcement}</p>
+        <p className={failed ? styles.error : "sr-only"} role="status">{failed ? t("saveFailed") : pending ? t("saving") : announcement}</p>
       </div>
     </div>
   );
 }
 
-function MemberInventory({ wardrobe, view }: { wardrobe?: TailorBag; view?: InventoryView }) {
+function MemberInventory({ wardrobe, view, children }: { wardrobe?: TailorBag; view?: InventoryView; children?: ReactNode }) {
   const { data, isError, mutation } = useMemberAppearance();
   return <Bag view={view} wardrobe={wardrobe} appearance={data?.appearance} unlocked={data?.unlocked ?? []} onEquip={mutation.mutateAsync}
-    pending={mutation.isPending} failed={mutation.isError} loadFailed={!data && isError} />;
+    pending={mutation.isPending} failed={mutation.isError} loadFailed={!data && isError}>{children}</Bag>;
 }
 
-export function CharacterInventory({ guest, wardrobe, view }: { guest?: InventoryData; wardrobe?: TailorBag; view?: InventoryView } = {}) {
-  return guest ? <Bag {...guest} view={view} wardrobe={wardrobe} /> : <MemberInventory view={view} wardrobe={wardrobe} />;
+export function CharacterInventory({ guest, wardrobe, view, children }: { guest?: InventoryData; wardrobe?: TailorBag; view?: InventoryView; children?: ReactNode } = {}) {
+  return guest ? <Bag {...guest} view={view} wardrobe={wardrobe}>{children}</Bag> : <MemberInventory view={view} wardrobe={wardrobe}>{children}</MemberInventory>;
 }
 
 export { CharacterInventory as CharacterEditor };

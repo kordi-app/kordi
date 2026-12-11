@@ -29,6 +29,10 @@ export function NeonSalon({ interior = false }: { interior?: boolean }) {
   }, [scene, interior]);
   return <group position={interior ? [0, 0, 0] : [SALON_HOUSE.x, 0, SALON_HOUSE.z]}>
     <primitive object={prop} dispose={null} />
-    {interior && <VanityGlass />}
+    {interior ? <>
+      <VanityGlass />
+      <pointLight position={[-2.2, 2.7, -1.5]} color="#9cf8f3" intensity={16} distance={8} decay={2} />
+      <pointLight position={[2.4, 2.6, -1.2]} color="#ffa9cc" intensity={18} distance={8} decay={2} />
+    </> : <pointLight position={[0, 2.75, 2.0]} color="#b7fff0" intensity={6} distance={4} decay={2} />}
   </group>;
 }

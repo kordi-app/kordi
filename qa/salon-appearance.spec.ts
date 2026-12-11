@@ -19,7 +19,7 @@ test("the salon stores the member's chosen look across independent browser sessi
   const saved = page.waitForResponse(response =>
     new URL(response.url()).pathname === "/api/backend/characters/me" && response.request().method() === "PUT");
   await mirror.getByRole("button", { name: "외형 적용" }).click();
-  await expect(await saved).toBeOK();
+  expect((await saved).ok()).toBe(true);
   const fresh = await browser.newContext({ baseURL });
   try {
     const other = await fresh.newPage();

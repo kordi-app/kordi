@@ -11,7 +11,6 @@ import { hasNoteWallet } from "../../lib/neon-fishing";
 import { HarborInventory } from "../harbor-inventory";
 import type { InventoryWindow } from "../hooks/use-world-controls";
 import { FieldNotebookContent } from "./field-notebook-content";
-import { FishBasket } from "./fish-basket";
 import { InventoryWallet } from "./note-balance";
 import { HUD_FOCUS } from "./surface";
 import field from "./field-notebook.module.css";
@@ -26,7 +25,7 @@ type Props = {
   closeLabel: string;
 };
 
-function InventoryDialog({ kind, owner, open, onOpenChange, returnFocus, disabled, guest, closeLabel }: Props & { kind: InventoryWindow }) {
+function InventoryDialog({ kind, owner, open, onOpenChange, disabled, guest, closeLabel }: Props & { kind: InventoryWindow }) {
   const t = useTranslations("home.world");
   const character = useTranslations("character");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -43,7 +42,7 @@ function InventoryDialog({ kind, owner, open, onOpenChange, returnFocus, disable
       className={cn(HUD_FOCUS, "flex size-10 items-center justify-center rounded-card text-foreground hover:bg-muted hud-compact:size-8")}>
       <Icon aria-hidden size={20} />
     </DialogTrigger>
-    <FieldNotebookContent data-world-inventory="" initialFocus={close} finalFocus={false} className="grid-rows-[auto_minmax(0,1fr)_auto]">
+    <FieldNotebookContent data-world-inventory="" initialFocus={close} finalFocus={false} className="h-[min(32rem,92dvh)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-[min(39rem,94vw)]">
       <header className={field.inventoryHeading}>
         <DialogTitle className={field.inventoryTitle}><Icon size={21} aria-hidden />{title}</DialogTitle>
         <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={field.close} />}><X aria-hidden /></DialogClose>
@@ -59,7 +58,7 @@ function InventoryDialog({ kind, owner, open, onOpenChange, returnFocus, disable
           </div>
           <Tabs.Panel value="outfits" className={field.tabPanel}><HarborInventory owner={owner} guest={guest} view="outfits" /></Tabs.Panel>
           <Tabs.Panel value="items" className={field.tabPanel}>
-            <div className={field.allItems}><FishBasket owner={owner} /><HarborInventory owner={owner} guest={guest} view="items" /></div>
+            <HarborInventory owner={owner} guest={guest} view="items" />
           </Tabs.Panel>
         </Tabs.Root>}
       {!equipment && hasNoteWallet(owner) && <InventoryWallet owner={owner} />}

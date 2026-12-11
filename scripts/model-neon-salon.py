@@ -20,7 +20,7 @@ def finish(name, color, metal=0.2, rough=0.4, glow=0):
 finish('Petrol enamel','31545e',.44); finish('Graphite','242b3b',.5)
 finish('Brushed alloy','8096a7',.72,.30); finish('Oxide plum','6e405b',.3)
 finish('Leather','8d4e6b',.08,.53); finish('Ceramic','c6c5b8',.14)
-finish('Smoked glass','48586c',.62,.22); finish('Dark tile','404d59',.28)
+finish('Smoked glass','647989',.36,.22); finish('Dark tile','697884',.18)
 finish('Cyan tube','69ffe1',.1,.24,2); finish('Rose tube','ff83b8',.1,.24,2)
 finish('Warm bulb','ffdeb0',.1,.22,1.8)
 def group(name):
@@ -43,6 +43,23 @@ def tube(name,points,r,mat):
     return attach(o,name,mat)
 def oval(name,x,y,z,rx,ry,mat,r):
     return tube(name,[(x+rx*math.cos(i*math.tau/48),y+ry*math.sin(i*math.tau/48),z) for i in range(49)],r,mat)
+def lettering(name, text, x, y, z, size, mat):
+    font = bpy.data.curves.new(name, 'FONT')
+    font.body = text
+    font.align_x = 'CENTER'
+    font.align_y = 'CENTER'
+    font.size = size
+    font.space_character = 1.14
+    font.extrude = .003
+    obj = bpy.data.objects.new(name, font)
+    bpy.context.collection.objects.link(obj)
+    obj.location = point(x, y, z)
+    obj.rotation_euler.x = math.pi / 2
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.convert(target='MESH')
+    return attach(obj, name, mat)
 def scissors(x,y,z,scale):
     for sign in [-1,1]:
         oval('Handle',x+sign*.22*scale,y-.17*scale,z,.13*scale,.16*scale,'Rose tube',.028*scale)
@@ -68,7 +85,8 @@ frame(0,1.405,1.55,2.32,'Cyan tube')
 box('Steel threshold',0,.065,1.66,1.68,.13,.65,'Brushed alloy')
 box('Weather hood',0,2.49,1.49,2.3,.15,.72,'Oxide plum')
 box('Backlit fascia',0,2.76,1.355,1.8,.35,.09,'Smoked glass')
-for i in range(5):box('Light strip',-.56+i*.28,2.76,1.412,.16,.055,.025,'Warm bulb')
+lettering('Prism marquee','PRISM',0,2.76,1.415,.32,'Cyan tube')
+for x in [-1.04,1.04]:box('Rain light',x,2.39,1.81,.19,.046,.08,'Rose tube')
 box('Enamel blade sign',-1.38,1.94,1.43,.65,1.53,.21,'Graphite')
 scissors(-1.38,1.85,1.56,.94)
 for i in range(6):box('Service grille',1.34,.64+i*.13,1.38,.45,.046,.08,'Brushed alloy')
@@ -90,6 +108,15 @@ box('Mirror backing',0,2.00,-3.405,3.47,2.43,.10,'Smoked glass')
 for x in [-1.82,1.82]:
     box('Vanity lamp',x,2.0,-3.395,.078,2.46,.09,'Warm bulb')
 tube('Glass crown',[(-1.68,3.35,-3.48),(-1.4,3.46,-3.48),(1.4,3.46,-3.48),(1.68,3.35,-3.48)],.034,'Cyan tube')
+for x in [-3.7,-3.0,2.65,3.65]:
+    box('Vertical reveal',x,1.72,-3.51,.028,2.95,.04,'Cyan tube' if x<0 else 'Rose tube')
+for y in [1.18,1.94,2.68]:
+    box('Display ledge',-3.02,y,-3.25,1.52,.10,.48,'Oxide plum')
+    for idx,h in enumerate([.19,.29,.24]):
+        x=-3.51+idx*.42
+        box('Tint bottle',x,y+.05+h/2,-3.18,.19,h,.18,'Ceramic' if idx==0 else 'Leather',.045)
+        box('Tint cap',x,y+h+.08,-3.18,.11,.06,.12,'Brushed alloy')
+box('Counter reveal',0,.83,-2.66,3.57,.035,.03,'Rose tube')
 box('Floating counter',0,.91,-3.03,3.80,.18,.74,'Oxide plum',.08)
 for x in [-1.55,1.55]:box('Console mount',x,.47,-3.20,.21,.88,.34,'Graphite')
 for x,h in [(1.25,.26),(1.52,.34),(-1.48,.23)]:

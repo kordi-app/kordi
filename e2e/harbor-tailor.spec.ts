@@ -40,9 +40,8 @@ test("guest fishing survives while legacy browser funds and paid outfits do not 
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(fishTab).toBeFocused();
-  await expect(basket.getByRole("status").filter({ hasText: "총 2마리" })).toHaveText("총 2마리");
   const smelt = basket.getByRole("listitem").filter({ hasText: "은빛 빙어" });
-  await expect(smelt.getByText("2마리", { exact: true })).toBeVisible();
+  await expect(smelt.getByText("×2", { exact: true })).toBeVisible();
   await expect.poll(() => smelt.locator("img").evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
   await expect(inventory).toBeHidden();
