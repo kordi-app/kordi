@@ -5,7 +5,7 @@ import type { BodyColor, FaceId } from "../model/types";
 const { cheek, eye, sparkleEye, glint, star, sleepy, happy, mouth, ink, light, blush } = FACE_DESIGN;
 const happyEdge = Math.sqrt(happy.radius ** 2 - happy.cutoff ** 2);
 
-function Eye({ face, side }: { face: FaceId; side: number }) {
+function Eye({ face }: { face: FaceId }) {
   if (face === "sleepy") {
     return <ellipse rx={sleepy.rx} ry={sleepy.ry} fill={ink} transform={`matrix(1 ${sleepy.tilt} 0 1 0 0)`} />;
   }
@@ -18,7 +18,7 @@ function Eye({ face, side }: { face: FaceId; side: number }) {
   const oval = sparkle ? sparkleEye : eye;
   return <g transform={sparkle ? `scale(${sparkleEye.scale}) matrix(1 ${sparkleEye.tilt} 0 1 0 0)` : undefined}>
     <ellipse rx={oval.rx} ry={oval.ry} fill={ink} />
-    <ellipse cx={glint.x * (sparkle ? 1 : -side)} cy={glint.y} rx={glint.rx * glintScale} ry={glint.ry * glintScale} fill={light} />
+    <ellipse cx={sparkle ? glint.sparkleX : 0} cy={glint.y} rx={glint.rx * glintScale} ry={glint.ry * glintScale} fill={light} />
     {sparkle && <ellipse cx={star.x} cy={star.y} rx={star.rx} ry={star.ry} fill={light} />}
   </g>;
 }
@@ -31,7 +31,7 @@ export function KordiFaceSample({ face, body = "cream", className }: { face: Fac
         fill={BODY_COLORS[body]} stroke={ink} strokeOpacity=".14" strokeWidth=".014" />
       {[-1, 1].map(side => <g key={side} transform={`scale(${side} 1)`}>
         <ellipse cx={cheek.x} cy={cheek.y} rx={cheek.rx} ry={cheek.ry} fill={blush} opacity={cheek.opacity} />
-        <g transform={`translate(${eye.x} ${eye.y})`}><Eye face={face} side={side} /></g>
+        <g transform={`translate(${eye.x} ${eye.y})`}><Eye face={face} /></g>
       </g>)}
       <path d={`M ${-mouth.radius} ${mouth.y} A ${mouth.radius} ${mouth.radius / mouth.squash} 0 0 1 ${mouth.radius} ${mouth.y}`}
         fill="none" stroke={ink} strokeWidth={mouth.stroke} strokeLinecap="round" />

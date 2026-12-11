@@ -35,8 +35,7 @@ vec3 kordiFace(vec3 base, vec3 p, vec3 blushTint, float expression, out float in
     vec2 radius = mix(${vec(eye.rx, eye.ry)}, ${vec(sparkleEye.rx, sparkleEye.ry)}, sparkle);
     eyeInk = maskEdge(length(oval / radius) - 1.0);
     vec2 glintSize = ${vec(glint.rx, glint.ry)} * mix(${num(glint.defaultScale)}, ${num(glint.sparkleScale)}, sparkle);
-    vec2 catchlight = ${vec(glint.x, glint.y)};
-    catchlight.x *= mix(-sign(p.x), 1.0, sparkle);
+    vec2 catchlight = vec2(sparkle * ${num(glint.sparkleX)}, ${num(glint.y)});
     float light = maskEdge(length((oval - catchlight) / glintSize) - 1.0);
     float star = maskEdge(length((oval - ${vec(star.x, star.y)}) / ${vec(star.rx, star.ry)}) - 1.0);
     glint = max(light, sparkle * star);
