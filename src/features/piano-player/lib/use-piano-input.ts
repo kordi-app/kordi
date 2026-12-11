@@ -10,7 +10,7 @@ import { useSoundEngine } from "./use-sound-engine";
  * Facade hook: wires up sound engine + keyboard + MIDI + mouse input.
  * Eliminates duplicated callback wrappers in piano-page and chord-quiz-page.
  */
-export function usePianoInput(extendedKeyboard = false) {
+export function usePianoInput(extendedKeyboard = false, { touchFreePlay = false } = {}) {
   const { activeNotes, noteOn, noteOff } = useActiveNotes();
 
   const {
@@ -61,7 +61,7 @@ export function usePianoInput(extendedKeyboard = false) {
     [handleNoteOff]
   );
 
-  const { octave, velocity, sustain } = useKeyboardInput({
+  const keyboard = useKeyboardInput({
     onNoteOn: keyboardNoteOn,
     onNoteOff: keyboardNoteOff,
     onSustainChange: handleKeySustain,
@@ -78,16 +78,18 @@ export function usePianoInput(extendedKeyboard = false) {
     [handleNoteOff]
   );
 
+  const [midiRequested, setMidiRequested] = useState(false);
   const { devices, selectedDeviceId, selectDevice, status } = useMidiInput({
     onNoteOn: midiNoteOn,
     onNoteOff: midiNoteOff,
     onSustainChange: handlePedalSustain,
-    enabled: isAudioStarted,
+    enabled: touchFreePlay ? midiRequested : isAudioStarted,
   });
 
+  const pointerVelocity = touchFreePlay ? keyboard.velocity / 127 : 0.8;
   const mouseNoteOn = useCallback(
-    (midi: number) => handleNoteOn(midi, 0.8, "mouse"),
-    [handleNoteOn]
+    (midi: number) => handleNoteOn(midi, pointerVelocity, "mouse"),
+    [handleNoteOn, pointerVelocity]
   );
   const mouseNoteOff = useCallback(
     (midi: number) => handleNoteOff(midi, "mouse"),
@@ -102,8 +104,14 @@ export function usePianoInput(extendedKeyboard = false) {
     isAudioStarted,
     isLoaded,
     startAudio,
-    keyboard: { octave, velocity, extended: extendedKeyboard, sustain: sustain || pedalSustain },
-    midi: { status, devices, selectedDevice, selectedDeviceId, selectDevice },
+    keyboard: { ...keyboard, extended: extendedKeyboard, sustain: keyboard.sustain || pedalSustain },
+    midi: {
+      status, devices, selectedDevice, selectedDeviceId, selectDevice,
+      connect: touchFreePlay ? () => {
+        void startAudio();
+        setMidiRequested(true);
+      } : undefined,
+    },
     mouse: { onNoteOn: mouseNoteOn, onNoteOff: mouseNoteOff },
     sound: { isMuted, toggleMute },
   };

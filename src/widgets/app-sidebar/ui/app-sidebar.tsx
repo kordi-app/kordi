@@ -1,5 +1,6 @@
 "use client";
 
+import { useMediaQuery } from "@/shared/lib/react/use-media-query";
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import type { ComponentProps } from "react";
 import { CircleUser, Lock, LogIn, Menu } from "lucide-react";
@@ -26,19 +27,21 @@ import {
 } from "@/shared/ui/sidebar";
 import { NAV_GROUPS } from "../model/nav-config";
 
-/** The world uses the navigation sheet on touch screens in either orientation. */
+/** Immersive screens keep navigation in a sheet in both phone orientations. */
 export function AppSidebarProvider(props: ComponentProps<typeof SidebarProvider>) {
   const pathname = usePathname();
   const world = pathname === ROUTES.HOME;
+  const touch = useMediaQuery("(pointer: coarse)");
+  const piano = touch && pathname === ROUTES.PIANO;
   return (
-    <SidebarProvider {...props} data-world-route={world || undefined} mobileOnTouch={world}>
+    <SidebarProvider {...props} data-world-route={world || undefined} data-piano-route={piano || undefined} mobileOnTouch={world || piano}>
       {props.children}
-      {world && <WorldMenuButton />}
+      {(world || piano) && <MobileMenuButton />}
     </SidebarProvider>
   );
 }
 
-function WorldMenuButton() {
+function MobileMenuButton() {
   const t = useTranslations("common");
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   if (!isMobile) return null;

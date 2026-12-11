@@ -247,6 +247,7 @@
     "playPianoKey": "좌우 방향키로 음을 고르고 스페이스나 Enter를 누르는 동안 연주해요."
   },
   "midi": {
+    "connect": "MIDI 연결",
     "unsupported": "MIDI는 Chrome/Edge에서 지원돼요",
     "idle": "소리를 켜면 MIDI 장치를 찾아요",
     "searching": "MIDI 장치를 찾는 중…",
@@ -602,6 +603,8 @@
     }
   },
   "piano": {
+    "octaveUp": "옥타브 올리기",
+    "octaveDown": "옥타브 내리기",
     "title": "피아노",
     "clickToStart": "소리 켜고 시작하기",
     "audioDescription": "브라우저 정책상 한 번 눌러야 소리가 나요",

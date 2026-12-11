@@ -554,15 +554,17 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         const dz = framing ? framing.z - s.pos.z : fz * reach;
         const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.4;
         const range = reach - HALL_CAST_LENGTH;
-        const setback = (aspect < 1 ? 16.4 : 9.7) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
+        const portrait = aspect < 1;
+        const waterFocus = portrait ? 0.58 : 0.43;
+        const setback = (portrait ? 16.4 : 9.7) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
         const near = framing ? THREE.MathUtils.clamp(-range * 0.31, 0, 1.05) : 0;
-        const shoulder = framing || fishingReady ? (aspect < 1 ? 3.9 : 2.28) + near : 1.4;
+        const shoulder = framing || fishingReady ? (portrait ? 6.6 : 2.28) + near : 1.4;
         look.set(
-          s.pos.x + dx * 0.43,
-          s.pos.y + (aspect < 1 ? -0.32 : 0.72) - THREE.MathUtils.clamp(range * 0.075, -0.25, 0.27),
-          s.pos.z + dz * 0.43,
+          s.pos.x + dx * waterFocus,
+          s.pos.y + (portrait ? -0.32 : 0.72) - THREE.MathUtils.clamp(range * 0.075, -0.25, 0.27),
+          s.pos.z + dz * waterFocus,
         );
-        wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + 5.1 + near * 0.55, look.z - fz * setback - fx * shoulder);
+        wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + (portrait ? 8.4 : 5.1) + near * 0.55, look.z - fz * setback - fx * shoulder);
       }
       if (presentation && tackle.target) {
         // Stay on the bank and leave room for the whole character and the larger catches.

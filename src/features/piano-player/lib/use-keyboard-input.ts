@@ -43,11 +43,13 @@ export function useKeyboardInput({
     onNoteOn(midi, velocity / 127);
   });
   const releaseNote = useEffectEvent((midi: number) => onNoteOff(midi));
-  const toggleSustain = useEffectEvent(() => {
+  const toggleSustain = () => {
     const next = !sustain;
     setSustain(next);
     onSustainChange?.(next);
-  });
+  };
+  const toggleSustainFromKey = useEffectEvent(toggleSustain);
+  const changeOctave = (step: number) => setOctave(previous => Math.max(MIN_OCTAVE, Math.min(MAX_OCTAVE, previous + step)));
 
   useEffect(() => {
     if (!enabled) return;
@@ -62,12 +64,12 @@ export function useKeyboardInput({
 
       if (code === CONTROL_KEYS.OCTAVE_DOWN) {
         e.preventDefault();
-        setOctave((prev) => Math.max(MIN_OCTAVE, prev - 1));
+        changeOctave(-1);
         return;
       }
       if (code === CONTROL_KEYS.OCTAVE_UP) {
         e.preventDefault();
-        setOctave((prev) => Math.min(MAX_OCTAVE, prev + 1));
+        changeOctave(1);
         return;
       }
       if (code === CONTROL_KEYS.VELOCITY_DOWN) {
@@ -82,7 +84,7 @@ export function useKeyboardInput({
       }
       if (code === CONTROL_KEYS.SUSTAIN) {
         e.preventDefault();
-        toggleSustain();
+        toggleSustainFromKey();
         return;
       }
 
@@ -129,5 +131,5 @@ export function useKeyboardInput({
     };
   }, [enabled, extended]);
 
-  return { octave, velocity, sustain };
+  return { octave, velocity, sustain, changeOctave, setVelocity, toggleSustain };
 }

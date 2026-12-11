@@ -385,11 +385,11 @@ const FRAGMENT = /* glsl */ `
     if (uCastPreview.z > 0.0 && abs(uCastPreview.z - (uMode + 1.0)) < 0.5) {
       float d = length(p - uCastPreview.xy);
       float aa = clamp(fwidth(d), 0.008, 0.053);
-      float edge = abs(d - 0.33);
-      float dark = 1.0 - smoothstep(0.036, 0.036 + aa, edge);
-      float rim = 1.0 - smoothstep(0.015, 0.015 + aa, edge);
-      float center = 1.0 - smoothstep(0.038, 0.038 + aa, d);
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.065, 0.23, 0.27), dark * 0.58);
+      float edge = abs(d - 0.38);
+      float dark = 1.0 - smoothstep(0.068, 0.068 + aa, edge);
+      float rim = 1.0 - smoothstep(0.031, 0.031 + aa, edge);
+      float center = 1.0 - smoothstep(0.055, 0.055 + aa, d);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.065, 0.23, 0.27), dark * 0.86);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.76, 1.0, 0.93), max(rim * 0.94, center * 0.78));
     }
     #include <fog_fragment>

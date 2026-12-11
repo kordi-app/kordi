@@ -16,12 +16,12 @@
   }
 }
 
-[data-world-route][data-mobile] [data-app-header],
+:is([data-world-route], [data-piano-route])[data-mobile] [data-app-header],
 [data-world-route][data-mobile] [data-world-shortcuts] {
   display: none;
 }
 
-[data-world-route][data-mobile] [data-slot="sidebar-inset"] {
+:is([data-world-route], [data-piano-route])[data-mobile] [data-slot="sidebar-inset"] {
   height: 100dvh;
 }
 
@@ -788,4 +788,24 @@
     --piano-bar-gap: 0.25rem;
   }
   .practice-surface kbd { display: none; }
+}
+
+[data-piano-route][data-mobile] .free-piano {
+  padding: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right))
+    max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
+}
+
+[data-piano-route][data-mobile] .free-piano-settings {
+  padding-inline-end: 3.75rem;
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .free-piano {
+    --piano-key-height: clamp(4rem, min(43dvh, 100dvh - 14rem), 13rem);
+  }
+  .free-piano-settings { gap: .375rem; }
+  .free-piano-chord { min-height: 2.75rem; }
+  .free-piano-chord > div { height: auto; }
+  .free-piano-chord .text-6xl { font-size: 1.75rem; }
+  .free-piano-chord span:empty { display: none; }
 }

@@ -63,6 +63,8 @@ export const ConnectionTransition: Story = {
   },
 };
 
+export const ConnectOnDemand: Story = { args: { midi: { ...idle, status: "idle", connect: fn() } } };
+
 export const Searching: Story = { args: { midi: { ...idle, status: "searching" } } };
 
 export const PermissionBlocked: Story = { args: { midi: { ...idle, status: "denied" } } };

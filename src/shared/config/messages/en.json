@@ -247,6 +247,7 @@
     "playPianoKey": "Choose a note with the arrow keys. Hold Space or Enter to play."
   },
   "midi": {
+    "connect": "Connect MIDI",
     "unsupported": "MIDI works in Chrome or Edge",
     "idle": "Turn on sound to check for MIDI devices",
     "searching": "Looking for MIDI devices…",
@@ -602,6 +603,8 @@
     }
   },
   "piano": {
+    "octaveUp": "Raise octave",
+    "octaveDown": "Lower octave",
     "title": "Piano",
     "clickToStart": "Turn on sound to start",
     "audioDescription": "Browsers need one click before they can play audio",

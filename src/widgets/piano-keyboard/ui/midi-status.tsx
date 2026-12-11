@@ -23,6 +23,7 @@ interface MidiDeviceOption {
 interface MidiStatusProps {
   midi: {
     status: ReturnType<typeof usePianoInput>["midi"]["status"];
+    connect?: () => void;
     devices: readonly MidiDeviceOption[];
     selectedDeviceId: string | null;
     selectDevice: (id: string) => void;
@@ -40,7 +41,7 @@ const PILL =
 
 /** Connection indicator. Green only when a device is live — the one place the success colour means "online". */
 export function MidiStatus({
-  midi: { status, devices, selectedDeviceId, selectDevice },
+  midi: { status, devices, selectedDeviceId, selectDevice, connect },
   fallback,
   inline = false,
 }: MidiStatusProps) {
@@ -95,7 +96,10 @@ export function MidiStatus({
     </div>
   );
 
-  if (inline) return pill;
+  const control = supportsMidi && status === "idle" && connect ? (
+    <button type="button" onClick={connect} className={cn(PILL, "min-h-11 hover:bg-muted")}>{t("midi.connect")}</button>
+  ) : pill;
+  if (inline) return control;
 
-  return <div className="mb-2 flex w-full max-w-4xl justify-end">{pill}</div>;
+  return <div className="mb-2 flex w-full max-w-4xl justify-end">{control}</div>;
 }

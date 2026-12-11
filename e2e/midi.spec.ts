@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 declare global {
   interface Window {
     testMidi: {
+      requests: number;
       setConnected: (connected: boolean) => void;
       setSecondDevice: () => void;
       setPermissionDenied: () => void;
@@ -26,6 +27,7 @@ test.beforeEach(async ({ page }) => {
     let releaseRequest: () => void = () => {};
 
     window.testMidi = {
+      requests: 0,
       setConnected(connected) {
         const previous = access.inputs.get(id);
         if (previous) {
@@ -63,6 +65,7 @@ test.beforeEach(async ({ page }) => {
 
     window.testMidi.setConnected(true);
     Object.defineProperty(navigator, "requestMIDIAccess", { value: async () => {
+      window.testMidi.requests++;
       await pendingRequest;
       if (permissionDenied) throw new DOMException("MIDI denied", "NotAllowedError");
       return access;
@@ -254,4 +257,47 @@ test("changing the piano key keeps the label, MIDI message and keyboard in place
   const message = (await status.boundingBox())!;
   expect(message.y).toBeGreaterThanOrEqual(button.y + button.height);
   expect(message.x + message.width).toBeLessThanOrEqual(320);
+});
+
+test.describe("touch free play", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("play and rotate without requesting MIDI, then connect explicitly", async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto("/ko/piano");
+    const key = page.locator('[data-midi="60"]');
+    const keyboard = page.locator('[role="group"]').filter({ has: key });
+    const menu = page.getByRole("button", { name: "메뉴", exact: true });
+    await expect(keyboard).toBeInViewport({ ratio: 0.45 }); // 88 keys scroll sideways
+    const bounds = (await key.boundingBox())!;
+    expect(bounds.y).toBeGreaterThan(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(390);
+    const region = page.getByRole("region", { name: "피아노", exact: true });
+    expect((await region.boundingBox())!.width).toBe(844);
+    await menu.tap();
+    await expect(page.getByRole("dialog").getByRole("link", { name: "피아노 월드" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "소리 켜고 시작하기" }).tap();
+    const pedal = page.getByRole("button", { name: "서스테인" });
+    await pedal.tap();
+    await key.tap({ position: { x: 12, y: bounds.height - 12 } });
+    await expect(key).toHaveAttribute("data-ringing", "true");
+    await pedal.tap();
+    await expect(key).not.toHaveAttribute("data-ringing", "true");
+
+    await page.setViewportSize({ width: 568, height: 320 });
+    await expect(key).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(menu).toBeInViewport();
+    const before = (await key.boundingBox())!.x;
+    await page.getByRole("button", { name: "옥타브 올리기" }).tap();
+    await expect.poll(async () => (await key.boundingBox())!.x).toBeLessThan(before - 200);
+    await page.getByRole("slider", { name: "세기" }).fill("110");
+    await expect(page.getByRole("slider", { name: "세기" })).toHaveValue("110");
+    expect(await page.evaluate(() => window.testMidi.requests)).toBe(0);
+    await page.getByRole("button", { name: "MIDI 연결" }).tap();
+    await expect(page.getByText("Test MIDI keyboard", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.testMidi.requests)).toBe(1);
+  });
 });
