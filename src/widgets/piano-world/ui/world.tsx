@@ -6,7 +6,7 @@ import { lazy, Suspense, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BOUNDS, SPAWN } from "../engine/layout";
-import { SEA, STREAM_LEVEL } from "../engine/water";
+import { SEA, STREAM_LEVEL, seaDistance } from "../engine/water";
 import { createFootsteps, stepFootsteps } from "../engine/footsteps";
 import { HALL_FRONT_PIER } from "../engine/hall-pier";
 import { HALL_CAST_LENGTH, HALL_WALK_BOUNDS, hallFishingApproachAt, hallFishingCastAt, nearXylophoneWater, streamFishingDefault } from "../engine/hall-shore";
@@ -502,13 +502,13 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     wantCamera.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
     look.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2);
     if (island) {
+      const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
+      wantCamera.y -= 4.5 * beach;
       clearTowerCamera(wantCamera, s.pos, cameraY);
-      // Frame the south-facing float while keeping the familiar screen direction for walking back.
+      // Keep a little foreground water visible on the south-facing pier.
       if (s.pos.z > HALL_FRONT_PIER.approachZ) {
         const shoreView = THREE.MathUtils.smoothstep(s.pos.z, HALL_FRONT_PIER.approachZ, HALL_FRONT_PIER.z - 1);
-        wantCamera.y += 2.5 * shoreView;
-        wantCamera.z -= 4.2 * shoreView;
-        look.z += 4.8 * shoreView;
+        look.z += 2.4 * shoreView;
       }
     }
     if (tackle) {

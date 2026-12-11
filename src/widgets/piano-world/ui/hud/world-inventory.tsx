@@ -76,7 +76,7 @@ export function WorldInventory({ owner, open, onOpenChange, returnFocus, disable
         data-world-inventory=""
         showCloseButton={false} initialFocus={close} finalFocus={false}
         backdropClassName="bg-[#1f342e]/44 supports-backdrop-filter:backdrop-blur-none"
-        className={cn(field.paper, "max-h-[92dvh] max-w-[calc(100%-1rem)] grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[min(54rem,94vw)]")}
+        className={cn(field.paper, "h-[min(50rem,92dvh)] max-w-[calc(100%-1rem)] grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[min(54rem,94vw)]")}
       >
         <Tabs.Root defaultValue="gear" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)]">
           <div className={cn(field.heading, "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 min-[540px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-5")}>

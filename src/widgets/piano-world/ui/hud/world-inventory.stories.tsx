@@ -46,10 +46,13 @@ export const EmptyFishBasket: StoryObj<typeof meta> = {
   args: { owner: "storybook-empty-fish-basket" },
   play: async () => {
     const gear = await screen.findByRole("tab", { name: /^(장비|Gear)$/ });
+    const dialog = screen.getByRole("dialog");
+    const gearHeight = dialog.offsetHeight;
     gear.focus();
     await userEvent.keyboard("{ArrowRight}{Enter}");
     const basket = await screen.findByRole("tabpanel", { name: /^(어망|Fish basket)$/ });
     await expect(await within(basket).findByText(/^(어망이 비었어요|Basket is empty)$/)).toBeVisible();
     await expect(within(basket).getByRole("status")).toHaveTextContent(/^(총 0마리|0 fish total)$/);
+    await expect(dialog.offsetHeight).toBe(gearHeight);
   },
 };

@@ -86,11 +86,7 @@ test("a guest can put an earned pet in the bag and equip it again after reloadin
   await expect(dialog).toBeHidden();
 });
 
-async function inventoryAnchors(dialog: Locator) {
-  const anchors = [
-    dialog, dialog.getByRole("button", { name: "닫기", exact: true }), dialog.getByRole("region", { name: "피팅룸" }),
-    dialog.getByRole("heading", { name: "장착 슬롯" }), dialog.getByRole("group"),
-  ];
+async function boundsOf(anchors: Locator[]) {
   return Promise.all(anchors.map(async (element) => {
     const box = await element.boundingBox();
     if (!box) throw new Error("Inventory control is missing");
@@ -107,7 +103,9 @@ for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 
     await expect(dialog.getByRole("group")).toBeVisible();
     // The opening transition scales the whole dialog before it reaches its layout size.
     await expect(dialog).toHaveCSS("opacity", "1");
-    const anchors = await inventoryAnchors(dialog);
+    const frame = [dialog, dialog.getByRole("button", { name: "닫기", exact: true })];
+    const controls = [...frame, dialog.getByRole("region", { name: "피팅룸" }), dialog.getByRole("heading", { name: "장착 슬롯" }), dialog.getByRole("group")];
+    const anchors = await boundsOf(controls);
     await expect(dialog.locator("canvas")).toBeVisible();
     for (const name of ["몸 색", "펫", "모자"]) {
       await dialog.getByRole("button", { name, exact: true }).click();
@@ -120,8 +118,13 @@ for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 
         // Focusing the last item scrolls the shelf, keeping the controls outside it in place.
         expect(await shelf.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       }
-      expect(await inventoryAnchors(dialog)).toEqual(anchors);
+      expect(await boundsOf(controls)).toEqual(anchors);
     }
+    await dialog.getByRole("tab", { name: "어망", exact: true }).click();
+    await expect(dialog.getByText("어망이 비었어요")).toBeVisible();
+    expect(await boundsOf(frame)).toEqual(anchors.slice(0, frame.length));
+    await dialog.getByRole("tab", { name: "장비", exact: true }).click();
+    expect(await boundsOf(controls)).toEqual(anchors);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "네온 거리", exact: true })).toBeFocused();
   });
