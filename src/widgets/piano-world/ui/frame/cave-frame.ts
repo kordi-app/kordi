@@ -8,22 +8,15 @@ import type { FrameContext } from "./context";
 const CAVE_LIGHT_RATE = 0.9;
 const REST_GLOW = "#ffcf7a";
 
-export interface CaveFrame {
-  /** when I came in (scene clock), for the necklace's wait */
-  since: number;
-  /** this frame's circumstances, refilled every frame */
-  step: CaveStep;
-}
-
-export const createCaveFrame = (): CaveFrame => ({
-  since: 0,
-  step: { grounded: false, crowned: false, hasNecklace: false, stayed: 0 },
+export const createCaveFrame = (): CaveStep => ({
+  grounded: false,
+  crowned: false,
+  hasNecklace: false,
 });
 
 /** Coming into the cave: a fresh visit, and dark until the crown's light fills it */
-export function enterCave(state: CaveFrame, light: { current: number }, now: number) {
+export function enterCave(light: { current: number }) {
   startCave();
-  state.since = now;
   light.current = 0;
 }
 
@@ -35,17 +28,15 @@ export function enterCave(state: CaveFrame, light: { current: number }, now: num
  */
 export function stepCaveFrame(
   ctx: FrameContext,
-  state: CaveFrame,
+  step: CaveStep,
   light: { current: number },
   { cosmicCrown, hasNecklace }: { cosmicCrown: boolean; hasNecklace: boolean },
   { scene, hemi }: { scene: THREE.Scene; hemi: THREE.HemisphereLight | null },
 ) {
-  const { s, now, dt, region, events, fx } = ctx;
-  const { step } = state;
+  const { s, dt, region, events, fx } = ctx;
   step.grounded = !s.airborne;
   step.crowned = cosmicCrown;
   step.hasNecklace = hasNecklace;
-  step.stayed = now - state.since;
   for (const event of stepCave(s.pos.x, s.pos.y, s.pos.z, step)) {
     if (event.kind === "fell") {
       // the abyss gives you back at the star rest you woke, or where you came in
@@ -55,7 +46,8 @@ export function stepCaveFrame(
       fx?.ripple(s.pos.x, s.pos.y, s.pos.z, REST_GLOW);
       fx?.notes(s.pos.x, s.pos.y, s.pos.z, REST_GLOW);
     } else {
-      fx?.confetti(s.pos.x, s.pos.y, s.pos.z);
+      // Tell the server you're at the altar before the claim is sent.
+      ctx.sendPositionNow = true;
     }
     events.onCave(event);
   }

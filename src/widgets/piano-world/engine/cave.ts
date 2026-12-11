@@ -122,7 +122,7 @@ export const DAIS_STEPS = [
 ];
 export const DAIS_TOP = DAIS_STEPS[DAIS_STEPS.length - 1].top;
 /** Close enough to the pedestal to take the necklace */
-export const ALTAR_REACH = 1.6;
+export const ALTAR_REACH: number = WORLD_CONTRACT.cave.altar.reach;
 /**
  * And high enough: on the top step or the one below it. Close to the pedestal
  * on that step you're already reaching for it, and having to climb one more
@@ -143,9 +143,6 @@ export const REST_REACH = 1.6;
 /** Below this you've fallen into the abyss for good */
 export const ABYSS_FLOOR = -14;
 export const ABYSS_CATCH = -5;
-
-/** The server only believes the necklace was taken after this long in the cave (WorldSocketHandler.CAVE_MIN_STAY_MS) */
-export const CAVE_SERVER_MIN_STAY_SECONDS = WORLD_CONTRACT.cave.minStayMs / 1000;
 
 /** How tall the rock walls stand */
 export const WALL_TOP = 6;
@@ -249,24 +246,14 @@ export interface CaveStep {
   crowned: boolean;
   /** already yours: nothing left on the altar */
   hasNecklace: boolean;
-  /** seconds since you came in (the server won't believe a take sooner than CAVE_SERVER_MIN_STAY_SECONDS) */
-  stayed: number;
 }
 
-/** A take this soon after coming in waits (with the margin the server's clock may need) */
-export const NECKLACE_READY_SECONDS = CAVE_SERVER_MIN_STAY_SECONDS + 1.5;
-
-/**
- * One frame in the cave: wake a star rest you've reached, bring you back from
- * the abyss, and hand you the necklace — only in the crown's light, standing
- * up on the dais beside the pedestal, once you've been here long enough for
- * the server to believe it, and only once.
- */
 /** What a quiet frame returns (shared: most frames nothing happens) */
 const NO_EVENTS: readonly CaveEvent[] = [];
 
+/** Wake a star rest, recover from a fall, or take the necklace on reaching the altar in the crown's light. */
 export function stepCave(x: number, y: number, z: number, step: CaveStep): readonly CaveEvent[] {
-  const { grounded, crowned, hasNecklace, stayed } = step;
+  const { grounded, crowned, hasNecklace } = step;
   let events: CaveEvent[] | null = null;
   for (let i = 0; grounded && i < STAR_RESTS.length; i++) {
     const rest = STAR_RESTS[i];
@@ -285,11 +272,10 @@ export function stepCave(x: number, y: number, z: number, step: CaveStep): reado
   if (
     crowned &&
     !hasNecklace &&
-    stayed >= NECKLACE_READY_SECONDS &&
     !caveRuntime.taken &&
     grounded &&
     y >= ALTAR_MIN_Y &&
-    Math.hypot(x - ALTAR.x, z - ALTAR.z) <= ALTAR_REACH + ALTAR.pedestal
+    Math.hypot(x - ALTAR.x, z - ALTAR.z) <= ALTAR_REACH
   ) {
     caveRuntime.taken = true;
     (events ??= []).push({ kind: "necklace" });

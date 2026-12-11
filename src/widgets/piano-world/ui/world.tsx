@@ -246,7 +246,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
 
     const now = state.clock.getElapsedTime();
     perFrame.current ??= {
-      ctx: { s, dt, now, region, events, fx: null },
+      ctx: { s, dt, now, region, events, fx: null, sendPositionNow: false },
       inputs: {
         landing: null, midi: null,
         steering: false,
@@ -269,6 +269,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     ctx.region = region;
     ctx.events = events;
     ctx.fx = fx.current;
+    ctx.sendPositionNow = false;
     // anything that moves on its own goes first (a course's sliding and crumbling steps, its dragon)
     const { frames: steps } = regionFrames.current;
     for (const frame of steps) frame.before?.(ctx);
@@ -369,7 +370,10 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       turn.current = null;
     }
     const bodyHeading = turn.current ?? s.heading;
-    sendPosition(s.pos.x, s.pos.y, s.pos.z, bodyHeading, midi, emote, region.feature === "musicbox" && contactChanged);
+    sendPosition(
+      s.pos.x, s.pos.y, s.pos.z, bodyHeading, midi, emote,
+      ctx.sendPositionNow || (region.feature === "musicbox" && contactChanged),
+    );
     if (debugSeam) {
       debugSeam.region = region.id;
       debugSeam.pos = { x: s.pos.x, y: s.pos.y, z: s.pos.z };

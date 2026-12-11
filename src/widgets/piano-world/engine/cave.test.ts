@@ -10,7 +10,6 @@ import {
   CAVE_COLS,
   CAVE_EXIT,
   CAVE_ROWS,
-  CAVE_SERVER_MIN_STAY_SECONDS,
   DAIS_STEPS,
   DAIS_TOP,
   ILLUSORY_ARRIVAL,
@@ -22,7 +21,6 @@ import {
   cellX,
   cellZ,
   startCave,
-  NECKLACE_READY_SECONDS,
   stepCave,
   type CaveStep,
 } from "./cave";
@@ -36,12 +34,11 @@ const SERVER_CAVE = WORLD_CONTRACT.cave;
 
 const cave = REGIONS.cave;
 
-/** One frame's circumstances: standing, crowned, without the necklace, long enough in (override any) */
+/** One frame's circumstances: standing, crowned, without the necklace (override any) */
 const step = (over: Partial<CaveStep> = {}): CaveStep => ({
   grounded: true,
   crowned: true,
   hasNecklace: false,
-  stayed: NECKLACE_READY_SECONDS,
   ...over,
 });
 
@@ -155,19 +152,21 @@ describe("stepping through the cave", () => {
     expect(stepCave(onAltar.x, onAltar.y, onAltar.z, step({ hasNecklace: true }))).toEqual([]);
   });
 
-  it("waits until you've been here long enough for the server to believe it", () => {
-    expect(stepCave(onAltar.x, onAltar.y, onAltar.z, step({ stayed: NECKLACE_READY_SECONDS - 1 }))).toEqual([]);
-    expect(stepCave(onAltar.x, onAltar.y, onAltar.z, step())).toEqual([{ kind: "necklace" }]);
-  });
-
   it("needs you up on the dais, not at its foot", () => {
     expect(stepCave(ALTAR.x, 0, ALTAR.z + 4.8, step())).toEqual([]);
   });
 
-  it("gives it from the step below the top too, close to the pedestal", () => {
-    // the third step (top 0.9) runs from 1.5 to 2.5 out: 1.9 out is right beside the top
+  it("gives it as soon as you reach the front of the third step", () => {
     const third = DAIS_STEPS[DAIS_STEPS.length - 2];
-    expect(stepCave(ALTAR.x, third.top, ALTAR.z + 1.9, step())).toEqual([{ kind: "necklace" }]);
+    const z = ALTAR.z + third.half - 0.05;
+    const { height } = groundAt(cave, ALTAR.x, z, third.top);
+    expect(height).toBe(third.top);
+    expect(stepCave(ALTAR.x, height, z, step())).toEqual([{ kind: "necklace" }]);
+  });
+
+  it("does not give it while airborne or outside the altar's reach", () => {
+    expect(stepCave(onAltar.x, onAltar.y, onAltar.z, step({ grounded: false }))).toEqual([]);
+    expect(stepCave(ALTAR.x, onAltar.y, ALTAR.z + ALTAR_REACH + 0.1, step())).toEqual([]);
   });
 
   it("not from the step below that", () => {
@@ -208,7 +207,7 @@ describe("stepping through the cave", () => {
 });
 
 describe("matches the server", () => {
-  it("altar and stay", () => {
+  it("the altar's location, height and reach", () => {
     expect(ALTAR.x).toBe(SERVER_CAVE.altar.x);
     expect(ALTAR.z).toBe(SERVER_CAVE.altar.z);
     // wherever you can take it, the server believes you
@@ -217,9 +216,7 @@ describe("matches the server", () => {
     expect(ALTAR_MIN_Y).toBe(SERVER_CAVE.altar.minY);
     expect(ALTAR_MIN_Y).toBeGreaterThan(DAIS_STEPS[DAIS_STEPS.length - 3].top);
     expect(ALTAR_MIN_Y).toBeLessThanOrEqual(DAIS_STEPS[DAIS_STEPS.length - 2].top);
-    // and the whole reach is inside the server's
-    expect(ALTAR_REACH + ALTAR.pedestal).toBeLessThanOrEqual(SERVER_CAVE.altar.reach);
-    expect(CAVE_SERVER_MIN_STAY_SECONDS * 1000).toBe(SERVER_CAVE.minStayMs);
+    expect(ALTAR_REACH).toBe(SERVER_CAVE.altar.reach);
   });
 
   it("the checkpoint is the narrow way past the chasm, on solid floor", () => {

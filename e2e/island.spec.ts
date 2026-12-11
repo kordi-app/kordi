@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ALTAR, DAIS_STEPS, ILLUSORY_ARRIVAL } from "../src/widgets/piano-world/engine/cave";
 import { STAIRS } from "../src/widgets/piano-world/engine/island";
 import { collectErrors, jumpUntilUp, openWorld, seedGuest, teleport, waitForRegion, walkUntilMoved, where } from "./world";
 
@@ -10,11 +11,10 @@ import { collectErrors, jumpUntilUp, openWorld, seedGuest, teleport, waitForRegi
  * As a guest wearing the cosmic crown: walk and jump on the island, sit before
  * the dreaming statue and step the music box's tune back together, come home
  * by its winding key, walk into the illusory wall, come into the cave under
- * its banner, and take the necklace from the altar once you've been in long
- * enough.
+ * its banner, take the necklace on reaching the altar, and come out again.
  */
 test("the island: the statue's music box, then through the illusory wall to the necklace", async ({ page }) => {
-  test.slow(); // the island's first frame, plus the cave's minimum stay
+  test.slow(); // the island's first frame is slow on a CPU renderer
   const errors = collectErrors(page);
   await seedGuest(page, { bests: { clouds: 60_000, night: 90_000 } });
   await openWorld(page, "hall");
@@ -96,11 +96,15 @@ test("the island: the statue's music box, then through the illusory wall to the 
     await expect(page.getByText("우주의 왕관이 잠든 별들을 깨워요")).toBeVisible();
   });
 
-  await test.step("take the necklace", async () => {
-    // on the dais top beside the pedestal; it's handed over after the server's minimum stay
-    await teleport(page, { x: 0, y: 1.2, z: -50.6 });
-    await expect(page.getByText("황금 목걸이", { exact: true })).toBeVisible({ timeout: 60_000 });
-    expect((await where(page)).region).toBe("cave");
+  await test.step("take the necklace on the first approach and return outside the cave", async () => {
+    // The edge of the third step is high enough without approaching the pedestal again.
+    const step = DAIS_STEPS[DAIS_STEPS.length - 2];
+    await teleport(page, { x: ALTAR.x, y: step.top, z: ALTAR.z + step.half - 0.05 });
+    await expect(page.getByText("황금 목걸이", { exact: true })).toBeVisible({ timeout: 10_000 });
+    expect(await page.evaluate(() => localStorage.getItem("kordi:v1:world.necklace"))).toBe("true");
+    await waitForRegion(page, "hall");
+    const back = await where(page);
+    expect(Math.hypot(back.x - ILLUSORY_ARRIVAL.x, back.z - ILLUSORY_ARRIVAL.z)).toBeLessThan(1);
   });
 
   expect(errors).toEqual([]);

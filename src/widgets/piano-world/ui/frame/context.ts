@@ -19,4 +19,6 @@ export interface FrameContext {
   events: WorldEvents;
   /** sparkles, ripples, confetti… (null until mounted) */
   fx: StepEffectsApi | null;
+  /** a region needs this frame's position sent before its server action */
+  sendPositionNow: boolean;
 }

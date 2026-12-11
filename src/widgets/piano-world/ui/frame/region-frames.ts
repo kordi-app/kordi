@@ -89,7 +89,7 @@ const FEATURE_FRAMES: Partial<Record<RegionFeature, (region: RegionDef, shared: 
     const state = createCaveFrame();
     return [
       {
-        enter: (now) => enterCave(state, caveLight, now),
+        enter: () => enterCave(caveLight),
         after: (ctx, { cosmicCrown, hasNecklace, scene, hemi }) =>
           stepCaveFrame(ctx, state, caveLight, { cosmicCrown, hasNecklace }, { scene, hemi }),
       },

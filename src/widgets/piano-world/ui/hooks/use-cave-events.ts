@@ -10,7 +10,7 @@ import type { Banner } from "../hud/place-banner";
 
 /** No answer this long after a claim (an older server, a lost message): ask again */
 const CLAIM_TIMEOUT_MS = 3_000;
-/** The server said "not yet" (it heard my position a step behind, or my connection is new): ask again after */
+/** The server said "not yet" (for example, it heard my position a step behind): ask again after */
 const CLAIM_RETRY_MS = 700;
 
 /**
@@ -32,6 +32,7 @@ export function useCaveEvents(
     rewards,
     sendCave,
     showBanner,
+    onCollected,
   }: {
     isGuest: boolean;
     inCave: boolean;
@@ -41,6 +42,7 @@ export function useCaveEvents(
     rewards: readonly RewardId[];
     sendCave: () => boolean;
     showBanner: (title: string, sub: string, tone: Banner["tone"]) => void;
+    onCollected: () => void;
   },
 ) {
   const { voice, progression, warpEffect } = audio;
@@ -49,8 +51,15 @@ export function useCaveEvents(
   const hasNecklace = isGuest ? guestNecklace : rewards.includes("gold-necklace");
   /** a member took the necklace and the server hasn't said yes or no yet */
   const [pending, setPending] = useState(false);
+  // A grant notification and the claim reply can arrive back-to-back.
+  const awaitingReply = useRef(false);
   /** bumped to ask the server again */
   const [attempt, setAttempt] = useState(0);
+  const claimTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const scheduleRetry = useCallback((delay: number) => {
+    clearTimeout(claimTimer.current);
+    claimTimer.current = setTimeout(() => setAttempt((n) => n + 1), delay);
+  }, []);
   /** for enter(), which shouldn't re-subscribe to my look */
   const crowned = useRef(cosmicCrown);
   useEffect(() => {
@@ -59,6 +68,7 @@ export function useCaveEvents(
 
   /** Through the wall: a link can bring you back from now on. */
   const enter = useCallback(() => {
+    awaitingReply.current = false;
     setPending(false); // a claim left unanswered on an earlier visit: the altar offers it again
     markFound();
     warpEffect("arrive");
@@ -74,7 +84,8 @@ export function useCaveEvents(
       isGuest ? `${copy.necklaceFound} · ${copy.necklaceGuestNote}` : copy.necklaceFound,
       "treasure",
     );
-  }, [progression, celebrate, showBanner, copy, isGuest]);
+    onCollected();
+  }, [progression, celebrate, showBanner, copy, isGuest, onCollected]);
 
   const handleCave = useCallback(
     (event: CaveEvent) => {
@@ -94,38 +105,40 @@ export function useCaveEvents(
             celebrateNecklace();
           } else {
             voice("crystal", 86, 0.5);
+            awaitingReply.current = true;
             setPending(true);
           }
       }
     },
     [voice, say, copy, isGuest, takeGuestNecklace, celebrateNecklace],
   );
-
-
   // A member's claim: ask, and ask again if there's no answer (an older server, a lost message).
   // A reconnect asks again too. Coming back into the cave starts afresh (see enter).
   useEffect(() => {
     if (!pending || !inCave || !online || hasNecklace) return;
     sendCave();
-    const timeout = setTimeout(() => setAttempt((n) => n + 1), CLAIM_TIMEOUT_MS);
-    return () => clearTimeout(timeout);
-  }, [pending, inCave, online, hasNecklace, attempt, sendCave]);
+    scheduleRetry(CLAIM_TIMEOUT_MS);
+    return () => clearTimeout(claimTimer.current);
+  }, [pending, inCave, online, hasNecklace, attempt, sendCave, scheduleRetry]);
 
   /** The server's answer: yes, not yet (ask again shortly), or no (and why). */
   const handleReply = useCallback(
     (reply: CaveReplyMessage) => {
-      if (!pending) return;
+      if (!inCave || !awaitingReply.current) return;
+      if (reply.retry && !reply.ok) {
+        scheduleRetry(CLAIM_RETRY_MS);
+        return;
+      }
+      awaitingReply.current = false;
+      clearTimeout(claimTimer.current);
+      setPending(false);
       if (reply.ok) {
-        setPending(false);
         celebrateNecklace();
-      } else if (reply.retry) {
-        setTimeout(() => setAttempt((n) => n + 1), CLAIM_RETRY_MS);
       } else {
-        setPending(false);
         say(copy.necklaceRefused);
       }
     },
-    [pending, celebrateNecklace, say, copy],
+    [inCave, celebrateNecklace, say, copy, scheduleRetry],
   );
 
   return { guestNecklace, hasNecklace, enter, handleCave, handleReply };

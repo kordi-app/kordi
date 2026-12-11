@@ -175,6 +175,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       if (item === "musicbox-brooch") {
         musicBoxReplyRef.current({ t: "musicbox", ok: true, reason: "granted", retry: false });
       } else {
+        if (item === "gold-necklace") {
+          caveReplyRef.current({ t: "cave", ok: true, reason: "ok", retry: false });
+        }
         handleReward();
       }
     },
@@ -262,13 +265,18 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const cosmicCrown = equippedHeadwear(isGuest ? wornGuestHat : memberAppearance?.hat, tailoring) === "star-crown";
 
   const online = presenceInfo.status === "online";
-  const cave = useCaveEvents(feedback, { isGuest, inCave, online, cosmicCrown, rewards, sendCave, showBanner });
+  /** Region events can use the same transition as physical portals. */
+  const portalRef = useRef<(to: RegionId, preserveBanner?: boolean) => void>(() => {});
+  const exitCave = useCallback(() => {
+    if (regionRef.current.feature === "cave") portalRef.current("hall", true);
+  }, [regionRef]);
+  const cave = useCaveEvents(feedback, {
+    isGuest, inCave, online, cosmicCrown, rewards, sendCave, showBanner, onCollected: exitCave,
+  });
   const { handleReply: handleCaveReply } = cave;
   useEffect(() => {
     caveReplyRef.current = handleCaveReply;
   }, [handleCaveReply]);
-  /** the portal hop, for the whale carrying you home (handlePortal is defined below) */
-  const portalRef = useRef<(to: RegionId) => void>(() => {});
   const carryHome = useCallback(() => {
     if (regionRef.current.feature === "dream") portalRef.current("hall");
   }, [regionRef]);
@@ -304,7 +312,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     [enterCourse, enterDream, enterCave, enterMusicBox],
   );
   const handlePortal = useCallback(
-    (to: RegionId) =>
+    (to: RegionId, preserveBanner = false) =>
       travel(to, (next) => {
         leaveDream();
         leaveMusicBox();
@@ -315,7 +323,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         // every place you come to names itself across the screen (the cave and the music box
         // show their own line from their arrival, below, which replaces this one)
         const arrive = copy.regionArrive[next.id];
-        if (arrive) showBanner(copy.regions[next.id], arrive, "place");
+        if (arrive && !preserveBanner) showBanner(copy.regions[next.id], arrive, "place");
         arrivals[next.feature]?.(next);
         if (isOn()) switchInstrument(next.instrument);
       }),

@@ -154,9 +154,9 @@ export interface ItemMessage {
 export interface CaveReplyMessage {
   t: "cave";
   ok: boolean;
-  /** why not: "altar" | "stay" | "guest" | "region" | "crown" | "movement" | "path" | "error" ("ok" when it is) */
+  /** why not: "altar" | "guest" | "region" | "crown" | "movement" | "path" | "error" ("ok" when it is) */
   reason: string;
-  /** worth asking again shortly (the server heard my position a step behind, or my connection is too new) */
+  /** worth asking again shortly (the server may have heard my position a step behind) */
   retry: boolean;
 }
 
