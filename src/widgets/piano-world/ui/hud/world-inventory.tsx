@@ -15,35 +15,6 @@ import { FishBasket } from "./fish-basket";
 import { HUD_FOCUS } from "./surface";
 import field from "./field-notebook.module.css";
 
-function StarterRod() {
-  const t = useTranslations("character");
-  return (
-    <section className="col-span-2 row-start-2 mb-2 flex items-center gap-2.5 rounded-xl border border-[#bacaab] bg-[#f4f0da] px-2 py-1.5 min-[540px]:col-span-1 min-[540px]:col-start-2 min-[540px]:row-start-1 min-[540px]:my-1.5 min-[540px]:max-w-[19rem] min-[540px]:justify-self-end">
-      <svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" className="size-9 shrink-0 rounded-lg border border-[#afc2a3] bg-[#dbe7d1]">
-        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M8 39 22 22 Q30 12 40 8" stroke="#172134" strokeWidth="4.6" />
-          <path d="m13 34 9-12q8-10 18-14" stroke="#efcd92" strokeWidth="2.4" />
-          <path d="m8 39 7-9" stroke="#c78750" strokeWidth="4.2" />
-          <path d="m13 33 3-4" stroke="#ffdfa3" strokeWidth="3.5" />
-          <path d="M37 10q-1 8-3.4 15" stroke="#b9dadc" strokeWidth="1.1" />
-          <path d="m17.5 29.5 2.3 2.6" stroke="#adbbcd" strokeWidth="1.6" />
-          <circle cx="19.5" cy="31.5" r="3" stroke="#1c293a" strokeWidth="1.8" fill="#9dbac4" />
-          <circle cx="19.5" cy="31.5" r="1" fill="#3d5969" />
-          <path d="m33.8 23.5-.6 2.8m-.9 4.1-.4 2.3" stroke="#e5d7b2" strokeWidth="1.1" />
-        </g>
-        <g transform="rotate(13 33 28)">
-          <ellipse cx="33" cy="28" rx="2.5" ry="3.5" fill="#f1ead6" />
-          <path d="M30.5 28a2.5 3.5 0 0 1 5 0Z" fill="#ef866f" />
-        </g>
-      </svg>
-      <div>
-        <h2 className="text-sm leading-5 font-bold text-[#304d39]">{t("starterRod")}</h2>
-        <p className="text-xs leading-4 text-[#4c5a4a]">{t("starterRodUse")}</p>
-      </div>
-    </section>
-  );
-}
-
 export function WorldInventory({ owner, open, onOpenChange, returnFocus, disabled, guest, closeLabel }: {
   owner: string;
   open: boolean;
@@ -81,7 +52,7 @@ export function WorldInventory({ owner, open, onOpenChange, returnFocus, disable
         className="grid-rows-[minmax(0,1fr)]"
       >
         <Tabs.Root defaultValue="gear" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
-          <div className={cn(field.heading, "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 min-[540px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-5")}>
+          <div className={cn(field.heading, "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-5")}>
             <div className="flex flex-wrap items-center gap-x-3 py-0.5">
               <div className="py-1.5">
                 <span className={field.kicker} aria-hidden>{t("inventoryNotebook")}</span>
@@ -92,8 +63,7 @@ export function WorldInventory({ owner, open, onOpenChange, returnFocus, disable
                 <Tabs.Tab value="fish" className={field.tab}>{t("inventoryFish")}</Tabs.Tab>
               </Tabs.List>
             </div>
-            <StarterRod />
-            <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={cn(field.close, "col-start-2 row-start-1 min-[540px]:col-start-3")} />}>
+            <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={cn(field.close, "col-start-2 row-start-1")} />}>
               <X aria-hidden />
             </DialogClose>
           </div>

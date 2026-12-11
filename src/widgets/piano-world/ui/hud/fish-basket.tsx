@@ -48,7 +48,6 @@ export function FishBasket({ owner }: { owner: string }) {
       ) : (
         <div className="grid min-h-28 justify-items-center content-center gap-1.5 rounded-xl border border-dashed border-[var(--field-line)] p-3 text-center">
           <p className="text-sm font-semibold">{t("empty")}</p>
-          <p className="text-xs text-[var(--field-muted)]">{t("basketEmptyHint")}</p>
         </div>
       )}
     </section>

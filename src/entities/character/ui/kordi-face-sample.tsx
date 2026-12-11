@@ -14,7 +14,7 @@ function Eye({ face, side }: { face: FaceId; side: number }) {
       transform={`translate(0 ${happy.center})`} fill="none" stroke={ink} strokeWidth={happy.stroke} strokeLinecap="round" />;
   }
   const sparkle = face === "sparkle";
-  const glintScale = sparkle ? glint.sparkle : 1;
+  const glintScale = sparkle ? glint.sparkleScale : glint.defaultScale;
   const oval = sparkle ? sparkleEye : eye;
   return <g transform={sparkle ? `scale(${sparkleEye.scale}) matrix(1 ${sparkleEye.tilt} 0 1 0 0)` : undefined}>
     <ellipse rx={oval.rx} ry={oval.ry} fill={ink} />

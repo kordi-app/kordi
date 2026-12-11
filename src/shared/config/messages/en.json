@@ -151,7 +151,6 @@
     "basketTitle": "Fish on hand",
     "basketCount": "{count, plural, one {# fish} other {# fish}}",
     "basketTotal": "{count, plural, one {# fish total} other {# fish total}}",
-    "basketEmptyHint": "Fish you catch will appear here.",
     "standard": "Standard reel",
     "equipped": "Equipped · brass reel",
     "stockPrice": "×{count} · {price, plural, one {# Note} other {# Notes}} each",
@@ -917,7 +916,6 @@
   },
   "character": {
     "starterRod": "Starter fishing rod",
-    "starterRodUse": "Face the sea from the Grand Hall shore or a pier to use your rod.",
     "equipment": "Equipped gear",
     "preview": "Fitting room",
     "bag": "Item bag",
@@ -1053,7 +1051,6 @@
       "headwear": "Headwear",
       "trinket": "Accessories"
     },
-    "empty": "Find clothing at Tide & Thread in the Grand Hall.",
     "owned": "Owned",
     "equipped": "Equipped",
     "equip": "Equip",

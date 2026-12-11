@@ -151,7 +151,6 @@
     "basketTitle": "보유 물고기",
     "basketCount": "{count}마리",
     "basketTotal": "총 {count}마리",
-    "basketEmptyHint": "낚시로 잡은 물고기가 여기에 담겨요.",
     "standard": "기본 릴",
     "equipped": "장착 중 · 황동 릴",
     "stockPrice": "{count}마리 · 마리당 {price} 노트",
@@ -917,7 +916,6 @@
   },
   "character": {
     "starterRod": "기본 낚싯대",
-    "starterRodUse": "그랜드홀 해안이나 선착장에서 바다를 바라보면 사용할 수 있어요.",
     "equipment": "장착 슬롯",
     "preview": "피팅룸",
     "bag": "아이템 가방",
@@ -1053,7 +1051,6 @@
       "headwear": "머리장식",
       "trinket": "액세서리"
     },
-    "empty": "그랜드홀 파도실 재단소에서 의상을 살 수 있어요.",
     "owned": "보유 중",
     "equipped": "장착 중",
     "equip": "장착하기",

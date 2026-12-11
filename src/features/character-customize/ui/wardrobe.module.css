@@ -50,6 +50,11 @@
 .equipment h2 svg { width: 17px; height: 17px; color: #695681; }
 .slots { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 7px; margin-top: 12px; }
 .slot { min-width: 0; color: var(--muted); display: grid; justify-items: center; font-weight: 600; gap: 5px; font-size: .68rem; line-height: 1.2; }
+.rodSlot {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-top: 4px;
+  color: var(--ink); font-size: .75rem; font-weight: 600;
+}
+.rodSlot .socket { max-width: 38px; }
 .socket { display: grid; place-items: center; width: 100%; aspect-ratio: 1.18; max-height: 58px; border-radius: 11px; border: 1px solid #dfd6e6; background: linear-gradient(145deg,#faf7fc,#eee7f2); }
 .socket[data-empty="true"] { background: #f7f4f8; border-style: dashed; }
 .ghost { width: 37%; height: 37%; stroke-width: 1.35; color: #897d94; }

@@ -6,8 +6,7 @@ test("the inventory takes keyboard focus and releases movement when closed", asy
   const dialog = page.getByRole("dialog");
   await page.keyboard.press("KeyI");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "기본 낚싯대" })).toBeInViewport();
-  await expect(dialog.getByText("그랜드홀 해안이나 선착장에서 바다를 바라보면 사용할 수 있어요.")).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "장착 슬롯" }).getByText("기본 낚싯대")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "모자", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   const position = await where(page);

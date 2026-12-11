@@ -12,6 +12,7 @@ import {
 import { Skeleton } from "@/shared/ui/skeleton";
 import { updateCharacter } from "../api/update-character";
 import { CharacterPreview } from "./character-preview";
+import { StarterRodSlot } from "./starter-rod-slot";
 import styles from "./wardrobe.module.css";
 
 const SLOTS = ["body", "garment", "hat", "face", "accessory", "pet"] as const;
@@ -109,7 +110,7 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed 
       <div className={styles.layout}>
         <div className={styles.loadout}>
           <CharacterPreview appearance={appearance} tailoring={wardrobe?.look} />
-          <section className={styles.equipment}>
+          <section className={styles.equipment} aria-label={t("equipment")}>
             <h2><Shirt aria-hidden />{t("equipment")}</h2>
             <div className={styles.slots}>
               {SLOTS.map((category) => {
@@ -121,6 +122,7 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed 
                   <span>{t(`sections.${category}`)}</span>
                 </button>;
               })}
+              <StarterRodSlot />
             </div>
           </section>
         </div>
@@ -158,7 +160,7 @@ function Bag({ appearance, unlocked, onEquip, wardrobe, pending = false, failed 
                   <span className={styles.action}>{action}</span>
                 </button>;
               })}
-            </div> : <div className={styles.empty}><CircleDashed aria-hidden /><span>{slot === "garment" ? shop("empty") : t("emptyPet")}</span></div>}
+            </div> : slot === "pet" ? <div className={styles.empty}><CircleDashed aria-hidden /><span>{t("emptyPet")}</span></div> : null}
           </div>
           <p className={failed ? styles.error : "sr-only"} role="status">{failed ? t("saveFailed") : pending ? t("saving") : announcement}</p>
         </section>

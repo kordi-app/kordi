@@ -32,6 +32,8 @@ export default meta;
 
 export const ChangeEquipment: StoryObj<typeof meta> = {
   play: async () => {
+    const slots = await screen.findByRole("region", { name: /장착 슬롯|Equipped gear/i });
+    await expect(within(slots).getByText(/기본 낚싯대|Starter fishing rod/i)).toBeVisible();
     const category = await screen.findByRole("button", { name: /^(펫|Pet)$/ });
     await userEvent.click(category);
     const pet = within(screen.getByRole("region", { name: /^(펫|Pet)$/ })).getByRole("button", { name: /달고래|Whale/i });
