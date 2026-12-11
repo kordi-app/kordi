@@ -10,7 +10,7 @@ const meta = {
     awake: new Set(["plaza", "drums"]),
     copy: {
       warpTitle: "워프석",
-      warpStones: { plaza: "광장", drums: "드럼 마당", tower: "종탑", pipes: "파이프 숲", falls: "폭포" },
+      warpStones: { plaza: "광장", drums: "드럼 마당", tower: "북쪽 부두", falls: "폭포" },
       warpHere: "지금 여기",
       warpAsleep: "아직 찾지 못했어요",
       close: "닫기",

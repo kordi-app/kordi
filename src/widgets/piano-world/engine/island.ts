@@ -1,4 +1,4 @@
-import { HALL_FRONT_PIER } from "./hall-pier";
+import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
 import type { Solid } from "./terrain";
 
 /**
@@ -222,8 +222,8 @@ export interface Pipe {
   midi: number;
 }
 
-/** The pipe forest's warp stone (pipes keep clear of it) */
-const WARP_PIPES = { x: -40, z: 7 };
+/** Small clearing beside the forest path. */
+const PIPE_CLEARING = { x: -40, z: 7 };
 
 const PIPE_NOTES = [48, 50, 52, 55, 57, 60, 62, 64, 67, 69];
 
@@ -236,7 +236,7 @@ export const PIPES: readonly Pipe[] = (() => {
       const x = gx + (hash(i, 1) - 0.5) * 3;
       const z = gz + (hash(i, 2) - 0.5) * 3;
       if (Math.abs(z - 3) < 2.6) continue; // a path runs west through the forest
-      if (Math.hypot(x - WARP_PIPES.x, z - WARP_PIPES.z) < 3.5) continue;
+      if (Math.hypot(x - PIPE_CLEARING.x, z - PIPE_CLEARING.z) < 3.5) continue;
       const tall = hash(i, 3);
       const height = 3 + tall * 7;
       // taller pipes sound lower, like an organ's ranks
@@ -287,7 +287,7 @@ export const CAVE_PORTAL = { x: (CAVE.x0 + CAVE.x1) / 2, z: CAVE.back + 1.4 };
 
 // --- warp stones -----------------------------------------------------------
 
-export type WarpStoneId = "plaza" | "drums" | "tower" | "pipes" | "falls";
+export type WarpStoneId = "plaza" | "drums" | "tower" | "falls";
 
 export interface WarpStone {
   id: WarpStoneId;
@@ -298,8 +298,8 @@ export interface WarpStone {
 export const WARP_STONES: readonly WarpStone[] = [
   { id: "plaza", x: -13, z: 9 },
   { id: "drums", x: 80, z: 11 },
-  { id: "tower", x: 8, z: -36 },
-  { id: "pipes", x: WARP_PIPES.x, z: WARP_PIPES.z },
+  // Keep the original northern stone ID so existing discoveries carry over to the pier.
+  { id: "tower", x: HALL_PIER.x + HALL_PIER.width / 2 + 1, z: HALL_PIER.approachZ + 1.5 },
   { id: "falls", x: -52, z: -37 },
 ];
 /** Walk this close to wake a stone, and to use it */

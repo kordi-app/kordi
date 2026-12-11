@@ -13,7 +13,6 @@ const STONE_TONES: Record<WarpStone["id"], string> = {
   plaza: "#828899",
   drums: "#aa817d",
   tower: "#9297b3",
-  pipes: "#829380",
   falls: "#728c9c",
 };
 /** The monolith is a slightly flattened square spire: this deep for its width */

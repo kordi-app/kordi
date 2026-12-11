@@ -10,7 +10,7 @@ const date = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "
 const difficulty = { EASY: "쉬움", MEDIUM: "보통", HARD: "어려움" };
 const course = { CLOUDS: "구름 건반", NIGHT: "밤의 건반", RUINS: "폭풍의 신전" };
 const stage = { before: "연습 전", practice: "연습", after: "연습 후", followup: "다음 날" };
-const warpNames: Record<string, string> = { plaza: "건반 광장", drums: "드럼 계곡", tower: "종탑", pipes: "파이프 숲", falls: "하프 폭포" };
+const warpNames: Record<string, string> = messages.home.world.warpStones;
 const lessons: Record<string, { title: string }> = {
   ...messages.accompaniment.lessons,
   popshape: messages.popRoadmap.popshape, poppulse: messages.popRoadmap.poppulse,
@@ -39,7 +39,8 @@ function RecordTable({ title, headers, children }: { title: string; headers: str
 }
 
 export function PlayerRecords({ records }: { records: PlayerDetail["records"] }) {
-  const { quiz, courses, adventure, accompaniment, reading, recentQuiz, review, awakeWarpStones } = records;
+  const { quiz, courses, adventure, accompaniment, reading, recentQuiz, review } = records;
+  const awakeWarpStones = records.awakeWarpStones?.filter(id => Object.hasOwn(warpNames, id));
 
   return <>
     <MonoCard as="section" className="kordi-ops-card-content" aria-labelledby="ops-practice-title">
@@ -113,7 +114,7 @@ export function PlayerRecords({ records }: { records: PlayerDetail["records"] })
       <div className="kordi-ops-record-group">
         <h4>이동 가능한 워프석</h4>
         {awakeWarpStones?.length ? <ul className="kordi-ops-warp-list">
-          {awakeWarpStones.map((stone) => <li key={stone}>{Object.hasOwn(warpNames, stone) ? warpNames[stone] : stone}</li>)}
+          {awakeWarpStones.map((stone) => <li key={stone}>{warpNames[stone]}</li>)}
         </ul> : <p className="kordi-ops-muted">저장된 워프석 정보가 없어요.</p>}
       </div>
     </MonoCard>

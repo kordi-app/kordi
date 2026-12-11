@@ -7,7 +7,8 @@ import { adminApi, type ActivityPage, type VisitSummary } from "./api";
 const time = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "medium",
 });
-const { regions, warpStones } = messages.home.world;
+const { regions } = messages.home.world;
+const warpStones = { ...messages.home.world.warpStones, pipes: "파이프 숲" };
 const sites = { north: messages.neonFishing.pier, front: messages.neonFishing.frontPier, stream: messages.neonFishing.streamPier };
 
 function label(labels: Record<string, unknown>, key: string) {

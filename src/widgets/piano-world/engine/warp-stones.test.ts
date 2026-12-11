@@ -4,8 +4,11 @@ import { ALWAYS_AWAKE, awakeStones, stillToSend, toSend, warpStonesIn } from "./
 import { WORLD_CONTRACT } from "./world-contract";
 
 describe("warp stones", () => {
-  it("are the ones the server keeps, and the plaza is awake from the start", () => {
-    expect(WARP_STONES.map((s) => s.id)).toEqual(WORLD_CONTRACT.warpStones.stones);
+  it("offer four destinations and preserve the account key of the northern stone", () => {
+    const active = WARP_STONES.map(s => s.id);
+    expect(active).toEqual(["plaza", "drums", "tower", "falls"]);
+    // Older clients can still sync their retired pipe-forest key with the API.
+    expect(WORLD_CONTRACT.warpStones.stones).toEqual(expect.arrayContaining(active));
     expect(ALWAYS_AWAKE).toEqual(["plaza"]);
   });
 
@@ -27,7 +30,8 @@ describe("warp stones", () => {
   });
 
   it("send a guest's stones on signing in, but not the plaza", () => {
-    expect(toSend(["plaza", "pipes", "falls"])).toEqual(["pipes", "falls"]);
+    expect(toSend(warpStonesIn(["plaza", "pipes", "tower", "falls"]))).toEqual(["tower", "falls"]);
+    expect(awakeStones([], ["pipes", "tower"])).toEqual(new Set(["plaza", "tower"]));
     expect(toSend(["plaza"])).toEqual([]);
   });
 });
