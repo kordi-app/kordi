@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronsUp } from "lucide-react";
+import { JumpIcon } from "./jump-icon";
 import { rankingQueries } from "@/entities/ranking";
 import { midiToNoteName } from "@/shared/lib/music";
 import { cn } from "@/shared/lib/utils";
@@ -21,7 +21,7 @@ function withJumpKey(template: string): ReactNode {
     <>
       {before}
       <span className="pointer-coarse:hidden">Space</span>
-      <ChevronsUp aria-label="jump" className="hidden size-3.5 align-[-0.2em] pointer-coarse:inline" />
+      <JumpIcon aria-label="jump" className="hidden size-3.5 align-[-0.2em] pointer-coarse:inline" />
       {after}
     </>
   );

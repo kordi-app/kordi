@@ -148,7 +148,7 @@ function steerWithStick(s: PlayerSim, x: number, z: number, radius: number, acce
  * air), then the move is resolved against whatever is solid here. Returns how
  * fast you're going and whether you're steering.
  */
-export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m: KordiMotion) {
+export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m: KordiMotion, stickYaw = 0) {
   let ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   let iz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   const digital = ix !== 0 || iz !== 0;
@@ -156,7 +156,8 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
   const steering = digital || stickRadius > 0;
   const accel = (s.airborne ? AIR_ACCEL : steering ? GROUND_ACCEL : GROUND_FRICTION) * dt;
   if (stickRadius > 0) {
-    steerWithStick(s, keys.stickX, keys.stickZ, stickRadius, accel);
+    const cos = Math.cos(stickYaw), sin = Math.sin(stickYaw);
+    steerWithStick(s, keys.stickX * cos + keys.stickZ * sin, keys.stickZ * cos - keys.stickX * sin, stickRadius, accel);
   } else {
     const length = Math.hypot(ix, iz) || 1;
     ix /= length;

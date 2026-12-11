@@ -108,3 +108,18 @@ export const TackleShopPrices: StoryObj<typeof meta> = {
     await expect(bulk).toBeDisabled();
   },
 };
+
+export const HandheldFishing: StoryObj<typeof meta> = {
+  args: { handheld: true, owner: "storybook-handheld-fishing" },
+  play: async () => {
+    const cast = await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ });
+    await expect(cast).toBeEnabled();
+    await expect(screen.queryByRole("dialog")).toBeNull();
+    const tools = screen.getByRole("button", { name: /낚시 도구와 도감|Fishing tools and guide/ });
+    tools.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(await screen.findByRole("button", { name: /이곳의 어종|Local fish guide/ })).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    await expect(cast).toBeEnabled();
+  },
+};

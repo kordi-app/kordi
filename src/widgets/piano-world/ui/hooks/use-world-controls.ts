@@ -11,6 +11,7 @@ export type InventoryWindow = "equipment" | "inventory";
 
 interface ControlHandlers {
   panelOpen: boolean;
+  suspended: boolean;
   allowPanelMovement?: boolean;
   /** first gesture: unlock audio */
   onGesture: () => void;
@@ -68,11 +69,11 @@ export function useWorldControls(handlers: ControlHandlers) {
   }, [directions]);
 
   useEffect(() => {
-    if (handlers.panelOpen && !handlers.allowPanelMovement) directions.reset();
-  }, [handlers.panelOpen, handlers.allowPanelMovement, directions]);
+    if (handlers.suspended || (handlers.panelOpen && !handlers.allowPanelMovement)) directions.reset();
+  }, [handlers.suspended, handlers.panelOpen, handlers.allowPanelMovement, directions]);
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.isComposing) return;
+    if (handlers.suspended || e.defaultPrevented || e.isComposing) return;
     if (!inventoryOpen && e.code === "Escape" && handlers.onEscape()) return;
     // Fields keep their keys, and Space/Enter on a focused button or link activate it.
     if (!visibleRef.current || shouldIgnoreKey(e)) return;

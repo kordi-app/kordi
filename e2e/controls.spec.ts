@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openPier } from "./fishing-fixtures";
 import { jumpUntilUp, openWorld, seedGuest, waitForRegion, walkUntilMoved, where } from "./world";
 
 test("Space jumps immediately after entering the world from the sidebar", async ({ page }) => {
@@ -47,6 +48,10 @@ test.describe("touch joystick", () => {
       await seedGuest(page, { dreamFound: true });
       await openWorld(page, "whale");
 
+      await expect(page.locator("[data-app-header]")).toBeHidden();
+      await expect(page.locator("[data-world-shortcuts]")).toBeHidden();
+      await expect.poll(() => page.locator("canvas").first().boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+      await expect(page.getByRole("button", { name: "메뉴", exact: true })).toBeInViewport({ ratio: 1 });
       const stick = page.getByRole("group", { name: "이동 조이스틱" });
       const thumb = stick.locator("[data-stick-thumb]");
       const jump = page.getByRole("button", { name: "점프", exact: true });
@@ -88,6 +93,80 @@ test.describe("touch joystick", () => {
       await touch("touchCancel", []);
       await expect.poll(() => center(thumb)).toEqual(neutral);
       await expectStopped(page);
+
+      // A second thumb can orbit the camera while screen-right remains held on the stick.
+      const forward = { ...rest, x: rest.x + stickWidth * 0.3 };
+      const view = { id: 2, x: viewport.width * 0.4, y: viewport.height * 0.55 };
+      const rotated = { ...view, x: view.x + viewport.width * 0.25 };
+      const beforeOrbit = await where(page);
+      await touch("touchStart", [rest]);
+      await touch("touchMove", [forward]);
+      await touch("touchStart", [forward, view]);
+      await touch("touchMove", [forward, rotated]);
+      await page.waitForFunction(z => window.__kordi!.pos.z > z + 0.5, beforeOrbit.z);
+      await touch("touchEnd", []);
+      await expectStopped(page);
     });
   }
+
+  test("aim and cast with two thumbs, then put the rod away and use the world menu", async ({ page, context }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openWorld(page, "hall");
+    await expect(page.getByText("작은별", { exact: true })).toBeHidden();
+    await expect(page.getByText("그랜드 홀", { exact: true })).toBeHidden();
+    await openPier(page, false);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const stick = page.getByRole("group", { name: "낚싯대 조이스틱" });
+    const cast = page.getByRole("button", { name: "낚싯줄 던지기" });
+    await expect(stick).toBeInViewport({ ratio: 1 });
+    await expect(cast).toBeInViewport({ ratio: 1 });
+    const tools = page.getByRole("button", { name: "낚시 도구와 도감" });
+    await tools.tap();
+    await expect(page.getByRole("combobox")).toBeVisible();
+    await page.getByRole("button", { name: "이곳의 어종" }).tap();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await tools.tap();
+    await expect(cast).toBeEnabled();
+    await expectStopped(page);
+    const from = await where(page);
+    const menu = page.getByRole("button", { name: "메뉴", exact: true });
+    await menu.tap();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("r");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(cast).toBeEnabled();
+
+    const cdp = await context.newCDPSession(page);
+    const rest = { id: 1, ...await center(stick) };
+    const pushed = { ...rest, y: rest.y - 18 };
+    const casting = { id: 2, ...await center(cast) };
+    const first = await page.evaluate(() => window.__kordi?.fishingView?.landing);
+    expect(first).toBeTruthy();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rest] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [pushed] });
+    await page.waitForFunction(original => {
+      const next = window.__kordi?.fishingView?.landing;
+      return original && next && Math.hypot(next.x - original.x, next.z - original.z) > 0.1;
+    }, first);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pushed, casting] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [casting] });
+    await expect(page.getByRole("button", { name: "줄 감기" })).toBeVisible();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    expect(await where(page)).toEqual(from);
+    await page.getByRole("button", { name: "줄 감기" }).tap();
+    await page.getByRole("button", { name: "낚싯대 내려놓기" }).tap();
+    const walk = page.getByRole("group", { name: "이동 조이스틱" });
+    const start = { id: 1, ...await center(walk) };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...start, x: start.x + 20 }] });
+    await page.waitForFunction(x => window.__kordi!.pos.x > x + 0.1, from.x);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    await menu.tap();
+    await drawer.getByRole("link", { name: "자유 연주" }).tap();
+    await expect(page).toHaveURL(/\/piano$/);
+    await expect(drawer).toBeHidden();
+  });
 });

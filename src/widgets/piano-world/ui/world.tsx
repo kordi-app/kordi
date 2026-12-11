@@ -46,6 +46,7 @@ import { Portal } from "./portal";
 import { NeonWorldDressing } from "./neon-world-dressing";
 import { FishingShadows } from "./neon-fishing/shadows";
 import type { FishingAim } from "./neon-fishing/aim";
+import { useTouchCamera } from "./hooks/use-touch-camera";
 import { useFishingAim } from "./neon-fishing/use-fishing-aim";
 import { CastPreviewContext } from "./neon-fishing/cast-preview";
 import { createFishingSight, FishingSightContext, updateFishingSight } from "./neon-fishing/fishing-sight";
@@ -89,6 +90,7 @@ const HookedFish = lazy(() => import("./neon-fishing/hooked-fish"));
 interface WorldProps {
   caughtFish?: Fish | null;
   streamFishing?: boolean;
+  touchCamera: "off" | "active" | "paused";
   fishingAim?: RefObject<FishingAim | null>;
   fishingReady?: boolean;
   fishing?: RefObject<FishingMotion>;
@@ -111,7 +113,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing }: WorldProps) {
+export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing, touchCamera }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -121,6 +123,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const frames = useRef({ balls: createBallsFrame() });
   const camera = useThree((state) => state.camera);
   const scene = useThree((state) => state.scene);
+  const canvas = useThree((state) => state.gl.domElement);
+  const orbit = useTouchCamera(canvas, touchCamera === "active");
   const hemi = useRef<THREE.HemisphereLight>(null);
 
   const kordi = useRef<THREE.Group>(null);
@@ -283,7 +287,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     walkEnv.island = terrain;
     walkEnv.props = solids;
     walkEnv.players = remotes.current.values();
-    const { speed, steering, travelHeading } = walk(s, keys, dt, walkEnv, motion.current);
+    if (touchCamera === "paused") {
+      s.vx = 0;
+      s.vz = 0;
+    }
+    const stickYaw = touchCamera === "active" && (keys.stickX || keys.stickZ)
+      ? Math.atan2(camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z)
+      : 0;
+    const { speed, steering, travelHeading } = walk(s, keys, dt, walkEnv, motion.current, stickYaw);
     const m = motion.current;
     bodyLanguage(s, m, dt, speed, travelHeading);
     m.emote = emote;
@@ -497,8 +508,11 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // …except a long drift down from the sky, which it rides along
     const cameraY = course || s.drifting ? s.pos.y : terrain ? s.restY : 0;
     const { camera: wantCamera, look } = scratch.current;
-    wantCamera.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
-    look.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2);
+    const yaw = touchCamera === "off" ? 0 : orbit.current;
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    wantCamera.set(s.pos.x + cameraOffset.z * sin + cameraOffset.x * cos, cameraY + cameraOffset.y,
+      s.pos.z + cameraOffset.z * cos - cameraOffset.x * sin);
+    look.set(s.pos.x - 1.2 * sin, cameraY + 0.6, s.pos.z - 1.2 * cos);
     if (island) {
       const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
       wantCamera.y -= 4.5 * beach;

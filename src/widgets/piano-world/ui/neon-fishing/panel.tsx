@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CATCH_SHOW_MS, IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
 import { FishingFoodSelect } from "./food-select";
@@ -35,7 +35,8 @@ import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 import { playFishingBite } from "../../audio/fishing-bite";
 import { FishingArt } from "./art";
-import { isAimArrow, type AimResult, type FishingAim } from "./aim";
+import { TouchStick } from "../hud/touch-controls";
+import { AIM_ARROWS, isAimArrow, type AimArrow, type AimResult, type FishingAim } from "./aim";
 import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
 import { NoteAmount, NoteBalance } from "../hud/note-balance";
@@ -44,9 +45,11 @@ import journal from "./journal.module.css";
 
 type PanelProps = {
   kind: MarketStop;
+  handheld?: boolean;
+  suspended?: boolean;
   owner: string;
   onClose: () => void;
-  onMovementChange?: (enabled: boolean) => void;
+  onAimReadyChange?: (enabled: boolean) => void;
   aim?: RefObject<FishingAim | null>;
   onGuestFishing?: (kind: "cast" | "catch", detail: FishingSite | Fish) => void;
   onRod?: (action: RodAction, fish?: Fish) => void;
@@ -96,13 +99,14 @@ export function NeonFishingPanel(props: PanelProps) {
   return <FishingPanelContent key={JSON.stringify([props.owner, props.kind])} {...props} />;
 }
 
-function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim, onMovementChange }: PanelProps) {
+function FishingPanelContent({ kind, handheld = false, suspended = false, owner, onClose, onRod, onGuestFishing, aim, onAimReadyChange }: PanelProps) {
   const t = useTranslations("neonFishing");
   const wallet = useTranslations("wallet");
   const member = hasNoteWallet(owner);
   const [ledger, setLedger] = useState<FishingLedger | null>(null);
   const site: FishingSite | null = kind === "hallStreamFishing" ? "stream" : kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
   const [bait, setBait] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [guide, setGuide] = useState(false);
   const guideId = useId();
   const [receipt, setReceipt] = useState<FishingReceipt | null>(null);
@@ -161,15 +165,15 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
   const showReel = Boolean(cast && lineBlocksCast);
   const phase = !cast ? "ready" : cast.encounter?.outcome === "stolen" && now >= cast.bite ? "stolen"
     : cast.encounter?.outcome === "empty" && now >= cast.end ? "emptyWater" : now > cast.end ? "late" : cast.dry ? "dry" : now < cast.bite ? "waiting" : "bite";
-  const canReposition = Boolean(site && !guide && ledger && !failed && !busy && !lineBlocksCast);
+  const canAim = Boolean(site && !guide && !(handheld && toolsOpen) && ledger && !failed && !busy && !lineBlocksCast);
   useEffect(() => {
-    onMovementChange?.(canReposition);
-    return () => onMovementChange?.(false);
-  }, [canReposition, onMovementChange]);
+    onAimReadyChange?.(canAim);
+    return () => onAimReadyChange?.(false);
+  }, [canAim, onAimReadyChange]);
   useEffect(() => {
-    if (!canReposition) return;
+    if (!canAim) return;
     return aim?.current?.clear;
-  }, [aim, canReposition]);
+  }, [aim, canAim]);
   const round = ledger?.tourney;
   const remaining = round ? Math.max(0, Math.ceil((round.end - now) / 1000)) : 0;
   const roundRunning = remaining > 0;
@@ -264,7 +268,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
 
   const [invalidAim, setInvalidAim] = useState(false);
   function fish(event: MouseEvent | null = null) {
-    if (!site || guide || !ledger || busy || failed) return;
+    if (!site || guide || (handheld && toolsOpen) || suspended || !ledger || busy || failed) return;
     const at = Date.now();
     const active = castBlocksNewLine(line, at);
     if (active && (event || !cast)) return;
@@ -288,7 +292,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     }
   }
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || guide || !ledger || failed) return;
+    if (suspended || event.defaultPrevented || event.isComposing || guide || !ledger || failed) return;
     const focusedDialog = event.target instanceof Element && event.target.closest('[role="dialog"]');
     if (focusedDialog && !focusedDialog.hasAttribute("data-fishing-panel")) return;
     const code = isAimArrow(event.key) ? event.key : event.code;
@@ -299,7 +303,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     const baitCheck = focusedDialog && event.target instanceof HTMLInputElement && event.target.type === "checkbox";
     const foodShortcut = focusedDialog && reel && event.target instanceof HTMLSelectElement;
     if (shouldIgnoreKey(event) && !((baitCheck || foodShortcut) && !event.metaKey && !event.ctrlKey && !event.altKey)) return;
-    if (arrow && canReposition && aim?.current) {
+    if (arrow && canAim && aim?.current) {
       event.preventDefault();
       if (event.repeat) return;
       setInvalidAim(false);
@@ -309,11 +313,14 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
       fish();
     }
   });
+  useEffect(() => {
+    if (suspended) aim?.current?.releaseArrow();
+  }, [aim, suspended]);
   const castFromCanvas = useEffectEvent((event: MouseEvent) => {
-    if (aim && isFishingCanvas(event.target)) fish(event);
+    if (!handheld && !suspended && aim && isFishingCanvas(event.target)) fish(event);
   });
   const previewFromCanvas = useEffectEvent((event: PointerEvent) => {
-    if (canReposition && aim?.current && event.pointerType !== "touch" && isFishingCanvas(event.target)) {
+    if (!handheld && canAim && aim?.current && event.pointerType !== "touch" && isFishingCanvas(event.target)) {
       setAimStatus(null);
       aim.current.preview(event);
     }
@@ -365,20 +372,123 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
     if (phase === "stolen" || receipt?.type === "stolen") return t("stolen");
     if (phase === "emptyWater") return t("emptyWater");
-    if (phase === "dry") return t(now < drySettles ? "watchFloat" : "dryWater");
+    if (phase === "dry") return t(now < drySettles ? "watchFloat" : handheld ? "dryTouch" : "dryWater");
     if (receipt?.type === "retracted") return t("lineRetracted");
     if (receipt?.type === "walletFull") return walletLimit();
     if (!member && receipt?.type === "tourneyFinished") return wallet("practiceFinished");
     if (receipt?.type === "tourneyReward") return t.rich("tourneyReward", { money: () => <NoteAmount amount={receipt.coins} /> });
     if (receipt?.type === "tourneyFinished") return t("tourneyFinished");
+    if (phase === "waiting" && handheld) return t("waiting");
     if (phase === "waiting") return t(cast?.encounter?.outcome === "observe" ? "observeHint" : "nibbleHint");
     if (phase === "bite") return t(cast?.encounter?.outcome === "observe" ? "recordNow" : "bite");
     if (phase === "late" || receipt?.type === "late") return t("late");
     if (receipt?.type === "early") return t("early");
     if (caught) return t(isObservation(caught) ? "recorded" : "caught", { fish: t(caught) });
-    return t("ready");
+    return t(handheld ? "aimStickHint" : "ready");
   }
 
+  const localGuide = site && ledger && (
+    <div id={guideId} hidden={!guide}>
+      {guide && <FishGuide site={site} ledger={ledger} initialFish={recentCatch}
+        onDonate={(fish) => void run({ type: "donateFish", item: fish })}
+        onModel={(fish) => void run({ type: "makeFishModel", item: fish })}
+        busy={busy} now={now} />}
+    </div>
+  );
+  const rigControls = ledger && (
+    <>
+      {aim && !lineBlocksCast && <FishingFoodSelect owner={owner} food={ledger.food} disabled={busy} />}
+      {aim && !lineBlocksCast && ledger.bait > 0 && (
+        <label className={journal.bait}>
+          <input type="checkbox" checked={bait} disabled={!ledger.bait || busy}
+            onChange={(event) => setBait(event.currentTarget.checked)} />
+          {t("baitArm", { count: ledger.bait })}
+        </label>
+      )}
+    </>
+  );
+  const shoreControls = site && ledger && (
+    <div className={journal.controls}>
+      {!guide && (round ? (
+        <div className={cn(journal.hint, "self-center")}>
+          <p>{t("tourneyTimer", { seconds: remaining, count: round.count, site: t(siteTitle(round.site)) })}</p>
+          {!remaining && <button className={journal.secondary} type="button" disabled={busy}
+            onClick={() => void run({ type: "claimTourney", at: Date.now() })}>{t("tourneyClaim")}</button>}
+        </div>
+      ) : (
+        <button className={journal.secondary} type="button" disabled={busy || lineBlocksCast}
+          onClick={() => void run({ type: "startTourney", site, at: Date.now() })}><Timer size={14} aria-hidden />{t("tourneyStart")}</button>
+      ))}
+      <button
+        type="button"
+        aria-expanded={guide}
+        aria-controls={guideId}
+        disabled={busy || (!guide && (phase === "bite" || phase === "waiting" || phase === "dry"))}
+        onClick={() => {
+          setAimStatus(null);
+          setInvalidAim(false);
+          setGuide((open) => !open);
+        }}
+        className={journal.secondary}
+      >
+        <BookOpen size={14} aria-hidden />
+        {t(guide ? "backToFishing" : "guide")}
+      </button>
+    </div>
+  );
+
+  const actionLabel = t(showReel ? cast?.encounter?.outcome === "observe" && phase === "bite" ? "recordButton" : "reel" : "cast");
+  const aimStick = useCallback((x: number, z: number) => {
+    const api = aim?.current;
+    if (!api) return;
+    if (x || z) setInvalidAim(false);
+    for (const [key, [dx, dz]] of Object.entries(AIM_ARROWS)) {
+      const arrow = key as AimArrow;
+      if (x * dx + z * dz > 0.12) api.pressArrow(arrow, setAimStatus);
+      else api.releaseArrow(arrow);
+    }
+  }, [aim]);
+
+  if (handheld && site) {
+    const button = "min-h-11 min-w-11 inline-grid place-items-center touch-manipulation rounded-full border border-border bg-card/95 px-3 text-sm font-semibold text-foreground shadow-sm focus-visible:outline-2 disabled:opacity-60";
+    return (
+      <div role="group" aria-label={t(title)} data-fishing-controls>
+        {!suspended && canAim && aim && <TouchStick aiming onMove={aimStick} />}
+        <div className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(.75rem+env(safe-area-inset-right))] flex max-w-[calc(100%-9rem-env(safe-area-inset-left)-env(safe-area-inset-right))] flex-col items-end gap-2">
+          {toolsOpen && ledger && (
+            <div className="grid max-h-[calc(100dvh-12rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-72 max-w-full gap-2 touch-pan-y overflow-y-auto overscroll-contain rounded-xl border bg-card p-3 text-foreground shadow-md">
+              {localGuide}
+              {!guide && rigControls}
+              {shoreControls}
+            </div>
+          )}
+          {!toolsOpen && <p role="status" className="pointer-events-none rounded-lg bg-card/95 px-2 py-1 text-right text-xs text-foreground">
+            {failed ? t("error") : !ledger ? t("loading") : aimStatus === "invalid" && canAim ? t("aimInvalid") : fishingStatus()}
+          </p>}
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <button type="button" className={button} aria-label={t("stowRod")} onClick={onClose}>
+              <X aria-hidden size={18} />
+            </button>
+            <button type="button" className={button} aria-expanded={toolsOpen} aria-label={t("fishingTools")}
+              onClick={() => { setToolsOpen(!toolsOpen); setGuide(false); }}>
+              <BookOpen aria-hidden size={18} />
+            </button>
+            {failed ? <button type="button" className={button} disabled={busy} onClick={() => void run()}>{t("retry")}</button> :
+              <button type="button" className={button} disabled={!ledger || busy || Boolean(otherShore) || toolsOpen}
+                onPointerUp={event => {
+                  // A second touch can release the line while the first still owns the stick.
+                  if (event.button === 0 && event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY))) fish();
+                }}
+                onClick={event => {
+                  if (event.detail === 0) fish();
+                }}>
+                {actionLabel}
+              </button>}
+          </div>
+        </div>
+      </div>
+    );
+  }
   const docked = Boolean(site && !guide);
   return (
     <Dialog
@@ -392,7 +502,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
       <DialogContent
         data-fishing-panel=""
         data-waterside={site ? "" : undefined}
-        aria-keyshortcuts={canReposition && aim ? "ArrowUp ArrowDown ArrowLeft ArrowRight" : undefined}
+        aria-keyshortcuts={canAim && aim ? "ArrowUp ArrowDown ArrowLeft ArrowRight" : undefined}
         showCloseButton={false}
         initialFocus={closeButton}
         backdropClassName={docked ? "pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#142b29]/50"}
@@ -432,12 +542,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
             <>
               {site ? (
                 <>
-                  <div id={guideId} hidden={!guide}>
-                    {guide && <FishGuide site={site} ledger={ledger} initialFish={recentCatch}
-                      onDonate={(fish) => void run({ type: "donateFish", item: fish })}
-                      onModel={(fish) => void run({ type: "makeFishModel", item: fish })}
-                      busy={busy} now={now} />}
-                  </div>
+                  {localGuide}
                   {!guide && (
                     <>
                       {caught && !line && !showingCatch ? <div className={journal.catchMount}><FishSpecimen fish={caught} /></div> : null}
@@ -446,7 +551,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                         <strong>{fishingStatus()}</strong>
                       </div>
                       <button type="button" className={journal.primary} data-bite={phase === "bite"} disabled={busy || Boolean(otherShore)} onClick={() => fish()} aria-keyshortcuts="R">
-                        {t(showReel ? cast?.encounter?.outcome === "observe" && phase === "bite" ? "recordButton" : "reel" : "cast")}
+                        {actionLabel}
                         <kbd aria-hidden>R</kbd>
                       </button>
                       {aim && !lineBlocksCast && !showingCatch && (
@@ -457,18 +562,11 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                             <span className={journal.touchHint}>{t("aimTouchHint")}</span>
                           </p>
                           <span aria-live="polite" className="sr-only">
-                            {canReposition && aimStatus ? t(aimStatus === "valid" ? "aimValid" : "aimInvalid") : ""}
+                            {canAim && aimStatus ? t(aimStatus === "valid" ? "aimValid" : "aimInvalid") : ""}
                           </span>
                         </>
                       )}
-                      {aim && !lineBlocksCast && <FishingFoodSelect owner={owner} food={ledger.food} disabled={busy} />}
-                      {aim && !lineBlocksCast && ledger.bait > 0 && (
-                        <label className={journal.bait}>
-                          <input type="checkbox" checked={bait} disabled={!ledger.bait || busy}
-                            onChange={(event) => setBait(event.currentTarget.checked)} />
-                          {t("baitArm", { count: ledger.bait })}
-                        </label>
-                      )}
+                      {rigControls}
                       <div className={journal.details}>
                         <span>{t(daytimeFishing(now) ? "periodDay" : "periodNight")}</span>
                         <span>{t("basket", { count: stock })}</span>
@@ -476,33 +574,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                       </div>
                     </>
                   )}
-                  <div className={journal.controls}>
-                    {!guide && (round ? (
-                      <div className={cn(journal.hint, "self-center")}>
-                        <p>{t("tourneyTimer", { seconds: remaining, count: round.count, site: t(siteTitle(round.site)) })}</p>
-                        {!remaining && <button className={journal.secondary} type="button" disabled={busy}
-                          onClick={() => void run({ type: "claimTourney", at: Date.now() })}>{t("tourneyClaim")}</button>}
-                      </div>
-                    ) : (
-                      <button className={journal.secondary} type="button" disabled={busy || lineBlocksCast}
-                        onClick={() => void run({ type: "startTourney", site, at: Date.now() })}><Timer size={14} aria-hidden />{t("tourneyStart")}</button>
-                    ))}
-                    <button
-                      type="button"
-                      aria-expanded={guide}
-                      aria-controls={guideId}
-                      disabled={busy || (!guide && (phase === "bite" || phase === "waiting" || phase === "dry"))}
-                      onClick={() => {
-                        setAimStatus(null);
-                        setInvalidAim(false);
-                        setGuide((open) => !open);
-                      }}
-                      className={journal.secondary}
-                    >
-                      <BookOpen size={14} aria-hidden />
-                      {t(guide ? "backToFishing" : "guide")}
-                    </button>
-                  </div>
+                  {shoreControls}
                 </>
               ) : kind === "neonFishmonger" ? (
                 <>

@@ -44,7 +44,7 @@ export function RegionLabel({ region, copy }: { region: RegionDef; copy: PianoWo
 export function NoteDisplay({ store }: { store: ValueStore<string | null> }) {
   const note = useStoreValue(store);
   return (
-    <div className="pointer-events-none absolute right-0 top-0 p-4 md:p-6">
+    <div className="pointer-events-none absolute right-0 top-0 p-4 md:p-6 group-data-[mobile]/sidebar-wrapper:left-[calc(.75rem+env(safe-area-inset-left))] group-data-[mobile]/sidebar-wrapper:right-auto group-data-[mobile]/sidebar-wrapper:top-[calc(.75rem+env(safe-area-inset-top))] group-data-[mobile]/sidebar-wrapper:p-0">
       <div
         aria-live="polite"
         className={cn(

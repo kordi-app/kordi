@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { CircleUser, Lock, LogIn } from "lucide-react";
+import { CircleUser, Lock, LogIn, Menu } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { LucideIcon } from "lucide-react";
 import { KordiLogo } from "@/shared/ui/illustrations/kordi-logo";
@@ -25,10 +25,32 @@ import {
 } from "@/shared/ui/sidebar";
 import { NAV_GROUPS } from "../model/nav-config";
 
-/** A phone held sideways needs the full width of the world for two-thumb controls. */
+/** The world uses the navigation sheet on touch screens in either orientation. */
 export function AppSidebarProvider(props: ComponentProps<typeof SidebarProvider>) {
   const pathname = usePathname();
-  return <SidebarProvider {...props} mobileInLandscape={pathname === ROUTES.HOME} />;
+  const world = pathname === ROUTES.HOME;
+  return (
+    <SidebarProvider {...props} data-world-route={world || undefined} mobileOnTouch={world}>
+      {props.children}
+      {world && <WorldMenuButton />}
+    </SidebarProvider>
+  );
+}
+
+function WorldMenuButton() {
+  const t = useTranslations("common");
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  if (!isMobile) return null;
+  return (
+    <button type="button" aria-label={t("menu")} aria-haspopup="dialog" aria-expanded={openMobile}
+      onPointerUp={event => {
+        if (event.pointerType === "touch" && !event.isPrimary) setOpenMobile(true);
+      }}
+      onClick={() => setOpenMobile(true)}
+      className="fixed right-[calc(.75rem+env(safe-area-inset-right))] top-[calc(.75rem+env(safe-area-inset-top))] z-20 grid size-11 touch-manipulation place-items-center rounded-full border border-border bg-card/95 text-foreground shadow-sm focus-visible:outline-2">
+      <Menu aria-hidden size={22} />
+    </button>
+  );
 }
 
 /**
@@ -41,12 +63,15 @@ export function AppSidebar({ isSignedIn = true }: { isSignedIn?: boolean }) {
   const t = useTranslations();
   const pathname = usePathname();
 
+  const { isMobile, setOpenMobile } = useSidebar();
+
   return (
     <Sidebar collapsible="icon" className="[&>[data-sidebar=sidebar]]:bg-card">
       {/* logo and the collapse toggle; collapsed to the icon rail, only the toggle remains */}
       <SidebarHeader className="h-14 shrink-0 flex-row items-center justify-between gap-2 pr-2 pl-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
         <Link
           href={ROUTES.HOME}
+          onClick={() => isMobile && setOpenMobile(false)}
           className="flex items-center gap-2.5 text-foreground group-data-[collapsible=icon]:hidden"
         >
           <KordiLogo size={24} />

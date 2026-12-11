@@ -16,6 +16,15 @@
   }
 }
 
+[data-world-route][data-mobile] [data-app-header],
+[data-world-route][data-mobile] [data-world-shortcuts] {
+  display: none;
+}
+
+[data-world-route][data-mobile] [data-slot="sidebar-inset"] {
+  height: 100dvh;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

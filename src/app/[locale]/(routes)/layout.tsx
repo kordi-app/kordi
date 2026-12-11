@@ -31,7 +31,7 @@ export default async function RoutesLayout({
           {/* No header on desktop: the sidebar carries its own collapse toggle.
               On mobile the sidebar is an off-screen sheet, so a slim bar keeps
               the way to open it (and the logo). */}
-          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 bg-card/90 px-3 backdrop-blur md:hidden md:group-data-[mobile]/sidebar-wrapper:flex md:group-data-[mobile]/sidebar-wrapper:h-10">
+          <header data-app-header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 bg-card/90 px-3 backdrop-blur md:hidden">
             <SidebarTrigger className="size-9 text-foreground/70 hover:text-foreground" />
             <Link
               href={ROUTES.HOME}

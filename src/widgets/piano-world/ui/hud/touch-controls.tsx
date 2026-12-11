@@ -1,22 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useRef, type PointerEvent } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronsUp } from "lucide-react";
+import { JumpIcon } from "./jump-icon";
 import { cn } from "@/shared/lib/utils";
 import { HUD_FOCUS } from "./surface";
 
 const DEAD_ZONE = 0.12;
 
-export function TouchControls({ onMove, onJump, reposition = false }: {
+function usePadRelease(release: () => void) {
+  useEffect(() => {
+    const visibilityChanged = () => { if (document.hidden) release(); };
+    document.addEventListener("visibilitychange", visibilityChanged);
+    window.addEventListener("blur", release);
+    window.addEventListener("resize", release);
+    window.addEventListener("pagehide", release);
+    return () => {
+      document.removeEventListener("visibilitychange", visibilityChanged);
+      window.removeEventListener("blur", release);
+      window.removeEventListener("resize", release);
+      window.removeEventListener("pagehide", release);
+      release();
+    };
+  }, [release]);
+}
+
+type StickProps = {
   onMove: (x: number, z: number) => void;
-  reposition?: boolean;
-  onJump: (pressed: boolean) => void;
-}) {
+  aiming?: boolean;
+};
+
+export function TouchStick({ onMove, aiming = false }: StickProps) {
   const t = useTranslations("a11y");
+  const hint = useId();
   const thumb = useRef<HTMLSpanElement>(null);
   const stick = useRef<{ pointer: number; x: number; y: number; radius: number } | null>(null);
-  const jumpPointer = useRef<number | null>(null);
 
   const releaseStick = useCallback(() => {
     if (!stick.current) return;
@@ -24,29 +42,7 @@ export function TouchControls({ onMove, onJump, reposition = false }: {
     thumb.current?.style.removeProperty("transform");
     onMove(0, 0);
   }, [onMove]);
-  const releaseJump = useCallback(() => {
-    if (jumpPointer.current === null) return;
-    jumpPointer.current = null;
-    onJump(false);
-  }, [onJump]);
-  useEffect(() => {
-    const reset = () => {
-      releaseStick();
-      releaseJump();
-    };
-    const visibilityChanged = () => { if (document.hidden) reset(); };
-    window.addEventListener("blur", reset);
-    window.addEventListener("resize", reset);
-    window.addEventListener("pagehide", reset);
-    document.addEventListener("visibilitychange", visibilityChanged);
-    return () => {
-      window.removeEventListener("blur", reset);
-      window.removeEventListener("resize", reset);
-      window.removeEventListener("pagehide", reset);
-      document.removeEventListener("visibilitychange", visibilityChanged);
-      reset();
-    };
-  }, [releaseStick, releaseJump]);
+  usePadRelease(releaseStick);
 
   function steer(e: PointerEvent<HTMLDivElement>) {
     const pad = stick.current;
@@ -76,28 +72,42 @@ export function TouchControls({ onMove, onJump, reposition = false }: {
   function endStick(e: PointerEvent<HTMLDivElement>) {
     if (e.pointerId === stick.current?.pointer) releaseStick();
   }
-  function endJump(e: PointerEvent<HTMLButtonElement>) {
-    if (e.pointerId === jumpPointer.current) releaseJump();
-  }
+  return (
+    <div
+      role="group" aria-label={t(aiming ? "rodStick" : "moveStick")} aria-describedby={hint}
+      onPointerDown={grabStick} onPointerMove={steer}
+      onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}
+      onContextMenu={(e) => e.preventDefault()}
+      className="bottom-[calc(1rem+env(safe-area-inset-bottom))] absolute left-[calc(1rem+env(safe-area-inset-left))] hidden size-28 touch-none select-none place-items-center rounded-full border border-white/55 bg-slate-950/35 shadow-[inset_0_1px_5px_#10152552,0_2px_6px_#1015253d] pointer-coarse:grid landscape:size-24"
+    >
+      <span id={hint} className="sr-only">{t(aiming ? "rodStickHint" : "moveStickHint")}</span>
+      <span aria-hidden className="pointer-events-none absolute inset-[12%] rounded-full border border-white/25" />
+      <span
+        ref={thumb} data-stick-thumb="" aria-hidden
+        className="pointer-events-none grid size-[40%] place-items-center rounded-full border border-white/85 bg-stone-100/95 shadow-[inset_0_-2px_3px_#534b423d,0_2px_5px_#15162055]"
+      >
+        <span className="size-[30%] rounded-full border border-stone-500/30 bg-stone-300/35" />
+      </span>
+    </div>
+  );
+}
 
+export function TouchControls({ onMove, onJump }: Pick<StickProps, "onMove"> & { onJump: (pressed: boolean) => void }) {
+  const t = useTranslations("a11y");
+  const jumpPointer = useRef<number | null>(null);
+  const releaseJump = useCallback(() => {
+    if (jumpPointer.current !== null) onJump(false);
+    jumpPointer.current = null;
+  }, [onJump]);
+  usePadRelease(releaseJump);
+  function endJump(e: PointerEvent<HTMLButtonElement>) {
+    if (e.pointerId !== jumpPointer.current) return;
+    releaseJump();
+  }
   return (
     <>
-      <div
-        role="group" aria-label={t("moveStick")} aria-description={t("moveStickHint")}
-        onPointerDown={grabStick} onPointerMove={steer}
-        onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}
-        onContextMenu={(e) => e.preventDefault()}
-        className={cn(reposition ? "bottom-[min(49dvh,22rem)]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]", "absolute left-[calc(1rem+env(safe-area-inset-left))] hidden size-28 touch-none select-none place-items-center rounded-full border border-white/55 bg-slate-950/35 shadow-[inset_0_1px_5px_#10152552,0_2px_6px_#1015253d] pointer-coarse:grid landscape:size-24")}
-      >
-        <span aria-hidden className="pointer-events-none absolute inset-[12%] rounded-full border border-white/25" />
-        <span
-          ref={thumb} data-stick-thumb="" aria-hidden
-          className="pointer-events-none grid size-[40%] place-items-center rounded-full border border-white/85 bg-stone-100/95 shadow-[inset_0_-2px_3px_#534b423d,0_2px_5px_#15162055]"
-        >
-          <span className="size-[30%] rounded-full border border-stone-500/30 bg-stone-300/35" />
-        </span>
-      </div>
-      {!reposition && <button
+      <TouchStick onMove={onMove} />
+      <button
         type="button" aria-label={t("jump")}
         onPointerDown={(e) => {
           if (e.button !== 0 || jumpPointer.current !== null) return;
@@ -116,8 +126,8 @@ export function TouchControls({ onMove, onJump, reposition = false }: {
         onContextMenu={(e) => e.preventDefault()}
         className={cn(HUD_FOCUS, "absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[calc(1.25rem+env(safe-area-inset-right))] hidden size-16 touch-none select-none items-center justify-center rounded-full border border-white/75 bg-stone-100/90 text-stone-800 shadow-[inset_0_-2px_3px_#534b423d,0_2px_6px_#15162055] active:bg-stone-200 pointer-coarse:flex landscape:size-14")}
       >
-        <ChevronsUp aria-hidden className="size-7" />
-      </button>}
+        <JumpIcon aria-hidden className="size-7" />
+      </button>
     </>
   );
 }

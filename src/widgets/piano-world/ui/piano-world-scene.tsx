@@ -17,6 +17,7 @@ import { PerformanceMonitor } from "@react-three/drei";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_APPEARANCE, characterQueries, equippedHeadwear, type Appearance, type MyCharacter, type RewardId } from "@/entities/character";
 import { useLocalStorage } from "@/shared/lib/react/use-local-storage";
+import { useSidebar } from "@/shared/ui/sidebar";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "./copy";
 import { EMOTES } from "../engine/interactables";
@@ -232,10 +233,13 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     [setPanel, silence, warp, warpEffect, reportGuestAction],
   );
 
-  const [fishingCanMove, setFishingCanMove] = useState(false);
+  const { isMobile, openMobile } = useSidebar();
+  const menuOpen = isMobile && openMobile;
+  const [fishingReady, setFishingReady] = useState(false);
   const { input, containerRef, visible, takeJump, moveStick, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus } = useWorldControls({
     panelOpen: interactions.panel !== null,
-    allowPanelMovement: fishingCanMove,
+    allowPanelMovement: fishingReady && !isMobile,
+    suspended: menuOpen,
     onGesture: startAudio,
     onInteract: () => {
       if (panelRef.current) return false;
@@ -500,6 +504,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     <section
       ref={containerRef}
       data-fishing-world={atWater ? "" : undefined}
+      inert={menuOpen}
       tabIndex={0}
       aria-label={copy.regions[region.id]}
       className="relative h-full w-full touch-none select-none overscroll-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [-webkit-touch-callout:none]"
@@ -537,7 +542,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
             fishCollection={harbor?.collection}
             streamFishing={atStream}
             fishingAim={atWater ? aim : undefined}
-            fishingReady={atWater && fishingCanMove}
+            fishingReady={atWater && fishingReady}
+            touchCamera={isMobile ? menuOpen || panel || inventoryOpen ? "paused" : "active" : "off"}
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
@@ -565,9 +571,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         )}
       />
 
-      <RegionLabel region={region} copy={copy} />
+      {!isMobile && <RegionLabel region={region} copy={copy} />}
       {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
-      {region.feature === "melody" && nearKeys ? (
+      {!isMobile && region.feature === "melody" && nearKeys ? (
         <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
       ) : null}
       {region.feature === "course" ? <CourseCard run={course.run} isGuest={isGuest} copy={copy} /> : null}
@@ -581,7 +587,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
           guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
         />
       </EmoteBar>}
-      <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />
+      {!isMobile && <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />}
 
       <SpeechBubble text={interactions.speech} />
       {panel ? null : interactions.nearby ? (
@@ -597,7 +603,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         guest={isGuest ? { appearance, save: equipGuest } : undefined} onClose={() => setPanel(null)} />}
       {panel?.kind === "tailor" && <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />}
       {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonMarket" ? <NeonFishingPanel onGuestFishing={isGuest ? reportGuestAction : undefined} onMovementChange={atWater ? setFishingCanMove : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
+      {panel?.kind === "neonMarket" ? <NeonFishingPanel handheld={isMobile} suspended={menuOpen} onGuestFishing={isGuest ? reportGuestAction : undefined} onAimReadyChange={atWater ? setFishingReady : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel
           card={panel.card}
@@ -613,7 +619,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         <WishPanel copy={copy} onClose={() => setPanel(null)} onSend={interactions.sendWish} />
       ) : null}
 
-      {visible && !inventoryOpen && (!panel || atWater && fishingCanMove) && <TouchControls onMove={moveStick} onJump={pressJump} reposition={Boolean(panel)} />}
+      {visible && !menuOpen && !inventoryOpen && !panel && <TouchControls onMove={moveStick} onJump={pressJump} />}
     </section>
   );
 }

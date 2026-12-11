@@ -42,7 +42,7 @@ export function HomePracticeLinks({ userId }: { userId?: number }) {
   const shortcut = practiceShortcut();
 
   return (
-    <nav aria-label={t("home.shortcuts.label")} className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-border px-3 py-1 md:px-5">
+    <nav data-world-shortcuts aria-label={t("home.shortcuts.label")} className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-border px-3 py-1 md:px-5">
       {shortcut ? (
         <Link href={shortcut.href} className={buttonVariants({ size: "sm", variant: "secondary" })}>
           {shortcut.label}

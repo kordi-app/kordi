@@ -55,7 +55,7 @@ function useSidebar() {
 
 function SidebarProvider({
   defaultOpen = true,
-  mobileInLandscape = false,
+  mobileOnTouch = false,
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -64,11 +64,11 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean
-  mobileInLandscape?: boolean
+  mobileOnTouch?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
-  const isMobile = useIsMobile(mobileInLandscape)
+  const isMobile = useIsMobile(mobileOnTouch)
   const [openMobile, setOpenMobile] = React.useState(false)
 
   // This is the internal state of the sidebar.
@@ -202,7 +202,7 @@ function Sidebar({
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="flex h-full w-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">{children}</div>
         </SheetContent>
       </Sheet>
     )

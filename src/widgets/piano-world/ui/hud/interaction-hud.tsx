@@ -25,7 +25,7 @@ export function EmoteBar({
     <div
       className={cn(
         HUD_SURFACE,
-        "absolute right-4 top-1/2 flex -translate-y-1/2 flex-col gap-0.5 rounded-container p-1 hud-compact:p-0.5 md:right-6 pointer-coarse:landscape:right-28 pointer-coarse:landscape:top-4 pointer-coarse:landscape:translate-y-0 pointer-coarse:landscape:flex-row",
+        "absolute right-4 top-1/2 flex -translate-y-1/2 flex-col gap-0.5 rounded-container p-1 hud-compact:p-0.5 md:right-6 pointer-coarse:right-[calc(1rem+env(safe-area-inset-right))] pointer-coarse:landscape:right-[calc(4.25rem+env(safe-area-inset-right))] pointer-coarse:landscape:top-[calc(.75rem+env(safe-area-inset-top))] pointer-coarse:landscape:translate-y-0 pointer-coarse:landscape:flex-row",
       )}
     >
       {EMOTES.map((id, i) => (
