@@ -71,6 +71,12 @@ export function nearXylophoneWater(x: number, y: number, z: number) {
     && (Math.abs(z) <= BRIDGE_DEPTH / 2 || cross >= halfWidth - 0.2);
 }
 
+export function fishingHabitat(stream: boolean, point: CastTarget) {
+  if (stream) return "riffle";
+  if (onFishingReef(point, 2)) return "reef";
+  return seaDistance(point.x, point.z) < 3.5 ? "sand" : "open";
+}
+
 export function isFishingWater(stream: boolean, target: CastTarget) {
   if (!stream) return seaDistance(target.x, target.z) >= 0.55 && !onHallPierDeck(target.x, target.z) && !onFishingReef(target);
   if (Math.abs(target.z) < BRIDGE_DEPTH / 2 + 0.35 || Math.abs(target.z) > 19

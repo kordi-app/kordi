@@ -795,6 +795,8 @@ export interface components {
             hunt: boolean;
             id: string;
             item: string;
+            /** Format: int32 */
+            quotedPrice: number | null;
             site: string;
             slot: string;
             target: components["schemas"]["Point"];
@@ -993,6 +995,7 @@ export interface components {
             /** Format: int64 */
             bite: number;
             dry: boolean;
+            encounter: components["schemas"]["Encounter"];
             /** Format: int64 */
             end: number;
             hunt: boolean;
@@ -1052,6 +1055,20 @@ export interface components {
         };
         /** @enum {string} */
         Difficulty: "EASY" | "MEDIUM" | "HARD";
+        Encounter: {
+            /** Format: int32 */
+            arrival: number;
+            fish: string;
+            food: string;
+            frightened: string[];
+            /** Format: int32 */
+            notice: number;
+            outcome: string;
+            taps: number[];
+            /** Format: int32 */
+            version: number;
+            via: components["schemas"]["Point"];
+        };
         /**
          * Format: int32
          * @description CoreExceptionCode.code — 실패 응답의 상세 코드
@@ -1095,6 +1112,9 @@ export interface components {
         HarborLedger: {
             /** Format: int32 */
             bait: number;
+            baitLosses: {
+                [key: string]: number;
+            };
             basket: {
                 [key: string]: number;
             };
@@ -1106,7 +1126,9 @@ export interface components {
             };
             dispatchPaid: boolean;
             donated: string[];
+            food: string;
             models: string[];
+            recentCasts: string[];
             shy: {
                 [key: string]: number;
             };

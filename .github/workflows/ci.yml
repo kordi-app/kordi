@@ -26,6 +26,8 @@ jobs:
           path: kordi-server
           sparse-checkout: |
             src/main/resources/world-contract.json
+            src/main/resources/world-economy.json
+            src/main/resources/fishing-encounters.json
             src/test/resources/chord-validator-fixtures.json
           sparse-checkout-cone-mode: false
 

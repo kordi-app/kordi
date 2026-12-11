@@ -5,13 +5,14 @@ import { aimAtFish } from "../e2e/fishing-fixtures";
 import { HALL_TAILOR } from "../src/widgets/piano-world/engine/hall-tailor";
 import { NEON_STOPS } from "../src/widgets/piano-world/engine/neon-stops";
 import { TAILOR_PRICES } from "../src/entities/character/model/tailor";
-import { FISH, type Fish } from "../src/widgets/piano-world/lib/neon-fishing";
+import { BAIT_OFFERS, FISH, type Fish } from "../src/widgets/piano-world/lib/neon-fishing";
 import type { ApiSchema } from "../src/shared/api";
 
 const HARBOR = "/api/backend/harbor/me";
 const ACCOUNT = "/api/backend/users/me";
 const GARMENT = "tide-sailor";
 const PRICE = TAILOR_PRICES[GARMENT];
+const shoppingBudget = PRICE + BAIT_OFFERS.bulk.price;
 type Harbor = ApiSchema<"Change">;
 type Ledger = Harbor["ledger"];
 
@@ -61,10 +62,12 @@ async function takeAction(page: Page, act: () => Promise<void>, receipt: string,
 test("member buys and equips a fishing-funded outfit and keeps it in a new browser session", async ({
   page, context, browser, baseURL,
 }) => {
+  test.setTimeout(8 * 60_000);
   const errors = collectErrors(page);
   const id = await test.step("sign in and start with an empty server wallet", async () => {
     const user = await signedInAccount(page);
-    expect(savedState(await ledger(page))).toEqual({ coins: 0, basket: {}, wardrobe: { owned: [], look: {} } });
+    const initial = await ledger(page);
+    expect(savedState(initial)).toEqual({ coins: 0, basket: {}, wardrobe: { owned: [], look: {} } });
     return user;
   });
 
@@ -76,29 +79,34 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await page.getByRole("button", { name: /피아노 앞바다 낚시/ }).click();
     const panel = page.getByRole("dialog", { name: "피아노 앞바다 낚시터" });
 
-    // Stop once the actual haul covers the outfit.
+    // Stop once the actual haul covers the outfit and bait.
     let value = 0;
     let shy: Ledger["shy"] = {};
-    for (let i = 0; value < PRICE; i++) {
+    for (let i = 0; value < shoppingBudget; i++) {
       await expect(panel.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
       // Fish can swim outside the unbaited lure range between aiming and the server receiving the cast.
       await expect(async () => {
         const screen = await aimAtFish(page, shy);
         const result = await takeAction(page, () => page.mouse.click(screen.x, screen.y), "cast", "dry");
+        if (result.ledger.cast?.encounter?.outcome === "stolen") {
+          const reset = await takeAction(page, () => page.keyboard.press("r"), "early", "stolen");
+          shy = reset.ledger.shy;
+          throw new Error("Trying the next passing fish after a bait theft");
+        }
         if (result.receipt?.type === "dry") {
           await takeAction(page, () => page.keyboard.press("r"), "retracted");
         }
         expect(result.receipt?.type).toBe("cast");
-      }).toPass({ timeout: 35_000 });
-      await expect(panel.getByText("입질이다! 지금 감으세요!")).toBeVisible();
-      const result = await takeAction(page, () => panel.getByRole("button", { name: "줄 감기" }).click(), "caught");
+      }).toPass({ timeout: 75_000 });
+      await expect(panel.locator('[role="status"][data-phase="bite"]')).toBeVisible();
+      const result = await takeAction(page, () => panel.getByRole("button", { name: /^(줄 감기|기록하기)$/ }).click(), "caught");
       const fish = FISH[result.receipt?.fish as Fish];
       expect(fish, "A successful reel identifies a catalog fish").toBeDefined();
       value += fish.price;
       shy = result.ledger.shy;
       await expect(panel.getByText(`어망 · ${i + 1}마리`)).toBeVisible();
     }
-    expect(value).toBeGreaterThanOrEqual(PRICE);
+    expect(value).toBeGreaterThanOrEqual(shoppingBudget);
     return value;
   });
 
@@ -108,7 +116,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await teleport(page, { x: stall.x, y: 0, z: stall.z });
     await page.getByRole("button", { name: /어시장 상인과 거래/ }).click();
     const panel = page.getByRole("dialog");
-    const sale = await takeAction(page, () => panel.getByRole("button", { name: `어망 비우고 ${proceeds} 노트 받기` }).click(), "sold");
+    const sale = await takeAction(page, () => panel.getByRole("button", { name: new RegExp(`(어망 비우고|어획물·기록 전달).*${proceeds} 노트`) }).click(), "sold");
     expect(sale.ledger.coins).toBe(proceeds);
     expect(sale.ledger.basket).toEqual({});
     await expect(panel.getByRole("button", { name: "어망이 비었어요" })).toBeDisabled();
@@ -119,8 +127,22 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await test.info().attach("inventory-wallet", { body: await bag.screenshot(), contentType: "image/png" });
   });
 
+  await test.step("buy a bulk pack at the tackle shop", async () => {
+    await page.keyboard.press("Escape");
+    const stall = NEON_STOPS.neonTackle;
+    await teleport(page, { x: stall.x, y: 0, z: stall.z });
+    await page.getByRole("button", { name: /낚시 장비 보기/ }).click();
+    const panel = page.getByRole("dialog", { name: "부두 낚시용품점" });
+    const offer = BAIT_OFFERS.bulk;
+    const buy = panel.getByRole("button", { name: `떡밥 ${offer.quantity}개 구매 · ${offer.price} 노트` });
+    const bought = await takeAction(page, () => buy.click(), "baitBought");
+    expect(bought.ledger.coins).toBe(proceeds - offer.price);
+    expect(bought.ledger.bait).toBe(offer.quantity);
+    await expect(panel.getByText(`보유 떡밥 ${offer.quantity}개`)).toBeVisible();
+  });
+
   const expected = {
-    coins: proceeds - PRICE,
+    coins: proceeds - shoppingBudget,
     basket: {},
     wardrobe: { owned: [GARMENT], look: { garment: GARMENT } },
   };
@@ -130,21 +152,29 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await page.getByRole("button", { name: /재단소 둘러보기/ }).click();
     const panel = page.getByRole("dialog");
     await panel.getByRole("button", { name: "의상", exact: true }).click();
-    const purchase = await takeAction(page, () => panel.getByRole("button", { name: `구매하고 장착 · ${PRICE} 노트` }).click(), "bought");
+    const buy = panel.getByRole("button", { name: `구매하고 장착 · ${PRICE} 노트` });
+    const stale = await page.request.post(HARBOR, { data: { type: "buyFashion", item: GARMENT, quotedPrice: 36 } });
+    expect(stale.status()).toBe(409);
+    const unchanged = await ledger(page);
+    expect(unchanged.coins).toBe(proceeds - BAIT_OFFERS.bulk.price);
+    expect(unchanged.wardrobe.owned).not.toContain(GARMENT);
+    const purchase = await takeAction(page, () => buy.click(), "bought");
     expect(savedState(purchase.ledger)).toEqual(expected);
     await expect(panel.getByRole("button", { name: "장착 중", exact: true })).toBeDisabled();
     expect(errors).toEqual([]);
   });
 
-  await test.step("sign in from a fresh browser context and check the saved wallet and gear", async () => {
-    await context.close();
-    const fresh = await browser.newContext({ baseURL });
-    try {
+  await context.close();
+  const fresh = await browser.newContext({ baseURL });
+  try {
+    await test.step("sign in from a fresh browser context and check the saved wallet and gear", async () => {
       expect(await fresh.cookies()).toEqual([]);
       const returning = await fresh.newPage();
       const returningErrors = collectErrors(returning);
       expect(await signedInAccount(returning)).toBe(id);
-      expect(savedState(await ledger(returning))).toEqual(expected);
+      const restored = await ledger(returning);
+      expect(savedState(restored)).toEqual(expected);
+      expect(restored.bait).toBe(BAIT_OFFERS.bulk.quantity);
       await enterWorld(returning, "hall");
       await returning.keyboard.press("KeyI");
       const bag = returning.getByRole("dialog");
@@ -152,8 +182,8 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
       await bag.getByRole("tab", { name: "아이템", exact: true }).click();
       await expect(bag.getByRole("button", { name: /밀물 세일러복 ·/ })).toHaveAttribute("aria-pressed", "true");
       expect(returningErrors).toEqual([]);
-    } finally {
-      await fresh.close();
-    }
-  });
+    });
+  } finally {
+    await fresh.close();
+  }
 });

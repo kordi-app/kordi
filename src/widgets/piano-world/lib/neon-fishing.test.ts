@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baitSpecies, shadowForCast, shadowSpecies, shadowsNear } from "../fishing-water";
+import { oceanShadowPose, shadowCell, shadowSpecies, shadowsNear } from "../fishing-water";
 import {
   applyFishing,
   emptyFishingLedger,
@@ -61,13 +61,13 @@ describe("neon fishing", () => {
     expect(next.ledger).toBe(first.ledger);
   });
   it("sells the actual basket, then buys a permanent longer reel window only once", () => {
-    const ledger = readFishingLedger({ ...emptyFishingLedger(), basket: { smelt: 5, wrasse: 1, amberjack: 0 } });
+    const ledger = readFishingLedger({ ...emptyFishingLedger(), basket: { smelt: 100, wrasse: 1, amberjack: 0 } });
     expect(applyFishing(ledger, { type: "upgrade" }).ledger).toBe(ledger);
     const sold = applyFishing(ledger, { type: "sell" }).ledger;
-    expect(sold.coins).toBe(40);
+    expect(sold.coins).toBe(610);
     expect(applyFishing(sold, { type: "sell" }).ledger).toBe(sold);
     const upgraded = applyFishing(sold, { type: "upgrade" }).ledger;
-    expect(upgraded.coins).toBe(40 - REEL_PRICE);
+    expect(upgraded.coins).toBe(610 - REEL_PRICE);
     expect(applyFishing(upgraded, { type: "upgrade" }).ledger).toBe(upgraded);
     const next = cast(upgraded).cast!;
     expect(next.end - next.bite).toBe(REEL_WINDOW.upgraded);
@@ -169,7 +169,7 @@ it("keeps sale prices higher for rarer coexisting fish in the day and night pool
 
 describe("harbor wardrobe", () => {
   it("spends the fish seller’s proceeds once and retains outfits across reads", () => {
-    const original = readFishingLedger({ coins: 0, basket: { smelt: 6 }, cast: null, upgraded: true });
+    const original = readFishingLedger({ coins: 0, basket: { minnow: 40 }, cast: null, upgraded: true });
     const sold = applyFishing(original, { type: "sell" }).ledger;
     const purchase = { type: "buyFashion", item: "tide-sailor" } as const;
     const dressed = applyFishing(sold, purchase).ledger;
@@ -190,44 +190,40 @@ describe("habitat fishing and collecting", () => {
   const aimed = { type: "cast", site: "stream", id: "new", at: 100, waitRoll: 0, fishRoll: 0,
     target: { x: 52, z: 3 }, hunt: true, localWater } as const;
   it("retracts a dry line without a catch and spends bait on only one cast", () => {
-    const empty = applyFishing(emptyFishingLedger(), aimed);
+    const empty = applyFishing(emptyFishingLedger(), { ...aimed, localWater: () => false });
     expect(empty.receipt).toEqual({ type: "dry" });
     expect(applyFishing(empty.ledger, { type: "reel", site: "stream", id: "new", at: 5200 }).receipt)
       .toEqual({ type: "retracted" });
 
     const bought = applyFishing({ ...emptyFishingLedger(), coins: 9 }, { type: "buyBait" }).ledger;
     expect(bought.bait).toBe(3);
-    const wet = applyFishing(bought, { ...aimed, useBait: true });
+    const wet = applyFishing(bought, { ...aimed, localWater: () => false, useBait: true });
     expect(wet.ledger.bait).toBe(2);
-    expect(wet.ledger.cast).toMatchObject({ dry: false, lure: expect.objectContaining({ x: expect.any(Number) }) });
+    expect(wet.ledger.cast).toMatchObject({ dry: true, encounter: { outcome: "empty" } });
     expect(applyFishing(wet.ledger, { ...aimed, useBait: true }).ledger.bait).toBe(2);
   });
 
-  it("shows the species a bait visitor will yield without a visible local fish", () => {
-    const target = { x: 52, z: 3 };
-    const at = Date.UTC(2026, 11, 8, 3);
-    const bait = { ...aimed, at, target, useBait: true, localWater: () => false };
-    const waiting = applyFishing({ ...emptyFishingLedger(), bait: 1 }, bait).ledger;
-    const fish = baitSpecies("stream", target, at);
-    expect(waiting.cast?.fish).toBe(fish);
-    expect(waiting.cast?.shadow).toBeUndefined();
-    expect(applyFishing(waiting, { type: "reel", site: "stream", id: bait.id, at: waiting.cast!.bite }).receipt)
-      .toEqual({ type: "caught", fish });
+  it("persists equipped food and the chosen school across reloads, including a paid empty cast", () => {
+    const equipped = applyFishing(emptyFishingLedger(), { type: "equipFood", item: "plankton" }).ledger;
+    const empty = applyFishing({ ...equipped, bait: 1 }, { ...aimed, localWater: () => false, useBait: true }).ledger;
+    expect(readFishingLedger(empty)).toMatchObject({ food: "plankton", bait: 0, cast: { encounter: { outcome: "empty" } } });
+    expect(empty.cast?.lure).toBeUndefined();
   });
 
-  it("lands the selected shadow's species independently of the reel roll and clears that slot temporarily", () => {
-    const target = { x: 51, z: 5 };
-    const shadow = shadowForCast(target, localWater)!;
+  it("lands the shadow seen at detection and marks it shy after reeling", () => {
     const at = Date.UTC(2026, 11, 8, 3);
-    const action = { ...aimed, at, target, fishRoll: .999 };
-    const wait = applyFishing(emptyFishingLedger(), action).ledger.cast!;
-    expect(wait.fish).toBe(shadowSpecies("stream", shadow, at));
-    expect(wait.shadow).toBe(shadow.key);
-    const base = applyFishing(emptyFishingLedger(), { ...action, fishRoll: 0 }).ledger;
-    const landed = applyFishing(base, { type: "reel", site: "stream", at: wait.bite, id: wait.id });
-    expect(landed.receipt).toEqual({ type: "caught", fish: wait.fish });
-    expect(landed.ledger.shy[shadow.key]).toBeGreaterThan(wait.bite);
-    expect(applyFishing(landed.ledger, { ...action, at: wait.end + 1, id: "next" }).ledger.cast?.shadow).not.toBe(shadow.key);
+    const home = shadowsNear({ x: 51, z: 5 }, 4, localWater)[0];
+    const pose = oceanShadowPose(home, at, localWater, {x: 0, z: 0, facing: 0});
+    const target = { x: pose.x + .2 * Math.sin(pose.facing), z: pose.z + .2 * Math.cos(pose.facing) };
+    const action = { ...aimed, at, target };
+    const base = applyFishing(emptyFishingLedger(), action, () => .6).ledger;
+    const cast = base.cast!;
+    expect(cast.shadow).toBe(home.key);
+    expect(cast.fish).toBe(shadowSpecies("stream", shadowCell(cast.shadow!), at));
+    const landed = applyFishing(readFishingLedger(base), { type: "reel", site: "stream", at: cast.bite, id: cast.id });
+    expect(landed.receipt).toEqual({ type: "caught", fish: cast.fish });
+    expect(landed.ledger.shy[home.key]).toBeGreaterThan(cast.bite);
+    expect(applyFishing(landed.ledger, { ...action, at: cast.end + 1, id: "next" }).ledger.cast?.shadow).not.toBe(home.key);
   });
 
   it("keeps discovery history after selling, donating once and making a replica from three", () => {
@@ -245,9 +241,11 @@ describe("habitat fishing and collecting", () => {
   it("scores a three-minute round once and only pays once per island day", () => {
     let ledger = applyFishing(emptyFishingLedger(), { type: "startTourney", site: "stream", at: 0 }).ledger;
     const targets = shadowsNear({ x: 49, z: 0 }, 12, localWater).slice(0, 3);
-    for (const [i, { x, z }] of targets.entries()) {
-      const id = String(i);
-      const waiting = applyFishing(ledger, { ...aimed, id, at: i * 6000, target: { x, z } }).ledger;
+    for (const [i, home] of targets.entries()) {
+      const id = String(i), at = i * 6000;
+      const pose = oceanShadowPose(home, at, localWater, {x: 0, z: 0, facing: 0});
+      const target = { x: pose.x + .1 * Math.sin(pose.facing), z: pose.z + .1 * Math.cos(pose.facing) };
+      const waiting = applyFishing(ledger, { ...aimed, id, at, target }, () => .6).ledger;
       ledger = applyFishing(waiting, { type: "reel", site: "stream", id, at: waiting.cast!.bite }).ledger;
     }
     expect(ledger.tourney?.count).toBe(3);
@@ -257,4 +255,14 @@ describe("habitat fishing and collecting", () => {
     const replay = { ...ledger, tourney: { count: 3, end: 360000, day: 0, site: "stream" as const } };
     expect(applyFishing(replay, { type: "claimTourney", at: 360000 }).ledger.coins).toBe(6);
   });
+});
+
+it("charges exactly one posted price for each bait pack", () => {
+  const wallet = { ...emptyFishingLedger(), coins: 41 };
+  const small = applyFishing(wallet, { type: "buyBait" });
+  expect(small.ledger).toMatchObject({ coins: 32, bait: 3 });
+  const large = applyFishing(small.ledger, { type: "buyBait", item: "bulk" });
+  expect(large.ledger).toMatchObject({ coins: 0, bait: 15 });
+  const short = { ...emptyFishingLedger(), coins: 31 };
+  expect(applyFishing(short, { type: "buyBait", item: "bulk" }).ledger).toBe(short);
 });

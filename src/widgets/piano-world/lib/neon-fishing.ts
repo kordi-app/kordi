@@ -1,21 +1,23 @@
+import economy from "@/shared/config/world-economy.json";
+import { planEncounter, isFishingFood, type Encounter, type FishingFood, type FishingHabitat } from "./fishing-encounter";
 import type { CastTarget } from "../fishing-target";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, tailorSlot, tryTailorItem, type TailorItemId, type TailorLook, type TailorSlot } from "@/entities/character/catalog";
 
-import { FISH, SPECIES, fishReelWindow, fishingDay, fishAt, seasonalFishAt, type Fish, type FishingSite } from "./fishing-catalog";
-import { baitSpecies, shadowForCast, shadowSpecies, schoolTime, SHADOW_COOLDOWN_MS } from "../fishing-water";
+import { FISH, SPECIES, fishReelWindow, fishingDay, fishAt, type Fish, type FishingSite } from "./fishing-catalog";
+import { SHADOW_COOLDOWN_MS } from "../fishing-water";
 
 export * from "./fishing-catalog";
 export const hasNoteWallet = (owner: string) => owner.startsWith("member:");
 
-export const REEL_PRICE = 36;
-export const BAIT_PRICE = 6;
-export const BAIT_PACK = 3;
+export const REEL_PRICE = economy.reelPrice;
+export const BAIT_OFFERS = { pack: economy.bait, bulk: economy.bulkBait };
 export const TOURNEY_LENGTH = 180_000;
 
 export type CatchRound = { end: number; site: FishingSite; count: number; day: number };
 
 export interface FishingCast {
   site: FishingSite;
+  encounter?: Encounter | null;
   dry?: boolean;
   lure?: CastTarget | null;
   /** Stable school and shadow, chosen when the line lands. */
@@ -36,6 +38,9 @@ export const castBlocksNewLine = (cast: FishingCast | null | undefined, now: num
   Boolean(cast && now <= (cast.recastAfter ?? cast.end));
 export interface FishingLedger {
   bait: number;
+  recentCasts?: string[];
+  food?: FishingFood;
+  baitLosses?: Partial<Record<FishingSite, number>>;
   discovered: Partial<Record<Fish, number>>;
   donated: Fish[];
   models: Fish[];
@@ -54,6 +59,8 @@ export interface FishingLedger {
 export const emptyFishingLedger = (): FishingLedger => ({
   coins: 0,
   bait: 0,
+  food: "basic",
+  baitLosses: {},
   discovered: {},
   donated: [],
   models: [],
@@ -82,6 +89,7 @@ export function readFishingLedger(stored?: StoredLedger): FishingLedger {
   return {
     ...initial,
     ...stored,
+    food: isFishingFood(stored.food) ? stored.food : "basic",
     discovered,
     donated: (stored.donated ?? []).filter((fish) => SPECIES.includes(fish)),
     models: (stored.models ?? []).filter((fish) => SPECIES.includes(fish)),
@@ -95,18 +103,20 @@ export const basketValue = (ledger: FishingLedger) =>
   SPECIES.reduce((sum, fish) => sum + ledger.basket[fish] * FISH[fish].price, 0);
 
 export type FishingAction =
+  | { type: "equipFood"; item: FishingFood }
   | { type: "buyFashion" | "wearFashion"; item: TailorItemId }
   | { type: "removeFashion"; slot: TailorSlot }
   | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number; target?: CastTarget;
-      hunt?: boolean; useBait?: boolean; localWater?: (point: CastTarget) => boolean }
+      hunt?: boolean; useBait?: boolean; habitat?: FishingHabitat; localWater?: (point: CastTarget) => boolean }
   | { type: "reel"; site: FishingSite; at: number; id: string }
   | { type: "startTourney"; at: number; site: FishingSite }
   | { type: "claimTourney"; at: number }
   | { type: "donateFish" | "makeFishModel"; item: Fish }
-  | { type: "buyBait" | "sell" | "upgrade" | "dispatchBonus" };
+  | { type: "buyBait"; item?: keyof typeof BAIT_OFFERS }
+  | { type: "sell" | "upgrade" | "dispatchBonus" };
 
 export type FishingReceipt =
-  | { type: "dry" | "retracted" | "baitBought" | "donatedFish" | "modeledFish" | "tourneyStarted" | "tourneyFinished" | "cast" | "early" | "late" | "empty" | "poor" | "owned" | "bought" | "stale" | "dispatchClaimed" | "walletFull" }
+  | { type: "foodEquipped" | "stolen" | "dry" | "retracted" | "baitBought" | "donatedFish" | "modeledFish" | "tourneyStarted" | "tourneyFinished" | "cast" | "early" | "late" | "empty" | "poor" | "owned" | "bought" | "stale" | "dispatchClaimed" | "walletFull" }
   | { type: "caught"; fish: Fish }
   | { type: "sold" | "dispatchPaid" | "tourneyReward"; coins: number };
 export interface FishingChange {
@@ -120,37 +130,45 @@ function quietWater(shy: FishingLedger["shy"], at: number, shadow?: string | nul
   return active;
 }
 
+function settleBaitLoss(ledger: FishingLedger, at: number) {
+  const losses = ledger.baitLosses ?? {};
+  const cast = ledger.cast;
+  if (!cast?.encounter || cast.dry || at < cast.bite) return losses;
+  return { ...losses, [cast.site]: cast.encounter.outcome === "stolen" ? Math.min(2, (losses[cast.site] ?? 0) + 1) : 0 };
+}
+
 /** Apply one command to the most recently committed balance and active cast. */
-export function applyFishing(ledger: FishingLedger, action: FishingAction): FishingChange {
+export function applyFishing(ledger: FishingLedger, action: FishingAction, random: () => number = Math.random): FishingChange {
   const result = (receipt: FishingReceipt, next = ledger): FishingChange => ({ ledger: next, receipt });
   switch (action.type) {
+    case "equipFood": return result({ type: "foodEquipped" }, { ...ledger, food: action.item });
     case "cast": {
-      if (ledger.cast && action.at <= ledger.cast.end) return result({ type: "stale" });
+      if (ledger.recentCasts?.includes(action.id) || (ledger.cast && (ledger.cast.id === action.id || action.at <= ledger.cast.end))) return result({ type: "stale" });
       const baited = Boolean(action.hunt && action.useBait && ledger.bait);
       const shy = quietWater(ledger.shy, action.at, ledger.cast?.shadow);
-      const shadow = action.hunt && action.target && action.localWater && shadowForCast(action.target, action.localWater,
-        { bait: baited, shy, now: action.at, ocean: action.site !== "stream" });
-      const lure = shadow ? { x: shadow.x, z: shadow.z } : baited ? action.target : undefined;
-      const dry = Boolean(action.hunt && !lure);
-      const bite = action.at + (action.hunt ? dry ? 6500 : 3200 + Math.round(action.waitRoll * 2200)
-        : 5000 + Math.round(action.waitRoll * 4500));
-      const school = schoolTime(action.at);
-      const fish = shadow ? shadowSpecies(action.site, shadow, school) : dry ? undefined
-        : baited && action.target ? baitSpecies(action.site, action.target, school)
-        : action.hunt ? seasonalFishAt(action.site, action.fishRoll, action.at) : fishAt(action.site, action.fishRoll);
-      const end = bite + fishReelWindow(fish, ledger.upgraded);
-      return result({ type: dry ? "dry" : "cast" }, {
-        ...ledger, shy, bait: ledger.bait - Number(baited),
-        cast: { id: action.id, site: action.site, fish, bite, end, started: action.at, target: action.target, dry, lure,
-          shadow: shadow ? shadow.key : undefined, school },
+      const baitLosses = settleBaitLoss(ledger, action.at);
+      const { id, site, at: started, target } = action;
+      let cast: FishingCast;
+      if (action.hunt && target && action.localWater) {
+        const plan = planEncounter(site, target, started, ledger.food ?? "basic", baited, shy, baitLosses[site] ?? 0,
+          ledger.upgraded, action.localWater, random, action.habitat);
+        cast = { id, site, started, target, ...plan };
+      } else {
+        const fish = fishAt(site, action.fishRoll);
+        const bite = started + 5000 + Math.round(action.waitRoll * 4500);
+        cast = { id, site, started, target, fish, bite, end: bite + fishReelWindow(fish, ledger.upgraded) };
+      }
+      return result({ type: cast.dry ? "dry" : "cast" }, {
+        ...ledger, cast, shy, baitLosses, recentCasts: [...(ledger.recentCasts ?? []).slice(-63), id], bait: ledger.bait - Number(baited),
       });
     }
     case "reel": {
       const cast = ledger.cast;
       if (!cast || cast.id !== action.id || cast.site !== action.site) return result({ type: "stale" });
-      const next = { ...ledger, cast: null, shy: quietWater(ledger.shy, action.at, cast.shadow) };
+      const next = { ...ledger, cast: null, baitLosses: settleBaitLoss(ledger, action.at), shy: quietWater(ledger.shy, action.at, cast.shadow) };
       if (cast.dry) return result({ type: "retracted" }, next);
       if (action.at < cast.bite) return result({ type: "early" }, next);
+      if (cast.encounter?.outcome === "stolen") return result({ type: "stolen" }, next);
       if (action.at > cast.end) return result({ type: "late" }, next);
       const fish = cast.fish;
       if (!fish) return result({ type: "stale" }, next);
@@ -164,8 +182,9 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction): Fish
       });
     }
     case "buyBait": {
-      if (ledger.coins < BAIT_PRICE) return result({ type: "poor" });
-      return result({ type: "baitBought" }, { ...ledger, coins: ledger.coins - BAIT_PRICE, bait: ledger.bait + BAIT_PACK });
+      const offer = BAIT_OFFERS[action.item ?? "pack"];
+      if (ledger.coins < offer.price) return result({ type: "poor" });
+      return result({ type: "baitBought" }, { ...ledger, coins: ledger.coins - offer.price, bait: ledger.bait + offer.quantity });
     }
     case "donateFish":
     case "makeFishModel": {

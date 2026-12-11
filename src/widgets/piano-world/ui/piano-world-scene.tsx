@@ -1,5 +1,6 @@
 "use client";
 
+import { isObservation } from "../lib/fishing-encounter";
 import type { Fish } from "../lib/neon-fishing";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -489,7 +490,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       const castAt = action.reelAt && last.castAt ? last.castAt : action.castAt;
       // Judge the reel at its input time, then play the full lift when the ledger confirms the catch.
       Object.assign(last, action, { castAt, reelAt: action.caught ? now : action.reelAt,
-        target: action.target, dry: action.dry, lure: action.lure, lureProfile: action.lureProfile });
+        encounter: action.encounter, lureKey: action.lureKey, target: action.target, dry: action.dry, lure: action.lure, lureProfile: action.lureProfile });
     },
     [sendFishingFx],
   );
@@ -550,7 +551,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
 
       {atWater && catchCard && (
         <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[12%] z-[60] -translate-x-1/2 whitespace-nowrap rounded-full border border-[#e7ca8a] bg-[#182932]/95 px-4 py-1.5 text-center text-sm text-[#ffe1a3] shadow-lg" aria-hidden>
-          <strong>{fishingCopy("caught", { fish: fishingCopy(catchCard) })}</strong>
+          <strong>{fishingCopy(isObservation(catchCard) ? "recorded" : "caught", { fish: fishingCopy(catchCard) })}</strong>
         </div>
       )}
       <WorldLoading drawing={drawnRegion !== region.id} label={copy.worldDrawing} />

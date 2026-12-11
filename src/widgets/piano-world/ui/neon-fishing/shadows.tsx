@@ -162,6 +162,7 @@ const shadowFragment = /* glsl */ `
 const SHADOW_CAP = 80;
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
+const creekWater = (point: { x: number; z: number }) => isFishingWater(true, point);
 const oceanWater = (point: { x: number; z: number }) => isFishingWater(false, point);
 function stayInWater(creek: boolean, from: { x: number; z: number }, to: { x: number; z: number }) {
   if (isFishingWater(creek, to)) return to;
@@ -175,7 +176,7 @@ function stayInWater(creek: boolean, from: { x: number; z: number }, to: { x: nu
 }
 
 type LureCue = { castAt: number; biteAt: number; endAt: number; x: number; z: number; tx: number; tz: number; key?: string | null;
-  profile: ShadowProfile; swim: number; caught?: boolean };
+  encounter?: FishingMotion["encounter"]; profile: ShadowProfile; swim: number; caught?: boolean };
 
 export function FishingShadows({ position, stream, fishing, collection }: {
   position: THREE.Vector3;
@@ -270,7 +271,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       lastCue.current = {
         castAt: state.castAt, biteAt: state.biteAt, endAt: state.endAt,
         x: state.lure.x, z: state.lure.z, tx: state.target.x, tz: state.target.z,
-        key: state.lureKey, profile, swim: shadowSwimStyle(profile),
+        encounter: state.encounter, key: state.lureKey, profile, swim: shadowSwimStyle(profile),
       };
       releaseAt.current = 0;
     }
@@ -278,7 +279,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     if (cue && !releaseAt.current) {
       if (state?.reelAt) {
         releaseAt.current = state.reelAt;
-        cue.caught = state.caught;
+        cue.caught = state.caught && cue.encounter?.outcome !== "observe";
       }
       else if (!state?.castAt) releaseAt.current = now;
       else if (now >= cue.endAt) releaseAt.current = cue.endAt;
@@ -302,42 +303,67 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       swimStyle.setX(count, swim);
       opacity.setX(count++, visible);
     }
+    const approachAt = cue ? cue.castAt + (cue.encounter?.notice ?? 0) : 0;
     for (const fish of shadows) {
-      const matched = cue && (cue.key ? cue.key === fish.key : Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01);
+      const matched = cue && (!leave || leave >= approachAt) && now >= approachAt && (cue.key ? cue.key === fish.key : Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01);
       const returning = matched ? (leave ? smooth(elapsed, 1200, 2400) : 0) : 1;
       const alpha = shadowCooldownOpacity(collection?.shy[fish.key], now) * returning;
       if (alpha <= 0) continue;
-      if (!creek) {
-        const swam = oceanShadowPose(fish, now - offset, oceanWater, swimPose.current);
-        place(swam.x, swam.z, swam.facing, fish.profile, fish.swim, alpha);
-        continue;
+      const swam = oceanShadowPose(fish, now - offset, creek ? creekWater : oceanWater, swimPose.current);
+      let facing = swam.facing;
+      if (state?.target && state.encounter?.frightened?.includes(fish.key)) {
+        const elapsed = now - state.castAt;
+        const flight = smooth(elapsed, 300, 1000) * (1 - smooth(elapsed, 1050, 2100));
+        if (flight > 0) {
+          const away = Math.atan2(swam.x - state.target.x, swam.z - state.target.z);
+          const end = stayInWater(creek, swam, { x: swam.x + Math.sin(away) * flight, z: swam.z + Math.cos(away) * flight });
+          swam.x = end.x;
+          swam.z = end.z;
+          facing = lerpAngle(facing, away, flight);
+        }
       }
-      const phase = time * .54 + fish.x * .83 + fish.z * .37;
-      const radius = reduced ? 0 : .22 * fish.size;
-      const along = radius * Math.sin(phase), across = radius * .46 * Math.cos(phase);
-      const sin = Math.sin(fish.facing), cos = Math.cos(fish.facing);
-      // Keep the head readable: this is the same direction the encounter tests for a cast.
-      const heading = fish.facing + (reduced ? 0 : Math.sin(phase) * .1);
-      const x = fish.x + sin * along + cos * across;
-      const z = fish.z + cos * along - sin * across;
-      const swim = stayInWater(creek, fish, { x, z });
-      place(swim.x, swim.z, heading, fish.profile, fish.swim, alpha);
+      place(swam.x, swam.z, facing, fish.profile, fish.swim, alpha);
     }
     const leavingOpacity = leave ? shadowReleaseOpacity(Boolean(cue?.caught), elapsed) : 1;
-    if (cue && leavingOpacity > 0) {
+    if (cue && now >= approachAt && leavingOpacity > 0 && (!leave || leave >= approachAt)) {
       const baited = !cue.key && Math.hypot(cue.x - cue.tx, cue.z - cue.tz) < .01;
       const time = leave || now;
-      const toward = smooth(time, cue.castAt + 830, Math.max(cue.castAt + 1490, cue.biteAt - 970));
+      const toward = cue.encounter
+        ? THREE.MathUtils.clamp((time - approachAt) / Math.max(1, cue.encounter.arrival - cue.encounter.notice), 0, 1)
+        : smooth(time, cue.castAt + 830, Math.max(cue.castAt + 1490, cue.biteAt - 970));
       const dx = cue.tx - cue.x, dz = cue.tz - cue.z;
       let x = mix(cue.x, cue.tx - dx * .10, toward);
       let z = mix(cue.z, cue.tz - dz * .10, toward);
       const towardHeading = Math.atan2(dx, dz);
       const original = shadows.find(fish => cue.key ? cue.key === fish.key : Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01);
-      const originalHeading = original && !creek
-        ? oceanShadowPose(original, cue.castAt - offset, oceanWater, swimPose.current).facing : original?.facing;
+      const originalHeading = original ? oceanShadowPose(original, approachAt - offset, creek ? creekWater : oceanWater, swimPose.current).facing : undefined;
       let heading = lerpAngle(originalHeading ?? towardHeading, towardHeading, smooth(time, cue.castAt + 610, cue.castAt + 1210));
+      if (cue.encounter) {
+        const via = cue.encounter.via;
+        const first = via ? Math.hypot(via.x - cue.x, via.z - cue.z) : 0;
+        const second = via ? Math.hypot(cue.tx - via.x, cue.tz - via.z) : 0;
+        const part = via ? first / (first + second) : 0;
+        const turning = via && toward < part;
+        const from = via && !turning ? via : cue;
+        const dest = turning ? via : { x: cue.tx, z: cue.tz };
+        const t = via ? turning ? toward / part : (toward - part) / (1 - part) : toward;
+        const style = cue.encounter.behavior;
+        const progress = style === "ambush" ? t * t : style === "chase" ? t * (.65 + .35 * t) : t;
+        x = mix(from.x, dest.x, progress);
+        z = mix(from.z, dest.z, progress);
+        const bearing = Math.atan2(dest.x - from.x, dest.z - from.z);
+        heading = lerpAngle(originalHeading ?? bearing, bearing, smooth(time, approachAt, approachAt + 300));
+        if (toward >= 1 && time <= cue.biteAt && !reduced) {
+          const wait = (time - cue.castAt - cue.encounter.arrival) / Math.max(1, cue.biteAt - cue.castAt - cue.encounter.arrival);
+          const arc = Math.sin(Math.PI * wait);
+          const side = style === "inspect" ? .5 * arc : style === "observe" ? (wait - .5) * .65 * arc
+            : style === "peck" ? Math.sin(wait * Math.PI * 4) * .13 : 0;
+          x += Math.cos(bearing) * side;
+          z -= Math.sin(bearing) * side;
+        }
+      }
       if (baited) z -= .74 * (1 - toward);
-      if (!reduced && !leave && toward < .99) {
+      if (!cue.encounter && !reduced && !leave && toward < .99) {
         const bend = Math.sin(toward * Math.PI) * .16;
         x += Math.cos(heading) * bend;
         z -= Math.sin(heading) * bend;

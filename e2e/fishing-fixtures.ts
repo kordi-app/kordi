@@ -44,7 +44,8 @@ export async function aimAtFish(page: Page, shy: Record<string, number> = {}) {
     for (const home of homes) {
       const now = Date.now();
       if (shy[home.key] > now) continue;
-      const target = oceanShadowPose(home, now, water, { x: 0, z: 0, facing: 0 });
+      const pose = oceanShadowPose(home, now, water, { x: 0, z: 0, facing: 0 });
+      const target = { x: pose.x + .8 * Math.sin(pose.facing), z: pose.z + .8 * Math.cos(pose.facing) };
       if (!hallFishingTargetAt(pos.x, pos.z, target)) continue;
       const screen = await page.evaluate(point => {
         const p = window.__kordi?.projectFishingPoint?.(point);

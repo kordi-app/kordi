@@ -70,6 +70,14 @@ const bob = assemble((beam, oval) => {
   beam([0, 0.102, 0], [0, 0.15, 0], 0.009, 0.007, "#ff713f");
   beam([0, -0.068, 0], [0, -0.11, 0], 0.009, 0.007, "#735f4f");
 });
+const foodGeometry = new THREE.IcosahedronGeometry(.03, 0);
+const foodMaterials = {
+  basic: new THREE.MeshBasicMaterial({ color: "#cbbb81" }),
+  bottom: new THREE.MeshBasicMaterial({ color: "#b88c60" }),
+  insect: new THREE.MeshBasicMaterial({ color: "#dba45d" }),
+  minnow: new THREE.MeshBasicMaterial({ color: "#99cfd0" }),
+  plankton: new THREE.MeshBasicMaterial({ color: "#d7edbb" }),
+};
 const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56 });
 const rippleGeometry = new THREE.RingGeometry(0.79, 1, 36).rotateX(-Math.PI / 2);
 const rippleMat = new THREE.MeshBasicMaterial({
@@ -84,6 +92,7 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
   const shaft = useRef<THREE.Group>(null),
     float = useRef<THREE.Mesh>(null),
     ring = useRef<THREE.Mesh>(null);
+  const food = useRef<THREE.Group>(null);
   const thread = useRef<THREE.Line>(null);
   const hook = useRef<THREE.Group>(null);
   const specimenPivot = useRef<THREE.Group>(null);
@@ -122,7 +131,8 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       tz = gz + tip[1] * sx + tip[2] * cx;
     const restY = ty - 0.31,
       restZ = tz + 0.026;
-    const bobbing = p.biting ? -0.25 : -0.035 * p.nibble + (m.reduced ? 0 : 0.016 * Math.sin(now * 0.004));
+    const observing = m.encounter?.outcome === "observe";
+    const bobbing = p.biting && !observing ? -0.25 : -0.035 * p.nibble + (m.reduced ? 0 : 0.016 * Math.sin(now * 0.004));
     const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress),
       fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);
     let fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress);
@@ -159,6 +169,28 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       );
     }
     attr.needsUpdate = true;
+    if (food.current) {
+      const kind = m.encounter?.food as keyof typeof foodMaterials | undefined;
+      const visible = Boolean(kind && !p.pulling && p.progress > .986 && now < m.endAt);
+      food.current.visible = visible;
+      if (visible && kind) {
+        const age = Math.max(0, (now - m.castAt - 860) / 1000);
+        const drift = m.reduced ? 0 : age;
+        const cloud = kind === "plankton" || observing;
+        food.current.position.set(fx, m.waterY + .021, fz);
+        for (let i = 0; i < food.current.children.length; i++) {
+          const crumb = food.current.children[i] as THREE.Mesh;
+          crumb.visible = cloud || i === 0;
+          if (!crumb.visible) continue;
+          crumb.material = foodMaterials[kind];
+          const angle = i * 2.4 + drift * .4;
+          const spread = cloud ? (.08 + i * .035) * (p.biting ? .48 : 1) : .06;
+          crumb.position.set(Math.cos(angle) * spread, kind === "bottom" ? -.10 * Math.min(1, age) : 0,
+            Math.sin(angle) * spread + (kind === "minnow" ? .12 * Math.sin(drift * 6) : 0));
+          crumb.scale.set(kind === "minnow" ? 2.5 : 1, .62, kind === "insect" ? 1.8 : 1);
+        }
+      }
+    }
     ring.current.visible = p.progress > 0.986;
     ring.current.position.set(fx, m.waterY + 0.024, fz);
     const size =
@@ -167,7 +199,10 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
         : p.biting
           ? 0.2 + 0.065 * Math.sin(now * 0.013)
           : 0.119 + 0.014 * Math.sin(now * 0.003);
-    ring.current.scale.setScalar(m.reduced ? 0.14 : size);
+    if (observing && m.encounter && !p.pulling && now >= m.castAt + m.encounter.arrival) {
+      const progress = THREE.MathUtils.clamp((now - m.castAt - m.encounter.arrival) / Math.max(1, m.biteAt - m.castAt - m.encounter.arrival), 0, 1);
+      ring.current.scale.setScalar(p.biting ? .18 : .55 - .37 * progress);
+    } else ring.current.scale.setScalar(m.reduced ? 0.14 : size);
   });
   return (
     <group dispose={null} name="held-fishing-tackle">
@@ -178,6 +213,9 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
         <group ref={specimenPivot}>{catchModel}</group>
       </group>
       <primitive ref={thread} object={line} />
+      <group ref={food} visible={false} name="fishing-food">
+        {Array.from({ length: 7 }, (_, i) => <mesh key={i} geometry={foodGeometry} material={foodMaterials.basic} />)}
+      </group>
       <mesh name="fishing-float" ref={float} geometry={bob} material={skin} />
       <mesh ref={ring} geometry={rippleGeometry} material={rippleMat} />
     </group>

@@ -1,17 +1,8 @@
+import economy from "@/shared/config/world-economy.json";
 import type { HatId } from "./types";
 
-const garmentPrices = {
-  "tide-sailor": 36, "apricot-frock": 54, "kelp-haori": 72, "rain-slicker": 84,
-  "velvet-maestro": 114, "cloud-cape": 144, "lantern-kimono": 180, "aurora-mantle": 240,
-};
-const headwearPrices = {
-  "shell-bonnet": 30, "buoy-cap": 24, "koi-comb": 63,
-  "brass-visor": 90, "orchid-fascinator": 108, "orrery-halo": 210,
-};
-const trinketPrices = {
-  "pearl-collar": 27, "courier-satchel": 45, "tide-lantern": 81,
-  "moth-wings": 165, "compass-pin": 54, "comet-ribbon": 135,
-};
+const { garment: garmentPrices, headwear: headwearPrices, trinket: trinketPrices } = economy;
+
 export type GarmentId = keyof typeof garmentPrices;
 export type HeadwearId = keyof typeof headwearPrices;
 export type TrinketId = keyof typeof trinketPrices;

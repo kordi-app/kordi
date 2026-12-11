@@ -3,14 +3,15 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CATCH_SHOW_MS, IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
+import { FishingFoodSelect } from "./food-select";
+import { fishBehavior, isObservation } from "../../lib/fishing-encounter";
 import { BookOpen, Timer, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
 import { cn } from "@/shared/lib/utils";
 import {
-  BAIT_PRICE,
+  BAIT_OFFERS,
   hasNoteWallet,
-  BAIT_PACK,
   basketValue,
   castBlocksNewLine,
   daytimeFishing,
@@ -26,8 +27,8 @@ import {
   type FishingReceipt,
 } from "../../lib/neon-fishing";
 import { baitSpecies, shadowCell, shadowSpecies, SHADOW_PROFILES } from "../../fishing-water";
-import { isFishingWater } from "../../engine/hall-shore";
-import { fishingTransaction, subscribeHarbor } from "../../lib/neon-fishing-store";
+import { fishingHabitat, isFishingWater } from "../../engine/hall-shore";
+import { fishingTransaction, isHarborPriceConflict, subscribeHarbor } from "../../lib/neon-fishing-store";
 import type { RefObject } from "react";
 import type { MarketStop } from "../../engine/neon-stops";
 import { FishGuide } from "./fish-guide";
@@ -73,15 +74,15 @@ function isFishingCanvas(target: EventTarget | null) {
 }
 
 function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "cast" }>): RodAction {
-  const fish = cast.fish ?? (cast.school == null ? undefined
+  const fish = cast.encounter?.fish ?? cast.fish ?? (cast.school == null ? undefined
     : cast.shadow ? shadowSpecies(cast.site, shadowCell(cast.shadow), cast.school)
       : cast.lure && cast.target ? baitSpecies(cast.site, cast.target, cast.school) : undefined);
-  if (fish) {
+  if (fish && !isObservation(fish)) {
     // Warm this species while the float is out, including when a saved line is restored.
     void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
   }
   return { ...IDLE_ROD, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
-    target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
+    encounter: cast.encounter ? { ...cast.encounter, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
 
@@ -113,7 +114,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
   }, [receipt]);
   const [recentCatch, setRecentCatch] = useState<Fish | undefined>();
   const [aimStatus, setAimStatus] = useState<AimResult | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<boolean | "price">(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const pending = useRef(false);
@@ -158,7 +159,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
   const lineBlocksCast = castBlocksNewLine(line, now);
   const otherShore = site && line && line.site !== site && lineBlocksCast ? line.site : null;
   const showReel = Boolean(cast && lineBlocksCast);
-  const phase = !cast ? "ready" : now > cast.end ? "late" : cast.dry ? "dry" : now < cast.bite ? "waiting" : "bite";
+  const phase = !cast ? "ready" : cast.encounter?.outcome === "stolen" && now >= cast.bite ? "stolen"
+    : cast.encounter?.outcome === "empty" && now >= cast.end ? "emptyWater" : now > cast.end ? "late" : cast.dry ? "dry" : now < cast.bite ? "waiting" : "bite";
   const canReposition = Boolean(site && !guide && ledger && !failed && !busy && !lineBlocksCast);
   useEffect(() => {
     onMovementChange?.(canReposition);
@@ -176,7 +178,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     const timer = window.setInterval(() => setNow(Date.now()), roundRunning ? 1000 : 30_000);
     return () => window.clearInterval(timer);
   }, [roundRunning, site]);
-  const drySettles = cast?.dry && cast.started != null ? cast.started + 1800 : 0;
+  const drySettles = cast?.dry && cast.started != null ? cast.started + (cast.encounter ? 2400 : 1800) : 0;
   const boundary = !line || !lineBlocksCast ? null
     : now < drySettles ? drySettles
     : cast && !cast.dry && now < cast.bite ? cast.bite
@@ -202,7 +204,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
   useEffect(() => {
     if (!cast || cast.dry || !cast.started) return;
     const time = Date.now();
-    const timers = nibbleOffsets(cast.bite - cast.started)
+    const timers = (cast.encounter?.taps ?? nibbleOffsets(cast.bite - cast.started))
       .map(offset => cast.bite - offset - time)
       .filter(delay => delay > 0)
       .map(delay => window.setTimeout(() => playFishingBite(true), delay));
@@ -214,7 +216,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     const active = ++requests.current.revision;
     pending.current = true;
     setBusy(true);
-    let failedAction = false;
+    let failedAction: boolean | "price" = false;
     try {
       const change = await fishingTransaction(owner, action);
       if (active !== requests.current.revision) return;
@@ -227,7 +229,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
         action?.type === "reel" &&
         cast &&
         !change.ledger.cast &&
-        (change.receipt?.type === "caught" || change.receipt?.type === "early" || change.receipt?.type === "late" || change.receipt?.type === "retracted")
+        (change.receipt?.type === "caught" || change.receipt?.type === "early" || change.receipt?.type === "late" || change.receipt?.type === "stolen" || change.receipt?.type === "retracted")
       ) {
         onRod?.(
           {
@@ -248,15 +250,15 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
       setReceipt(change.receipt);
       setNow(Date.now());
       setFailed(false);
-    } catch {
-      failedAction = true;
+    } catch (error) {
+      failedAction = isHarborPriceConflict(error) ? "price" : true;
     } finally {
       pending.current = false;
       setBusy(false);
       const refresh = deferredRefresh.current;
       deferredRefresh.current = null;
       refresh?.();
-      if (failedAction) setFailed(true);
+      if (failedAction) setFailed(failedAction);
     }
   }
 
@@ -282,7 +284,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
       setAimStatus(null);
       const hunt = Boolean(point);
       void run({ type: "cast", site, id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random(),
-        target: point ?? undefined, hunt, useBait: bait, localWater: candidate => isFishingWater(site === "stream", candidate) }).finally(() => release?.());
+        target: point ?? undefined, habitat: point ? fishingHabitat(site === "stream", point) : undefined, hunt, useBait: bait, localWater: candidate => isFishingWater(site === "stream", candidate) }).finally(() => release?.());
     }
   }
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
@@ -295,7 +297,8 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     if (!arrow && !reel) return;
     // The bait checkbox needs Space and Tab, not arrows or R. Other form fields keep their keys.
     const baitCheck = focusedDialog && event.target instanceof HTMLInputElement && event.target.type === "checkbox";
-    if (shouldIgnoreKey(event) && !(baitCheck && !event.metaKey && !event.ctrlKey && !event.altKey)) return;
+    const foodShortcut = focusedDialog && reel && event.target instanceof HTMLSelectElement;
+    if (shouldIgnoreKey(event) && !((baitCheck || foodShortcut) && !event.metaKey && !event.ctrlKey && !event.altKey)) return;
     if (arrow && canReposition && aim?.current) {
       event.preventDefault();
       if (event.repeat) return;
@@ -360,17 +363,19 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     if (invalidAim) return t("invalidAim");
     if (otherShore) return t("lineAtOtherPier", { pier: t(siteTitle(otherShore)) });
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
+    if (phase === "stolen" || receipt?.type === "stolen") return t("stolen");
+    if (phase === "emptyWater") return t("emptyWater");
     if (phase === "dry") return t(now < drySettles ? "watchFloat" : "dryWater");
     if (receipt?.type === "retracted") return t("lineRetracted");
     if (receipt?.type === "walletFull") return walletLimit();
     if (!member && receipt?.type === "tourneyFinished") return wallet("practiceFinished");
     if (receipt?.type === "tourneyReward") return t.rich("tourneyReward", { money: () => <NoteAmount amount={receipt.coins} /> });
     if (receipt?.type === "tourneyFinished") return t("tourneyFinished");
-    if (phase === "waiting") return t("nibbleHint");
-    if (phase === "bite") return t("bite");
+    if (phase === "waiting") return t(cast?.encounter?.outcome === "observe" ? "observeHint" : "nibbleHint");
+    if (phase === "bite") return t(cast?.encounter?.outcome === "observe" ? "recordNow" : "bite");
     if (phase === "late" || receipt?.type === "late") return t("late");
     if (receipt?.type === "early") return t("early");
-    if (caught) return t("caught", { fish: t(caught) });
+    if (caught) return t(isObservation(caught) ? "recorded" : "caught", { fish: t(caught) });
     return t("ready");
   }
 
@@ -416,7 +421,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
           </DialogDescription>
           {failed ? (
             <div className="grid gap-3">
-              <p role="alert">{t("error")}</p>
+              <p role="alert">{failed === "price" ? wallet("priceChanged") : t("error")}</p>
               <button type="button" className={site ? journal.primary : primary} disabled={busy} onClick={() => void run()}>
                 {t("retry")}
               </button>
@@ -441,7 +446,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                         <strong>{fishingStatus()}</strong>
                       </div>
                       <button type="button" className={journal.primary} data-bite={phase === "bite"} disabled={busy || Boolean(otherShore)} onClick={() => fish()} aria-keyshortcuts="R">
-                        {t(showReel ? "reel" : "cast")}
+                        {t(showReel ? cast?.encounter?.outcome === "observe" && phase === "bite" ? "recordButton" : "reel" : "cast")}
                         <kbd aria-hidden>R</kbd>
                       </button>
                       {aim && !lineBlocksCast && !showingCatch && (
@@ -456,6 +461,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                           </span>
                         </>
                       )}
+                      {aim && !lineBlocksCast && <FishingFoodSelect owner={owner} food={ledger.food} disabled={busy} />}
                       {aim && !lineBlocksCast && ledger.bait > 0 && (
                         <label className={journal.bait}>
                           <input type="checkbox" checked={bait} disabled={!ledger.bait || busy}
@@ -506,7 +512,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                         <li key={id} className="flex min-h-12 items-center justify-between gap-2 px-2.5 text-sm">
                           <span className="flex items-center gap-1 font-semibold">
                             <FishPlate fish={id} className="block h-10 w-16 shrink-0" />
-                            {t(id)}
+                            {isObservation(id) ? t("recordName", { fish: t(id) }) : t(id)}
                           </span>
                           <span className="text-right text-[#cfdbd5]">
                             {t.rich("stockPrice", { count: ledger.basket[id], money: () => <NoteAmount amount={FISH[id].price} /> })}
@@ -523,7 +529,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                     disabled={!member || busy || !value}
                     onClick={() => void run({ type: "sell" })}
                   >
-                    {value ? t.rich("sell", { money: () => <NoteAmount amount={value} /> }) : t("empty")}
+                    {value ? t.rich(SPECIES.some(id => isObservation(id) && ledger.basket[id] > 0) ? "exchangeHaul" : "sell", { money: () => <NoteAmount amount={value} /> }) : t("empty")}
                   </button>
                   <p role="status" className="text-sm text-[#e6d4a4]">
                     {member && (receipt?.type === "walletFull" ? walletLimit() : sold !== null ? t.rich("sold", { money: () => <NoteAmount amount={sold} /> }) : <NoteBalance amount={ledger.coins} />)}
@@ -539,8 +545,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                       <h3 className="font-bold text-[#ffe1a3]">{t("reelName")}</h3>
                       <p className="mt-1 text-sm text-[#d3dfd7]">
                         {t("upgradeEffect", {
-                          before: REEL_WINDOW.standard / 1000,
-                          after: REEL_WINDOW.upgraded / 1000,
+                          seconds: (REEL_WINDOW.upgraded - REEL_WINDOW.standard) / 1000,
                         })}
                       </p>
                     </div>
@@ -557,8 +562,13 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                   >
                     {t(ledger.upgraded ? "equipped" : "buy")}
                   </button>
-                  <button type="button" className={primary} disabled={!member || busy || ledger.coins < BAIT_PRICE}
-                    onClick={() => void run({ type: "buyBait" })}>{t.rich("baitBuy", { pack: BAIT_PACK, money: () => <NoteAmount amount={BAIT_PRICE} /> })}</button>
+                  {(["pack", "bulk"] as const).map(item => {
+                    const offer = BAIT_OFFERS[item];
+                    return <button key={item} type="button" className={primary} disabled={!member || busy || ledger.coins < offer.price}
+                      onClick={() => void run({ type: "buyBait", item })}>
+                      {t.rich("baitBuy", { pack: offer.quantity, money: () => <NoteAmount amount={offer.price} /> })}
+                    </button>;
+                  })}
                   <p role="status" className="text-sm text-[#e6d4a4]">{t("baitCount", { count: ledger.bait })}</p>
                   <p role="status" className="text-sm text-[#e6d4a4]">
                     {ledger.upgraded

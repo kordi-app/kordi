@@ -1,15 +1,42 @@
 "use client";
 
-import { use, useLayoutEffect, useRef, type RefObject } from "react";
-import { useFrame } from "@react-three/fiber";
-import { MeshStandardMaterial, type Mesh } from "three";
+import { use, useMemo, useLayoutEffect, useRef, type RefObject } from "react";
+import { useFrame, useLoader } from "@react-three/fiber";
+import { TextureLoader, SRGBColorSpace, MeshStandardMaterial, type Mesh } from "three";
 import { catchPose, type FishingMotion } from "@/entities/character";
 import type { Fish } from "../../lib/neon-fishing";
+import { isObservation } from "../../lib/fishing-encounter";
 import { prepareCaughtSpecimen } from "./models/caught-specimen";
 
 const skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.47, metalness: 0.06 });
 
-export default function HookedFish({ fish, tackleRef }: { fish: Fish; tackleRef: RefObject<FishingMotion> }) {
+type CatchProps = { fish: Fish; tackleRef: RefObject<FishingMotion> };
+export default function HookedFish(props: CatchProps) {
+  return isObservation(props.fish) ? <RecordCard {...props} /> : <Specimen {...props} />;
+}
+
+function RecordCard({ fish, tackleRef }: CatchProps) {
+  const texture = useLoader(TextureLoader, `/world/fish/${fish}.webp`);
+  const plate = useMemo(() => {
+    const copy = texture.clone();
+    copy.colorSpace = SRGBColorSpace;
+    return copy;
+  }, [texture]);
+  useLayoutEffect(() => () => plate.dispose(), [plate]);
+  useLayoutEffect(() => {
+    const state = tackleRef.current;
+    state.catchGrip = { mouth: [0, .12, 0], clearance: [.35, .22, .02], belly: .08, palmSpan: .20, effort: .12 };
+    state.catchShownAt = Math.max(state.reelAt, Date.now() - 480);
+    return () => { state.catchGrip = undefined; state.catchShownAt = undefined; };
+  }, [plate, tackleRef]);
+  return <group name={`record-${fish}`}>
+    <mesh><boxGeometry args={[.7, .44, .035]} /><meshStandardMaterial color="#f4e9cb" /></mesh>
+    <mesh position={[0, .012, .019]}><planeGeometry args={[.62, .34]} />
+      <meshBasicMaterial map={plate} transparent depthWrite={false} /></mesh>
+  </group>;
+}
+
+function Specimen({ fish, tackleRef }: CatchProps) {
   const model = use(prepareCaughtSpecimen(fish));
   const mesh = useRef<Mesh>(null);
   useLayoutEffect(() => {

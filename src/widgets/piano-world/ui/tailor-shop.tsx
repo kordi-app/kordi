@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, TAILOR_STOCK, tryTailorItem, type Appearance, type TailorItemId, type TailorSlot } from "@/entities/character";
 import { CharacterPreview } from "@/features/character-customize";
 import { Dialog, DialogClose, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
-import { fishingTransaction } from "../lib/neon-fishing-store";
+import { fishingTransaction, isHarborPriceConflict } from "../lib/neon-fishing-store";
 import { hasNoteWallet, type FishingLedger } from "../lib/neon-fishing";
 import { useHarborLedger } from "./hooks/use-harbor-ledger";
 import { cn } from "@/shared/lib/utils";
@@ -56,7 +56,7 @@ export function TailorShop({ owner, appearance, snapshot, onClose }: Props) {
       const { receipt } = await fishingTransaction(owner, { type: owned ? "wearFashion" : "buyFashion", item: selected });
       const name = t(`items.${selected}.name`);
       setNotice(receipt?.type === "poor" ? t("insufficient") : t(owned ? "worn" : "purchased", { name }));
-    } catch { setNotice(t("unavailable")); }
+    } catch (error) { setNotice(isHarborPriceConflict(error) ? wallet("priceChanged") : t("unavailable")); }
     finally { inFlight.current = false; setBusy(false); }
   }
   return (

@@ -1,0 +1,97 @@
+import type { CastTarget } from "../fishing-target";
+import { oceanShadowPose, schoolTime, shadowSpecies, shadowsNear } from "../fishing-water";
+import type { Fish, FishingSite } from "./fishing-catalog";
+import catalog from "./fishing-encounters.json";
+
+export const FOODS = ["basic", "insect", "bottom", "minnow", "plankton"] as const;
+export type FishingHabitat = "riffle" | "open" | "sand" | "reef";
+export type FishingFood = typeof FOODS[number];
+export const isFishingFood = (value: unknown): value is FishingFood => FOODS.some(food => food === value);
+export const fishBehavior = (fish: Fish) => catalog.species[fish].behavior;
+export const isObservation = (fish: Fish) => catalog.species[fish].behavior === "observe";
+export const reelRange = (fish: Fish) => catalog.behaviors[catalog.species[fish].behavior as keyof typeof catalog.behaviors];
+export const fishGrade = (fish: Fish) => catalog.species[fish].grade;
+export type Encounter = {
+  version: number;
+  food: FishingFood;
+  fish?: Fish | null;
+  outcome: "empty" | "bite" | "stolen" | "observe";
+  notice: number;
+  arrival: number;
+  frightened?: string[];
+  via?: CastTarget | null;
+  taps: number[]; // milliseconds before the decisive signal
+};
+type Water = (p: CastTarget) => boolean;
+type Candidate = { fish: Fish; key: string; from: CastTarget; via?: CastTarget; distance: number; travel: number; notice: number };
+const distance = (a: CastTarget, b: CastTarget) => Math.hypot(a.x - b.x, a.z - b.z);
+
+function clearSegment(a: CastTarget, b: CastTarget, water: Water) {
+  const steps = Math.ceil(distance(a, b) / .25);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    if (!water({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })) return false;
+  }
+  return true;
+}
+
+function path(from: CastTarget, to: CastTarget, water: Water) {
+  const direct = distance(from, to);
+  if (clearSegment(from, to, water)) return { distance: direct };
+  for (const bend of [.3, -.3]) {
+    const via = { x: (from.x + to.x) / 2 - (to.z - from.z) * bend, z: (from.z + to.z) / 2 + (to.x - from.x) * bend };
+    if (clearSegment(from, via, water) && clearSegment(via, to, water)) return { distance: distance(from, via) + distance(via, to), via };
+  }
+}
+
+export function planEncounter(site: FishingSite, target: CastTarget, at: number, food: FishingFood, bait: boolean,
+  shy: Readonly<Record<string, number>>, streak: number, upgraded: boolean, water: Water, random: () => number,
+  habitat: FishingHabitat = site === "stream" ? "riffle" : "open") {
+  const frightened: string[] = [];
+  let winner: Candidate | undefined;
+  const school = schoolTime(at);
+  for (const home of shadowsNear(target, 10, water)) {
+    if ((shy[home.key] ?? 0) > at) continue;
+    const fish = shadowSpecies(site, home, school);
+    const profile = catalog.species[fish];
+    const affinity = food === "basic" ? 1 : profile.food === food ? (habitat === profile.habitat ? 1.22 : 1.10) : .45;
+    const radius = profile.radius * (bait ? 1.25 : 1);
+    const threshold = random(), startled = random() < profile.spook;
+    const speed = profile.speed * (.9 + .2 * random());
+    for (let notice = 0; notice <= 2400 && (!winner || notice <= winner.notice); notice += 300) {
+      const pose = oceanShadowPose(home, at + notice, water, { x: 0, z: 0, facing: 0 });
+      const dx = target.x - pose.x, dz = target.z - pose.z, reach = Math.hypot(dx, dz);
+      if (!notice && reach < .6 && startled) {
+        frightened.push(home.key);
+        break;
+      }
+      const front = dx * Math.sin(pose.facing) + dz * Math.cos(pose.facing) >= 0;
+      const ratio = reach / (front ? radius : radius / 2);
+      if (ratio > 1 || threshold >= Math.min(.99, (.95 - 1.2 * Math.max(0, ratio - .5)) * affinity * (front ? 1 : .5))) continue;
+      const route = path(pose, target, water);
+      if (!route) continue;
+      const travel = Math.round(1000 * route.distance / speed);
+      if (travel > 4000) continue;
+      if (!winner || notice < winner.notice || travel < winner.travel || (travel === winner.travel && home.key < winner.key))
+        winner = { ...route, fish, key: home.key, from: { x: pose.x, z: pose.z }, notice, travel };
+      break;
+    }
+  }
+  if (!winner) {
+    const encounter: Encounter = { version: catalog.version, frightened, food, outcome: "empty", notice: 2400, arrival: 2400, taps: [] };
+    return { encounter, bite: at + 2400, end: at + 2400, dry: true, school };
+  }
+  const style = catalog.species[winner.fish].behavior as keyof typeof catalog.behaviors;
+  const rule = catalog.behaviors[style];
+  const range = (lo: number, hi: number) => Math.round(lo + (hi - lo) * (random() + random()) / 2);
+  const arrival = Math.max(860, winner.notice + winner.travel);
+  const pause = range(rule.pauseMin, rule.pauseMax);
+  const bite = at + arrival + pause;
+  const stolen = streak < 2 && random() < rule.steal;
+  const count = Math.min(Math.max(1, Math.floor(pause / 220)), Math.max(stolen ? 1 : 0, range(rule.tapsMin, rule.tapsMax)));
+  const taps = Array.from({ length: count }, (_, i) => Math.round(pause / 2 + ((count - 1) / 2 - i) * Math.max(220, pause / (count + 1))));
+  const encounter: Encounter = { version: catalog.version, frightened, food, fish: winner.fish, outcome: stolen ? "stolen" : style === "observe" ? "observe" : "bite",
+    notice: winner.notice, arrival, via: winner.via, taps };
+  const end = bite + (stolen ? 0 : range(rule.windowMin, rule.windowMax) + (upgraded ? 800 : 0));
+  return { encounter, fish: winner.fish, shadow: winner.key, school, lure: winner.from, dry: false, bite, end };
+}

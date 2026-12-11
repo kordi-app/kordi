@@ -3,6 +3,9 @@ export interface RodAction {
   castAt: number;
   biteAt: number;
   endAt: number;
+  encounter?: { outcome: "empty" | "bite" | "stolen" | "observe"; food: string; notice: number; arrival: number;
+    behavior?: string; frightened?: readonly string[];
+    via?: { x: number; z: number } | null; taps: readonly number[] };
   lureKey?: string | null;
   reelAt: number;
   caught: boolean;
@@ -105,12 +108,12 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const t = (now - state.castAt) / 1000,
     reel = (now - state.reelAt) / 1000;
   const landed = Math.min(1, Math.max(0, (t - 0.27) / 0.59));
-  const biting = !state.dry && !state.reelAt && state.biteAt > 0 && now >= state.biteAt && now <= state.endAt;
+  const biting = state.encounter?.outcome !== "stolen" && !state.dry && !state.reelAt && state.biteAt > 0 && now >= state.biteAt && now <= state.endAt;
   const wait = state.biteAt - state.castAt;
   const beforeBite = state.biteAt - now;
   let nibble = 0;
   if (!state.dry && !state.reelAt && t > 0.86 && beforeBite > 0) {
-    for (const offset of nibbleOffsets(wait)) {
+    for (const offset of state.encounter?.taps ?? nibbleOffsets(wait)) {
       nibble = Math.max(nibble, 1 - Math.abs(beforeBite - offset) / 150);
     }
   }

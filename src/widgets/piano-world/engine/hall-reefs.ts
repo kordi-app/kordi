@@ -20,9 +20,9 @@ const cores = PIANO_REEFS.map((reef) => ({
 }));
 
 /** Mirrors HallFishingWater on the API. Only the solid cores belong in the shared rule. */
-export function onFishingReef(point: CastTarget) {
+export function onFishingReef(point: CastTarget, margin = 0) {
   return cores.some(({ x, z, coreX, coreZ, cos, sin }) => {
     const dx = point.x - x, dz = point.z - z;
-    return ((dx * cos - dz * sin) / coreX) ** 2 + ((dx * sin + dz * cos) / coreZ) ** 2 <= 1;
+    return ((dx * cos - dz * sin) / (coreX + margin)) ** 2 + ((dx * sin + dz * cos) / (coreZ + margin)) ** 2 <= 1;
   });
 }

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, screen, userEvent } from "storybook/test";
+import { waitFor, expect, fn, screen, userEvent } from "storybook/test";
 import { fishingTransaction } from "../../lib/neon-fishing-store";
 import type { FishingAim } from "./aim";
 import { NeonFishingPanel } from "./panel";
@@ -82,7 +82,11 @@ export const KeyboardAim: StoryObj<typeof meta> = {
     aim: { current: { pressArrow, releaseArrow, preview: fn(), leave: fn(), target: fn(() => null), clear: fn() } },
   },
   play: async () => {
-    await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ });
+    const cast = await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ });
+    const food = await screen.findByRole("combobox");
+    await userEvent.selectOptions(food, "bottom");
+    await waitFor(() => expect(food).toHaveValue("bottom"));
+    cast.focus();
     await userEvent.keyboard("{ArrowUp}");
     await expect(pressArrow).toHaveBeenLastCalledWith("ArrowUp", expect.any(Function));
     await expect(releaseArrow).toHaveBeenLastCalledWith("ArrowUp");
@@ -91,5 +95,16 @@ export const KeyboardAim: StoryObj<typeof meta> = {
     await expect(screen.getByText(/이곳에는 던질 수 없어요|You can't cast here/)).toBeInTheDocument();
     await userEvent.keyboard("r");
     await expect(screen.getByRole("status")).toHaveTextContent(/바위, 땅, 다리에는|nearby open water/);
+  },
+};
+
+export const TackleShopPrices: StoryObj<typeof meta> = {
+  args: { kind: "neonTackle", owner: "storybook-tackle-shopping" },
+  play: async () => {
+    const small = await screen.findByRole("button", { name: /떡밥 3개|3 bait/i });
+    const bulk = await screen.findByRole("button", { name: /떡밥 12개|12 bait/i });
+    await expect(small).toHaveAccessibleName(/9 (노트|Notes)/);
+    await expect(bulk).toHaveAccessibleName(/32 (노트|Notes)/);
+    await expect(bulk).toBeDisabled();
   },
 };

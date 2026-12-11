@@ -1,7 +1,10 @@
+import { HTTPError } from "ky";
 import { bffClient } from "@/shared/api";
-import { EMPTY_TAILOR_LOOK } from "@/entities/character";
+import { EMPTY_TAILOR_LOOK, TAILOR_PRICES } from "@/entities/character/catalog";
 import {
   applyFishing,
+  BAIT_OFFERS,
+  REEL_PRICE,
   emptyFishingLedger,
   hasNoteWallet,
   readFishingLedger,
@@ -12,6 +15,10 @@ import {
 import { createHarborFeed } from "./harbor-ledger-feed";
 
 const feedFor = createHarborFeed(persist);
+
+export function isHarborPriceConflict(error: unknown) {
+  return error instanceof HTTPError && error.response.status === 409;
+}
 
 export function subscribeHarbor(owner: string, listener: (ledger: FishingLedger | null) => void) {
   return feedFor(owner).subscribe(listener);
@@ -41,7 +48,11 @@ async function accountTransaction(action?: FishingAction) {
       ? { type: action.type, site: action.site, id: action.id, ...(action.type === "cast" ? { target: action.target, hunt: action.hunt, useBait: action.useBait } : {}) }
       : action.type === "startTourney" ? { type: action.type, site: action.site }
       : action.type === "claimTourney" ? { type: action.type } : action;
-    request = bffClient.post(endpoint, { json: command, retry: 0 });
+    let quotedPrice: number | undefined;
+    if (action.type === "buyFashion") quotedPrice = TAILOR_PRICES[action.item];
+    if (action.type === "upgrade") quotedPrice = REEL_PRICE;
+    if (action.type === "buyBait") quotedPrice = BAIT_OFFERS[action.item ?? "pack"].price;
+    request = bffClient.post(endpoint, { json: { ...command, quotedPrice }, retry: 0 });
   }
   const { ledger, receipt, receivedAt, serverTime } = await request.json<
     FishingChange & { receivedAt?: number; serverTime: number }
@@ -79,12 +90,13 @@ async function persist(owner: string, action?: FishingAction) {
 }
 
 /** Only free fishing progress crosses the guest storage boundary, including on legacy saves. */
-function guestProgress({ basket, cast, discovered, donated, models, shy, tourney }: FishingLedger) {
-  return { basket, cast, discovered, donated, models, shy, tourney };
+function guestProgress({ basket, cast, discovered, donated, models, shy, tourney, recentCasts, food, baitLosses }: FishingLedger) {
+  return { basket, cast, discovered, donated, models, shy, tourney, recentCasts, food, baitLosses };
 }
 
 function guestChange(ledger: FishingLedger, action: FishingAction): FishingChange {
   switch (action.type) {
+    case "equipFood":
     case "cast":
     case "reel":
     case "startTourney":

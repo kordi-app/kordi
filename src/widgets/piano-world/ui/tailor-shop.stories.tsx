@@ -29,7 +29,7 @@ export const MemberWallet: StoryObj<typeof meta> = {
     const balance = await screen.findByRole("img", { name: /^1,000,000,000 (노트|Notes)$/ });
     await expect(balance).toHaveTextContent("1,000,000,000");
     const purchase = screen.getByRole("button", { name: /구매하고 장착|Buy and equip/i });
-    await expect(within(purchase).getByRole("img", { name: /^36 (노트|Notes)$/ })).toBeVisible();
+    await expect(within(purchase).getByRole("img", { name: /^200 (노트|Notes)$/ })).toBeVisible();
     await expect(purchase).not.toHaveTextContent(/노트|Notes/i);
   },
 };

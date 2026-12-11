@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { NoteAmount } from "../hud/note-balance";
 import { useFormatter, useTranslations } from "next-intl";
-import { catchWeight, FISH, FISH_BY_SITE, fishPeriod, fishReelWindow, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
+import { catchWeight, FISH, FISH_BY_SITE, fishPeriod, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
+import { fishGrade, isObservation, reelRange } from "../../lib/fishing-encounter";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 import journal from "./journal.module.css";
 
@@ -47,14 +48,14 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
       )}
       {known(selected) && (
         <div className={journal.details}>
-          <span>{t.rich("fishPrice", { money: () => <NoteAmount amount={FISH[selected].price} /> })}</span>
+          <span>{t.rich(isObservation(selected) ? "recordPrice" : "fishPrice", { money: () => <NoteAmount amount={FISH[selected].price} /> })}</span>
           <span>{t(period === "day" ? "fishOnlyDay" : period === "night" ? "fishOnlyNight" : "fishAllDay")}</span>
           <span>{chance > 0 ? t("catchChance", {
             chance: format.number(chance, { style: "percent", maximumFractionDigits: 2 }),
           }) : t("notAvailableNow")}</span>
-          <span>{t("reelTime", {
-            seconds: format.number(fishReelWindow(selected, ledger?.upgraded ?? false) / 1000, { maximumFractionDigits: 2 }),
-          })}</span>
+          <span>{t("grade", { grade: fishGrade(selected) })}</span>
+          <span>{t("reelRange", { min: (reelRange(selected).windowMin + (ledger?.upgraded ? 800 : 0)) / 1000,
+            max: (reelRange(selected).windowMax + (ledger?.upgraded ? 800 : 0)) / 1000 })}</span>
           {ledger && <span>{t("caughtTotal", { count: ledger.discovered[selected] ?? 0 })}</span>}
         </div>
       )}

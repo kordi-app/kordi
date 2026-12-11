@@ -2,6 +2,8 @@ import { openPier, seedGuestLine } from "./fishing-fixtures";
 import { expect, test, type Page } from "@playwright/test";
 import { WARP_STONES } from "../src/widgets/piano-world/engine/island";
 import { HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
+import { isFishingWater } from "../src/widgets/piano-world/engine/hall-shore";
+import { planEncounter, reelRange } from "../src/widgets/piano-world/lib/fishing-encounter";
 import type { FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
 import { openWorld, teleport, waitForRegion, where } from "./world";
 
@@ -158,29 +160,63 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(dialog.getByText(/바위, 땅, 다리에는/)).toBeVisible();
 
   await expect(dialog.getByRole("slider")).toHaveCount(0);
+  const at = Date.UTC(2026, 11, 8, 3);
+  await page.clock.setFixedTime(at);
+  const food = dialog.getByRole("combobox", { name: "먹이" });
+  await food.selectOption("bottom");
+  await expect(food).toHaveValue("bottom");
+  // Fix only this browser's guest sampling while exercising both playable outcomes.
+  await page.evaluate(() => { Math.random = () => .9999; });
   const water = await hoverFishingPoint(page, { x: 52, y: 0.02, z: 3 });
   await expect.poll(() => landing(page)).not.toBeNull();
   const preview = (await landing(page))!;
   await page.mouse.click(water.x, water.y);
-  await expect(dialog.getByText(/입질이 없어요/)).toBeVisible();
+  await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "dry");
   await expect.poll(() => landing(page)).toBeNull();
   const clickedLine = await readGuestCast(page);
+  expect(clickedLine.encounter).toMatchObject({ food: "bottom", outcome: "empty" });
   expect(clickedLine.target?.x).toBeCloseTo(preview.x, 1);
   expect(clickedLine.target?.z).toBeCloseTo(preview.z, 1);
   await page.keyboard.press("r");
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
 
   await expect(dialog.getByText(/줄을 걷었어요/)).toBeVisible();
-  const inFront = await hoverFishingPoint(page, { x: 51, y: 0.02, z: 5 });
-  await page.mouse.click(inFront.x, inFront.y);
+  await food.selectOption("basic");
+  await expect(food).toHaveValue("basic");
+  await page.evaluate(() => { Math.random = () => .26; });
+  const creek = (p: { x: number; z: number }) => isFishingWater(true, p);
+  await waitForCreekCamera(page);
+  // Choose an actual fish under a visible marker. UI covers part of the creek on small screens.
+  let expectedShadow: string | undefined;
+  for (const z of [5, 6, 4, 7, 3]) {
+    for (const x of [51, 50, 49, 52, 48]) {
+      const screen = await page.evaluate(p => window.__kordi?.projectFishingPoint?.(p), { x, y: .02, z });
+      if (!screen || !await page.evaluate(p => document.elementFromPoint(p.x, p.y) instanceof HTMLCanvasElement, screen)) continue;
+      await page.mouse.move(screen.x, screen.y);
+      const hit = await page.evaluate(() => new Promise<{ x: number; z: number } | null>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.__kordi?.fishingView?.landing ?? null)));
+      }));
+      if (!hit) continue;
+      const plan = planEncounter("stream", hit, at, "basic", false, {}, 0, false, creek, () => .26);
+      if (plan.encounter.outcome !== "bite") continue;
+      expectedShadow = plan.shadow;
+      await page.mouse.click(screen.x, screen.y);
+      break;
+    }
+    if (expectedShadow) break;
+  }
+  expect(expectedShadow, "a reachable fish at the creek").toBeTruthy();
   await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
 
   const line = await readGuestCast(page);
   expect(line.site).toBe("stream");
-  expect(line.target?.x).toBeCloseTo(51, 1);
-  expect(line.target?.z).toBeCloseTo(5, 1);
+  expect(line.shadow).toBe(expectedShadow);
   expect(line.shadow).toBeTruthy();
-  expect(line.bite - line.started!).toBeGreaterThanOrEqual(3200);
+  expect(line.encounter?.outcome).toBe("bite");
+  const timings = reelRange(line.fish!);
+  const pause = line.bite - line.started! - line.encounter!.arrival;
+  expect(pause).toBeGreaterThanOrEqual(timings.pauseMin);
+  expect(pause).toBeLessThanOrEqual(timings.pauseMax);
   await page.clock.setFixedTime(line.bite);
   await expect(dialog.getByText(/입질이다/)).toBeVisible();
   await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "bite");
@@ -220,6 +256,30 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect.poll(inTank).toContain(`donated-${line.fish}`);
   await openWorld(page, "hall");
   await expect.poll(inTank).toContain(`donated-${line.fish}`);
+});
+
+test("a whale shark observation gives a record card and shows its exchange value", async ({ page }) => {
+  await openWorld(page, "hall");
+  const pier = await openPier(page, false);
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  await seedGuestLine(page, {
+    id: "observed-whale", site: "front", fish: "whaleShark", started: start,
+    bite: start + 4000, end: start + 5800, target: { x: -2, z: 58 },
+    encounter: { version: 2, fish: "whaleShark", outcome: "observe", food: "plankton", notice: 300, arrival: 2800, taps: [] },
+  });
+  await expect(pier.getByRole("button", { name: "줄 감기" })).toBeEnabled();
+  await page.clock.setFixedTime(start + 4000);
+  const record = pier.getByRole("button", { name: "기록하기" });
+  await expect(record).toBeEnabled();
+  await record.click();
+  await expect(page.locator("[data-fishing-catch]")).toContainText("고래상어 관찰 기록");
+  await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
+  await page.clock.setFixedTime(start + 9000);
+  await pier.getByRole("button", { name: /이곳의 어종/ }).click();
+  await pier.getByRole("button", { name: /고래상어/ }).click();
+  await expect(pier.getByText(/관찰 기록 교환가/)).toBeVisible();
+  await expect(pier.getByRole("img", { name: "180 노트" })).toBeVisible();
 });
 
 test("a Blender hammerhead flexes as it comes out of the water and settles in both hands", async ({ page }) => {
