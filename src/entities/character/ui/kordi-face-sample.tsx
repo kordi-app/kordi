@@ -13,10 +13,12 @@ function Eye({ face }: { face: FaceId }) {
     return <path d={`M ${-happyEdge} ${happy.cutoff} A ${happy.radius} ${happy.radius} 0 0 0 ${happyEdge} ${happy.cutoff}`}
       transform={`translate(0 ${happy.center})`} fill="none" stroke={ink} strokeWidth={happy.stroke} strokeLinecap="round" />;
   }
-  return <g transform={`scale(${face === "sparkle" ? eye.sparkle : 1}) matrix(1 ${eye.tilt} 0 1 0 0)`}>
+  const sparkle = face === "sparkle";
+  const glintScale = sparkle ? glint.sparkle : 1;
+  return <g transform={`scale(${sparkle ? eye.sparkle : 1}) matrix(1 ${eye.tilt} 0 1 0 0)`}>
     <ellipse rx={eye.rx} ry={eye.ry} fill={ink} />
-    <ellipse cx={glint.x} cy={glint.y} rx={glint.rx} ry={glint.ry} fill={light} />
-    {face === "sparkle" && <ellipse cx={star.x} cy={star.y} rx={star.rx} ry={star.ry} fill={light} />}
+    <ellipse cx={glint.x} cy={glint.y} rx={glint.rx * glintScale} ry={glint.ry * glintScale} fill={light} />
+    {sparkle && <ellipse cx={star.x} cy={star.y} rx={star.rx} ry={star.ry} fill={light} />}
   </g>;
 }
 
