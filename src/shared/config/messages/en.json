@@ -1044,8 +1044,6 @@
     "localNote": "Scores you add are kept in this browser only — they aren't uploaded anywhere."
   },
   "tailor": {
-    "deviceHistory": "Earlier harbour progress on this device",
-    "deviceHistoryHelp": "These items were earned in this browser before account saving began. New fish and coins are saved to your account.",
     "deviceOnly": "Progress stays on this device until the server update.",
     "title": "Tide & Thread",
     "intro": "Try on a piece and buy it with harbour coins.",

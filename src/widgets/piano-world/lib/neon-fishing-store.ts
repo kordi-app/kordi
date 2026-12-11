@@ -84,13 +84,6 @@ async function persist(owner: string, action?: FishingAction) {
   }
 }
 
-/** Pre-account inventories have no server receipt. Keep the original on its owner’s device. */
-export async function previousDeviceLedger(owner: string) {
-  const { ledger } = await localFishingTransaction(owner);
-  return ledger.coins || ledger.upgraded || ledger.dispatchPaid || ledger.wardrobe.owned.length ||
-    Object.values(ledger.basket).some((count) => count > 0) ? ledger : null;
-}
-
 /** IndexedDB serializes writes even across windows; receipts resolve only after commit. */
 function localFishingTransaction(owner: string, action?: FishingAction): Promise<FishingChange & { changed: boolean }> {
   return new Promise((resolve, reject) => {

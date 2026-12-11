@@ -137,7 +137,7 @@ function scatter<T>(step: number, salt: number, make: (x: number, z: number, i: 
   return out;
 }
 
-export const TREES: readonly Tree[] = scatter(4.2, 31, (x, z, i) => {
+const plantedTrees = scatter<Tree>(4.2, 31, (x, z, i) => {
   if (!solidFree(x, z)) return null;
   const wood = woodland(x, z);
   // thick woods where the field is high, the odd lone tree elsewhere
@@ -146,6 +146,11 @@ export const TREES: readonly Tree[] = scatter(4.2, 31, (x, z, i) => {
   const pine = hash(i, 34) < 0.25 + (z < -20 ? 0.35 : 0) + wood * 0.2;
   return { kind: pine ? "pine" : "oak", x, z, scale: 0.8 + hash(i, 35) * 0.7, tint: hash(i, 36), turn: hash(i, 37) * Math.PI * 2 };
 });
+
+// Small openings in the two crowded stands on either side of the northern creek.
+const treeOpenings = [{ x: 34, z: -32.4, r: 2.8 }, { x: 59, z: -38.8, r: 2 }];
+const outsideOpening = (tree: Tree) => !treeOpenings.some(area => inArea(area, tree.x, tree.z));
+export const TREES: readonly Tree[] = plantedTrees.filter(outsideOpening);
 
 /**
  * Some of the oaks are in blossom: in a few groves across the island, and here
@@ -158,20 +163,21 @@ export const isBlossom = (tree: Tree, i: number) => {
   const byPlaza = Math.abs(tree.x) < 48 && tree.z > -20 && tree.z < 26;
   return hash(i, 38) < (grove ? 0.7 : byPlaza ? 0.4 : 0.03);
 };
-export const BLOSSOMS: readonly Tree[] = TREES.filter(isBlossom);
+// Blossom selection uses the original planting order.
+export const BLOSSOMS: readonly Tree[] = plantedTrees.filter(isBlossom).filter(outsideOpening);
 
 /** Tree trunks are what you bump into. */
 const trunkRadius = (t: Tree) => (t.kind === "pine" ? 0.32 : 0.38) * t.scale;
 
 export const BUSHES: readonly Prop[] = scatter(5, 41, (x, z, i) => {
   if (!solidFree(x, z) || hash(i, 42) > 0.35 + woodland(x, z) * 0.3) return null;
-  if (TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) return null;
+  if (plantedTrees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) return null;
   return { x, z, scale: 0.6 + hash(i, 43) * 0.7, turn: hash(i, 44) * 6.28, tint: hash(i, 45) };
 });
 
 export const ROCKS: readonly Prop[] = scatter(7.5, 51, (x, z, i) => {
   if (!solidFree(x, z) || hash(i, 52) > 0.3) return null;
-  if (TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 2)) return null;
+  if (plantedTrees.some((t) => Math.hypot(t.x - x, t.z - z) < 2)) return null;
   return { x, z, scale: 0.35 + hash(i, 53) ** 2 * 1.4, turn: hash(i, 54) * 6.28, tint: hash(i, 55) };
 });
 

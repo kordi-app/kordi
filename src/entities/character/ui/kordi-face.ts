@@ -3,7 +3,7 @@ import { FACE_DESIGN } from "../model/face-design";
 import type { FaceId } from "../model/types";
 
 export const FACE_STYLE: Record<FaceId, number> = { default: 0, smile: 1, sparkle: 2, sleepy: 3 };
-const { cheek, eye, glint, star, sleepy, happy, mouth, ink, light } = FACE_DESIGN;
+const { cheek, eye, sparkleEye, glint, star, sleepy, happy, mouth, ink, light } = FACE_DESIGN;
 const num = (n: number) => n.toFixed(4);
 const vec = (x: number, y: number) => `vec2(${num(x)}, ${num(y)})`;
 const rgb = (hex: string) => `vec3(${new Color(hex).toArray().map(num).join(", ")})`;
@@ -30,11 +30,14 @@ vec3 kordiFace(vec3 base, vec3 p, vec3 blushTint, float expression, out float in
     eyeInk = maskEdge(max(abs(length(arch) - ${num(happy.radius)}) - ${num(happy.stroke / 2)}, ${num(happy.cutoff)} - arch.y));
   } else {
     float sparkle = step(1.5, expression);
-    vec2 oval = eye / mix(1.0, ${num(eye.sparkle)}, sparkle);
-    oval.y -= ${num(eye.tilt)} * oval.x;
-    eyeInk = maskEdge(length(oval / ${vec(eye.rx, eye.ry)}) - 1.0);
+    vec2 oval = eye / mix(1.0, ${num(sparkleEye.scale)}, sparkle);
+    oval.y -= sparkle * ${num(sparkleEye.tilt)} * oval.x;
+    vec2 radius = mix(${vec(eye.rx, eye.ry)}, ${vec(sparkleEye.rx, sparkleEye.ry)}, sparkle);
+    eyeInk = maskEdge(length(oval / radius) - 1.0);
     vec2 glintSize = ${vec(glint.rx, glint.ry)} * mix(1.0, ${num(glint.sparkle)}, sparkle);
-    float light = maskEdge(length((oval - ${vec(glint.x, glint.y)}) / glintSize) - 1.0);
+    vec2 catchlight = ${vec(glint.x, glint.y)};
+    catchlight.x *= mix(-sign(p.x), 1.0, sparkle);
+    float light = maskEdge(length((oval - catchlight) / glintSize) - 1.0);
     float star = maskEdge(length((oval - ${vec(star.x, star.y)}) / ${vec(star.rx, star.ry)}) - 1.0);
     glint = max(light, sparkle * star);
   }
