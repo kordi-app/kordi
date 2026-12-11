@@ -110,16 +110,21 @@ export const TackleShopPrices: StoryObj<typeof meta> = {
 };
 
 export const HandheldFishing: StoryObj<typeof meta> = {
-  args: { handheld: true, owner: "storybook-handheld-fishing" },
+  args: { handheld: true, owner: "storybook-handheld-fishing", aim: {
+    current: { pressArrow, releaseArrow, preview: fn(), leave: fn(), target: fn(() => ({ x: 0, z: 5 })), clear: fn() },
+  } },
   play: async () => {
     const cast = await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ });
-    await expect(cast).toBeEnabled();
+    await waitFor(() => expect(cast).toBeEnabled());
     await expect(screen.queryByRole("dialog")).toBeNull();
     const tools = screen.getByRole("button", { name: /낚시 도구와 도감|Fishing tools and guide/ });
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(screen.getByRole("status")).toHaveTextContent(/이곳에는 던질 수 없어요|You can.t cast here/);
     tools.focus();
     await userEvent.keyboard("{Enter}");
     await expect(await screen.findByRole("button", { name: /이곳의 어종|Local fish guide/ })).toBeVisible();
     await userEvent.keyboard("{Enter}");
-    await expect(cast).toBeEnabled();
+    await expect(screen.getByRole("status")).not.toHaveTextContent(/이곳에는 던질 수 없어요|You can.t cast here/);
+    await waitFor(() => expect(cast).toBeEnabled());
   },
 };

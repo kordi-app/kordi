@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { openPier } from "./fishing-fixtures";
 import { jumpUntilUp, openWorld, seedGuest, waitForRegion, walkUntilMoved, where } from "./world";
 
@@ -28,6 +28,17 @@ async function center(element: Locator) {
   const rect = await element.boundingBox();
   if (!rect) throw new Error("Touch control has no hit box");
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+}
+
+async function tapWithSecondThumb(cdp: CDPSession, stick: Locator, button: Locator, slideOutside = false) {
+  const held = { id: 1, ...await center(stick) };
+  const tap = { id: 2, ...await center(button) };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [held] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [held, tap] });
+  const release = slideOutside ? { ...tap, x: tap.x - 110, y: tap.y + 75 } : tap;
+  if (slideOutside) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [held, release] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [release] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
 async function expectStopped(page: Page) {
@@ -109,6 +120,57 @@ test.describe("touch joystick", () => {
     });
   }
 
+  test("the second thumb activates world buttons and can cancel a menu tap", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorld(page, "neon");
+    const cdp = await context.newCDPSession(page);
+    const stick = page.getByRole("group", { name: "이동 조이스틱" });
+    const sit = page.getByRole("button", { name: "앉기" });
+    const menu = page.getByRole("button", { name: "메뉴", exact: true });
+    const dialog = page.getByRole("dialog");
+    await tapWithSecondThumb(cdp, stick, sit);
+    await expect(sit).toHaveAttribute("aria-pressed", "true");
+    await tapWithSecondThumb(cdp, stick, page.getByRole("button", { name: "인벤토리", exact: true }));
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "닫기", exact: true }).tap();
+    await expect(dialog).toBeHidden();
+    await tapWithSecondThumb(cdp, stick, menu, true);
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await tapWithSecondThumb(cdp, stick, menu);
+    await expect(dialog).toBeVisible();
+  });
+
+  test("fishing tools preserve invalid aim until the stick moves back over water", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorld(page, "hall");
+    await openPier(page, false);
+    const cdp = await context.newCDPSession(page);
+    const stick = page.getByRole("group", { name: "낚싯대 조이스틱" });
+    const tools = page.getByRole("button", { name: "낚시 도구와 도감" });
+    const status = page.locator("[data-fishing-controls]").getByRole("status");
+    const start = { id: 1, ...await center(stick) };
+    async function steerUntil(dx: number, valid: boolean) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+      try {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...start, x: start.x + dx }] });
+        await expect.poll(() => page.evaluate(() => Boolean(window.__kordi?.fishingView?.landing))).toBe(valid);
+      } finally {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+    }
+    await steerUntil(25, false);
+    await expect(status).toHaveText(/던질 수 없어요/);
+    await tools.tap();
+    await tools.tap();
+    await expect(status).toHaveText(/던질 수 없어요/);
+    await page.getByRole("button", { name: "낚싯줄 던지기" }).tap();
+    await expect(page.getByRole("button", { name: "줄 감기" })).toBeHidden();
+    await steerUntil(-25, true);
+    await expect(status).not.toHaveText(/던질 수 없어요/);
+    await page.getByRole("button", { name: "낚싯줄 던지기" }).tap();
+    await expect(page.getByRole("button", { name: "줄 감기" })).toBeVisible();
+  });
+
   test("aim and cast with two thumbs, then put the rod away and use the world menu", async ({ page, context }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await openWorld(page, "hall");
@@ -121,7 +183,8 @@ test.describe("touch joystick", () => {
     await expect(stick).toBeInViewport({ ratio: 1 });
     await expect(cast).toBeInViewport({ ratio: 1 });
     const tools = page.getByRole("button", { name: "낚시 도구와 도감" });
-    await tools.tap();
+    const cdp = await context.newCDPSession(page);
+    await tapWithSecondThumb(cdp, stick, tools);
     await expect(page.getByRole("combobox")).toBeVisible();
     await page.getByRole("button", { name: "이곳의 어종" }).tap();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -138,7 +201,6 @@ test.describe("touch joystick", () => {
     await expect(drawer).toBeHidden();
     await expect(cast).toBeEnabled();
 
-    const cdp = await context.newCDPSession(page);
     const rest = { id: 1, ...await center(stick) };
     const pushed = { ...rest, y: rest.y - 18 };
     const casting = { id: 2, ...await center(cast) };
@@ -150,13 +212,23 @@ test.describe("touch joystick", () => {
       const next = window.__kordi?.fishingView?.landing;
       return original && next && Math.hypot(next.x - original.x, next.z - original.z) > 0.1;
     }, first);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pushed, casting] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const selected = await page.evaluate(() => window.__kordi!.fishingView!.landing);
+    expect(selected).toBeTruthy();
+    await tapWithSecondThumb(cdp, stick, tools);
+    await expect(tools).toHaveAttribute("aria-expanded", "true");
+    await tools.tap();
+    const landing = () => page.evaluate(() => window.__kordi!.fishingView!.landing);
+    await expect.poll(landing).toEqual(selected);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rest] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rest, casting] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [casting] });
     await expect(page.getByRole("button", { name: "줄 감기" })).toBeVisible();
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     expect(await where(page)).toEqual(from);
+    await expect.poll(() => page.evaluate(() => window.__kordi!.fishingView?.target)).toEqual(selected);
     await page.getByRole("button", { name: "줄 감기" }).tap();
-    await page.getByRole("button", { name: "낚싯대 내려놓기" }).tap();
+    await tapWithSecondThumb(cdp, stick, page.getByRole("button", { name: "낚싯대 내려놓기" }));
     const walk = page.getByRole("group", { name: "이동 조이스틱" });
     const start = { id: 1, ...await center(walk) };
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });

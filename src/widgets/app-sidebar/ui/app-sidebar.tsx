@@ -1,5 +1,6 @@
 "use client";
 
+import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import type { ComponentProps } from "react";
 import { CircleUser, Lock, LogIn, Menu } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -43,9 +44,7 @@ function WorldMenuButton() {
   if (!isMobile) return null;
   return (
     <button type="button" aria-label={t("menu")} aria-haspopup="dialog" aria-expanded={openMobile}
-      onPointerUp={event => {
-        if (event.pointerType === "touch" && !event.isPrimary) setOpenMobile(true);
-      }}
+      {...secondaryTouchButton}
       onClick={() => setOpenMobile(true)}
       className="fixed right-[calc(.75rem+env(safe-area-inset-right))] top-[calc(.75rem+env(safe-area-inset-top))] z-20 grid size-11 touch-manipulation place-items-center rounded-full border border-border bg-card/95 text-foreground shadow-sm focus-visible:outline-2">
       <Menu aria-hidden size={22} />

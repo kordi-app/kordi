@@ -1,5 +1,6 @@
 "use client";
 
+import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
@@ -30,6 +31,7 @@ export function EmoteBar({
     >
       {EMOTES.map((id, i) => (
         <button
+          {...secondaryTouchButton}
           key={id}
           type="button"
           onClick={() => onToggle(id)}
@@ -89,6 +91,7 @@ function ActionPrompt({ onPress, children }: { onPress: () => void; children: Re
   return (
     <button
       type="button"
+      {...secondaryTouchButton}
       onClick={onPress}
       className={cn(
         HUD_CHIP,

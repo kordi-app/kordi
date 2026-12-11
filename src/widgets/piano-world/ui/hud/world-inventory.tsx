@@ -1,5 +1,6 @@
 "use client";
 
+import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import { Backpack, Shirt, X } from "lucide-react";
@@ -37,7 +38,7 @@ function InventoryDialog({ kind, owner, open, onOpenChange, disabled, guest, clo
     const keyboard = event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
     onOpenChange(next ? kind : null, next && keyboard ? trigger.current : null);
   }}>
-    <DialogTrigger ref={trigger} disabled={disabled} aria-label={title} aria-keyshortcuts={equipment ? undefined : "I"}
+    <DialogTrigger {...secondaryTouchButton} ref={trigger} disabled={disabled} aria-label={title} aria-keyshortcuts={equipment ? undefined : "I"}
       title={equipment ? title : `${title} (I)`}
       className={cn(HUD_FOCUS, "flex size-10 items-center justify-center rounded-card text-foreground hover:bg-muted hud-compact:size-8")}>
       <Icon aria-hidden size={20} />

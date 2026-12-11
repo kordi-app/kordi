@@ -1,5 +1,6 @@
 "use client";
 
+import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CATCH_SHOW_MS, IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
@@ -165,15 +166,18 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const showReel = Boolean(cast && lineBlocksCast);
   const phase = !cast ? "ready" : cast.encounter?.outcome === "stolen" && now >= cast.bite ? "stolen"
     : cast.encounter?.outcome === "empty" && now >= cast.end ? "emptyWater" : now > cast.end ? "late" : cast.dry ? "dry" : now < cast.bite ? "waiting" : "bite";
-  const canAim = Boolean(site && !guide && !(handheld && toolsOpen) && ledger && !failed && !busy && !lineBlocksCast);
+  const aimReady = Boolean(site && ledger && !failed && !busy && !lineBlocksCast);
+  const canAim = aimReady && !guide && !(handheld && toolsOpen);
+  // Browsing tools can pause steering or save a setting without ending the selected cast.
+  const keepSelection = handheld ? Boolean(site && !lineBlocksCast) : canAim;
   useEffect(() => {
     onAimReadyChange?.(canAim);
     return () => onAimReadyChange?.(false);
   }, [canAim, onAimReadyChange]);
   useEffect(() => {
-    if (!canAim) return;
+    if (!keepSelection) return;
     return aim?.current?.clear;
-  }, [aim, canAim]);
+  }, [aim, keepSelection]);
   const round = ledger?.tourney;
   const remaining = round ? Math.max(0, Math.ceil((round.end - now) / 1000)) : 0;
   const roundRunning = remaining > 0;
@@ -314,8 +318,8 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     }
   });
   useEffect(() => {
-    if (suspended) aim?.current?.releaseArrow();
-  }, [aim, suspended]);
+    if (suspended || !canAim) aim?.current?.releaseArrow();
+  }, [aim, canAim, suspended]);
   const castFromCanvas = useEffectEvent((event: MouseEvent) => {
     if (!handheld && !suspended && aim && isFishingCanvas(event.target)) fish(event);
   });
@@ -450,6 +454,16 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   }, [aim]);
 
   if (handheld && site) {
+    function toggleTools() {
+      if (toolsOpen) {
+        const api = aim?.current;
+        const status = api?.target(null) ? "valid" : "invalid";
+        setAimStatus(api && aimReady ? status : null);
+        setInvalidAim(false);
+      }
+      setGuide(false);
+      setToolsOpen(!toolsOpen);
+    }
     const button = "min-h-11 min-w-11 inline-grid place-items-center touch-manipulation rounded-full border border-border bg-card/95 px-3 text-sm font-semibold text-foreground shadow-sm focus-visible:outline-2 disabled:opacity-60";
     return (
       <div role="group" aria-label={t(title)} data-fishing-controls>
@@ -466,22 +480,16 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
             {failed ? t("error") : !ledger ? t("loading") : aimStatus === "invalid" && canAim ? t("aimInvalid") : fishingStatus()}
           </p>}
           <div className="flex flex-wrap justify-end gap-1.5">
-            <button type="button" className={button} aria-label={t("stowRod")} onClick={onClose}>
+            <button {...secondaryTouchButton} type="button" className={button} aria-label={t("stowRod")} onClick={onClose}>
               <X aria-hidden size={18} />
             </button>
-            <button type="button" className={button} aria-expanded={toolsOpen} aria-label={t("fishingTools")}
-              onClick={() => { setToolsOpen(!toolsOpen); setGuide(false); }}>
+            <button {...secondaryTouchButton} type="button" className={button} aria-expanded={toolsOpen} aria-label={t("fishingTools")}
+              onClick={toggleTools}>
               <BookOpen aria-hidden size={18} />
             </button>
-            {failed ? <button type="button" className={button} disabled={busy} onClick={() => void run()}>{t("retry")}</button> :
-              <button type="button" className={button} disabled={!ledger || busy || Boolean(otherShore) || toolsOpen}
-                onPointerUp={event => {
-                  // A second touch can release the line while the first still owns the stick.
-                  if (event.button === 0 && event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY))) fish();
-                }}
-                onClick={event => {
-                  if (event.detail === 0) fish();
-                }}>
+            {failed ? <button {...secondaryTouchButton} type="button" className={button} disabled={busy} onClick={() => void run()}>{t("retry")}</button> :
+              <button {...secondaryTouchButton} type="button" className={button} disabled={!ledger || busy || Boolean(otherShore) || toolsOpen}
+                onClick={() => fish()}>
                 {actionLabel}
               </button>}
           </div>

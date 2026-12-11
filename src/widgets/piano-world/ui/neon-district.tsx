@@ -1,5 +1,6 @@
 "use client";
 
+import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useTranslations } from "next-intl";
 import { Map as MapIcon } from "lucide-react";
 import { SALON_DOOR } from "../engine/neon-salon";
@@ -30,6 +31,7 @@ export function NeonMapButton({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       type="button"
+      {...secondaryTouchButton}
       onClick={onOpen}
       className={`${HUD_CHIP} absolute left-4 top-14 flex min-h-10 max-w-[62%] items-center gap-2 px-3 text-xs font-semibold md:left-6 md:top-16`}
     >
