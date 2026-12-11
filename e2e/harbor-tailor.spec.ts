@@ -67,7 +67,7 @@ test("guest fishing survives while legacy browser funds and paid outfits do not 
   await expect(dialog.getByRole("button", { name: /구매하고 장착/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.keyboard.press("KeyI");
-  await dialog.getByRole("button", { name: "의상", exact: true }).click();
+  await dialog.getByRole("tab", { name: "의상", exact: true }).click();
   await expect(dialog.getByRole("button", { name: /밀물 세일러복 ·/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
