@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Mesh, Vector3 } from "three";
+import { Euler, Mesh, Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { CATCH_BODY_FRONT, catchPose, placeCatch, type FishingMotion } from "@/entities/character";
 import { SPECIES } from "../../../lib/fishing-catalog";
 import { GIANT_CATCH_MODELS, buildFishModel } from "./specimen";
 import { fitForHands } from "./caught-specimen";
@@ -55,7 +56,6 @@ describe.each(SPECIES)("specimen %s", (fish) => {
     const bounds = geometry.boundingBox!;
     expect(grip.palmSpan).toBeLessThan(bounds.max.x);
     expect(grip.belly).toBeLessThan(bounds.max.y);
-    expect(grip.depth).toBeCloseTo(bounds.max.z);
     expect(grip.mouth.every(Number.isFinite)).toBe(true);
     if (GIANT_CATCH_MODELS.has(fish)) expect(grip.effort).toBeGreaterThan(0.8);
     for (const offsets of geometry.morphAttributes.position!) {
@@ -67,6 +67,33 @@ describe.each(SPECIES)("specimen %s", (fish) => {
       }
       expect(farthest).toBeGreaterThan(0.001);
       expect(farthest).toBeLessThan(0.45);
+    }
+    // Test the actual vertices with both fins and tail bending toward the body.
+    // The fish must stay clear while being reeled in, lifted, and pocketed.
+    const state: FishingMotion = {
+      caught: true, catchGrip: grip, reelAt: 10_000, castAt: 5000, biteAt: 10_000, endAt: 11_000,
+      distance: 3, waterY: -0.04, reduced: false,
+    };
+    const point = new Vector3();
+    const normal = new Vector3();
+    const rotation = new Quaternion();
+    for (const elapsed of [290, 680, 930, 1700, 2960, 3110]) {
+      const pose = catchPose(state, state.reelAt + elapsed)!;
+      for (const yaw of [-1, 1].map(sign => sign * (0.24 - 0.21 * pose.hands))) {
+        const placed = placeCatch(pose, { x: 0.223, y: 1.4, z: 0.44 }, yaw);
+        rotation.setFromEuler(new Euler(0, yaw, placed.roll)).invert();
+        normal.set(0, 0, 1).applyQuaternion(rotation);
+        const pivot = point.set(...placed.pivot).dot(normal);
+        let rear = Infinity;
+        for (let i = 0; i < position.count; i++) {
+          let z = point.fromBufferAttribute(position, i).dot(normal) + pivot;
+          for (const delta of geometry.morphAttributes.position!) {
+            z -= Math.abs(point.fromBufferAttribute(delta, i).dot(normal));
+          }
+          rear = Math.min(rear, placed.z + placed.scale * z);
+        }
+        expect(rear).toBeGreaterThanOrEqual(CATCH_BODY_FRONT - 1e-6);
+      }
     }
     geometry.dispose();
     mesh.material.dispose();

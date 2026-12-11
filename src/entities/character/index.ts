@@ -7,4 +7,4 @@ export { getMyCharacter } from "./api/get-my-character";
 // three.js into every page that only needs the catalog or the queries.
 export type { KordiMotion } from "./ui/kordi-model";
 
-export { IDLE_ROD, CATCH_SHOW_MS, catchPose, nibbleOffsets, rodLineActive, type RodAction, type FishingMotion } from "./model/fishing-motion";
+export { IDLE_ROD, CATCH_BODY_FRONT, CATCH_SHOW_MS, catchPose, nibbleOffsets, placeCatch, rodLineActive, type RodAction, type FishingMotion } from "./model/fishing-motion";

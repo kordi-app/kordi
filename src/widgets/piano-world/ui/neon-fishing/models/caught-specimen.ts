@@ -13,6 +13,27 @@ type HeldSpecimen = {
 const prepared = new Map<Fish, Promise<HeldSpecimen>>();
 const GIANT_EFFORT: Partial<Record<Fish, number>> = { hammerhead: 0.86, mantaRay: 0.81, whaleShark: 1 };
 
+/** Bound the rendered fish across both signed shape keys, not just the rest pose. */
+function movingExtents(geometry: BufferGeometry): [number, number, number] {
+  const positions = geometry.getAttribute("position");
+  const morphs = geometry.morphAttributes.position ?? [];
+  const reach: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < positions.count; i++) {
+    let x = Math.abs(positions.getX(i));
+    let y = Math.abs(positions.getY(i));
+    let z = Math.abs(positions.getZ(i));
+    for (const delta of morphs) {
+      x += Math.abs(delta.getX(i));
+      y += Math.abs(delta.getY(i));
+      z += Math.abs(delta.getZ(i));
+    }
+    reach[0] = Math.max(reach[0], x);
+    reach[1] = Math.max(reach[1], y);
+    reach[2] = Math.max(reach[2], z);
+  }
+  return reach;
+}
+
 /** Fit the actual specimen to the arms. Flat fish bank to show their wings and dorsal markings. */
 export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen {
   geometry.computeBoundingBox();
@@ -46,7 +67,7 @@ export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen 
       mouth: [mouth.x, mouth.y, mouth.z],
       palmSpan: MathUtils.clamp(size.x * 0.255, 0.105, 0.405),
       belly: Math.min(size.y * 0.35, 0.21),
-      depth: size.z * 0.5,
+      clearance: movingExtents(geometry),
       effort: GIANT_EFFORT[fish] ?? 0.77 * MathUtils.smoothstep(Math.cbrt(size.x * size.y * size.z), 0.34, 0.9),
     },
   };

@@ -114,7 +114,10 @@ function bodySkin(color: BodyColor, face: FaceId) {
       );
       shader.fragmentShader = `varying vec3 vMascotPoint; uniform vec3 kordiBlush; uniform float kordiExpression;\n${FACE_PAINT}\n` + shader.fragmentShader.replace(
         "#include <color_fragment>",
-        "#include <color_fragment>\ndiffuseColor.rgb = kordiFace(diffuseColor.rgb, vMascotPoint, kordiBlush, kordiExpression);",
+        "#include <color_fragment>\nfloat kordiInkMask;\ndiffuseColor.rgb = kordiFace(diffuseColor.rgb, vMascotPoint, kordiBlush, kordiExpression, kordiInkMask);",
+      ).replace(
+        "#include <roughnessmap_fragment>",
+        "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.92, kordiInkMask);",
       );
     };
     BODY_SKINS.set(key, skin);
@@ -232,7 +235,7 @@ export const KordiModel = forwardRef<
           const w = show.armWeight;
           palmX = THREE.MathUtils.lerp(palmX, show.x + side * show.span, w);
           palmY = THREE.MathUtils.lerp(palmY, show.y - show.belly - 0.025 + side * 0.045 * show.span, w);
-          palmZ = THREE.MathUtils.lerp(palmZ, show.z - 0.048, w);
+          palmZ = THREE.MathUtils.lerp(palmZ, show.palmZ, w);
           armDirection.lerp(shoulder.set(-side * 0.42, -0.18, 0.89), w).normalize();
         }
         arm.position.set(palmX, palmY, palmZ).addScaledVector(armDirection, -0.235);

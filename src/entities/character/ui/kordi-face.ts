@@ -9,7 +9,7 @@ float maskEdge(float d) {
   return 1.0 - smoothstep(-pixel * 0.55, pixel * 0.55, d);
 }
 
-vec3 kordiFace(vec3 base, vec3 p, vec3 blushTint, float expression) {
+vec3 kordiFace(vec3 base, vec3 p, vec3 blushTint, float expression, out float inkMask) {
   float front = smoothstep(0.18, 0.30, p.z);
   vec2 cheek = (vec2(abs(p.x), p.y) - vec2(0.325, 0.856)) / vec2(0.081, 0.059);
   base = mix(base, blushTint, (1.0 - smoothstep(0.78, 1.04, length(cheek))) * 0.78 * front);
@@ -24,15 +24,17 @@ vec3 kordiFace(vec3 base, vec3 p, vec3 blushTint, float expression) {
     eyeInk = maskEdge(max(abs(length(arch) - 0.060) - 0.014, 0.018 - arch.y));
   } else {
     float sparkle = step(1.5, expression);
-    vec2 oval = eye / mix(1.0, 1.12, sparkle);
-    eyeInk = maskEdge(length(oval / vec2(0.081, 0.086)) - 1.0);
-    float big = maskEdge(length((oval - vec2(0.021, 0.026)) / vec2(0.029, 0.023)) - 1.0);
-    float small = maskEdge(length((oval + vec2(0.025, 0.032)) / vec2(0.010, 0.009)) - 1.0);
-    glint = max(big, small * mix(0.78, 1.0, sparkle));
+    vec2 oval = eye / mix(1.0, 1.18, sparkle);
+    oval.y -= 0.11 * oval.x;
+    eyeInk = maskEdge(length(oval / vec2(0.057, 0.069)) - 1.0);
+    float light = maskEdge(length((oval - vec2(0.009, 0.023)) / vec2(0.014, 0.012)) - 1.0);
+    float star = maskEdge(length((oval + vec2(0.019, 0.015)) / vec2(0.010, 0.008)) - 1.0);
+    glint = max(light, sparkle * star);
   }
   vec2 smile = vec2(p.x, p.y - 0.904);
   float mouth = maskEdge(max(abs(length(smile * vec2(1.0, 1.38)) - 0.046) - 0.009, smile.y - 0.008));
-  vec3 ink = mix(vec3(0.017, 0.012, 0.010), vec3(0.95, 0.89, 0.82), glint);
-  return mix(base, ink, front * max(eyeInk, mouth));
+  vec3 ink = mix(vec3(0.038, 0.024, 0.018), vec3(0.66, 0.53, 0.43), glint);
+  inkMask = front * max(eyeInk, mouth);
+  return mix(base, ink, inkMask);
 }
 `;

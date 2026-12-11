@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "reac
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { catchPose, rodPose, type FishingMotion } from "../model/fishing-motion";
+import { catchPose, placeCatch, rodPose, type FishingMotion } from "../model/fishing-motion";
 
 type P = [number, number, number];
 const tip: P = [0.042, 1.53, 0.13];
@@ -137,16 +137,14 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       hook.current.visible = Boolean(show && show.pocket < 1);
       if (show) {
         const h = show.hands;
-        hook.current.position.set(
-          THREE.MathUtils.lerp(fx, show.x, h),
-          THREE.MathUtils.lerp(fy - 0.102, show.y, h),
-          THREE.MathUtils.lerp(fz, show.z, h),
-        );
         const wriggle = m.reduced ? 0 : Math.sin(p.reel * 13) * (0.24 - 0.21 * h);
-        hook.current.rotation.set(0, wriggle, THREE.MathUtils.lerp(1.17, 0.045, h));
-        hook.current.scale.setScalar(1 - show.pocket);
+        const placement = placeCatch(show, float.current.position, wriggle);
+        hook.current.position.set(placement.x, placement.y, placement.z);
+        hook.current.rotation.set(0, wriggle, placement.roll);
+        hook.current.scale.setScalar(placement.scale);
         // The line meets the mouth on the way out of the water. The hands support the body.
-        specimenPivot.current.position.set(...show.mouth).multiplyScalar(h - 1);
+        specimenPivot.current.position.set(...placement.pivot);
+        if (float.current.visible) float.current.position.z += placement.lineAdvance;
       }
     }
     float.current.rotation.z = m.reduced ? 0 : Math.sin(now * (p.biting ? 0.018 : 0.005)) * (p.biting ? 0.21 : 0.035);
@@ -157,7 +155,7 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
         i,
         THREE.MathUtils.lerp(tx, fx, u),
         THREE.MathUtils.lerp(ty, fy + 0.09, u) - Math.sin(Math.PI * u) * (0.022 + 0.12 * p.progress),
-        THREE.MathUtils.lerp(tz, fz, u),
+        THREE.MathUtils.lerp(tz, float.current.position.z, u),
       );
     }
     attr.needsUpdate = true;

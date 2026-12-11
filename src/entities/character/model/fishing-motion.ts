@@ -27,11 +27,14 @@ export interface CatchGrip {
   mouth: readonly [number, number, number];
   palmSpan: number;
   belly: number;
-  depth: number;
+  /** Half extents including the animated fins and tail in either direction. */
+  clearance: readonly [number, number, number];
   /** How much effort the pose suggests (a visual cue, not a gameplay weight). */
   effort: number;
 }
 export const CATCH_SHOW_MS = 3400;
+// Local +Z is forward. Leave room for the torso and clothes at the belly.
+export const CATCH_BODY_FRONT = 0.59;
 
 const smooth = (value: number, start: number, end: number) => {
   const x = Math.max(0, Math.min(1, (value - start) / (end - start)));
@@ -55,8 +58,34 @@ export function catchPose(state: FishingMotion, now: number) {
     framing: smooth(elapsed, 550, 1230) * (1 - smooth(elapsed, 2830, CATCH_SHOW_MS)),
     x: 0.02 - 0.36 * pocket,
     y: centerY * (1 - pocket) + 0.36 * pocket,
-    z: (0.48 + grip.depth * 0.64) * (1 - pocket) + 0.28 * pocket,
+    z: CATCH_BODY_FRONT + grip.clearance[2] * (1 - pocket),
+    palmZ: CATCH_BODY_FRONT + 0.025 * (1 - pocket),
     span: grip.palmSpan * (1 - pocket), belly: grip.belly * (1 - pocket), mouth: grip.mouth,
+    clearance: grip.clearance,
+  };
+}
+
+/** Place the entire fish in front, even as it spins off the line and shrinks into the bag. */
+export function placeCatch(show: NonNullable<ReturnType<typeof catchPose>>, bob: { x: number; y: number; z: number }, wriggle: number) {
+  const h = show.hands;
+  const scale = 1 - show.pocket;
+  const roll = 1.17 + (0.045 - 1.17) * h;
+  const [mx, my, mz] = show.mouth;
+  const pivot = [mx * (h - 1), my * (h - 1), mz * (h - 1)] as const;
+  // Yaw follows roll. Project the rotated bounds and the moving mouth pivot onto +Z.
+  const ax = -Math.sin(wriggle) * Math.cos(roll);
+  const ay = Math.sin(wriggle) * Math.sin(roll);
+  const az = Math.cos(wriggle);
+  const [w, height, d] = show.clearance;
+  const rear = scale * (Math.abs(ax) * w + Math.abs(ay) * height + Math.abs(az) * d
+    - (ax * pivot[0] + ay * pivot[1] + az * pivot[2]));
+  const requestedZ = bob.z + (show.z - bob.z) * h;
+  const z = Math.max(requestedZ, CATCH_BODY_FRONT + rear);
+  return {
+    x: bob.x + (show.x - bob.x) * h,
+    y: bob.y - 0.102 + (show.y - bob.y + 0.102) * h,
+    z, roll, scale, pivot,
+    lineAdvance: z - requestedZ,
   };
 }
 export const IDLE_ROD: RodAction = { castAt: 0, biteAt: 0, endAt: 0, reelAt: 0, caught: false };
