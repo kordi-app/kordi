@@ -14,7 +14,8 @@ export type AimPointer = Pick<PointerEvent, "clientX" | "clientY">;
 export interface FishingAim {
   preview: (pointer: AimPointer) => void;
   leave: () => void;
-  steer: (arrow: AimArrow) => AimResult;
+  pressArrow: (arrow: AimArrow, onStatus: (status: AimResult) => void) => void;
+  releaseArrow: (arrow?: AimArrow) => void;
   /** Click the water, confirm a keyboard selection, or cast along the player's heading. */
   target: (pointer: AimPointer | null) => CastTarget | null;
   /** Keep facing the confirmed point while the cast is being saved. */

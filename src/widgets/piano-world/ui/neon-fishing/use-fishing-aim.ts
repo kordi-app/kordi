@@ -6,10 +6,13 @@ import type { PlayerSim } from "../../engine/player";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
 import type { CastTarget } from "../../fishing-target";
 import { debugSeam } from "../../lib/debug-seam";
-import { AIM_ARROWS, type AimPointer, type AimResult, type FishingAim } from "./aim";
+import { AIM_ARROWS, type AimArrow, type AimPointer, type AimResult, type FishingAim } from "./aim";
 
-const YAW_STEP = Math.PI / 30;
-const REACH_STEP = 0.65;
+const TAP_YAW = Math.PI / 180;
+const TAP_REACH = 0.08;
+const HOLD_YAW_PER_SECOND = Math.PI / 4;
+const HOLD_REACH_PER_SECOND = 3;
+const TAP_WINDOW_MS = 70;
 type AimFocus = { point: CastTarget; source: "keyboard" | "pointer" | "cast" };
 
 export function useFishingAim(
@@ -37,6 +40,8 @@ export function useFishingAim(
     const hits: THREE.Intersection[] = [];
     let selection: { pointer: AimPointer } | { keyboard: CastTarget } | null = null;
     let held: AimFocus | null = null;
+    const arrows = new Map<AimArrow, { horizontal: number; radial: number; sampledAt: number }>();
+    let reportAim: ((status: AimResult) => void) | undefined;
     let lastPick = -Infinity;
     let blockersAt = -Infinity;
     let blockers: THREE.Object3D[] = [];
@@ -122,14 +127,10 @@ export function useFishingAim(
 
     function keyboardStart(rect: DOMRect) {
       if (selection && "keyboard" in selection) return selection.keyboard;
-      const earlier = reachableCast();
-      if (earlier) return earlier;
+      // Continue from the displayed landing point even while the camera is moving.
+      const current = selection ? selectedTarget() ?? reachableCast() ?? facing() : selectedTarget();
+      if (current) return current;
       const { pos, heading } = sim.current;
-      const forward = facing();
-      if (forward) {
-        const p = screen(forward, rect);
-        if (p.inFront && overCanvas(p.x, p.y, rect) && pick(p.x, p.y, rect)) return forward;
-      }
       // Repositioning with WASD can leave the player facing inland. Find nearby visible water first.
       for (const distance of [HALL_CAST_LENGTH, 2.4, 7, 8.5]) {
         for (let i = 0; i < 16; i++) {
@@ -153,9 +154,9 @@ export function useFishingAim(
 
     function selectedTarget(remembered = !selection ? reachableCast() : null): CastTarget | null {
       if (!selection && !remembered) return facing();
-      camera.updateMatrixWorld();
-      const rect = canvas.getBoundingClientRect();
       if (selection && "pointer" in selection) {
+        camera.updateMatrixWorld();
+        const rect = canvas.getBoundingClientRect();
         const x = selection.pointer.clientX - rect.left;
         const y = selection.pointer.clientY - rect.top;
         return inCamera(x, y, rect) ? pick(x, y, rect) : null;
@@ -179,7 +180,22 @@ export function useFishingAim(
       return target ? "valid" : "invalid";
     }
 
+    function releaseArrow(arrow?: AimArrow) {
+      if (arrow) arrows.delete(arrow);
+      else arrows.clear();
+      if (!arrows.size) reportAim = undefined;
+    }
+
+    function adjust(start: CastTarget, yawDelta: number, reachDelta: number) {
+      const { pos } = sim.current;
+      const yaw = Math.atan2(start.x - pos.x, start.z - pos.z) + yawDelta;
+      const reach = THREE.MathUtils.clamp(Math.hypot(start.x - pos.x, start.z - pos.z) + reachDelta, 1.05, HALL_AIM_RANGE - 0.01);
+      selection = { keyboard: { x: pos.x + Math.sin(yaw) * reach, z: pos.z + Math.cos(yaw) * reach } };
+      return refresh();
+    }
+
     const clear = () => {
+      releaseArrow();
       selection = null;
       focusRef.current = held;
       landingRef.current = null;
@@ -193,28 +209,28 @@ export function useFishingAim(
     }
     apiRef.current = {
       preview: ({ clientX, clientY }) => {
+        releaseArrow();
         selection = { pointer: { clientX, clientY } };
         refresh();
       },
       leave: () => { if (selection && "pointer" in selection) { clear(); refresh(); } },
-      steer: (arrow) => {
-        const rect = canvas.getBoundingClientRect();
-        if (!rect.width || !rect.height) return "invalid";
-        const start = keyboardStart(rect);
+      pressArrow: (arrow, onStatus) => {
+        if (held || arrows.has(arrow)) return;
+        camera.updateMatrixWorld();
         const { pos, heading } = sim.current;
-        const angle = start ? Math.atan2(start.x - pos.x, start.z - pos.z) : heading;
-        const reach = start ? Math.hypot(start.x - pos.x, start.z - pos.z) : HALL_CAST_LENGTH;
+        const start = keyboardStart(canvas.getBoundingClientRect()) ?? {
+          x: pos.x + HALL_CAST_LENGTH * Math.sin(heading), z: pos.z + HALL_CAST_LENGTH * Math.cos(heading),
+        };
+        const angle = Math.atan2(start.x - pos.x, start.z - pos.z);
         const [dx, dy] = AIM_ARROWS[arrow];
-        // Left/right really rotate the aim around the player, rather than sliding a screen cursor.
-        // The camera's right vector gives the sign even on the opposite shore.
+        // Keep left/right consistent through the camera orbit until this key is released.
         const right = camera.matrixWorld.elements;
-        const sign = Math.cos(angle) * right[0] - Math.sin(angle) * right[2] >= 0 ? 1 : -1;
-        const yaw = angle + dx * sign * YAW_STEP;
-        const distance = THREE.MathUtils.clamp(reach - dy * REACH_STEP, 1.05, HALL_AIM_RANGE - 0.01);
-        const target = { x: pos.x + Math.sin(yaw) * distance, z: pos.z + Math.cos(yaw) * distance };
-        selection = { keyboard: target };
-        return refresh();
+        const horizontal = dx * (Math.cos(angle) * right[0] - Math.sin(angle) * right[2] >= 0 ? 1 : -1);
+        arrows.set(arrow, { horizontal, radial: -dy, sampledAt: performance.now() + TAP_WINDOW_MS });
+        reportAim = onStatus;
+        onStatus(adjust(start, horizontal * TAP_YAW, -dy * TAP_REACH));
       },
+      releaseArrow,
       target: (pointer) => {
         if (!pointer) return selectedTarget();
         camera.updateMatrixWorld();
@@ -238,7 +254,26 @@ export function useFishingAim(
       clear,
     };
     // A stationary mouse still needs feedback while the camera follows the player.
-    update.current = () => { if (!selection || performance.now() - lastPick >= 33) refresh(); };
+    update.current = () => {
+      const now = performance.now();
+      if (arrows.size && selection && "keyboard" in selection) {
+        let yaw = 0, reach = 0;
+        for (const key of arrows.values()) {
+          if (now <= key.sampledAt) continue;
+          const dt = Math.min(now - key.sampledAt, 100) / 1000;
+          key.sampledAt = now;
+          yaw += key.horizontal * HOLD_YAW_PER_SECOND * dt;
+          reach += key.radial * HOLD_REACH_PER_SECOND * dt;
+        }
+        if (yaw || reach) {
+          const wasValid = landingRef.current !== null;
+          const status = adjust(selection.keyboard, yaw, reach);
+          if (wasValid !== (status === "valid")) reportAim?.(status);
+          return;
+        }
+      }
+      if (!selection || now - lastPick >= 33) refresh();
+    };
     if (debugSeam) debugSeam.projectFishingPoint = ({ x, y, z }) => {
       const p = projected.set(x, y, z).project(camera);
       const rect = canvas.getBoundingClientRect();

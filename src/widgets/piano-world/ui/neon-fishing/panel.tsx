@@ -298,8 +298,9 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
     if (shouldIgnoreKey(event) && !(baitCheck && !event.metaKey && !event.ctrlKey && !event.altKey)) return;
     if (arrow && canReposition && aim?.current) {
       event.preventDefault();
+      if (event.repeat) return;
       setInvalidAim(false);
-      setAimStatus(aim.current.steer(code));
+      aim.current.pressArrow(code, setAimStatus);
     } else if (reel) {
       event.preventDefault();
       fish();
@@ -320,21 +321,33 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
   useEffect(() => {
     if (!site) return;
     const key = (event: KeyboardEvent) => keyboard(event);
+    const release = (event: KeyboardEvent) => {
+      const code = isAimArrow(event.key) ? event.key : event.code;
+      if (isAimArrow(code)) aim?.current?.releaseArrow(code);
+    };
+    const releaseAll = () => aim?.current?.releaseArrow();
     const click = (event: MouseEvent) => castFromCanvas(event);
     const preview = (event: PointerEvent) => previewFromCanvas(event);
     const leave = (event: PointerEvent) => leaveCanvas(event);
     // Aim arrows belong to the dock first. The world's movement listener skips prevented events.
     window.addEventListener("keydown", key, true);
+    window.addEventListener("keyup", release, true);
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", releaseAll);
     window.addEventListener("click", click);
     window.addEventListener("pointermove", preview, { passive: true });
     window.addEventListener("pointerout", leave);
     return () => {
+      releaseAll();
       window.removeEventListener("keydown", key, true);
+      window.removeEventListener("keyup", release, true);
+      window.removeEventListener("blur", releaseAll);
+      document.removeEventListener("visibilitychange", releaseAll);
       window.removeEventListener("click", click);
       window.removeEventListener("pointermove", preview);
       window.removeEventListener("pointerout", leave);
     };
-  }, [site]);
+  }, [site, aim]);
   const caught = receipt?.type === "caught" ? receipt.fish : null;
   const showingCatch = Boolean(caught && receipt !== settledCatch);
   const sold = receipt?.type === "sold" ? receipt.coins : null;

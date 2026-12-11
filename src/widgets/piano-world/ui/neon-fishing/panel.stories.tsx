@@ -73,17 +73,19 @@ export const StreamReelsWithR: StoryObj<typeof meta> = {
   },
 };
 
-const steer = fn<FishingAim["steer"]>((arrow) => arrow === "ArrowUp" ? "valid" : "invalid");
+const pressArrow = fn<FishingAim["pressArrow"]>((arrow, report) => report(arrow === "ArrowUp" ? "valid" : "invalid"));
+const releaseArrow = fn<FishingAim["releaseArrow"]>();
 export const KeyboardAim: StoryObj<typeof meta> = {
   args: {
     kind: "hallStreamFishing",
     owner: "storybook-fishing-aim",
-    aim: { current: { steer, preview: fn(), leave: fn(), target: fn(() => null), clear: fn() } },
+    aim: { current: { pressArrow, releaseArrow, preview: fn(), leave: fn(), target: fn(() => null), clear: fn() } },
   },
   play: async () => {
     await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ });
     await userEvent.keyboard("{ArrowUp}");
-    await expect(steer).toHaveBeenLastCalledWith("ArrowUp");
+    await expect(pressArrow).toHaveBeenLastCalledWith("ArrowUp", expect.any(Function));
+    await expect(releaseArrow).toHaveBeenLastCalledWith("ArrowUp");
     await expect(screen.getByText(/던질 수 있는 물 위|Aiming at water/)).toBeInTheDocument();
     await userEvent.keyboard("{ArrowLeft}");
     await expect(screen.getByText(/이곳에는 던질 수 없어요|You can't cast here/)).toBeInTheDocument();

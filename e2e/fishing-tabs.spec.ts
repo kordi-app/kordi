@@ -268,25 +268,27 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
   await expect.poll(() => landing(page)).toEqual(first);
   const reach = (p: { x: number; z: number }) => Math.hypot(p.x - before.x, p.z - before.z);
   const bearing = (p: { x: number; z: number }) => Math.atan2(p.x - before.x, p.z - before.z);
-  await expect.poll(async () => Math.abs((await view())!.heading - initial.heading)).toBeGreaterThan(0.04);
-  await expect.poll(async () => Math.abs((await view())!.cameraX - initial.cameraX)).toBeGreaterThan(0.12);
+  expect(Math.abs(bearing(first))).toBeCloseTo(Math.PI / 180, 3);
+  await expect.poll(async () => Math.abs((await view())!.heading - initial.heading)).toBeGreaterThan(0.009);
+  await expect.poll(async () => Math.abs((await view())!.cameraX - initial.cameraX)).toBeGreaterThan(0.03);
   expect((await view())!.target).toEqual(first);
 
   await page.keyboard.press("ArrowRight");
-  await expect.poll(async () => Math.abs(((await view())!.target?.x ?? first.x) - first.x)).toBeGreaterThan(0.2);
+  await expect.poll(async () => Math.abs(((await view())!.target?.x ?? first.x) - first.x)).toBeGreaterThan(0.03);
   const second = (await view())!.target!;
   await expect.poll(() => landing(page)).toEqual(second);
+  expect(bearing(second) - bearing(first)).toBeCloseTo(bearing(first), 3);
   expect(reach(second)).toBeCloseTo(reach(first), 5);
 
   const pitch = (await view())!.pitch;
   await page.keyboard.press("ArrowUp");
-  await expect.poll(async () => (await view())!.pitch - pitch).toBeGreaterThan(0.015);
+  await expect.poll(async () => (await view())!.pitch - pitch).toBeGreaterThan(0.002);
   expect(await where(page)).toMatchObject({ x: before.x, z: before.z });
 
   const selected = (await view())!.target!;
   await expect.poll(() => landing(page)).toEqual(selected);
   expect(bearing(selected)).toBeCloseTo(bearing(second), 5);
-  expect(reach(selected)).toBeGreaterThan(reach(second));
+  expect(reach(selected) - reach(second)).toBeCloseTo(0.08, 3);
   await page.keyboard.press("r");
   await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
   await expect.poll(() => landing(page)).toBeNull();
@@ -314,6 +316,36 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
   expect(replacement.target).toEqual(selected);
 });
 
+test("holding an arrow steers across frames and releasing it stops the landing point", async ({ page }) => {
+  await openWorld(page, "hall");
+  await teleport(page, { x: 49, y: 0.5, z: 0 });
+  await page.getByRole("button", { name: "실로폰 다리에서 낚시" }).click();
+  await expect.poll(() => landing(page)).toEqual({ x: 49, z: 4.6 });
+
+  // One keydown must keep moving the target without keyboard repeat events.
+  await page.keyboard.down("ArrowUp");
+  await page.waitForFunction(() => (window.__kordi?.fishingView?.landing?.z ?? 0) > 4.85);
+  await page.keyboard.up("ArrowUp");
+  const sampleFrames = () => page.evaluate(async () => {
+    const samples = [];
+    for (let i = 0; i < 6; i++) {
+      await new Promise(requestAnimationFrame);
+      samples.push(window.__kordi?.fishingView?.landing);
+    }
+    return samples;
+  });
+  const stopped = await sampleFrames();
+  expect(stopped[0]?.z).toBeGreaterThan(4.85);
+  for (const point of stopped) expect(point).toEqual(stopped[0]);
+
+  await page.keyboard.down("ArrowDown");
+  await page.waitForFunction((previous) => (window.__kordi?.fishingView?.landing?.z ?? Infinity) < previous - 0.16, stopped[0]!.z);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  const blurred = await sampleFrames();
+  for (const point of blurred) expect(point).toEqual(blurred[0]);
+  await page.keyboard.up("ArrowDown");
+});
+
 test("guest aiming works with the guide button focused and ignores locally saved paid bait", async ({ page }) => {
   await page.setViewportSize({ width: 1320, height: 850 });
   await openWorld(page, "hall");
@@ -327,11 +359,15 @@ test("guest aiming works with the guide button focused and ignores locally saved
   await expect.poll(landing.bind(null, page)).not.toBeNull();
   const initial = (await landing(page))!;
 
+  const origin = await where(page);
+  const radius = Math.hypot(initial.x - origin.x, initial.z - origin.z);
   await guideButton.focus();
   await page.keyboard.press("ArrowRight");
-  await expect.poll(async () => Math.abs(((await landing(page))?.x ?? initial.x) - initial.x)).toBeGreaterThan(.2);
+  await expect.poll(() => landing(page)).not.toEqual(initial);
   await expect(guideButton).toBeFocused();
-  const target = await landing(page);
+  const target = (await landing(page))!;
+  const displacement = Math.hypot(target.x - initial.x, target.z - initial.z);
+  expect(displacement).toBeCloseTo(2 * radius * Math.sin(Math.PI / 360), 3);
   await page.keyboard.press("r");
   await expect(dock.getByRole("button", { name: "줄 감기" })).toBeEnabled();
   expect((await readGuestCast(page)).target).toEqual(target);
