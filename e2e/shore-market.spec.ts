@@ -48,7 +48,8 @@ test("the piano-front pier supplies a rod and reveals the caught fish and its No
   await panel.getByRole("button", { name: "이곳의 어종" }).click();
   await expect(panel.getByRole("listitem")).toHaveCount(FISH_BY_SITE.front.length);
   await expect(panel.getByRole("img", { name: /입체 모형/ })).toBeVisible();
-  await expect(panel.getByText(/마라의 매입가 · [0-9]+ 노트/)).toBeVisible();
+  await expect(panel.getByText(/마라의 매입가/)).toBeVisible();
+  await expect(panel.getByRole("img", { name: /^[0-9]+ 노트$/ })).toBeVisible();
   const turn = panel.getByRole("button", { name: "오른쪽으로 돌려보기" });
   await turn.focus();
   await page.keyboard.press("Enter");

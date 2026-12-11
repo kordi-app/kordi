@@ -35,7 +35,7 @@ test("guest fishing survives while legacy browser funds and paid outfits do not 
   const fishTab = inventory.getByRole("tab", { name: "어망", exact: true });
   const basket = inventory.getByRole("tabpanel", { name: "어망", exact: true });
   await page.keyboard.press("KeyI");
-  await expect(inventory.getByText("보유 노트")).toHaveCount(0);
+  await expect(inventory.getByText("잔액", { exact: true })).toHaveCount(0);
   await inventory.getByRole("tab", { name: "장비", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
@@ -51,7 +51,10 @@ test("guest fishing survives while legacy browser funds and paid outfits do not 
   await teleport(page, { x: vendor.x, y: 0, z: vendor.z });
   await page.getByRole("button", { name: /어시장 상인과 거래/ }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: /어망 비우고/ })).toBeDisabled();
+  const sale = dialog.getByRole("button", { name: /어망 비우고/ });
+  await expect(sale).toBeDisabled();
+  await expect(sale.getByRole("img", { name: /[0-9]+ 노트/ })).toBeVisible();
+  await expect(sale).not.toContainText("노트");
   await expect(dialog.getByRole("link", { name: "로그인" })).toBeVisible();
 
   await openWorld(page, "hall");

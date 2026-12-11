@@ -26,6 +26,10 @@ export const WindowShopping: StoryObj<typeof meta> = {
 export const MemberWallet: StoryObj<typeof meta> = {
   args: { owner: "member:storybook", snapshot: { ledger: { ...emptyFishingLedger(), coins: 1_000_000_000 } } },
   play: async () => {
-    await expect(await screen.findByText(/1,000,000,000 (노트|Notes)/)).toBeVisible();
+    const balance = await screen.findByRole("img", { name: /^1,000,000,000 (노트|Notes)$/ });
+    await expect(balance).toHaveTextContent("1,000,000,000");
+    const purchase = screen.getByRole("button", { name: /구매하고 장착|Buy and equip/i });
+    await expect(within(purchase).getByRole("img", { name: /^36 (노트|Notes)$/ })).toBeVisible();
+    await expect(purchase).not.toHaveTextContent(/노트|Notes/i);
   },
 };

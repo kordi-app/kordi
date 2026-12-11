@@ -115,7 +115,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await page.keyboard.press("Escape");
     await page.keyboard.press("KeyI");
     const bag = page.getByRole("dialog", { name: "인벤토리" });
-    await expect(bag.getByText(`${proceeds} 노트`, { exact: true })).toBeVisible();
+    await expect(bag.getByRole("img", { name: `${proceeds} 노트`, exact: true })).toBeVisible();
     await test.info().attach("inventory-wallet", { body: await bag.screenshot(), contentType: "image/png" });
   });
 
@@ -130,7 +130,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await page.getByRole("button", { name: /재단소 둘러보기/ }).click();
     const panel = page.getByRole("dialog");
     await panel.getByRole("button", { name: "의상", exact: true }).click();
-    const purchase = await takeAction(page, () => panel.getByRole("button", { name: `${PRICE} 노트로 구매하고 장착` }).click(), "bought");
+    const purchase = await takeAction(page, () => panel.getByRole("button", { name: `구매하고 장착 · ${PRICE} 노트` }).click(), "bought");
     expect(savedState(purchase.ledger)).toEqual(expected);
     await expect(panel.getByRole("button", { name: "장착 중", exact: true })).toBeDisabled();
     expect(errors).toEqual([]);
@@ -148,7 +148,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
       await enterWorld(returning, "hall");
       await returning.keyboard.press("KeyI");
       const bag = returning.getByRole("dialog");
-      await expect(bag.getByText(`${expected.coins} 노트`, { exact: true })).toBeVisible();
+      await expect(bag.getByRole("img", { name: `${expected.coins} 노트`, exact: true })).toBeVisible();
       await bag.getByRole("button", { name: "의상", exact: true }).click();
       await expect(bag.getByRole("button", { name: /밀물 세일러복 ·/ })).toHaveAttribute("aria-pressed", "true");
       expect(returningErrors).toEqual([]);

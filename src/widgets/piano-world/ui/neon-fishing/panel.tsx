@@ -37,7 +37,7 @@ import { FishingArt } from "./art";
 import { isAimArrow, type AimResult, type FishingAim } from "./aim";
 import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
-import { NoteBalance } from "../hud/note-balance";
+import { NoteAmount, NoteBalance } from "../hud/note-balance";
 import field from "../hud/field-notebook.module.css";
 import journal from "./journal.module.css";
 
@@ -342,15 +342,16 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
   const value = ledger ? basketValue(ledger) : 0;
   const siteTitle = (value: FishingSite) => value === "stream" ? "streamPier" : value === "front" ? "frontPier" : "pier";
   const title = site ? siteTitle(site) : kind === "neonFishmonger" ? "market" : "tackle";
+  const walletLimit = () => wallet.rich("limit", { money: () => <NoteAmount amount={1_000_000_000} /> });
   function fishingStatus() {
     if (invalidAim) return t("invalidAim");
     if (otherShore) return t("lineAtOtherPier", { pier: t(siteTitle(otherShore)) });
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
     if (phase === "dry") return t(now < drySettles ? "watchFloat" : "dryWater");
     if (receipt?.type === "retracted") return t("lineRetracted");
-    if (receipt?.type === "walletFull") return wallet("limit");
+    if (receipt?.type === "walletFull") return walletLimit();
     if (!member && receipt?.type === "tourneyFinished") return wallet("practiceFinished");
-    if (receipt?.type === "tourneyReward") return t("tourneyReward", { coins: receipt.coins });
+    if (receipt?.type === "tourneyReward") return t.rich("tourneyReward", { money: () => <NoteAmount amount={receipt.coins} /> });
     if (receipt?.type === "tourneyFinished") return t("tourneyFinished");
     if (phase === "waiting") return t("nibbleHint");
     if (phase === "bite") return t("bite");
@@ -495,7 +496,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                             {t(id)}
                           </span>
                           <span className="text-right text-[#cfdbd5]">
-                            {t("stockPrice", { count: ledger.basket[id], price: FISH[id].price })}
+                            {t.rich("stockPrice", { count: ledger.basket[id], money: () => <NoteAmount amount={FISH[id].price} /> })}
                           </span>
                         </li>
                       ))}
@@ -509,10 +510,10 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                     disabled={!member || busy || !value}
                     onClick={() => void run({ type: "sell" })}
                   >
-                    {value ? t("sell", { coins: value }) : t("empty")}
+                    {value ? t.rich("sell", { money: () => <NoteAmount amount={value} /> }) : t("empty")}
                   </button>
                   <p role="status" className="text-sm text-[#e6d4a4]">
-                    {member && (receipt?.type === "walletFull" ? wallet("limit") : sold !== null ? t("sold", { coins: sold }) : <NoteBalance amount={ledger.coins} />)}
+                    {member && (receipt?.type === "walletFull" ? walletLimit() : sold !== null ? t.rich("sold", { money: () => <NoteAmount amount={sold} /> }) : <NoteBalance amount={ledger.coins} />)}
                   </p>
                 </>
               ) : (
@@ -533,7 +534,7 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                   </div>
                   <div className="flex justify-between gap-2 text-sm">
                     {member ? <NoteBalance amount={ledger.coins} /> : null}
-                    <span>{t("price", { coins: REEL_PRICE })}</span>
+                    <span>{t.rich("price", { money: () => <NoteAmount amount={REEL_PRICE} /> })}</span>
                   </div>
                   <button
                     type="button"
@@ -544,13 +545,13 @@ function FishingPanelContent({ kind, owner, onClose, onRod, onGuestFishing, aim,
                     {t(ledger.upgraded ? "equipped" : "buy")}
                   </button>
                   <button type="button" className={primary} disabled={!member || busy || ledger.coins < BAIT_PRICE}
-                    onClick={() => void run({ type: "buyBait" })}>{t("baitBuy", { pack: BAIT_PACK, price: BAIT_PRICE })}</button>
+                    onClick={() => void run({ type: "buyBait" })}>{t.rich("baitBuy", { pack: BAIT_PACK, money: () => <NoteAmount amount={BAIT_PRICE} /> })}</button>
                   <p role="status" className="text-sm text-[#e6d4a4]">{t("baitCount", { count: ledger.bait })}</p>
                   <p role="status" className="text-sm text-[#e6d4a4]">
                     {ledger.upgraded
                       ? t("upgradeOwned")
                       : member && ledger.coins < REEL_PRICE
-                        ? t("short", { coins: REEL_PRICE - ledger.coins })
+                        ? t.rich("short", { money: () => <NoteAmount amount={REEL_PRICE - ledger.coins} /> })
                         : null}
                   </p>
                 </>

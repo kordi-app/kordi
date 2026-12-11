@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NoteAmount } from "../hud/note-balance";
 import { useFormatter, useTranslations } from "next-intl";
 import { catchWeight, FISH, FISH_BY_SITE, fishPeriod, fishReelWindow, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
 import { FishPlate, FishSpecimen } from "./specimen-view";
@@ -46,7 +47,7 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
       )}
       {known(selected) && (
         <div className={journal.details}>
-          <span>{t("fishPrice", { price: FISH[selected].price })}</span>
+          <span>{t.rich("fishPrice", { money: () => <NoteAmount amount={FISH[selected].price} /> })}</span>
           <span>{t(period === "day" ? "fishOnlyDay" : period === "night" ? "fishOnlyNight" : "fishAllDay")}</span>
           <span>{chance > 0 ? t("catchChance", {
             chance: format.number(chance, { style: "percent", maximumFractionDigits: 2 }),

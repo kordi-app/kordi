@@ -12,7 +12,7 @@ import { useHarborLedger } from "./hooks/use-harbor-ledger";
 import { cn } from "@/shared/lib/utils";
 import { FieldNotebookContent } from "./hud/field-notebook-content";
 import field from "./hud/field-notebook.module.css";
-import { NoteBalance } from "./hud/note-balance";
+import { NoteAmount, NoteBalance } from "./hud/note-balance";
 import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
 import styles from "./tailor-shop.module.css";
@@ -82,15 +82,15 @@ export function TailorShop({ owner, appearance, snapshot, onClose }: Props) {
               {TAILOR_STOCK[slot].map((id) => <button type="button" key={id} aria-pressed={selected === id} className={styles.card}
                 onClick={() => select(id)}>
                 <span className={styles.art} aria-hidden style={{ backgroundImage: `url(/world/tailor/${id}.webp)` }} />
-                <strong>{t(`items.${id}.name`)}</strong><span>{ledger?.wardrobe.owned.includes(id) ? t("owned") : t("balance", { count: TAILOR_PRICES[id] })}</span>
+                <strong>{t(`items.${id}.name`)}</strong><span>{ledger?.wardrobe.owned.includes(id) ? t("owned") : <NoteAmount amount={TAILOR_PRICES[id]} />}</span>
               </button>)}
             </div>
           </div>
         </div>
         <footer className={styles.footer}>
-          <p role="status">{!member ? wallet("guestFitting") : notice || (snapshot && !ledger ? t("unavailable") : !owned && ledger && balance < price ? t("short", { count: price - balance }) : "")}</p>
+          <p role="status">{!member ? wallet("guestFitting") : notice || (snapshot && !ledger ? t("unavailable") : !owned && ledger && balance < price ? t.rich("short", { money: () => <NoteAmount amount={price - balance} /> }) : "")}</p>
           {member ? <button type="button" disabled={!ledger || busy || equipped || (!owned && balance < price)} onClick={() => void purchase()}>
-            {equipped ? t("equipped") : owned ? t("equip") : t("buy", { count: price })}
+            {equipped ? t("equipped") : owned ? t("equip") : t.rich("buy", { money: () => <NoteAmount amount={price} /> })}
           </button> : <Link href={ROUTES.LOGIN} className="font-bold underline">{wallet("signIn")}</Link>}
         </footer>
       </FieldNotebookContent>
