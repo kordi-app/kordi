@@ -213,7 +213,7 @@ describe("habitat fishing and collecting", () => {
   it("lands the shadow seen at detection and marks it shy after reeling", () => {
     const at = Date.UTC(2026, 11, 8, 3);
     const home = shadowsNear({ x: 51, z: 5 }, 4, localWater)[0];
-    const pose = oceanShadowPose(home, at, localWater, {x: 0, z: 0, facing: 0});
+    const pose = oceanShadowPose(home, at + 860, localWater, {x: 0, z: 0, facing: 0});
     const target = { x: pose.x + .2 * Math.sin(pose.facing), z: pose.z + .2 * Math.cos(pose.facing) };
     const action = { ...aimed, at, target };
     const base = applyFishing(emptyFishingLedger(), action, () => .6).ledger;
@@ -243,7 +243,7 @@ describe("habitat fishing and collecting", () => {
     const targets = shadowsNear({ x: 49, z: 0 }, 12, localWater).slice(0, 3);
     for (const [i, home] of targets.entries()) {
       const id = String(i), at = i * 6000;
-      const pose = oceanShadowPose(home, at, localWater, {x: 0, z: 0, facing: 0});
+      const pose = oceanShadowPose(home, at + 860, localWater, {x: 0, z: 0, facing: 0});
       const target = { x: pose.x + .1 * Math.sin(pose.facing), z: pose.z + .1 * Math.cos(pose.facing) };
       const waiting = applyFishing(ledger, { ...aimed, id, at, target }, () => .6).ledger;
       ledger = applyFishing(waiting, { type: "reel", site: "stream", id, at: waiting.cast!.bite }).ledger;

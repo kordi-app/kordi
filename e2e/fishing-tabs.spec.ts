@@ -177,8 +177,13 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   expect(clickedLine.encounter).toMatchObject({ food: "bottom", outcome: "empty" });
   expect(clickedLine.target?.x).toBeCloseTo(preview.x, 1);
   expect(clickedLine.target?.z).toBeCloseTo(preview.z, 1);
+  await page.clock.setFixedTime(clickedLine.end + 10_000);
+  await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "emptyWater");
+  await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
+  await expect.poll(() => landing(page)).toBeNull();
   await page.keyboard.press("r");
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
+  await page.clock.setFixedTime(at);
 
   await expect(dialog.getByText(/줄을 걷었어요/)).toBeVisible();
   await food.selectOption("basic");
@@ -206,9 +211,11 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
     if (expectedShadow) break;
   }
   expect(expectedShadow, "a reachable fish at the creek").toBeTruthy();
-  await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
-
+  await expect(dialog.getByText(/찌를 지켜보세요/)).toBeVisible();
   const line = await readGuestCast(page);
+  expect(line.encounter!.notice).toBeGreaterThan(860);
+  await page.clock.setFixedTime(line.started! + line.encounter!.notice);
+  await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
   expect(line.site).toBe("stream");
   expect(line.shadow).toBe(expectedShadow);
   expect(line.shadow).toBeTruthy();

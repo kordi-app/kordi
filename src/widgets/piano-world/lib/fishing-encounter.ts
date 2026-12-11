@@ -1,7 +1,10 @@
 import type { CastTarget } from "../fishing-target";
-import { oceanShadowPose, schoolTime, shadowSpecies, shadowsNear } from "../fishing-water";
+import { oceanShadowPose, schoolNear, schoolTime } from "../fishing-water";
 import type { Fish, FishingSite } from "./fishing-catalog";
 import catalog from "./fishing-encounters.json";
+
+export const SPLASH_MS = catalog.splashMs;
+const SEARCH_END = SPLASH_MS + catalog.searchMs;
 
 export const FOODS = ["basic", "insect", "bottom", "minnow", "plankton"] as const;
 export type FishingHabitat = "riffle" | "open" | "sand" | "reef";
@@ -50,27 +53,35 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
   const frightened: string[] = [];
   let winner: Candidate | undefined;
   const school = schoolTime(at);
-  for (const home of shadowsNear(target, 10, water)) {
+  for (const home of schoolNear(site, target, 10, school, water)) {
     if ((shy[home.key] ?? 0) > at) continue;
-    const fish = shadowSpecies(site, home, school);
+    const fish = home.species;
     const profile = catalog.species[fish];
     const affinity = food === "basic" ? 1 : profile.food === food ? (habitat === profile.habitat ? 1.22 : 1.10) : .45;
     const radius = profile.radius * (bait ? 1.25 : 1);
     const threshold = random(), startled = random() < profile.spook;
     const speed = profile.speed * (.9 + .2 * random());
-    for (let notice = 0; notice <= 2400 && (!winner || notice <= winner.notice); notice += 300) {
-      const pose = oceanShadowPose(home, at + notice, water, { x: 0, z: 0, facing: 0 });
+    // The splash can scare fish immediately. A feeding turn takes longer for wary fish.
+    const pose = oceanShadowPose(home, at + SPLASH_MS, home.water, { x: 0, z: 0, facing: 0 });
+    if (startled && distance(pose, target) < .6) {
+      frightened.push(home.key);
+      continue;
+    }
+    if (!home.water(target)) continue;
+    const reaction = Math.round(300 + 600 * profile.spook + 450 * random());
+    for (let notice = SPLASH_MS + reaction; notice <= SEARCH_END && (!winner || notice <= winner.notice); notice += 300) {
+      oceanShadowPose(home, at + notice - reaction, home.water, pose);
       const dx = target.x - pose.x, dz = target.z - pose.z, reach = Math.hypot(dx, dz);
-      if (!notice && reach < .6 && startled) {
-        frightened.push(home.key);
-        break;
-      }
       const front = dx * Math.sin(pose.facing) + dz * Math.cos(pose.facing) >= 0;
       const ratio = reach / (front ? radius : radius / 2);
       if (ratio > 1 || threshold >= Math.min(.99, (.95 - 1.2 * Math.max(0, ratio - .5)) * affinity * (front ? 1 : .5))) continue;
-      const route = path(pose, target, water);
+      // Keep swimming during the reaction, then turn from the live pose, never the sighting point.
+      if (!path(pose, target, home.water)) continue;
+      oceanShadowPose(home, at + notice, home.water, pose);
+      if (distance(pose, target) > radius) continue;
+      const route = path(pose, target, home.water);
       if (!route) continue;
-      const travel = Math.round(1000 * route.distance / speed);
+      const travel = Math.max(300, Math.round(1000 * route.distance / speed));
       if (travel > 4000) continue;
       if (!winner || notice < winner.notice || travel < winner.travel || (travel === winner.travel && home.key < winner.key))
         winner = { ...route, fish, key: home.key, from: { x: pose.x, z: pose.z }, notice, travel };
@@ -78,13 +89,13 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
     }
   }
   if (!winner) {
-    const encounter: Encounter = { version: catalog.version, frightened, food, outcome: "empty", notice: 2400, arrival: 2400, taps: [] };
-    return { encounter, bite: at + 2400, end: at + 2400, dry: true, school };
+    const encounter: Encounter = { version: catalog.version, frightened, food, outcome: "empty", notice: SEARCH_END, arrival: SEARCH_END, taps: [] };
+    return { encounter, bite: at + SEARCH_END, end: at + SEARCH_END, dry: true, school };
   }
   const style = catalog.species[winner.fish].behavior as keyof typeof catalog.behaviors;
   const rule = catalog.behaviors[style];
   const range = (lo: number, hi: number) => Math.round(lo + (hi - lo) * (random() + random()) / 2);
-  const arrival = Math.max(860, winner.notice + winner.travel);
+  const arrival = winner.notice + winner.travel;
   const pause = range(rule.pauseMin, rule.pauseMax);
   const bite = at + arrival + pause;
   const stolen = streak < 2 && random() < rule.steal;

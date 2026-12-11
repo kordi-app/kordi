@@ -1,5 +1,6 @@
 import type { CastTarget } from "./fishing-target";
-import { seasonalFishAt, type Fish, type FishingSite } from "./lib/fishing-catalog";
+import { seaDistance } from "./engine/water";
+import { FISH, seasonalFishAt, type Fish, type FishingSite } from "./lib/fishing-catalog";
 
 export type FishShadow = CastTarget & { facing: number; size: number; cellX: number; cellZ: number; key: string };
 export const SHADOW_SPACING = 4;
@@ -88,6 +89,22 @@ export function shadowsNear(point: CastTarget, distance: number, water: (p: Cast
     }
   }
   return shadows;
+}
+
+type Water = (p: CastTarget) => boolean;
+
+/** Shore distance follows the sea shader's depth gradient. The creek has its own bed. */
+export function swimmingWater(water: Water, minShore: number): Water {
+  return minShore ? p => water(p) && seaDistance(p.x, p.z) >= minShore : water;
+}
+
+/** Leave unsuitable cells empty. Rerolling would change the hourly school. */
+export function schoolNear(site: FishingSite, point: CastTarget, distance: number, at: number, water: Water) {
+  return shadowsNear(point, distance, water).flatMap(home => {
+    const species = shadowSpecies(site, home, at);
+    const swim = swimmingWater(water, FISH[species].minShore);
+    return swim(home) ? [{ ...home, species, water: swim }] : [];
+  });
 }
 
 const fadeProgress = (t: number) => {

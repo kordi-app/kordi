@@ -86,7 +86,7 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
     void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
   }
   return { ...IDLE_ROD, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
-    encounter: cast.encounter ? { ...cast.encounter, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
+    encounter: cast.encounter ? { ...cast.encounter, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
 
@@ -122,6 +122,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const [failed, setFailed] = useState<boolean | "price">(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
+  const [emptyLine, setEmptyLine] = useState<string | null>(null);
   const pending = useRef(false);
   const latest = useRef<FishingLedger | null>(null);
   const deferredRefresh = useRef<(() => void) | null>(null);
@@ -144,7 +145,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       setLedger(saved);
       if (!previous || previous.cast?.id !== saved.cast?.id) {
         setReceipt(previous?.cast && !saved.cast ? { type: "stale" } : null);
-        if (site) onRod?.(restoredRod(saved.cast, site));
+        if (site) {
+          const rod = restoredRod(saved.cast, site);
+          setEmptyLine(rod.encounter?.outcome === "empty" ? saved.cast!.id : null);
+          onRod?.(rod);
+        }
       } else if (previous.coins !== saved.coins || SPECIES.some((id) => previous.basket[id] !== saved.basket[id])) {
         setReceipt(null);
       }
@@ -160,8 +165,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     };
   }, [owner, site, onRod]);
   const line = ledger?.cast;
+  // An empty search ends the chance of a bite. The angler still holds the line until
+  // reeling or leaving this panel. Never revive an old miss when reopening the pier.
   const cast = line?.site === site ? line : null;
-  const lineBlocksCast = castBlocksNewLine(line, now);
+  const holdingEmpty = cast?.id === emptyLine;
+  const lineBlocksCast = holdingEmpty || castBlocksNewLine(line, now);
   const otherShore = site && line && line.site !== site && lineBlocksCast ? line.site : null;
   const showReel = Boolean(cast && lineBlocksCast);
   const phase = !cast ? "ready" : cast.encounter?.outcome === "stolen" && now >= cast.bite ? "stolen"
@@ -186,9 +194,12 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     const timer = window.setInterval(() => setNow(Date.now()), roundRunning ? 1000 : 30_000);
     return () => window.clearInterval(timer);
   }, [roundRunning, site]);
-  const drySettles = cast?.dry && cast.started != null ? cast.started + (cast.encounter ? 2400 : 1800) : 0;
+  const drySettles = cast?.dry && cast.started != null ? (cast.encounter ? cast.end : cast.started + 1800) : 0;
+  const approachAt = cast?.encounter && cast.started != null ? cast.started + cast.encounter.notice : 0;
   const boundary = !line || !lineBlocksCast ? null
     : now < drySettles ? drySettles
+    : holdingEmpty ? null
+    : now < approachAt ? approachAt
     : cast && !cast.dry && now < cast.bite ? cast.bite
     : now <= line.end ? line.end + 1
     : (line.recastAfter ?? line.end) + 1;
@@ -231,6 +242,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       latest.current = change.ledger;
       setLedger(change.ledger);
       if (action?.type === "cast" && (change.receipt?.type === "cast" || change.receipt?.type === "dry") && change.ledger.cast?.id === action.id) {
+        setEmptyLine(change.ledger.cast.encounter?.outcome === "empty" ? action.id : null);
         onGuestFishing?.("cast", action.site);
         onRod?.(castRod(change.ledger.cast, action));
       } else if (
@@ -274,7 +286,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   function fish(event: MouseEvent | null = null) {
     if (!site || guide || (handheld && toolsOpen) || suspended || !ledger || busy || failed) return;
     const at = Date.now();
-    const active = castBlocksNewLine(line, at);
+    const active = holdingEmpty || castBlocksNewLine(line, at);
     if (active && (event || !cast)) return;
     setInvalidAim(false);
     if (cast && active) {
@@ -375,13 +387,14 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     if (otherShore) return t("lineAtOtherPier", { pier: t(siteTitle(otherShore)) });
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
     if (phase === "stolen" || receipt?.type === "stolen") return t("stolen");
-    if (phase === "emptyWater") return t("emptyWater");
+    if (phase === "emptyWater") return t(holdingEmpty ? handheld ? "dryTouch" : "dryWater" : "emptyWater");
     if (phase === "dry") return t(now < drySettles ? "watchFloat" : handheld ? "dryTouch" : "dryWater");
     if (receipt?.type === "retracted") return t("lineRetracted");
     if (receipt?.type === "walletFull") return walletLimit();
     if (!member && receipt?.type === "tourneyFinished") return wallet("practiceFinished");
     if (receipt?.type === "tourneyReward") return t.rich("tourneyReward", { money: () => <NoteAmount amount={receipt.coins} /> });
     if (receipt?.type === "tourneyFinished") return t("tourneyFinished");
+    if (phase === "waiting" && now < approachAt) return t("watchFloat");
     if (phase === "waiting" && handheld) return t("waiting");
     if (phase === "waiting") return t(cast?.encounter?.outcome === "observe" ? "observeHint" : "nibbleHint");
     if (phase === "bite") return t(cast?.encounter?.outcome === "observe" ? "recordNow" : "bite");

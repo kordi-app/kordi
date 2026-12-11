@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { isFishingWater } from "./engine/hall-shore";
-import { oceanShadowPose, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_COOLDOWN_MS, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowCooldownOpacity, shadowForCast, shadowOpacity, shadowReleaseOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
+import { seaDistance } from "./engine/water";
+import { FISH } from "./lib/fishing-catalog";
+import { planEncounter } from "./lib/fishing-encounter";
+import { oceanShadowPose, schoolNear, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_COOLDOWN_MS, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowCooldownOpacity, shadowForCast, shadowOpacity, shadowReleaseOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
 
 describe("fishing habitats", () => {
   it("finds the fish in front of a selected spot but does not reward an empty splash", () => {
@@ -98,4 +101,37 @@ describe("fishing habitats", () => {
     expect(oceanShadowPose(home, at + 5700, water, pose)).not.toEqual(first);
     for (let step = 0; step < 160; step++) expect(water(oceanShadowPose(home, at + step * 700, water, pose))).toBe(true);
   });
+});
+
+it("uses the splash for fright and keeps swimming until the feeding turn", () => {
+  const at = Date.UTC(2026, 11, 8, 3);
+  const water = isFishingWater.bind(null, true);
+  const home = shadowAtCell(12, 1)!;
+  const pose = oceanShadowPose(home, at + 860, water, { x: 0, z: 0, facing: 0 });
+  const target = { x: pose.x + .1 * Math.sin(pose.facing), z: pose.z + .1 * Math.cos(pose.facing) };
+  const plan = (roll: number) => planEncounter("stream", target, at, "basic", false, {}, 0, false, water, () => roll);
+  expect(plan(.01).encounter.frightened).toContain(home.key);
+  expect(plan(.6)).toMatchObject({ shadow: home.key, encounter: { notice: 1460, arrival: 1760 }, bite: at + 4270 });
+  expect(plan(.3).encounter.notice).toBeLessThan(plan(.6).encounter.notice);
+});
+
+it("keeps the surf empty and excludes a manta from a shallow cell even with paid bait", () => {
+  const at = 1796716800000;
+  const water = isFishingWater.bind(null, false);
+  const home = shadowAtCell(-1, 13)!;
+  expect(shadowSpecies("front", home, at)).toBe("mantaRay");
+  expect(water(home)).toBe(true);
+  expect(seaDistance(home.x, home.z)).toBeLessThan(FISH.mantaRay.minShore);
+  const school = schoolNear("front", home, 12, at, water);
+  expect(school.some(f => f.key === home.key)).toBe(false);
+  expect(school.some(f => f.species === "goby")).toBe(true);
+  for (const f of school) {
+    for (let dt = 0; dt < 192000; dt += 1200) {
+      const pose = oceanShadowPose(f, at + dt, f.water, { x: 0, z: 0, facing: 0 });
+      expect(seaDistance(pose.x, pose.z)).toBeGreaterThanOrEqual(FISH[f.species].minShore);
+    }
+  }
+  const surf = { x: 30, z: 50 };
+  expect(water(surf)).toBe(true);
+  expect(planEncounter("front", surf, at, "basic", true, {}, 0, false, water, () => .1).dry).toBe(true);
 });

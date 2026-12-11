@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import { oceanShadowPose, shadowAtCell, shadowSpecies } from "../fishing-water";
+import { oceanShadowPose, schoolNear, shadowAtCell } from "../fishing-water";
 import { FISH, FISH_BY_SITE, SPECIES, type Fish } from "./fishing-catalog";
 import { isObservation } from "./fishing-encounter";
 import catalog from "./fishing-encounters.json";
@@ -30,24 +30,27 @@ it("pays the new special prices while preserving the original distribution of sw
 });
 
 it("discovers, reels, records and trades one of each of the 43 species with basic tackle", () => {
-  const water = () => true;
   const seen = new Set<Fish>();
   for (const site of ["north", "front", "stream"] as const) {
     const local = new Set<Fish>(FISH_BY_SITE[site]);
+    const water = () => true;
+    const z = site === "front" ? 55 : -85;
+    const spots = site === "stream" ? [{ x: 49, z: 0 }] : [-75, -45, -15, 15, 45, 75].map(x => ({ x, z }));
     for (let hour = 0; hour < 48 && local.size; hour++) {
       const at = Date.UTC(2026, 11, 8, hour);
-      for (let x = -12; x < 12 && local.size; x++) {
-        for (let z = -12; z < 12 && local.size; z++) {
-          const home = shadowAtCell(x, z);
-          if (!home) continue;
-          const fish = shadowSpecies(site, home, at);
+      for (const point of spots) {
+        for (const home of schoolNear(site, point, 16, at, water)) {
+          const fish = home.species;
           if (!local.has(fish)) continue;
-          const pose = oceanShadowPose(home, at, water, { x: 0, z: 0, facing: 0 });
+          const pose = oceanShadowPose(home, at + catalog.splashMs, home.water, { x: 0, z: 0, facing: 0 });
           const target = { x: pose.x + .12 * Math.sin(pose.facing), z: pose.z + .12 * Math.cos(pose.facing) };
           const cast = applyFishing(emptyFishingLedger(), {
             type: "cast", at, id: home.key, site, hunt: true, localWater: water, target, waitRoll: 0, fishRoll: 0,
           }, () => .6).ledger;
           if (cast.cast?.shadow !== home.key) continue;
+          expect(cast.cast.encounter!.notice).toBeGreaterThan(catalog.splashMs);
+          const turn = oceanShadowPose(home, at + cast.cast.encounter!.notice, home.water, { x: 0, z: 0, facing: 0 });
+          expect(cast.cast.lure).toEqual({ x: turn.x, z: turn.z });
           expect(cast.cast.encounter?.outcome).toBe(isObservation(fish) ? "observe" : "bite");
           const reel = { type: "reel", site, at: cast.cast.bite, id: home.key } as const;
           const landing = applyFishing(cast, reel);
@@ -68,7 +71,7 @@ it("lets a fish steal twice and then guarantees its next genuine bite at that sh
   const site = "stream", at = Date.UTC(2026, 11, 8, 3);
   const home = shadowAtCell(12, 1)!;
   const water = () => true;
-  const pose = oceanShadowPose(home, at, water, { x: 0, z: 0, facing: 0 });
+  const pose = oceanShadowPose(home, at + catalog.splashMs, water, { x: 0, z: 0, facing: 0 });
   const target = { x: pose.x + .8 * Math.sin(pose.facing), z: pose.z + .8 * Math.cos(pose.facing) };
   const cast = { type: "cast", id: "first", at, site, hunt: true, localWater: water, target, waitRoll: 0, fishRoll: 0 } as const;
   const start = { ...emptyFishingLedger(), baitLosses: { stream: 1 } };

@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { hallFishingTargetAt, HALL_AIM_RANGE, isFishingWater } from "../src/widgets/piano-world/engine/hall-shore";
 import { SEA } from "../src/widgets/piano-world/engine/water";
-import { oceanShadowPose, shadowsNear } from "../src/widgets/piano-world/fishing-water";
+import { oceanShadowPose, schoolNear } from "../src/widgets/piano-world/fishing-water";
 import { HALL_FRONT_PIER, HALL_PIER } from "../src/widgets/piano-world/engine/hall-pier";
 import { emptyFishingLedger, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
 import { teleport, walkUntilMoved, where } from "./world";
@@ -38,15 +38,15 @@ export async function seedGuestLine(page: Page, cast: FishingCast | null, bait =
 export async function aimAtFish(page: Page, shy: Record<string, number> = {}) {
   const pos = await where(page);
   const water = (point: { x: number; z: number }) => isFishingWater(false, point);
-  const homes = shadowsNear(pos, HALL_AIM_RANGE + 2, water);
+  const site = pos.z < (SEA.zMin + SEA.zMax) / 2 ? "north" : "front";
   let castPoint: { x: number; y: number } | undefined;
   await expect(async () => {
-    for (const home of homes) {
-      const now = Date.now();
+    const now = Date.now();
+    for (const home of schoolNear(site, pos, HALL_AIM_RANGE + 2, now, water)) {
       if (shy[home.key] > now) continue;
-      const pose = oceanShadowPose(home, now, water, { x: 0, z: 0, facing: 0 });
-      const target = { x: pose.x + .8 * Math.sin(pose.facing), z: pose.z + .8 * Math.cos(pose.facing) };
-      if (!hallFishingTargetAt(pos.x, pos.z, target)) continue;
+      const pose = oceanShadowPose(home, now, home.water, { x: 0, z: 0, facing: 0 });
+      const target = { x: pose.x + 1.2 * Math.sin(pose.facing), z: pose.z + 1.2 * Math.cos(pose.facing) };
+      if (!home.water(target) || !hallFishingTargetAt(pos.x, pos.z, target)) continue;
       const screen = await page.evaluate(point => {
         const p = window.__kordi?.projectFishingPoint?.(point);
         const hit = p && document.elementFromPoint(p.x, p.y);

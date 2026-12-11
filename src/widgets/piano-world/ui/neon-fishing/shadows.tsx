@@ -8,7 +8,8 @@ import { isFishingWater } from "../../engine/hall-shore";
 import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
 import { lerpAngle } from "../../engine/physics";
-import { oceanShadowPose, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_PROFILES, SWIM_STYLE, schoolTime, shadowCooldownOpacity, shadowOpacity, shadowReleaseOpacity, shadowSpecies, shadowsNear, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
+import { oceanShadowPose, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_PROFILES, SWIM_STYLE, schoolTime, shadowCooldownOpacity, shadowOpacity, shadowReleaseOpacity, schoolNear, swimmingWater, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
+import { SPLASH_MS } from "../../lib/fishing-encounter";
 import type { FishingLedger, FishingSite } from "../../lib/neon-fishing";
 import { SEA_GRID_HEIGHT_GLSL, SEA_SURFACE_GLSL } from "../island/sea-surface";
 import { excludeFromWaterReflection } from "../island/water-reflection";
@@ -164,19 +165,20 @@ const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 const creekWater = (point: { x: number; z: number }) => isFishingWater(true, point);
 const oceanWater = (point: { x: number; z: number }) => isFishingWater(false, point);
-function stayInWater(creek: boolean, from: { x: number; z: number }, to: { x: number; z: number }) {
-  if (isFishingWater(creek, to)) return to;
+type Water = typeof creekWater;
+function stayInWater(water: Water, from: { x: number; z: number }, to: { x: number; z: number }) {
+  if (water(to)) return to;
   let lo = 0, hi = 1;
   for (let i = 0; i < 5; i++) {
     const t = (lo + hi) * .5;
-    if (isFishingWater(creek, { x: mix(from.x, to.x, t), z: mix(from.z, to.z, t) })) lo = t;
+    if (water({ x: mix(from.x, to.x, t), z: mix(from.z, to.z, t) })) lo = t;
     else hi = t;
   }
   return { x: mix(from.x, to.x, lo), z: mix(from.z, to.z, lo) };
 }
 
 type LureCue = { castAt: number; biteAt: number; endAt: number; x: number; z: number; tx: number; tz: number; key?: string | null;
-  encounter?: FishingMotion["encounter"]; profile: ShadowProfile; swim: number; caught?: boolean };
+  water: Water; encounter?: FishingMotion["encounter"]; profile: ShadowProfile; swim: number; caught?: boolean };
 
 export function FishingShadows({ position, stream, fishing, collection }: {
   position: THREE.Vector3;
@@ -193,7 +195,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       restore?.();
     };
   }, []);
-  const cache = useRef<{ x: number; z: number; site?: FishingSite; school: number; shadows: Array<FishShadow & { profile: ShadowProfile; swim: number }> }>({
+  const cache = useRef<{ x: number; z: number; site?: FishingSite; school: number; shadows: Array<FishShadow & { water: Water; profile: ShadowProfile; swim: number }> }>({
     x: Infinity, z: Infinity, school: -1, shadows: [],
   });
   const lastCue = useRef<LureCue | null>(null);
@@ -249,9 +251,9 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     if (cache.current.site !== site || cache.current.school !== school || Math.hypot(position.x - cache.current.x, position.z - cache.current.z) > SHADOW_CACHE_UPDATE) {
       cache.current = {
         x: position.x, z: position.z, site, school,
-        shadows: shadowsNear(position, SHADOW_CACHE_RADIUS, point => isFishingWater(creek, point))
+        shadows: schoolNear(site, position, SHADOW_CACHE_RADIUS, school, creek ? creekWater : oceanWater)
           .map(fish => {
-            const profile = SHADOW_PROFILES[shadowSpecies(site, fish, school)];
+            const profile = SHADOW_PROFILES[fish.species];
             return { ...fish, profile, swim: shadowSwimStyle(profile) };
           }),
       };
@@ -271,6 +273,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       lastCue.current = {
         castAt: state.castAt, biteAt: state.biteAt, endAt: state.endAt,
         x: state.lure.x, z: state.lure.z, tx: state.target.x, tz: state.target.z,
+        water: swimmingWater(creek ? creekWater : oceanWater, state.encounter?.minShore ?? 0),
         encounter: state.encounter, key: state.lureKey, profile, swim: shadowSwimStyle(profile),
       };
       releaseAt.current = 0;
@@ -309,14 +312,14 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       const returning = matched ? (leave ? smooth(elapsed, 1200, 2400) : 0) : 1;
       const alpha = shadowCooldownOpacity(collection?.shy[fish.key], now) * returning;
       if (alpha <= 0) continue;
-      const swam = oceanShadowPose(fish, now - offset, creek ? creekWater : oceanWater, swimPose.current);
+      const swam = oceanShadowPose(fish, now - offset, fish.water, swimPose.current);
       let facing = swam.facing;
       if (state?.target && state.encounter?.frightened?.includes(fish.key)) {
-        const elapsed = now - state.castAt;
-        const flight = smooth(elapsed, 300, 1000) * (1 - smooth(elapsed, 1050, 2100));
+        const elapsed = now - state.castAt - SPLASH_MS;
+        const flight = smooth(elapsed, 0, 700) * (1 - smooth(elapsed, 750, 1800));
         if (flight > 0) {
           const away = Math.atan2(swam.x - state.target.x, swam.z - state.target.z);
-          const end = stayInWater(creek, swam, { x: swam.x + Math.sin(away) * flight, z: swam.z + Math.cos(away) * flight });
+          const end = stayInWater(fish.water, swam, { x: swam.x + Math.sin(away) * flight, z: swam.z + Math.cos(away) * flight });
           swam.x = end.x;
           swam.z = end.z;
           facing = lerpAngle(facing, away, flight);
@@ -336,7 +339,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       let z = mix(cue.z, cue.tz - dz * .10, toward);
       const towardHeading = Math.atan2(dx, dz);
       const original = shadows.find(fish => cue.key ? cue.key === fish.key : Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01);
-      const originalHeading = original ? oceanShadowPose(original, approachAt - offset, creek ? creekWater : oceanWater, swimPose.current).facing : undefined;
+      const originalHeading = original ? oceanShadowPose(original, approachAt - offset, cue.water, swimPose.current).facing : undefined;
       let heading = lerpAngle(originalHeading ?? towardHeading, towardHeading, smooth(time, cue.castAt + 610, cue.castAt + 1210));
       if (cue.encounter) {
         const via = cue.encounter.via;
@@ -368,12 +371,12 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         x += Math.cos(heading) * bend;
         z -= Math.sin(heading) * bend;
       }
-      ({ x, z } = stayInWater(creek, cue, { x, z }));
+      ({ x, z } = stayInWater(cue.water, cue, { x, z }));
       if (leave && !cue.caught && !reduced) {
         heading += Math.PI * .77;
         const travel = 1.85 * smooth(elapsed, 0, 1150);
         const next = { x: x + Math.sin(heading) * travel, z: z + Math.cos(heading) * travel };
-        ({ x, z } = stayInWater(creek, { x, z }, next));
+        ({ x, z } = stayInWater(cue.water, { x, z }, next));
       }
       const fade = (baited ? smooth(time, cue.castAt + 700, cue.castAt + 1240) : 1) * leavingOpacity;
       place(x, z, heading, cue.profile, cue.swim, fade);

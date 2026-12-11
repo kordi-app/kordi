@@ -4,7 +4,7 @@ export interface RodAction {
   biteAt: number;
   endAt: number;
   encounter?: { outcome: "empty" | "bite" | "stolen" | "observe"; food: string; notice: number; arrival: number;
-    behavior?: string; frightened?: readonly string[];
+    minShore?: number; behavior?: string; frightened?: readonly string[];
     via?: { x: number; z: number } | null; taps: readonly number[] };
   lureKey?: string | null;
   reelAt: number;
@@ -95,7 +95,7 @@ export const IDLE_ROD: RodAction = { castAt: 0, biteAt: 0, endAt: 0, reelAt: 0, 
 
 export function rodLineActive(state: RodAction, now: number) {
   if (state.reelAt) return state.reelAt > 0 && now >= state.reelAt && now - state.reelAt < 940;
-  return state.castAt > 0 && now <= state.endAt + 580;
+  return state.castAt > 0 && (state.encounter?.outcome === "empty" || now <= state.endAt + 580);
 }
 
 export function nibbleOffsets(waitMs: number): readonly number[] {

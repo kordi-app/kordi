@@ -128,3 +128,22 @@ export const HandheldFishing: StoryObj<typeof meta> = {
     await waitFor(() => expect(cast).toBeEnabled());
   },
 };
+
+const emptyOwner = "storybook-fishing-empty";
+export const EmptyLine: StoryObj<typeof meta> = {
+  args: { owner: emptyOwner },
+  loaders: [async () => {
+    const old = (await fishingTransaction(emptyOwner)).ledger.cast;
+    if (old) await fishingTransaction(emptyOwner, { type: "reel", site: old.site, id: old.id, at: Date.now() });
+    await fishingTransaction(emptyOwner, {
+      type: "cast", site: "front", id: crypto.randomUUID(), at: Date.now(), waitRoll: 0, fishRoll: 0,
+      target: { x: 30, z: 50 }, hunt: true, localWater: () => false,
+    });
+    return {};
+  }],
+  play: async () => {
+    await waitFor(() => expect(screen.getByRole("status")).toHaveAttribute("data-phase", "emptyWater"), { timeout: 6000 });
+    await userEvent.keyboard("r");
+    await expect(await screen.findByRole("button", { name: /낚싯줄 던지기|Cast a line/ })).toBeEnabled();
+  },
+};

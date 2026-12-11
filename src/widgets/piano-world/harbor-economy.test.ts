@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import economy from "@/shared/config/world-economy.json";
 import { emptyFishingLedger, applyFishing, basketValue, type FishingSite } from "./lib/neon-fishing";
-import { oceanShadowPose, shadowsNear } from "./fishing-water";
+import { oceanShadowPose, schoolNear } from "./fishing-water";
 import { hallFishingTargetAt, isFishingWater, streamFishingTargetAt } from "./engine/hall-shore";
 import { HALL_FRONT_PIER, HALL_PIER } from "./engine/hall-pier";
 
@@ -21,27 +21,28 @@ function session(site: FishingSite, index: number, practiced: boolean) {
   const stand = piers[site];
   const creek = site === "stream";
   const water = (p: { x: number; z: number }) => isFishingWater(creek, p);
-  const homes = shadowsNear(stand, 10, water);
   let seed = 43111 + index;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const start = Date.UTC(2026, 11, 1, index);
+  const homes = schoolNear(site, stand, 10, start, water);
   const end = start + sessionLength;
   let now = start;
   let ledger = emptyFishingLedger();
   while (now < end) {
-    const available = homes.filter(home => (ledger.shy[home.key] ?? 0) <= now);
-    if (!available.length) {
+    // Pick from the visible shadows with a legal landing marker, as in the browser playtest.
+    const targets = homes.flatMap(home => {
+      if ((ledger.shy[home.key] ?? 0) > now) return [];
+      const pose = oceanShadowPose(home, now, home.water, { x: 0, z: 0, facing: 0 });
+      // Leave room for the fish to swim forward during the 860 ms cast.
+      const target = { x: pose.x + 1.2 * Math.sin(pose.facing), z: pose.z + 1.2 * Math.cos(pose.facing) };
+      const valid = creek ? streamFishingTargetAt(stand.x, .5, stand.z, target) : hallFishingTargetAt(stand.x, stand.z, target);
+      return valid && home.water(target) ? [target] : [];
+    });
+    if (!targets.length) {
       now += 1800;
       continue;
     }
-    const home = available[Math.floor(random() * available.length)];
-    const pose = oceanShadowPose(home, now, water, { x: 0, z: 0, facing: 0 });
-    const target = { x: pose.x + .7 * Math.sin(pose.facing), z: pose.z + .7 * Math.cos(pose.facing) };
-    const valid = creek ? streamFishingTargetAt(stand.x, .5, stand.z, target) : hallFishingTargetAt(stand.x, stand.z, target);
-    if (!valid) {
-      now += 1500;
-      continue;
-    }
+    const target = targets[Math.floor(random() * targets.length)];
     const id = String(now);
     ledger = applyFishing(ledger, {
       type: "cast", id, site, at: now, hunt: true, target, localWater: water, waitRoll: 0, fishRoll: 0,

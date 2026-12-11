@@ -74,3 +74,10 @@ it("raises and lowers an idle rod without changing its cast or reel animation", 
   expect(rodLineActive(cast, 14581)).toBe(false);
   expect(rodLineActive({ ...cast, reelAt: 12300 }, 13240)).toBe(false);
 });
+
+it("keeps an empty float in the water until the angler reels it in", () => {
+  const empty = { ...cast, dry: true, encounter: { outcome: "empty", food: "basic", notice: 3260, arrival: 3260, taps: [] } } as const;
+  expect(rodPose(empty, 60000)).toMatchObject({ cast: true, progress: 1, biting: false, nibble: 0 });
+  expect(rodPose({ ...empty, reelAt: 60000 }, 60400).pulling).toBe(true);
+  expect(rodLineActive({ ...empty, reelAt: 60000 }, 61000)).toBe(false);
+});
