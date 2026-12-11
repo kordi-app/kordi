@@ -45,10 +45,6 @@ export function WaypointDecor({ region }: { region: RegionDef }) {
     for (const platform of course.platforms.filter((p) => p.kind === "rest").slice(0, 2)) {
       decorations.push({ key, at: { x: platform.x - platform.width / 2 - 0.38, y: platform.y - 0.24, z: platform.z - 0.61 }, scale: 0.65 });
     }
-  } else if (region.id === "hall") {
-    for (const gate of region.portals.filter(({ to }) => to === "neon" || to === "cathedral" || to === "lounge")) {
-      decorations.push({ key: "Hall_Milepost", at: { x: gate.x + 1.86, z: gate.z + 0.25 } });
-    }
   } else if (region.id === "whale") {
     decorations.push({ key: "Dream_Coral", at: { x: DREAM_ARRIVAL.x + 3.1, z: DREAM_ARRIVAL.z - 2.25 }, scale: 1.3, glow: "#8f76c6" });
     decorations.push({ key: "Dream_Coral", at: { x: DREAM_ARRIVAL.x - 1.8, z: DREAM_ARRIVAL.z - 3.8 }, scale: 0.73, glow: "#a48dce" });

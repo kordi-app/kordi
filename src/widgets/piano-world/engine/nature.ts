@@ -23,8 +23,8 @@ import { buildTerrain, type Solid } from "./terrain";
 /**
  * The island's nature: woods, bushes, rocks, grass and flowers, scattered
  * deterministically (every player sees the same trees) and kept clear of the
- * plaza, paths, water and the musical zones. Trees, bushes and big rocks are
- * solid; grass and flowers are only scenery.
+ * plaza, paths, water and the musical zones. Tree trunks and big rocks are
+ * solid; low bushes, grass and flowers are only scenery.
  */
 
 export interface Tree {
@@ -81,7 +81,7 @@ const GROUND_CLEAR: Area[] = [
   ...STANDING_STONES.map((s) => ({ x: s.x, z: s.z, r: s.r + 0.2 })),
 ];
 
-/** …plus room to move: solid things (trees, bushes, rocks) also keep off these. */
+/** …plus room around paths and landmarks, kept open of trees, rocks and bushes. */
 const SOLID_CLEAR: Area[] = [
   ...GROUND_CLEAR,
   // Keep the south approach and its normal camera sightline clear of tall trees.
@@ -240,7 +240,6 @@ export const FLOWERS: readonly Prop[] = [...WILD_FLOWERS, ...BED_FLOWERS];
 
 export const NATURE_SOLIDS: readonly Solid[] = [
   ...TREES.map((t): Solid => ({ foot: { shape: "circle", x: t.x, z: t.z, r: trunkRadius(t) }, top: 6 * t.scale, bottom: -1 })),
-  ...BUSHES.map((b): Solid => ({ foot: { shape: "circle", x: b.x, z: b.z, r: 0.6 * b.scale }, top: 1.1 * b.scale, bottom: -1 })),
   // small rocks you can step over; big ones you walk round
   ...ROCKS.filter((r) => r.scale > 0.45).map(
     (r): Solid => ({ foot: { shape: "circle", x: r.x, z: r.z, r: 0.75 * r.scale }, top: 0.8 * r.scale, bottom: -1 }),

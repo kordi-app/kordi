@@ -48,11 +48,12 @@ export interface RegionSceneProps {
  */
 export function RegionScene(props: RegionSceneProps) {
   const { region, player } = props;
+  const hasLandmarks = region.course || region.feature === "dream" || region.feature === "cave" || region.feature === "musicbox";
   return (
     <>
       <RegionGround {...props} />
       {region.id === "neon" ? <NeonCity player={player} /> : null}
-      {region.id !== "neon" && region.id !== "cathedral" && region.id !== "lounge" && <Suspense fallback={null}><WaypointDecor region={region} /></Suspense>}
+      {hasLandmarks && <Suspense fallback={null}><WaypointDecor region={region} /></Suspense>}
       {region.island ? (
         <>
           <IslandScene player={player} awake={props.awake} warpAwakening={props.warpAwakening} skyFound={props.skyFound} dreamFound={props.dreamFound} fishCollection={props.fishCollection} inspect={props.inspect} />

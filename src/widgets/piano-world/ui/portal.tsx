@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { useTravelStoneMeshes } from "./travel-stone-assets";
 import type { PortalDef } from "../engine/regions";
 
 /** The gate: an upright oval, taller than Kordi, standing just off the floor. */
@@ -103,82 +102,20 @@ function makeGlowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-/**
- * A thin rune circle for the floor: two fine rings with short ticks and dots
- * between them, white so the material tints it.
- */
-function makeRuneTexture() {
-  const size = 256;
+/** A feathered edge drawn into the opening, with no hard frame or floor ring. */
+function makeEdgeTexture() {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
+  canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
-  const c = size / 2;
-  ctx.strokeStyle = "rgba(255,255,255,0.9)";
-  ctx.fillStyle = "rgba(255,255,255,0.9)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(c, c, c - 6, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(c, c, c - 30, 0, Math.PI * 2);
-  ctx.stroke();
-  const marks = 24;
-  for (let i = 0; i < marks; i++) {
-    const a = (i / marks) * Math.PI * 2;
-    const cos = Math.cos(a);
-    const sin = Math.sin(a);
-    if (i % 3 === 0) {
-      ctx.beginPath();
-      ctx.arc(c + cos * (c - 18), c + sin * (c - 18), 4, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(c + cos * (c - 12), c + sin * (c - 12));
-      ctx.lineTo(c + cos * (c - 24), c + sin * (c - 24));
-      ctx.stroke();
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.center.set(0.5, 0.5);
-  return texture;
-}
-
-/** Two calligraphic strokes around the opening. They taper into the
- * existing light so the silhouette reads without a hard enclosing frame. */
-function makeRimGeometry() {
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-  const segments = 54;
-  for (const [start, arc, radius, width, luma] of [
-    [-1.32, 2.82, 0.465, 0.026, 1],
-    [1.76, 2.77, 0.465, 0.024, 0.8],
-    [-1.18, 1.25, 0.535, 0.010, 0.7],
-    [1.89, 1.5, 0.535, 0.009, 0.7],
-  ]) {
-    const from = positions.length / 3;
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
-      const a = start + arc * t;
-      const weight = Math.sin(Math.PI * t);
-      const edge = radius + 0.006 * Math.sin(a * 3);
-      const thickness = width * (0.12 + 0.88 * weight ** 0.6);
-      for (const side of [-1, 1]) {
-        const r = edge + side * thickness;
-        positions.push(Math.cos(a) * r, Math.sin(a) * r, 0);
-        colors.push(1, 1, 1, luma * weight ** 0.48);
-      }
-      const k = from + i * 2;
-      if (i < segments) indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
-  geometry.setIndex(indices);
-  return geometry;
+  const edge = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  edge.addColorStop(0, "rgba(255,255,255,0.12)");
+  edge.addColorStop(0.55, "rgba(255,255,255,0.16)");
+  edge.addColorStop(0.77, "rgba(255,255,255,0.56)");
+  edge.addColorStop(0.87, "rgba(255,255,255,0.46)");
+  edge.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
 }
 
 /**
@@ -201,12 +138,10 @@ const ORBIT_COUNT = 26;
  * is just where the light fades.
  */
 export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
-  const models = useTravelStoneMeshes();
   const gate = useRef<THREE.Group>(null);
   const layers = useRef<(THREE.Mesh | null)[]>([]);
   const halo = useRef<THREE.Mesh>(null);
   const pool = useRef<THREE.Mesh>(null);
-  const runes = useRef<THREE.Mesh>(null);
   const core = useRef<THREE.Mesh>(null);
   const sparks = useRef<THREE.Points>(null);
   const orbit = useRef<THREE.Points>(null);
@@ -219,7 +154,7 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
     // each layer needs its own texture so it can spin independently
     const swirls = LAYERS.map((_, i) => (i === 0 ? swirl : swirl.clone()));
     const glowTexture = makeGlowTexture();
-    const runeTexture = makeRuneTexture();
+    const edgeTexture = makeEdgeTexture();
 
     const positions = new Float32Array(SPARK_COUNT * 3);
     const speeds = new Float32Array(SPARK_COUNT);
@@ -236,17 +171,16 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
     orbitGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ORBIT_COUNT * 3), 3));
     const orbitPhase = Float32Array.from({ length: ORBIT_COUNT }, (_, i) => hash(i, 5) * Math.PI * 2);
 
-    return { swirls, glowTexture, runeTexture, sparkGeometry, speeds, orbitGeometry, orbitPhase, rim: makeRimGeometry() };
+    return { swirls, glowTexture, edgeTexture, sparkGeometry, speeds, orbitGeometry, orbitPhase };
   }, []);
 
   useEffect(
     () => () => {
       assets.swirls.forEach((t) => t.dispose());
       assets.glowTexture.dispose();
-      assets.runeTexture.dispose();
+      assets.edgeTexture.dispose();
       assets.sparkGeometry.dispose();
       assets.orbitGeometry.dispose();
-      assets.rim.dispose();
     },
     [assets],
   );
@@ -274,12 +208,6 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
     const pulse = 1 + Math.sin(t * 2.6) * 0.05;
     if (halo.current) halo.current.scale.set(GATE_WIDTH * 2.1 * pulse, GATE_HEIGHT * 1.6 * pulse, 1);
     if (pool.current) pool.current.scale.set(pulse, pulse, 1);
-    // the rune circle turns slowly under the gate; the bright eye at its heart breathes
-    if (runes.current) {
-      const material = runes.current.material as THREE.MeshBasicMaterial;
-      if (material.map) material.map.rotation = t * 0.25;
-      material.opacity = (0.35 + Math.sin(t * 2.6) * 0.1) * fade;
-    }
     if (core.current) {
       const flare = 0.55 + Math.sin(t * 3.3) * 0.12 + Math.sin(t * 7.1) * 0.05;
       core.current.scale.set(flare, flare, 1);
@@ -334,26 +262,11 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
         <meshBasicMaterial map={assets.glowTexture} {...material} opacity={0.5 * fade} />
       </mesh>
 
-      {/* a rune circle on the floor, turning slowly */}
-      <mesh ref={runes} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
-        <planeGeometry args={[GATE_WIDTH * 1.65, GATE_WIDTH * 1.65]} />
-        <meshBasicMaterial map={assets.runeTexture} {...material} opacity={0.35 * fade} />
-      </mesh>
-
       <group ref={gate} position={[0, GATE_CENTER_Y, 0]}>
-        {!portal.hidden && models ? <>
-          <mesh geometry={models.Portal_Frame} position={[0, 0, 0.04]}>
-            <meshStandardMaterial vertexColors roughness={0.49} metalness={0.57}
-              emissive={portal.color} emissiveIntensity={0.1} />
-          </mesh>
-          <mesh geometry={models.Portal_Inlay} position={[0, 0, 0.04]}>
-            <meshBasicMaterial {...material} opacity={glow ? 0.74 : 0.63} />
-          </mesh>
-        </> : !portal.hidden ? (
-          <mesh geometry={assets.rim} position={[0, 0, 0.29]} scale={[GATE_WIDTH, GATE_HEIGHT, 1]}>
-            <meshBasicMaterial {...material} vertexColors opacity={glow ? 0.68 : 0.43} />
-          </mesh>
-        ) : null}
+        {!portal.hidden && <mesh position={[0, 0, -0.24]}>
+          <planeGeometry args={[GATE_WIDTH * 1.12, GATE_HEIGHT * 1.12]} />
+          <meshBasicMaterial map={assets.edgeTexture} {...material} opacity={0.46 * fade} />
+        </mesh>}
         {/* soft halo behind, so the light seems to spill outward */}
         <mesh ref={halo} position={[0, 0, -0.32]}>
           <planeGeometry args={[1, 1]} />
