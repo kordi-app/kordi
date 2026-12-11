@@ -1,5 +1,6 @@
 {
   "neonDistrict": {
+    "salon": "프리즘 미용실",
     "close": "닫기",
     "map": "거리 지도",
     "mapHelp": "서쪽 보도에서 비트를 바꾸고, 동쪽 벽화에 빛을 그려요. 레코드숍 옆 골목도 살펴보세요.",
@@ -391,9 +392,6 @@
       "soundLoading": "피아노 소리 불러오는 중…",
       "soundOn": "소리 켜짐",
       "inventory": "인벤토리",
-      "inventoryNotebook": "탐험 장비 수첩",
-      "inventoryGear": "장비",
-      "inventoryFish": "어망",
       "worldDrawing": "세계를 그리는 중…",
       "guest": "손님",
       "channel": "채널 {channel}",
@@ -411,6 +409,7 @@
         "ruins": "폭풍의 신전",
         "whale": "달고래의 바다",
         "cave": "별이 잠든 동굴",
+        "salon": "프리즘 미용실",
         "musicbox": "오르골 속"
       },
       "regionArrive": {
@@ -514,6 +513,7 @@
         "neonRecords": "레코드 한 소절 듣기",
         "neonPier": "부두에 호출음 보내기",
         "neonArcade": "벽화 처음 무늬로 돌리기",
+        "salonMirror": "거울 보기",
         "hallTailor": "재단소 둘러보기",
         "hallStreamFishing": "실로폰 다리에서 낚시",
         "hallFrontFishing": "피아노 앞바다 낚시",
@@ -573,7 +573,10 @@
         "swing": "스윙으로",
         "bossa": "보사노바로",
         "ballad": "발라드로"
-      }
+      },
+      "equipmentWindow": "장비창",
+      "inventoryOutfits": "의상",
+      "inventoryItems": "아이템"
     }
   },
   "piano": {
@@ -914,6 +917,9 @@
     "again": "다시 복습하기"
   },
   "character": {
+    "mirror": "스타일링 거울",
+    "previewUnavailable": "미리보기를 불러올 수 없어요.",
+    "applyLook": "외형 적용",
     "starterRod": "기본 낚싯대",
     "equipment": "장착 슬롯",
     "preview": "피팅룸",

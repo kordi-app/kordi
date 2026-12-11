@@ -19,6 +19,7 @@ const CaveScene = lazy(() => import("./cave").then(({ CaveScene }) => ({ default
 const CourseScene = lazy(() => import("./course-scene").then(({ CourseScene }) => ({ default: CourseScene })));
 const DreamSea = lazy(() => import("./dream-sea").then(({ DreamSea }) => ({ default: DreamSea })));
 const MusicBoxScene = lazy(() => import("./music-box").then(({ MusicBoxScene }) => ({ default: MusicBoxScene })));
+const NeonSalon = lazy(() => import("./neon-salon").then(({ NeonSalon }) => ({ default: NeonSalon })));
 const NeonCity = lazy(() => import("./neon-city").then(({ NeonCity }) => ({ default: NeonCity })));
 
 export interface RegionSceneProps {
@@ -52,7 +53,7 @@ export function RegionScene(props: RegionSceneProps) {
   return (
     <>
       <RegionGround {...props} />
-      {region.id === "neon" ? <NeonCity player={player} /> : null}
+      {region.id === "neon" ? <><NeonCity player={player} /><Suspense fallback={null}><NeonSalon /></Suspense></> : null}
       {hasLandmarks && <Suspense fallback={null}><WaypointDecor region={region} /></Suspense>}
       {region.island ? (
         <>
@@ -74,6 +75,8 @@ function RegionGround({ region, player, pressed, rewards, caveLight, hasNecklace
       return <DreamSea player={player} />;
     case "cave":
       return <CaveScene player={player} light={caveLight} owned={hasNecklace} remotes={remotes} />;
+    case "salon":
+      return <NeonSalon interior />;
     case "musicbox":
       return <MusicBoxScene />;
     default:

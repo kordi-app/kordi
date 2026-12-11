@@ -18,6 +18,7 @@ export type Panel =
   | { kind: "chordCard"; card: ChordCard }
   | { kind: "wish" }
   | { kind: "neonMap"; x: number; z: number }
+  | { kind: "salonMirror" }
   | { kind: "tailor" }
   | { kind: "neonMarket"; stop: MarketStop }
   /** choosing where to warp, from the stone you're at */
@@ -129,6 +130,9 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
           say(tVenue(id));
           break;
         }
+        case "salonMirror":
+          setPanel({ kind: "salonMirror" });
+          break;
         case "hallTailor":
           setPanel({ kind: "tailor" });
           break;

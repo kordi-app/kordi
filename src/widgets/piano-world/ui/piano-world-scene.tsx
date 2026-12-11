@@ -29,6 +29,7 @@ import { readRegionLink, resolveRegionLink, useRegionTravel } from "./hooks/use-
 import { VenueGuide } from "./venue-guide";
 import { useWorldAudio } from "../audio/use-world-audio";
 import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit";
+import { AppearanceMirror } from "@/features/character-customize";
 import { LiveTailorShop } from "./tailor-shop";
 import { useWorldHarbor } from "./hooks/use-harbor-ledger";
 import { WorldInventory } from "./hud/world-inventory";
@@ -591,6 +592,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       ) : warpNearby && region.island ? (
         <WarpPrompt onUse={openWarp} copy={copy} />
       ) : null}
+      {panel?.kind === "salonMirror" && <AppearanceMirror tailoring={tailoring}
+        guest={isGuest ? { appearance, save: equipGuest } : undefined} onClose={() => setPanel(null)} />}
       {panel?.kind === "tailor" && <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />}
       {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
       {panel?.kind === "neonMarket" ? <NeonFishingPanel onGuestFishing={isGuest ? reportGuestAction : undefined} onMovementChange={atWater ? setFishingCanMove : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}

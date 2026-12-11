@@ -38,6 +38,5 @@ test("walking sideways onto the comb and between its teeth earns the brooch with
   await waitForRegion(page, "musicbox");
   await page.keyboard.press("KeyI");
   const bag = page.getByRole("dialog", { name: "인벤토리" });
-  await bag.getByRole("button", { name: "액세서리", exact: true }).click();
   await expect(bag.getByRole("button", { name: /^태엽 브로치/ })).toHaveAttribute("aria-pressed", "true");
 });

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Map as MapIcon } from "lucide-react";
+import { SALON_DOOR } from "../engine/neon-salon";
 import { NEON_STOPS } from "../engine/neon-stops";
 import { RELAYS } from "../engine/neon-relay";
 import { NEON_QUAY, NEON_SHOPS } from "../engine/neon-city";
@@ -19,6 +20,7 @@ const mapPoints = [
   ["relay", RELAYS[0].roof],
   ["neonFishmonger", NEON_STOPS.neonFishmonger],
   ["neonTackle", NEON_STOPS.neonTackle],
+  ["salon", SALON_DOOR],
 ] as const;
 const mapX = (x: number) => (x + 34) * 5.15;
 const mapY = (z: number) => (z + 23) * 4.65;

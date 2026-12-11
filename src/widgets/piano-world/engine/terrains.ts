@@ -2,6 +2,7 @@ import { CAVE_TERRAIN } from "./cave";
 import { DREAM_TERRAIN } from "./dream-sea";
 import { MUSICBOX_TERRAIN } from "./music-box";
 import { NEON_ALLEY_SOLIDS } from "./neon-alley";
+import { SALON_HOUSE } from "./neon-salon";
 import { NEON_BUILDING_SOLIDS } from "./neon-city";
 import { NEON_RELAY_SOLIDS } from "./neon-relay";
 import { ISLAND_TERRAIN } from "./nature";
@@ -20,7 +21,13 @@ const marketFixtures: Solid[] = [
  */
 export const TERRAINS = {
   island: ISLAND_TERRAIN,
-  neon: buildTerrain([...NEON_BUILDING_SOLIDS, ...NEON_RELAY_SOLIDS, ...NEON_ALLEY_SOLIDS, ...marketFixtures]),
+  neon: buildTerrain([...NEON_BUILDING_SOLIDS, ...NEON_RELAY_SOLIDS, ...NEON_ALLEY_SOLIDS, ...marketFixtures,
+    { foot: { shape: "box", ...SALON_HOUSE }, bottom: 0, top: SALON_HOUSE.h },
+  ]),
+  salon: buildTerrain([
+    { foot: { shape: "box", x: 0, z: -3.03, w: 3.8, d: 0.62 }, bottom: 0, top: 1.0 },
+    { foot: { shape: "circle", x: -2.65, z: -1.15, r: 0.52 }, bottom: 0, top: 1.15 },
+  ]),
   dream: DREAM_TERRAIN,
   cave: CAVE_TERRAIN,
   musicbox: MUSICBOX_TERRAIN,

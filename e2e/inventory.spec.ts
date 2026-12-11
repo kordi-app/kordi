@@ -6,8 +6,8 @@ test("the inventory takes keyboard focus and releases movement when closed", asy
   const dialog = page.getByRole("dialog");
   await page.keyboard.press("KeyI");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("region", { name: "장착 슬롯" }).getByText("기본 낚싯대")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "모자", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("tab", { name: "의상", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByRole("region", { name: "장착 슬롯" })).toHaveCount(0);
 
   const position = await where(page);
   await page.keyboard.down("ArrowLeft");
@@ -39,7 +39,7 @@ test("the bag button opens and closes the inventory in portrait", async ({ page 
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "펫", exact: true }).click();
+  await dialog.getByRole("tab", { name: "아이템", exact: true }).click();
   await expect(dialog.getByRole("button", { name: /^아기 달고래/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -65,7 +65,7 @@ test("a guest can put an earned pet in the bag and equip it again after reloadin
   await page.addInitScript(() => localStorage.setItem("kordi:v1:world.moon-whale", "true"));
   await openWorld(page, "neon");
   const dialog = page.getByRole("dialog", { name: "인벤토리" });
-  const pets = dialog.getByRole("button", { name: "펫", exact: true });
+  const pets = dialog.getByRole("tab", { name: "아이템", exact: true });
   const whale = dialog.getByRole("button", { name: /^아기 달고래/ });
 
   await page.keyboard.press("KeyI");
@@ -99,32 +99,44 @@ for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 
     await openWorld(page, "neon");
     const dialog = page.getByRole("dialog", { name: "인벤토리" });
     await page.keyboard.press("KeyI");
-    await expect(dialog.getByRole("group")).toBeVisible();
-    // The opening transition scales the whole dialog before it reaches its layout size.
     await expect(dialog).toHaveCSS("opacity", "1");
-    const frame = [dialog, dialog.getByRole("button", { name: "닫기", exact: true })];
-    const controls = [...frame, dialog.getByRole("region", { name: "피팅룸" }), dialog.getByRole("heading", { name: "장착 슬롯" }), dialog.getByRole("group")];
-    const anchors = await boundsOf(controls);
-    await expect(dialog.locator("canvas")).toBeVisible();
-    for (const name of ["몸 색", "펫", "모자"]) {
-      await dialog.getByRole("button", { name, exact: true }).click();
-      const shelf = dialog.getByRole("region", { name, exact: true });
-      await expect(shelf).toBeVisible();
-      if (name === "몸 색") {
-        const last = shelf.getByRole("button").last();
-        await last.focus();
-        await expect(last).toBeInViewport();
-        // Focusing the last item scrolls the shelf, keeping the controls outside it in place.
-        expect(await shelf.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-      }
-      expect(await boundsOf(controls)).toEqual(anchors);
-    }
-    await dialog.getByRole("tab", { name: "어망", exact: true }).click();
+    const tabs = dialog.getByRole("tablist");
+    const title = dialog.getByRole("heading", { name: "아이템 가방" });
+    const anchors = [dialog, dialog.getByRole("button", { name: "닫기" }), title, tabs];
+    const bounds = await boundsOf(anchors);
+    expect(bounds[3][1]).toBeGreaterThanOrEqual(bounds[2][1] + bounds[2][3] - 1);
+    const outfit = dialog.getByRole("button", { name: /^베레모 ·/ });
+    await expect(outfit).toBeVisible();
+    await dialog.getByRole("tab", { name: "아이템", exact: true }).click();
     await expect(dialog.getByText("어망이 비었어요")).toBeVisible();
-    expect(await boundsOf(frame)).toEqual(anchors.slice(0, frame.length));
-    await dialog.getByRole("tab", { name: "장비", exact: true }).click();
-    expect(await boundsOf(controls)).toEqual(anchors);
+    await expect(outfit).toBeVisible();
+    expect(await boundsOf(anchors)).toEqual(bounds);
+    await dialog.getByRole("tab", { name: "의상", exact: true }).click();
+    await expect(dialog.getByText("어망이 비었어요")).toHaveCount(0);
+    expect(await boundsOf(anchors)).toEqual(bounds);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "네온 거리", exact: true })).toBeFocused();
   });
 }
+
+
+test("equipping from the bag updates the independent equipment window", async ({ page }) => {
+  await openWorld(page, "neon");
+  await page.keyboard.press("KeyI");
+  const bag = page.getByRole("dialog", { name: "인벤토리" });
+  await bag.getByRole("button", { name: "베레모 · 장착" }).click();
+  await page.keyboard.press("Escape");
+  const gearTrigger = page.getByRole("button", { name: "장비창", exact: true });
+  await gearTrigger.focus();
+  await page.keyboard.press("Enter");
+  const gear = page.getByRole("dialog", { name: "장비창" });
+  const slots = gear.getByRole("region", { name: "장착 슬롯" });
+  await expect(slots.getByText("기본 낚싯대")).toBeVisible();
+  await expect(gear.getByRole("tablist")).toHaveCount(0);
+  await slots.getByRole("button", { name: "모자 · 베레모 · 해제" }).click();
+  await expect(slots.getByRole("button", { name: "모자 · 빈 슬롯" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(gearTrigger).toBeFocused();
+  await page.keyboard.press("KeyI");
+  await expect(bag.getByRole("button", { name: "베레모 · 장착" })).toHaveAttribute("aria-pressed", "false");
+});

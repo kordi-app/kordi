@@ -1,4 +1,5 @@
 import type { Arrival } from "./physics";
+import { SALON_DOOR, SALON_ROOM } from "./neon-salon";
 import { NEON_BOUNDS } from "./neon-city";
 import type { InstrumentId } from "@/shared/lib/audio";
 import { BOUNDS, SPAWN, WHITE_L, keySpan, type KeyRange } from "./layout";
@@ -19,7 +20,7 @@ import type { TerrainId } from "./terrains";
  * optionally, decor), not a scene change.
  */
 
-export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "whale", "cave", "musicbox"] as const;
+export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "whale", "cave", "musicbox", "salon"] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
 export function isRegionId(value: unknown): value is RegionId {
@@ -93,7 +94,7 @@ export const isDrawn = (portal: PortalDef) => !portal.arriveOnly && !portal.invi
  * - cave: the cave of sleeping stars — pitch dark unless you wear the cosmic crown (cave.ts)
  * - musicbox: inside the music box — a steel comb to walk on and a tune to step back together (music-box.ts)
  */
-export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox";
+export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon";
 
 export interface RegionDef {
   id: RegionId;
@@ -227,7 +228,10 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     bounds: NEON_BOUNDS,
     terrain: "neon",
     camera: DEFAULT_CAMERA,
-    portals: homePortal("#f4efe6"),
+    portals: [...homePortal("#f4efe6"), {
+      to: "salon", ...SALON_DOOR, color: "#63f8ed", invisible: true,
+      arrive: { x: SALON_DOOR.x, z: SALON_DOOR.z + 1.9 },
+    }],
     theme: {
       background: "#101d34",
       fog: [29, 85],
@@ -456,7 +460,19 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       petGlow: 1,
     },
   },
-  // what the dreaming statue dreams of: the inside of a music box, lined with velvet and lit like a candle
+  salon: {
+    id: "salon", feature: "salon", instrument: "synth-pad",
+    bounds: SALON_ROOM.bounds, floor: 0, entry: SALON_ROOM.entry, terrain: "salon",
+    camera: [0, 4.4, 6.3],
+    portals: [{ to: "neon", ...SALON_ROOM.exit, arrive: SALON_ROOM.entry, color: "#64ffe3", invisible: true }],
+    theme: {
+      background: "#121827", fog: [14, 35], floor: "#242638", keyboardCase: "#172034",
+      white: "#99c6d6", whitePressed: "#89ece0", black: "#34243b", blackPressed: "#731b54",
+      pressedGlow: "#64ffe3", sky: "#c0dce9", ground: "#805578", ambient: 1.3,
+      sun: 1.15, sunColor: "#ffe1dc", dark: true, accent: "#ff80b6",
+    },
+  },
+  // The dreaming statue hides a velvet-lined music box.
   musicbox: {
     id: "musicbox",
     instrument: "synth-pad",

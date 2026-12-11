@@ -149,7 +149,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
       await returning.keyboard.press("KeyI");
       const bag = returning.getByRole("dialog");
       await expect(bag.getByRole("img", { name: `${expected.coins} 노트`, exact: true })).toBeVisible();
-      await bag.getByRole("button", { name: "의상", exact: true }).click();
+      await bag.getByRole("tab", { name: "아이템", exact: true }).click();
       await expect(bag.getByRole("button", { name: /밀물 세일러복 ·/ })).toHaveAttribute("aria-pressed", "true");
       expect(returningErrors).toEqual([]);
     } finally {

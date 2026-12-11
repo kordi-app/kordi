@@ -108,6 +108,7 @@ export async function HomePage() {
               whale: t("regions.whale"),
               cave: t("regions.cave"),
               musicbox: t("regions.musicbox"),
+              salon: t("regions.salon"),
             },
             regionArrive: {
               hall: t("regionArrive.hall"),

@@ -108,3 +108,13 @@
 @media (min-width: 640px) {
   .tabPanel { padding: 16px; }
 }
+
+.inventoryHeading { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px; gap: 12px; background: #e6e9d4; border-bottom: 1px solid var(--field-line); }
+.inventoryTitle { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 760; }
+.itemBag { min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); }
+.bagToolbar { padding: 14px 16px 0; border-bottom: 1px solid var(--field-line); }
+.bagToolbar h2 { margin-bottom: 6px; font-size: .94rem; font-weight: 700; }
+.bagToolbar .tabs { background: transparent; gap: 4px; }
+.bagToolbar .tab { min-width: 72px; border-radius: 8px 8px 0 0; }
+.allItems { display: grid; gap: 16px; }
+.allItems > section { padding-bottom: 12px; border-bottom: 1px solid var(--field-line); }

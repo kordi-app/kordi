@@ -1,5 +1,6 @@
 {
   "neonDistrict": {
+    "salon": "Prism Salon",
     "close": "Close",
     "map": "Street map",
     "mapHelp": "Remix the beat on the west sidewalk, paint with light in the east, or see what’s tucked beside the record shop.",
@@ -391,9 +392,6 @@
       "soundLoading": "Loading piano sounds…",
       "soundOn": "Sound on",
       "inventory": "Inventory",
-      "inventoryNotebook": "ISLAND GEAR NOTES",
-      "inventoryGear": "Gear",
-      "inventoryFish": "Fish basket",
       "worldDrawing": "Drawing the world…",
       "guest": "Guest",
       "channel": "Channel {channel}",
@@ -411,6 +409,7 @@
         "ruins": "Storm Temple",
         "whale": "Moon-Whale Sea",
         "cave": "Cave of Sleeping Stars",
+        "salon": "Prism Salon",
         "musicbox": "Inside the Music Box"
       },
       "regionArrive": {
@@ -514,6 +513,7 @@
         "neonRecords": "Hear a record sample",
         "neonPier": "Send a harbor call",
         "neonArcade": "Reset the mural",
+        "salonMirror": "Use the mirror",
         "hallTailor": "Browse the tailor shop",
         "hallStreamFishing": "Fish at Xylophone Creek",
         "hallFrontFishing": "Fish at Piano Beach",
@@ -573,7 +573,10 @@
         "swing": "swing",
         "bossa": "bossa nova",
         "ballad": "a ballad"
-      }
+      },
+      "equipmentWindow": "Equipment",
+      "inventoryOutfits": "Outfits",
+      "inventoryItems": "Items"
     }
   },
   "piano": {
@@ -914,6 +917,9 @@
     "again": "Review again"
   },
   "character": {
+    "mirror": "Styling mirror",
+    "previewUnavailable": "Preview unavailable.",
+    "applyLook": "Apply look",
     "starterRod": "Starter fishing rod",
     "equipment": "Equipped gear",
     "preview": "Fitting room",

@@ -7,6 +7,8 @@ import { DirectionInput } from "../../engine/direction-input";
 
 const EMOTE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4"];
 
+export type InventoryWindow = "equipment" | "inventory";
+
 interface ControlHandlers {
   panelOpen: boolean;
   allowPanelMovement?: boolean;
@@ -29,10 +31,10 @@ interface ControlHandlers {
 export function useWorldControls(handlers: ControlHandlers) {
   const [directions] = useState(() => new DirectionInput());
   const input = useRef(directions.input);
-  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState<InventoryWindow | null>(null);
   const containerRef = useRef<HTMLElement>(null);
   const inventoryReturnFocus = useRef<HTMLElement | null>(null);
-  const changeInventory = useCallback((open: boolean, keyboardTrigger?: HTMLElement | null) => {
+  const changeInventory = useCallback((open: InventoryWindow | null, keyboardTrigger?: HTMLElement | null) => {
     if (open) inventoryReturnFocus.current = keyboardTrigger ?? containerRef.current;
     directions.reset();
     setInventoryOpen(open);
@@ -77,7 +79,7 @@ export function useWorldControls(handlers: ControlHandlers) {
     const inDialog = e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], dialog[open]');
     if (e.code === "KeyI" && !e.repeat && !e.shiftKey && (inventoryOpen || (!handlers.panelOpen && !inDialog))) {
       e.preventDefault();
-      changeInventory(!inventoryOpen);
+      changeInventory(inventoryOpen ? null : "inventory");
       return;
     }
     if (inventoryOpen) return;

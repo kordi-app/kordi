@@ -2,80 +2,76 @@
 
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { Tabs } from "@base-ui/react/tabs";
-import { Backpack, X } from "lucide-react";
+import { Backpack, Shirt, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { HarborInventory } from "../harbor-inventory";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogClose, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { cn } from "@/shared/lib/utils";
-import { FieldNotebookContent } from "./field-notebook-content";
-import { InventoryWallet } from "./note-balance";
 import { hasNoteWallet } from "../../lib/neon-fishing";
+import { HarborInventory } from "../harbor-inventory";
+import type { InventoryWindow } from "../hooks/use-world-controls";
+import { FieldNotebookContent } from "./field-notebook-content";
 import { FishBasket } from "./fish-basket";
+import { InventoryWallet } from "./note-balance";
 import { HUD_FOCUS } from "./surface";
 import field from "./field-notebook.module.css";
 
-export function WorldInventory({ owner, open, onOpenChange, returnFocus, disabled, guest, closeLabel }: {
+type Props = {
   owner: string;
-  open: boolean;
-  onOpenChange: (open: boolean, keyboardTrigger?: HTMLElement | null) => void;
+  open: InventoryWindow | null;
+  onOpenChange: (view: InventoryWindow | null, keyboardTrigger?: HTMLElement | null) => void;
   returnFocus: RefObject<HTMLElement | null>;
   disabled: boolean;
   guest?: NonNullable<ComponentProps<typeof HarborInventory>>["guest"];
   closeLabel: string;
-}) {
+};
+
+function InventoryDialog({ kind, owner, open, onOpenChange, returnFocus, disabled, guest, closeLabel }: Props & { kind: InventoryWindow }) {
   const t = useTranslations("home.world");
+  const character = useTranslations("character");
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
-  useLayoutEffect(() => {
-    // Resume input as soon as the dialog closes, even during its exit transition.
-    if (wasOpen.current && !open) returnFocus.current?.focus({ preventScroll: true });
-    wasOpen.current = open;
-  }, [open, returnFocus]);
-  return (
-    <Dialog open={open} onOpenChange={(next, { event }) => {
-      // Native keyboard and assistive-technology button activations emit a click with detail 0.
-      const keyboard = event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
-      onOpenChange(next, next && keyboard ? trigger.current : null);
-    }}>
-      <DialogTrigger
-        ref={trigger} disabled={disabled}
-        aria-label={t("inventory")} aria-keyshortcuts="I" title={`${t("inventory")} (I)`}
-        className={cn(HUD_FOCUS, "flex size-10 items-center justify-center rounded-card text-foreground hover:bg-muted hud-compact:size-8")}
-      >
-        <Backpack aria-hidden size={20} />
-      </DialogTrigger>
-      <FieldNotebookContent
-        data-world-inventory=""
-        initialFocus={close} finalFocus={false}
-        className="grid-rows-[minmax(0,1fr)]"
-      >
-        <Tabs.Root defaultValue="gear" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
-          <div className={cn(field.heading, "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 sm:px-5")}>
-            <div className="flex flex-wrap items-center gap-x-3 py-0.5">
-              <div className="py-1.5">
-                <span className={field.kicker} aria-hidden>{t("inventoryNotebook")}</span>
-                <DialogTitle className="mt-0.5 text-[1.35rem] leading-6 font-extrabold tracking-tight">{t("inventory")}</DialogTitle>
-              </div>
-              <Tabs.List aria-label={t("inventory")} className={field.tabs}>
-                <Tabs.Tab value="gear" className={field.tab}>{t("inventoryGear")}</Tabs.Tab>
-                <Tabs.Tab value="fish" className={field.tab}>{t("inventoryFish")}</Tabs.Tab>
-              </Tabs.List>
-            </div>
-            <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={cn(field.close, "col-start-2 row-start-1")} />}>
-              <X aria-hidden />
-            </DialogClose>
+  const equipment = kind === "equipment";
+  const title = t(equipment ? "equipmentWindow" : "inventory");
+  const Icon = equipment ? Shirt : Backpack;
+  return <Dialog open={open === kind} onOpenChange={(next, { event }) => {
+    const keyboard = event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
+    onOpenChange(next ? kind : null, next && keyboard ? trigger.current : null);
+  }}>
+    <DialogTrigger ref={trigger} disabled={disabled} aria-label={title} aria-keyshortcuts={equipment ? undefined : "I"}
+      title={equipment ? title : `${title} (I)`}
+      className={cn(HUD_FOCUS, "flex size-10 items-center justify-center rounded-card text-foreground hover:bg-muted hud-compact:size-8")}>
+      <Icon aria-hidden size={20} />
+    </DialogTrigger>
+    <FieldNotebookContent data-world-inventory="" initialFocus={close} finalFocus={false} className="grid-rows-[auto_minmax(0,1fr)_auto]">
+      <header className={field.inventoryHeading}>
+        <DialogTitle className={field.inventoryTitle}><Icon size={21} aria-hidden />{title}</DialogTitle>
+        <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={field.close} />}><X aria-hidden /></DialogClose>
+      </header>
+      {equipment ? <div className={field.tabPanel}><HarborInventory owner={owner} guest={guest} view="equipment" /></div> :
+        <Tabs.Root defaultValue="outfits" className={field.itemBag}>
+          <div className={field.bagToolbar}>
+            <h2>{character("bag")}</h2>
+            <Tabs.List aria-label={character("category")} className={field.tabs}>
+              <Tabs.Tab value="outfits" className={field.tab}>{t("inventoryOutfits")}</Tabs.Tab>
+              <Tabs.Tab value="items" className={field.tab}>{t("inventoryItems")}</Tabs.Tab>
+            </Tabs.List>
           </div>
-          <Tabs.Panel value="gear" className={field.tabPanel}>
-            <HarborInventory owner={owner} guest={guest} />
+          <Tabs.Panel value="outfits" className={field.tabPanel}><HarborInventory owner={owner} guest={guest} view="outfits" /></Tabs.Panel>
+          <Tabs.Panel value="items" className={field.tabPanel}>
+            <div className={field.allItems}><FishBasket owner={owner} /><HarborInventory owner={owner} guest={guest} view="items" /></div>
           </Tabs.Panel>
-          <Tabs.Panel value="fish" className={field.tabPanel}>
-            <FishBasket owner={owner} />
-          </Tabs.Panel>
-          {hasNoteWallet(owner) ? <InventoryWallet owner={owner} /> : null}
-        </Tabs.Root>
-      </FieldNotebookContent>
-    </Dialog>
-  );
+        </Tabs.Root>}
+      {!equipment && hasNoteWallet(owner) && <InventoryWallet owner={owner} />}
+    </FieldNotebookContent>
+  </Dialog>;
+}
+
+export function WorldInventory(props: Props) {
+  const wasOpen = useRef(props.open);
+  useLayoutEffect(() => {
+    if (wasOpen.current && !props.open) props.returnFocus.current?.focus({ preventScroll: true });
+    wasOpen.current = props.open;
+  }, [props.open, props.returnFocus]);
+  return <><InventoryDialog kind="equipment" {...props} /><InventoryDialog kind="inventory" {...props} /></>;
 }
