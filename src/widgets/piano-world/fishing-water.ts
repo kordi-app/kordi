@@ -83,6 +83,14 @@ export const SHADOW_PROFILES: Readonly<Record<Fish, ShadowProfile>> = {
   pufferfish: [0, 1.18], flyingfish: [3, 1.02], needlefish: [1, 1.16], parrotfish: [0, 1.35], blueTang: [0, 1.12],
   goby: [1, .74], royalGramma: [0, .82], triggerfish: [0, 1.17], morayEel: [7, 1.60], mahiMahi: [1, 1.68],
   oceanSunfish: [0, 2.10], hammerhead: [8, 2.62], mantaRay: [11, 2.50], sailfish: [9, 2.22], whaleShark: [6, 2.63],
+  crucian: [0, 0.99],
+  bitterling: [1, 0.64],
+  catfish: [7, 1.31],
+  mandarinFish: [2, 1.09],
+  arcticChar: [1, 1.24],
+  pollock: [0, 1.17],
+  moorishIdol: [2, 0.96],
+  cardinalfish: [1, 0.76],
   minnow: [1, .70], trout: [1, 1.27], crayfish: [5, .88],
 };
 

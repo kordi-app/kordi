@@ -1,3 +1,4 @@
+import { arcticChar, pollock } from "./coast-and-creek";
 import type { NorthFish } from "../../../lib/fishing-catalog";
 import { atlanticSalmon, haddock, mackerel, redSnapper, sardine } from "./north-shoal";
 import { bluefinTuna, coelacanth, oarfish, seaRobin, swordfish } from "./north-ocean";
@@ -1355,7 +1356,7 @@ function monkfish(s: FishSculpt) {
 }
 
 const models = {
-  smelt, wrasse, amberjack, cod, halibut, wolffish, herring, rockfish, dogfish, monkfish,
+  arcticChar, pollock, smelt, wrasse, amberjack, cod, halibut, wolffish, herring, rockfish, dogfish, monkfish,
   sardine, mackerel, haddock, redSnapper, atlanticSalmon, seaRobin, bluefinTuna, swordfish, oarfish, coelacanth,
 } satisfies Record<NorthFish, (sculpt: FishSculpt) => void>;
 

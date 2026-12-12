@@ -1,3 +1,4 @@
+import { cardinalfish, moorishIdol } from "./coast-and-creek";
 import { goby, mahiMahi, morayEel, royalGramma, triggerfish } from "./south-coastal";
 import { hammerhead, mantaRay, oceanSunfish, sailfish, whaleShark } from "./south-giants";
 import type { BufferGeometry } from "three";
@@ -7,7 +8,7 @@ import { blueTang, butterflyfish, clownfish, lionfish, seahorse } from "./south-
 import { flyingfish, needlefish, parrotfish, pufferfish, stingray } from "./south-pelagic";
 
 const sculptors = {
-  clownfish, butterflyfish, seahorse, lionfish, stingray, pufferfish, flyingfish, needlefish, parrotfish, blueTang,
+  moorishIdol, cardinalfish, clownfish, butterflyfish, seahorse, lionfish, stingray, pufferfish, flyingfish, needlefish, parrotfish, blueTang,
   goby, royalGramma, triggerfish, morayEel, mahiMahi, oceanSunfish, hammerhead, mantaRay, whaleShark, sailfish,
 } satisfies Record<SouthFish, (sculpt: FishSculpt) => void>;
 

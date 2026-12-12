@@ -6,17 +6,17 @@ const northFish = [
   "smelt", "wrasse", "amberjack", "cod", "halibut", "wolffish",
   "herring", "rockfish", "dogfish", "monkfish", "sardine", "mackerel",
   "haddock", "redSnapper", "atlanticSalmon", "seaRobin", "bluefinTuna", "swordfish",
-  "oarfish", "coelacanth",
+  "arcticChar", "pollock", "oarfish", "coelacanth",
 ] as const;
 const southFish = [
   "clownfish", "butterflyfish", "seahorse", "lionfish", "stingray", "pufferfish",
   "flyingfish", "needlefish", "parrotfish", "blueTang", "goby", "royalGramma",
   "triggerfish", "morayEel", "mahiMahi", "oceanSunfish", "hammerhead", "mantaRay",
-  "sailfish", "whaleShark",
+  "moorishIdol", "cardinalfish", "sailfish", "whaleShark",
 ] as const;
 
 const streamFish = [
-  "minnow", "trout", "crayfish",
+  "minnow", "crucian", "bitterling", "catfish", "mandarinFish", "trout", "crayfish",
 ] as const;
 
 export type StreamFish = typeof streamFish[number];
@@ -66,15 +66,18 @@ const KST_OFFSET = 9 * 3_600_000;
 export const fishingDay = (now: number) => Math.floor((now + KST_OFFSET) / 86_400_000);
 export const fishingHour = worldHour;
 const dayFish = new Set<Fish>([
+  "bitterling", "arcticChar", "moorishIdol",
   "wrasse", "amberjack", "clownfish", "butterflyfish", "flyingfish", "blueTang",
   "mackerel", "redSnapper", "bluefinTuna", "swordfish", "royalGramma", "mahiMahi",
   "oceanSunfish", "mantaRay", "sailfish", "whaleShark",
 ]);
 const nightFish = new Set<Fish>([
+  "catfish", "cardinalfish",
   "wolffish", "dogfish", "monkfish", "lionfish", "needlefish", "crayfish",
   "seaRobin", "oarfish", "coelacanth", "morayEel", "hammerhead",
 ]);
 const coolSeason = new Set<Fish>([
+  "arcticChar", "pollock",
   "smelt", "cod", "halibut", "herring", "trout", "sardine", "mackerel",
   "haddock", "atlanticSalmon", "bluefinTuna", "oarfish", "coelacanth",
 ]);

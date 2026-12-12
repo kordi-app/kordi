@@ -83,7 +83,7 @@ walkable routes and introduce no new gameplay blockers. Rebuild with
 and whale shark models shown when Kordi pulls them out of the water. The source
 includes their vertex paint and two relative shape keys, `TailSweep` and
 `FinFlex`. The game blends these shapes as the fish comes off the line, then
-settles while Kordi supports the catch with both hands. The other fish can
+settles while Kordi supports the catch with both hands. The original forty smaller fish can
 be edited in `fish-collection.blend`. Their glTF shape keys follow their fins
 and body type rather than using a rigid rotation of the whole fish.
 
@@ -101,7 +101,7 @@ rotations before exporting.
 
 ## Fish collection and Kordi's wardrobe
 
-`fish-collection.blend` contains the forty fish outside the giant-catch
+`fish-collection.blend` contains the original forty fish outside the giant-catch
 workshop, grouped by how they move. The catch sequence and live field guide
 both load the selected species from `public/world/fish/models`.
 
@@ -123,3 +123,16 @@ blender -b --factory-startup --python-exit-code 1 --python scripts/model-wardrob
 The Blender files are the editable finished models. Use these commands to
 redo the base sculpting pass, or export an individual item directly from the
 workshop to keep hand edits. Reset the review display offsets before exporting.
+
+## Creek and coastal expansion
+
+Open `fish-expansion.blend` to inspect the eight additional models. The top row
+holds the four creek species. The bottom row holds two northern and two front
+shore species. Each model includes vertex colors and the TailSweep and FinFlex
+shape keys. From the client root, use a fresh Blender 4.5 session to regenerate
+the expansion scene, GLBs and transparent guide posters.
+
+```sh
+node scripts/export-fish-models.mjs
+blender -b --factory-startup --python-exit-code 1 --python scripts/model-fish-expansion.py
+```

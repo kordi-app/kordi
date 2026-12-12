@@ -54,11 +54,11 @@ describe("fishing habitats", () => {
     const at = Date.UTC(2026, 11, 8, 3);
     expect(shadowSpecies("front", fish, at)).toBe("pufferfish");
     expect(SHADOW_PROFILES.seahorse[0]).not.toBe(SHADOW_PROFILES.needlefish[0]);
-    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("herring");
+    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("sardine");
   });
 
   it("gives rare giants the same territory as HarborSchools and distinct large silhouettes", () => {
-    expect(shadowSpecies("front", { cellX: -1, cellZ: 13 }, 1797390000000)).toBe("mantaRay");
+    expect(shadowSpecies("front", { cellX: -1, cellZ: 13 }, 1799445600000)).toBe("mantaRay");
     expect(shadowSpecies("front", { cellX: 2, cellZ: 17 }, 1796781600000)).toBe("whaleShark");
     expect(shadowSpecies("north", { cellX: 7, cellZ: -21 }, 1797292800000)).toBe("coelacanth");
     expect(SHADOW_PROFILES.mantaRay[1]).toBeGreaterThan(SHADOW_PROFILES.stingray[1]);
@@ -118,7 +118,7 @@ it("uses the splash for fright and keeps swimming until the feeding turn", () =>
 });
 
 it("keeps the surf empty and excludes a manta from a shallow cell even with paid bait", () => {
-  const at = 1797390000000;
+  const at = 1799445600000;
   const water = isFishingWater.bind(null, false);
   const home = shadowAtCell(-1, 13)!;
   expect(shadowSpecies("front", home, at)).toBe("mantaRay");
@@ -139,7 +139,7 @@ it("keeps the surf empty and excludes a manta from a shallow cell even with paid
 });
 
 it.each([
-  ["front", 3, 14, 1796788800000, "butterflyfish", 13.6253494312, 57.1915679401],
+  ["front", 3, 14, 1796788800000, "seahorse", 13.7406320175, 56.8800602542],
   ["stream", 10, -4, 1796709600000, "crayfish", 42.1954276021, -15.0351647674],
 ] as const)("matches the server's %s school and splash position", (site, cx, cz, at, species, x, z) => {
   const home = shadowAtCell(cx, cz)!;

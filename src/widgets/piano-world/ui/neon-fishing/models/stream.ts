@@ -1,3 +1,4 @@
+import { bitterling, crucian, catfish, mandarinFish } from "./coast-and-creek";
 import type { StreamFish } from "../../../lib/neon-fishing";
 import { FishSculpt, type Point, type Ring } from "./sculpt";
 
@@ -149,6 +150,7 @@ function buildCrayfish(s: FishSculpt) {
 export function buildStreamFish(id: StreamFish) {
   const sculpt = new FishSculpt();
   if (id === "crayfish") buildCrayfish(sculpt);
+  else if (id === "crucian" || id === "bitterling" || id === "catfish" || id === "mandarinFish") ({ bitterling, crucian, catfish, mandarinFish })[id](sculpt);
   else buildFreshwaterFish(sculpt, id === "trout");
   return sculpt.finish();
 }

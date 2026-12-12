@@ -30,7 +30,7 @@ it("pays the new special prices while preserving the original base weights", () 
   }
 });
 
-it("discovers, reels, records and trades one of each of the 43 species with basic tackle", () => {
+it("discovers, reels, records and trades one of each of the 51 species with basic tackle", () => {
   const seen = new Set<Fish>();
   for (const site of ["north", "front", "stream"] as const) {
     const local = new Set<Fish>(FISH_BY_SITE[site]);

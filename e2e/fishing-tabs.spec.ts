@@ -238,7 +238,7 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(dialog.getByText(/입질이다/)).toBeVisible();
   await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "bite");
   await page.keyboard.press("r");
-  await expect(page.locator("[data-fishing-catch]")).toContainText(/피라미|송어|민물가재/);
+  await expect(page.locator("[data-fishing-catch]")).toContainText(/피라미|송어|민물가재|붕어|메기|쏘가리/);
   await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
   const shownAt = await page.evaluate(() => window.__kordi!.fishingView!.catchShownAt!);
   await page.clock.setFixedTime(shownAt + 1600);
@@ -266,8 +266,8 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(guide).toHaveAttribute("aria-expanded", "false");
   await guide.click();
   await expect(dialog.getByRole("button", { name: "낚시로 돌아가기" })).toHaveAttribute("aria-expanded", "true");
-  await expect(dialog.getByText(/발견 1\/3/)).toBeVisible();
-  await expect(dialog.getByRole("button", { pressed: true, name: /피라미|송어|민물가재/ })).toBeVisible();
+  await expect(dialog.getByText(/발견 1\/7/)).toBeVisible();
+  await expect(dialog.getByRole("button", { pressed: true, name: /피라미|송어|민물가재|붕어|메기|쏘가리/ })).toBeVisible();
   await dialog.getByRole("button", { name: "1마리 기증" }).click();
   const inTank = () => page.evaluate(() => window.__kordi?.aquarium?.("stream"));
   await expect.poll(inTank).toContain(`donated-${line.fish}`);

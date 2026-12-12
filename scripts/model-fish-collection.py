@@ -13,6 +13,7 @@ from mathutils import Vector
 FISH_CLIENT = Path.cwd()
 FISH_BASE = Path("/tmp/kordi-fish-bases")
 FISH_HEROES = {"hammerhead", "mantaRay", "whaleShark"}
+FISH_EXPANSION = ("crucian", "bitterling", "catfish", "mandarinFish", "arcticChar", "pollock", "moorishIdol", "cardinalfish")
 FISH_FLAT = {"stingray", "flyingfish", "seaRobin", "halibut", "butterflyfish"}
 FISH_EELS = {"oarfish", "morayEel", "needlefish", "wolffish"}
 FISH_ROAM = {"amberjack", "bluefinTuna", "herring", "mackerel", "sardine", "smelt", "swordfish", "sailfish",
@@ -104,7 +105,7 @@ def fish_shape_keys(id, obj, bounds):
 
 def fish_collection_scene():
     assert (FISH_CLIENT / "scripts/model-fish-collection.py").is_file(), "Run Blender from Kordi client."
-    paths = [path for path in sorted(FISH_BASE.glob("*.glb")) if path.stem not in FISH_HEROES]
+    paths = [path for path in sorted(FISH_BASE.glob("*.glb")) if path.stem not in FISH_HEROES and path.stem not in FISH_EXPANSION]
     assert len(paths) == 40, "Export the procedural fish bases first."
     scene = bpy.data.scenes.new("Kordi fish collection")
     bpy.context.window.scene = scene
@@ -140,4 +141,5 @@ def fish_collection_scene():
     return scene
 
 
-fish_review_scene = fish_collection_scene()
+if __name__ == "__main__":
+    fish_review_scene = fish_collection_scene()

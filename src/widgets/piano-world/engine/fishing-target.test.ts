@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { hallFishingApproachAt, hallFishingTargetAt, isFishingWater, streamFishingDefault, streamFishingTargetAt } from "./hall-shore";
 import { streamSection } from "./island";
-import { STREAM_ROCKS } from "./water";
+import { SEA, STREAM_ROCKS } from "./water";
 
 const streamPoint = (z: number) => ({ x: streamSection(z).x, z });
 
 describe("fishing targets", () => {
+  it("uses the angler's half of either side coast even when casting across the midpoint", () => {
+    const mid = (SEA.zMin + SEA.zMax) / 2;
+    for (const side of [-1, 1]) {
+      const x = side * (SEA.halfX - 2);
+      const waterX = side * (SEA.halfX + 3);
+      expect(hallFishingTargetAt(x, mid - 1, { x: waterX, z: mid + 1 })?.site).toBe("north");
+      expect(hallFishingTargetAt(x, mid, { x: waterX, z: mid - 1 })?.site).toBe("front");
+    }
+  });
+
   it("accepts a selected ocean point and rejects planks, land and out-of-range points", () => {
     const pick = (x: number, z: number) => hallFishingTargetAt(-2.5, 52, { x, z });
     expect(pick(1, 56)).toMatchObject({ site: "front", targetX: 1, targetZ: 56 });
