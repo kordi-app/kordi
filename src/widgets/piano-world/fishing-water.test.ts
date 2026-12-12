@@ -26,7 +26,7 @@ describe("fishing habitats", () => {
   });
 
   it("keeps roaming fish until their opacity is zero, even before the next cache update", () => {
-    const furthestRoam = 1.56;
+    const furthestRoam = 14;
     expect(shadowOpacity(SHADOW_CACHE_RADIUS - furthestRoam - SHADOW_CACHE_UPDATE)).toBe(0);
     expect(shadowsNear({ x: 0, z: 55 }, SHADOW_CACHE_RADIUS, () => true).length).toBeGreaterThan(0);
   });
@@ -108,8 +108,8 @@ describe("fishing habitats", () => {
 it("uses the splash for fright and keeps swimming until the feeding turn", () => {
   const at = 1796702400000;
   const water = isFishingWater.bind(null, true);
-  const home = shadowAtCell(12, 1)!;
-  const pose = oceanShadowPose(home, at + 860, water, { x: 0, z: 0, facing: 0 });
+  const [home] = schoolNear("stream", shadowAtCell(12, 1)!, .01, at, water);
+  const pose = oceanShadowPose(home, at + 860, home.water, { x: 0, z: 0, facing: 0 });
   const target = { x: pose.x + .1 * Math.sin(pose.facing), z: pose.z + .1 * Math.cos(pose.facing) };
   const plan = (roll: number) => planEncounter("stream", target, at, "basic", false, {}, 0, false, water, () => roll);
   expect(plan(.01).encounter.frightened).toContain(home.key);
@@ -139,8 +139,8 @@ it("keeps the surf empty and excludes a manta from a shallow cell even with paid
 });
 
 it.each([
-  ["front", 3, 14, 1796706000000, "seahorse", 13.7699674623, 56.5010489579],
-  ["stream", 10, -4, 1796799600000, "crayfish", 42.3022194567, -15.5165999384],
+  ["front", 3, 14, 1796706000000, "seahorse", 13.3101416571, 56.4376156330],
+  ["stream", 10, -4, 1796799600000, "crayfish", 42.3229386062, -13.7884994116],
 ] as const)("matches the server's %s school and splash position", (site, cx, cz, at, species, x, z) => {
   const home = shadowAtCell(cx, cz)!;
   const [fish] = schoolNear(site, home, .01, at, isFishingWater.bind(null, site === "stream"));
@@ -148,7 +148,7 @@ it.each([
   const pose = oceanShadowPose(fish, at + 860, fish.water, { x: 0, z: 0, facing: 0 });
   expect(pose.x).toBeCloseTo(x, 7);
   expect(pose.z).toBeCloseTo(z, 7);
-  expect(oceanShadowPose(fish, at + 860 + 192000, fish.water, { ...pose })).toEqual(pose);
+  expect(oceanShadowPose(fish, at + 860 + 192000, fish.water, { ...pose })).not.toEqual(pose);
 });
 
 it("concentrates fish only in suitable habitat without overriding the day or shore limits", () => {
@@ -212,4 +212,38 @@ it("matches the full terrain checks inside and beyond each cached swimming area"
     }
   }
   expect(checked).toBeGreaterThan(3000);
+});
+
+it("can hook the passing hammerhead beyond the old ten-unit search circle", () => {
+  const at = 1796713201000;
+  const target = { x: 16.86061806267509, z: 64.11131025324987 };
+  const water = isFishingWater.bind(null, false);
+  const home = shadowAtCell(1, 15)!;
+  expect(Math.hypot(target.x-home.x, target.z-home.z)).toBeGreaterThan(10);
+  const line = planEncounter("front", target, at, "basic", false, {}, 0, false, water, () => .6);
+  expect(line).toMatchObject({ shadow: home.key, fish: "hammerhead", encounter: { notice: 1580 } });
+  const fish = visibleSchool("front", target, at).find(f => f.key === home.key)!;
+  const pose = oceanShadowPose(fish, at + line.encounter.notice, fish.water, {x:0,z:0,facing:0});
+  expect(line.lure?.x).toBeCloseTo(pose.x, 7);
+  expect(line.lure?.z).toBeCloseTo(pose.z, 7);
+  expect(pose.x).toBeCloseTo(17.2129978510, 7);
+  expect(pose.z).toBeCloseTo(64.2670937257, 7);
+});
+
+it.each([
+  ["front", 1, 15, 1796713200000, "hammerhead", 10, 14],
+  ["north", -2, -25, 1796702400000, "sardine", 6, 11],
+  ["north", -4, -24, 1796702400000, "rockfish", .2, 1],
+  ["stream", 12, 3, 1796785200000, "trout", 4, 7],
+] as const)("scales the %s route of cell %i,%i to its habitat", (site, x,z, at, species, min, max) => {
+  const [f] = schoolNear(site, shadowAtCell(x,z)!, .01, at, isFishingWater.bind(null, site === "stream"));
+  expect(f.species).toBe(species);
+  let furthest = 0;
+  for (let i = 0; i <= 120; i++) {
+    const p = oceanShadowPose(f, at+i*1000, f.water, {x:0,z:0,facing:0});
+    expect(f.water(p)).toBe(true);
+    furthest = Math.max(furthest, Math.hypot(p.x-f.x,p.z-f.z));
+  }
+  expect(furthest).toBeGreaterThan(min);
+  expect(furthest).toBeLessThan(max);
 });

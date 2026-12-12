@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { followTurn, makeFollowers, steer, swimHeading } from "./school-motion";
+import { oceanShadowPose, schoolNear } from "../../fishing-water";
+import { isFishingWater } from "../../engine/hall-shore";
+import { advanceCentre, trackSwim, followTurn, makeFollowers, steer, swimHeading } from "./school-motion";
 
 const water = () => true;
 
@@ -68,5 +70,38 @@ it("lets a long tail finish a turn after the head, independently of frame rate",
     expect(state.tailBank).toBeCloseTo(followTurn({}, 1, 2.33, .5), 6);
     for (let i=0; i<fps*2; i++) followTurn(state, 0, 2.33, 1/fps);
     expect(state.tailBank).toBeLessThan(.001);
+  }
+});
+
+it("brakes on a close strike instead of pulling the shadow backwards under the bait", () => {
+  const state = { centre: { x: 0, z: 1 } };
+  const point = { x: 0, z: .8 };
+  advanceCentre(state, point, 0, 1/60, 1, water);
+  expect(point.z).toBe(1);
+  point.z = .8;
+  advanceCentre(state, point, Math.PI, 1/60, 1, water);
+  expect(point.z).toBeLessThan(1);
+});
+
+it("keeps a barracuda moving head first through the reef turn and pursuit", () => {
+  const at = 1796749200000;
+  const fish = schoolNear("front", {x:-10,z:58}, 5, at, isFishingWater.bind(null, false))
+    .find(f => f.key === "-3:14")!;
+  expect(fish.species).toBe("barracuda");
+  for (const hz of [30,60,120]) {
+    const state = {};
+    let previous, travelled = 0;
+    for (let frame = 0; frame < hz * 120; frame++) {
+      const point = oceanShadowPose(fish, at + frame*1000/hz, fish.water, {x:0,z:0,facing:0});
+      const heading = trackSwim(state, point, point.facing, 1/hz, 2.3, 0, fish.water);
+      if (previous) {
+        const dx = point.x-previous.x, dz = point.z-previous.z;
+        if (dx*Math.sin(heading) + dz*Math.cos(heading) < -1e-7 || !fish.water(point))
+          throw new Error(`Invalid barracuda step at ${hz}Hz, frame ${frame}`);
+        travelled += Math.hypot(dx,dz);
+      }
+      previous = point;
+    }
+    expect(travelled).toBeGreaterThan(10);
   }
 });

@@ -1,5 +1,6 @@
 import { feedingFactor } from "../world-clock";
 import type { CastTarget } from "../fishing-target";
+import { SCAN_RADIUS, routeRange } from "../swim-route";
 import { oceanShadowPose, schoolNear, schoolTime, swimRange } from "../fishing-water";
 import type { Fish, FishingSite } from "./fishing-catalog";
 import catalog from "./fishing-encounters.json";
@@ -57,12 +58,16 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
   const frightened: string[] = [];
   let winner: Candidate | undefined;
   const school = schoolTime(at);
-  for (const home of schoolNear(site, target, 10, school, water)) {
-    if ((shy[home.key] ?? 0) > at) continue;
+  const feedingRadius = (id: Fish) => catalog.species[id].radius * (bait ? 1.25 : 1)
+    * feedingFactor(id, catalog.species[id].food, at);
+  // Discard unreachable homes before surveying their routes or consuming RNG.
+  const candidates = schoolNear(site, target, SCAN_RADIUS, school, water, (home, id) =>
+    (shy[home.key] ?? 0) <= at && distance(home, target) <= feedingRadius(id) + routeRange(id, true));
+  for (const home of candidates) {
     const fish = home.species;
     const profile = catalog.species[fish];
     const affinity = food === "basic" ? 1 : profile.food === food ? (habitat === profile.habitat ? 1.22 : 1.10) : .45;
-    const radius = profile.radius * (bait ? 1.25 : 1) * feedingFactor(fish, profile.food, at);
+    const radius = feedingRadius(fish);
     const threshold = random(), startled = random() < profile.spook;
     const speed = profile.speed * (.9 + .2 * random());
     // The splash can scare fish immediately. A feeding turn takes longer for wary fish.

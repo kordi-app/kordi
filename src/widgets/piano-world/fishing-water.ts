@@ -5,19 +5,21 @@ import { clearSeaDisc, fishingHabitat, isFishingWater } from "./engine/hall-shor
 import { seaDistance, STREAM_ROCKS } from "./engine/water";
 import { FISH, fishPeriod, seasonalFishAt, type Fish, type FishingSite } from "./lib/fishing-catalog";
 
-export type Chase = { x: number; z: number; phase: number; fleeing: boolean };
-export type FishShadow = CastTarget & { chase?: Chase; facing: number; size: number; cellX: number; cellZ: number; key: string };
+import { MAX_TRAVEL, routePose, routeRange, swimRoute, type Pursuer, type SwimRoute } from "./swim-route";
+export { pursuit } from "./swim-route";
+export type Chase = Pursuer;
+export type FishShadow = CastTarget & { route?: SwimRoute; chase?: Chase; facing: number; size: number; cellX: number; cellZ: number; key: string };
 export const SHADOW_SPACING = 4;
 export const SHADOW_COOLDOWN_MS = 48_000;
 // The two perpendicular components are bounded by .94 + .28 and .76 + .20.
 const OCEAN_ROAM = 1.56;
-const LUNGE = 1.45;
+
 export function swimRange(species: Fish, chase?: Chase) {
-  return Math.max(OCEAN_ROAM * FISH[species].roam, chase ? LUNGE : 0);
+  return routeRange(species, !!chase);
 }
 const FADE_EDGE = 14;
 export const SHADOW_CACHE_UPDATE = 1.25;
-export const SHADOW_CACHE_RADIUS = Math.ceil(FADE_EDGE + SHADOW_CACHE_UPDATE + OCEAN_ROAM);
+export const SHADOW_CACHE_RADIUS = Math.ceil(FADE_EDGE + SHADOW_CACHE_UPDATE + MAX_TRAVEL);
 const OCEAN_PERIOD = 192_000;
 export const schoolTime = (at: number) => Math.floor(at / 5000) * 5000;
 
@@ -187,35 +189,38 @@ function chaseFor(site: FishingSite, home: FishShadow, species: Fish, at: number
     if (!other || !water(other)) continue;
     const x = other.x - home.x, z = other.z - home.z, d = Math.hypot(x, z);
     if (d >= best) continue;
-    const profile = FISH[shadowSpecies(site, other, at)];
+    const id = shadowSpecies(site, other, at);
+    const profile = FISH[id];
     if (profile.role !== (fleeing ? "hunter" : "school") || seaDistance(other.x, other.z) < profile.minShore || touchesFishingRock(other, profile.rockRadius)) continue;
     if (![.25, .5, .75].every(t => water({ x: home.x + t*x, z: home.z + t*z }))) continue;
     const hunter = fleeing ? other : home;
-    const sign = fleeing ? -1 : 1;
-    chase = { x: sign*x/d, z: sign*z/d, phase: hunter.cellX*31 + hunter.cellZ, fleeing };
+    chase = { other: swimRoute(other, id, routeSeed(other), swimmingWater(water, profile.minShore, profile.rockRadius)), phase: hunter.cellX*31 + hunter.cellZ, fleeing };
     best = d;
   }
   return chase;
 }
 
-export function pursuit(chase: Chase, now: number) {
-  const t = ((now + chase.phase * 1000 - (chase.fleeing ? 260 : 0)) % 12000 + 12000) % 12000;
-  return t < 3600 ? Math.sin(Math.PI * t / 3600) ** 2 : 0;
+function routeSeed(home: FishShadow) {
+  return mixSeed(Math.imul(home.cellX, 0x632be5ab) ^ Math.imul(home.cellZ, 0x9e3779b1));
 }
 
 /** Leave unsuitable cells empty. Rerolling would change the hourly school. */
-export function schoolNear(site: FishingSite, point: CastTarget, distance: number, at: number, water: Water) {
+export function schoolNear(site: FishingSite, point: CastTarget, distance: number, at: number, water: Water,
+  include?: (home: FishShadow, species: Fish) => boolean) {
   return shadowsNear(point, distance, water).flatMap(home => {
     const species = shadowSpecies(site, home, at);
+    if (include && !include(home, species)) return [];
     const swim = swimmingWater(water, FISH[species].minShore, FISH[species].rockRadius);
-    return swim(home) ? [{ ...home, species, water: swim, chase: chaseFor(site, home, species, at, water) }] : [];
+    return swim(home) ? [{ ...home, species, route: swimRoute(home, species, routeSeed(home), swim), water: swim, chase: chaseFor(site, home, species, at, water) }] : [];
   });
 }
 
 /** Only the rendered school has a fixed water predicate and enough frames to amortize this check. */
-export function visibleSchool(site: FishingSite, point: CastTarget, at: number) {
+export function visibleSchool(site: FishingSite, point: CastTarget, at: number, cull = false) {
   const creek = site === "stream";
-  const school = schoolNear(site, point, SHADOW_CACHE_RADIUS, at, p => isFishingWater(creek, p));
+  const school = schoolNear(site, point, SHADOW_CACHE_RADIUS, at, p => isFishingWater(creek, p),
+    cull ? (home, fish) => Math.hypot(home.x-point.x, home.z-point.z) <=
+      FADE_EDGE + SHADOW_CACHE_UPDATE + routeRange(fish, true) + (FISH[fish].role === "school" ? 3.5 : 0) : undefined);
   if (!creek) {
     for (const fish of school) {
       const { minShore, rockRadius } = FISH[fish.species];
@@ -254,7 +259,8 @@ export type ShadowPose = CastTarget & { facing: number };
 
 /** Softly varied, deterministic open-water routes. Java uses the same path at cast time. */
 export function oceanShadowPose(home: FishShadow & { species?: Fish }, now: number, water: (point: CastTarget) => boolean, out: ShadowPose) {
-  const seed = mixSeed(Math.imul(home.cellX, 0x632be5ab) ^ Math.imul(home.cellZ, 0x9e3779b1));
+  if (home.route) return routePose(home.route, now, home.chase, water, out);
+  const seed = routeSeed(home);
   const w = ((now % OCEAN_PERIOD + OCEAN_PERIOD) % OCEAN_PERIOD) / OCEAN_PERIOD * Math.PI * 2;
   const start = ((seed >>> 8) & 255) / 255 * Math.PI * 2;
   // Integer frequencies keep the loop continuous at the period boundary.
@@ -265,10 +271,8 @@ export function oceanShadowPose(home: FishShadow & { species?: Fish }, now: numb
   const along = .94 * Math.sin(u) + .28 * Math.sin(v);
   const across = .76 * Math.sin(t) + .20 * Math.cos(v);
   const s = Math.sin(home.facing), c = Math.cos(home.facing);
-  const chase = home.chase;
-  const burst = chase ? pursuit(chase, now) : 0;
-  const dx = roam * (s * along + c * across) * (1 - burst) + LUNGE * burst * (chase?.x ?? 0);
-  const dz = roam * (c * along - s * across) * (1 - burst) + LUNGE * burst * (chase?.z ?? 0);
+  const dx = roam * (s * along + c * across);
+  const dz = roam * (c * along - s * across);
   // Check the path as well as the destination so a lunge cannot cross a narrow rock.
   for (let step = 1; step <= 4; step++) {
     out.x = home.x + dx * step / 4;
@@ -288,8 +292,7 @@ export function oceanShadowPose(home: FishShadow & { species?: Fish }, now: numb
   }
   const forward = .94 * du * Math.cos(u) + .28 * dv * Math.cos(v);
   const sideways = .76 * dt * Math.cos(t) - .20 * dv * Math.sin(v);
-  out.facing = Math.atan2((s * forward + c * sideways) * (1 - burst) + 16 * burst * (chase?.x ?? 0),
-    (c * forward - s * sideways) * (1 - burst) + 16 * burst * (chase?.z ?? 0));
+  out.facing = Math.atan2(s * forward + c * sideways, c * forward - s * sideways);
   return out;
 }
 

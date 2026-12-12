@@ -7,14 +7,15 @@ import type { FishingMotion } from "@/entities/character";
 import { isFishingWater } from "../../engine/hall-shore";
 import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
-import { followTurn, makeFollowers, steer, swimHeading, type TurnState } from "./school-motion";
+import { advanceCentre, followTurn, makeFollowers, steer, swimHeading, trackSwim, type TurnState } from "./school-motion";
 import { lerpAngle } from "../../engine/physics";
 import { debugSeam } from "../../lib/debug-seam";
 import { fishMeasurements, shadowSize } from "./fish-scale";
 import { specimen } from "../../lib/fish-record";
 import { FISH, SPECIES, type Fish } from "../../lib/fishing-catalog";
 import { onFishingReef } from "../../engine/hall-reefs";
-import { oceanShadowPose, pursuit, SHADOW_CACHE_UPDATE, SHADOW_PROFILES, schoolRevision, shadowCooldownOpacity, shadowOpacity, shadowReleaseOpacity, visibleSchool, swimmingWater, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
+import { schoolAlarm } from "../../swim-route";
+import { oceanShadowPose, SHADOW_CACHE_UPDATE, SHADOW_PROFILES, schoolRevision, shadowCooldownOpacity, shadowOpacity, shadowReleaseOpacity, visibleSchool, swimmingWater, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
 import { worldNow } from "../../world-clock";
 import { escapeTurn, feedingPose, routeHeading } from "../../lib/feeding-motion";
 import { SPLASH_MS } from "../../lib/fishing-encounter";
@@ -68,7 +69,7 @@ function updateSchool(previous: SchoolCache, position: THREE.Vector3, site: Fish
     && Math.hypot(x - previous.x, z - previous.z) <= SHADOW_CACHE_UPDATE) return previous;
 
   const priorByKey = previous.site === site ? new Map(previous.shadows.map(f => [f.key, f])) : null;
-  const shadows = visibleSchool(site, position, school).map(fish => {
+  const shadows = visibleSchool(site, position, school, true).map(fish => {
     const base = SHADOW_PROFILES[fish.species];
     const sample = specimen(fish.species, fish.key, school);
     const tint = sample.color === "pearl" ? 2 : sample.color === "gold" ? 1 : 0;
@@ -79,7 +80,7 @@ function updateSchool(previous: SchoolCache, position: THREE.Vector3, site: Fish
     const phase = fish.facing * 3.7 + fish.cellX * 5.13 + fish.cellZ * 2.77;
     const followers = same ? prior.followers : FISH[fish.species].role === "school" ? makeFollowers(phase) : undefined;
     return { ...fish, tile: tileOf.get(base)!, profile, tint, hiding, phase, followers, entered: same ? prior.entered : now,
-      heading: same ? prior.heading : undefined, yawRate: same ? prior.yawRate : 0,
+      centre: same ? prior.centre : undefined, heading: same ? prior.heading : undefined, yawRate: same ? prior.yawRate : 0,
       tailBank: same ? prior.tailBank : 0, swim: shadowSwimStyle(profile) };
   });
   return { x, z, site, school, shadows };
@@ -114,6 +115,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  const alarmPose = useRef({ x: 0, z: 0, facing: 0 });
   const swimPose = useRef({ x: 0, z: 0, facing: 0 });
   const assets = useMemo(createShadowLayer, []);
   useEffect(() => {
@@ -205,6 +207,10 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         transform.set(c, 0, s, x, 0, size, 0, y, -s, 0, c, z, 0, 0, 0, 1);
       }
       layer!.setMatrixAt(count, transform);
+      if (debugSeam && debugSeam.traceShadow && spine && "key" in spine && spine.key === debugSeam.traceShadow) {
+        const matrix = transform.elements;
+        debugSeam.onShadow?.(tiles[tile], matrix[12], matrix[14], matrix[8], matrix[10]);
+      }
       marks.setXY(count, tint, cover);
       form.setX(count, profile[0]);
       swimStyle.setX(count, swim);
@@ -245,11 +251,11 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         const t = time + fish.phase;
         facing += hover ? .13 * Math.sin(t * 1.42) : .055 * Math.sin(t * 2.1) + .038 * Math.sin(t * 3.7);
       }
-      if (hover || reduced) {
+      if (hover) {
         fish.heading = facing = lerpAngle(fish.heading ?? facing, facing, 1 - Math.exp(-dt * (hover ? 2.4 : 10)));
         fish.yawRate = 0;
       } else {
-        facing = swimHeading(fish, facing, dt, fish.profile[1], panic);
+        facing = trackSwim(fish, swam, facing, dt, fish.profile[1], panic, fish.water);
       }
       const cover = fish.hiding ? -.12 + .18 * Math.sin((now - offset) * .001 + fish.cellX) + panic * .18 : -1;
       const puff = fish.species === "pufferfish" && !reduced ? 1 + .48 * panic : 1;
@@ -261,7 +267,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         for (const member of fish.followers) {
           const lag = member.lag;
           const startled = smooth(alarm, lag, lag + 410) * (1 - smooth(alarm, lag + 500, lag + 1800));
-          const scatter = reduced ? 0 : Math.max(startled, fish.chase ? pursuit(fish.chase, now - offset - lag) : 0);
+          const scatter = reduced ? 0 : Math.max(startled, fish.chase ? schoolAlarm(fish.chase, now - offset - lag, swam, alarmPose.current) : 0);
           const previousHeading = member.heading;
           steer(member, fish.followers, swam, facing, dt, time, scatter, reduced, fish.water);
           const delta = Number.isFinite(previousHeading) ? member.heading - previousHeading : 0;
@@ -309,7 +315,9 @@ export function FishingShadows({ position, stream, fishing, collection }: {
           Math.atan2(cue.tx - via.x, cue.tz - via.z), toward, part) : bearing;
         heading = lerpAngle(originalHeading ?? direction, direction, smooth(time, approachAt, approachAt + 300));
         if (!turning && cue.encounter.outcome !== "observe") {
-          approach = progress * progress * (3 - 2 * progress);
+          // Share one progress curve with the mouth offset. Easing it separately
+          // made the body reverse near the end of a short strike.
+          approach = progress;
         }
         if (toward >= 1 && time <= cue.biteAt && !reduced) {
           const wait = (time - cue.castAt - cue.encounter.arrival) / Math.max(1, cue.biteAt - cue.castAt - cue.encounter.arrival);
@@ -338,6 +346,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         z -= Math.sin(heading) * bend;
       }
       if (cue.heading == null && original) {
+        if (cue.encounter?.motion === "chase" && original.centre) cue.centre = { ...original.centre };
         cue.heading = original.heading;
         cue.yawRate = original.yawRate;
         cue.tailBank = original.tailBank;
@@ -358,11 +367,19 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         }
       }
       ({ x, z } = stayInWater(cue.water, anchor, { x, z }));
+      if (cue.encounter?.motion === "chase" && !leave) {
+        // A nearby bait can already be over the head. Brake below it rather
+        // than sliding a full snout length backwards to centre the texture.
+        const next = { x, z };
+        advanceCentre(cue, next, heading, dt, 1, cue.water);
+        x = next.x;
+        z = next.z;
+      }
       let bank = (cue.yawRate ?? 0) * .28;
       if (leave && !cue.caught && !reduced) {
         // Release the mouth before turning. Pivoting around a fixed hook
         // makes long bodies sweep backwards across the bait.
-        const start = cue.departure ??= { x, z, heading };
+        const start = cue.departure ??= { x: cue.centre?.x ?? x, z: cue.centre?.z ?? z, heading };
         const observing = cue.encounter?.outcome === "observe";
         const turn = observing ? 0 : escapeTurn(elapsed, cue.profile[1]);
         heading = start.heading + turn;

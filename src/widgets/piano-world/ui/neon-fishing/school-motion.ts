@@ -4,7 +4,7 @@ import { lerpAngle, wrapAngle } from "../../engine/physics";
 type Point = { x: number; z: number };
 type Water = (p: Point) => boolean;
 
-export type TurnState = { heading?: number; yawRate?: number; tailBank?: number };
+export type TurnState = { centre?: Point; heading?: number; yawRate?: number; tailBank?: number };
 
 /** A longer fish takes more time to pass a steering impulse down to the tail. */
 export function followTurn(state: { tailBank?: number }, bank: number, size: number, dt: number) {
@@ -113,5 +113,63 @@ export function steer(m: Follower, group: Follower[], lead: Point, heading: numb
   if (water(next)) {
     m.x = next.x;
     m.z = next.z;
+  }
+}
+
+// The world-clock route can reverse before a long body has finished banking.
+// Keep its last visible centre until the new course is ahead, then catch up
+// within a speed budget. Never translate tail-first or snap the heading.
+export function trackSwim(state: TurnState, point: Point, course: number, dt: number, size: number,
+  alarm: number, water: Water) {
+  const prev = state.centre;
+  if (!prev || dt > .5) {
+    state.centre = { x: point.x, z: point.z };
+    state.heading = course;
+    state.yawRate = 0;
+    return course;
+  }
+  const dx = point.x - prev.x, dz = point.z - prev.z;
+  const distance = Math.hypot(dx, dz);
+  const aim = distance > .00001 ? Math.atan2(dx, dz) : state.heading ?? course;
+  const error = Math.abs(wrapAngle(aim - (state.heading ?? aim)));
+  const urge = Math.min(1, distance * 2 + alarm);
+  const heading = swimHeading(state, error > .42 || distance > .04 ? aim : course, dt, size, urge);
+  advanceCentre(state, point, heading, dt, urge, water);
+  return heading;
+}
+
+export function advanceCentre(state: TurnState, point: Point, heading: number, dt: number, urge: number, water: Water) {
+  const prev = state.centre;
+  if (!prev) {
+    state.centre = { ...point };
+    return;
+  }
+  const dx = point.x - prev.x, dz = point.z - prev.z;
+  const distance = Math.hypot(dx, dz);
+  const forward = dx * Math.sin(heading) + dz * Math.cos(heading);
+  const alignment = forward / Math.max(1e-7, distance);
+  if (distance > 0) {
+    const brake = Math.max(0, Math.min(1, (alignment - .52) / .38));
+    const step = Math.min(1, (2.2 + urge * 2.6) * Math.min(dt,.08) / distance) * brake;
+    point.x = prev.x + dx * step;
+    point.z = prev.z + dz * step;
+    if (step > 0 && step < 1 && !water(point)) {
+      // Follow the edge of a rock instead of getting stuck trying to cut across it.
+      point.x = prev.x;
+      point.z = prev.z;
+      const stride = distance * step;
+      for (let i = 1; i <= 6; i++) {
+        const angle = heading + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .42;
+        const x = Math.sin(angle), z = Math.cos(angle);
+        if (x*dx + z*dz <= 0) continue;
+        const next = { x: prev.x + stride*x, z: prev.z + stride*z };
+        if (!water(next)) continue;
+        point.x = next.x;
+        point.z = next.z;
+        break;
+      }
+    }
+    prev.x = point.x;
+    prev.z = point.z;
   }
 }

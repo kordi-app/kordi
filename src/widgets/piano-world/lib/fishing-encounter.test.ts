@@ -73,10 +73,13 @@ it("discovers, reels, records and trades one of each of the 81 species with basi
 
 it("lets a fish steal twice and then guarantees its next genuine bite at that shore", () => {
   const site = "stream", at = 1796699700000;
-  const home = shadowAtCell(12, 1)!;
   const water = () => true;
-  const pose = oceanShadowPose(home, at + catalog.splashMs, water, { x: 0, z: 0, facing: 0 });
-  const target = { x: pose.x + .8 * Math.sin(pose.facing), z: pose.z + .8 * Math.cos(pose.facing) };
+  const [home] = schoolNear(site, shadowAtCell(12, 1)!, .01, at, water);
+  function ahead(time: number) {
+    const pose = oceanShadowPose(home, time + catalog.splashMs, home.water, { x: 0, z: 0, facing: 0 });
+    return { x: pose.x + .8 * Math.sin(pose.facing), z: pose.z + .8 * Math.cos(pose.facing) };
+  }
+  const target = ahead(at);
   const cast = { type: "cast", id: "first", at, site, hunt: true, localWater: water, target, waitRoll: 0, fishRoll: 0 } as const;
   const start = { ...emptyFishingLedger(), baitLosses: { stream: 1 } };
   const line = applyFishing(start, cast, () => .01).ledger;
@@ -87,8 +90,8 @@ it("lets a fish steal twice and then guarantees its next genuine bite at that sh
   expect(loss.ledger.baitLosses?.stream).toBe(2);
   const early = applyFishing(line, { type: "reel", id: "first", site, at: line.cast!.bite - 1 });
   expect(early.ledger.baitLosses?.stream).toBe(1);
-  // Advance all the way around the swim orbit, after the original shadow's cooldown.
-  const next = applyFishing(loss.ledger, { ...cast, at: at + 192000, id: "second" }, () => .01).ledger;
+  // Follow the same fish after its cooldown.
+  const next = applyFishing(loss.ledger, { ...cast, at: at + 192000, target: ahead(at + 192000), id: "second" }, () => .01).ledger;
   expect(next.cast?.encounter?.outcome).toBe("bite");
   const caught = applyFishing(next, { type: "reel", site, id: "second", at: next.cast!.bite });
   expect(caught.ledger.baitLosses?.stream).toBe(0);

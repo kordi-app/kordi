@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { worldTime, weatherAt, feedingFactor, worldDaylight, WORLD_DAY } from "./world-clock";
 import { fishingDay, fishPeriod } from "./lib/fishing-catalog";
-import { schoolRevision, schoolHour, shadowSpecies, pursuit, schoolNear, oceanShadowPose } from "./fishing-water";
+import { swimRange, schoolRevision, schoolHour, shadowSpecies, pursuit, schoolNear, oceanShadowPose } from "./fishing-water";
 import { isFishingWater } from "./engine/hall-shore";
 import { specimen, updateRecord } from "./lib/fish-record";
 
@@ -64,7 +64,7 @@ it("delays prey flight and keeps hunting and fleeing fish in their own water", (
       for (let step = 0; step < 12000; step += 500) {
         const pose = oceanShadowPose(home, at + step, home.water, { x: 0, z: 0, facing: 0 });
         expect(home.water(pose)).toBe(true);
-        expect(Math.hypot(pose.x - home.x, pose.z - home.z)).toBeLessThan(1.56);
+        expect(Math.hypot(pose.x - home.x, pose.z - home.z)).toBeLessThanOrEqual(swimRange(home.species, home.chase));
       }
     }
   }
