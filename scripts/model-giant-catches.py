@@ -108,7 +108,7 @@ def import_sculpt_export(kind):
 
     path = OUTPUT / (kind + ".glb")
     bpy.ops.export_scene.gltf(
-        filepath=str(path), export_format="GLB", use_selection=True,
+        filepath=str(path), export_format="GLB", use_selection=True, use_active_scene=True,
         export_vertex_color="MATERIAL", export_morph=True, export_morph_normal=True,
         export_animations=False,
     )

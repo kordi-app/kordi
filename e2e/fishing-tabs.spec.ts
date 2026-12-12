@@ -276,10 +276,11 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
 });
 
 test("a waiting withdrawal cannot hook a fish and a slow catch never flashes an escape", async ({ page }) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
   await openWorld(page, "hall");
   const pier = await openPier(page, false);
   const status = pier.getByRole("status");
-  const start = Date.now();
   const line: FishingCast = {
     id: "withdraw", site: "front", fish: "clownfish", started: start,
     bite: start + 4000, end: start + 5200, target: { x: -2, z: 54 }, lure: { x: -1, z: 54 }, shadow: "-1:13",
@@ -333,10 +334,10 @@ test("a waiting withdrawal cannot hook a fish and a slow catch never flashes an 
 });
 
 test("a whale shark observation gives a record card and shows its exchange value", async ({ page }) => {
-  await openWorld(page, "hall");
-  const pier = await openPier(page, false);
   const start = Date.now();
   await page.clock.setFixedTime(start);
+  await openWorld(page, "hall");
+  const pier = await openPier(page, false);
   await seedGuestLine(page, {
     id: "observed-whale", site: "front", fish: "whaleShark", started: start,
     bite: start + 4000, end: start + 5800, target: { x: -2, z: 58 },
@@ -358,10 +359,10 @@ test("a whale shark observation gives a record card and shows its exchange value
 
 test("a Blender hammerhead flexes as it comes out of the water and settles in both hands", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await openWorld(page, "hall");
-  const pier = await openPier(page, false);
   const start = Date.now();
   await page.clock.setFixedTime(start);
+  await openWorld(page, "hall");
+  const pier = await openPier(page, false);
   const model = page.waitForResponse(response => response.url().endsWith("/models/hammerhead.glb"));
   await seedGuestLine(page, {
     id: "blender-hammerhead", site: "front", fish: "hammerhead", started: start,

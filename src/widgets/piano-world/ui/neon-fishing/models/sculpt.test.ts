@@ -42,13 +42,18 @@ describe("fish sculpt detail", () => {
     try {
       const positions = fin.getAttribute("position");
       const index = fin.getIndex()!;
-      expect(positions.count).toBe(outline.length * 5);
+      const count = positions.count / 5;
+      expect(count).toBeGreaterThan(outline.length);
       const v0 = new Vector3(), v1 = new Vector3(), v2 = new Vector3();
       for (let i = 0; i < outline.length; i++) {
-        v0.fromBufferAttribute(positions, outline.length * 2 + i);
-        expect(v0.x).toBeCloseTo(outline[i][0]);
-        expect(v0.y).toBeCloseTo(outline[i][1]);
-        expect(v0.z).toBeCloseTo(0);
+        const corner = new Vector3(...outline[i]);
+        let distance = Infinity;
+        for (let j = 0; j < count; j++) {
+          v0.fromBufferAttribute(positions, count * 2 + j);
+          distance = Math.min(distance, v0.distanceTo(corner));
+        }
+        expect(distance).toBeLessThan(.025);
+        expect(distance).toBeGreaterThan(0);
       }
       for (let i = 0; i < index.count; i += 3) {
         v0.fromBufferAttribute(positions, index.getX(i));

@@ -57,12 +57,19 @@ function sculpt(species: string, shape: keyof typeof profiles, pattern: Pattern,
     const edge = (x: number) => { const [, y, height] = sampleBodyRing(r, x); return y + height; };
     const rays = longFin ? 12 : 6;
     const crest = (k: number, x: number) => edge(x) + rise * (.48 + .52 * Math.sin(k / rays * 2.1));
-    for (let k = 0; k < rays; k++) {
-      const x = a + (b - a) * k / rays, next = x + (b - a) / rays;
-      const tip = crest(k, x);
-      midFin(s, [[x, edge(x) - .014], [x - .046, tip], [next - .046, crest(k + 1, next) + (shape === "spiny" ? .038 : 0)], [next, edge(next) - .014]], fin);
-      s.tube([[x, edge(x), 0], [x - .046, tip, 0]], [.005, .002], back, 5);
+    const web: [number,number][] = [[a, edge(a)-.018]];
+    for (let k = 0; k <= rays; k++) {
+      const x = a + (b - a) * k / rays;
+      const tip = crest(k,x) + (shape === "spiny" && k ? .038 : 0);
+      if (k && shape === "spiny") web.push([x-.046-(b-a)/rays*.55, tip-.045]);
+      web.push([x-.046,tip]);
+      for (const side of sides) s.tube([[x,edge(x),.009*side],[x-.04,tip-.012,.006*side]], [.0035,.0014],back,5);
     }
+    for (let k=rays;k>0;k--) {
+      const x = a + (b-a)*k/rays;
+      web.push([x,edge(x)-.022]);
+    }
+    midFin(s, web, fin, back);
     if (shape === "salmon" || shape === "tuna" || species === "atkaMackerel")
       midFin(s, [[-.5, edge(-.5)], [-.48, edge(-.48) + .06], [-.38, edge(-.38)]], fin, back);
     if (shape === "tuna") for (let i = 0; i < 5; i++) {

@@ -4,6 +4,22 @@ import { lerpAngle, wrapAngle } from "../../engine/physics";
 type Point = { x: number; z: number };
 type Water = (p: Point) => boolean;
 
+export type TurnState = { heading?: number; yawRate?: number };
+
+/** Accelerate into a bank, keeping the turn direction across the ±π seam. */
+export function swimHeading(state: TurnState, target: number, dt: number, size: number, alarm: number) {
+  const start = state.heading ?? target;
+  const step = Math.min(.08, Math.max(0, dt));
+  const speed = state.yawRate ?? 0;
+  const limit = Math.min(5, 3.35 / Math.sqrt(Math.max(.5, size))) + 4 * alarm;
+  let angle = wrapAngle(target - start);
+  if (Math.abs(angle) > 2.8 && Math.abs(speed) > .01) angle = Math.sign(speed) * Math.abs(angle);
+  const goal = Math.max(-limit, Math.min(limit, angle * 6));
+  state.yawRate = speed + (goal - speed) * (1 - Math.exp(-step * (13 + alarm*8)));
+  state.heading = start + step * state.yawRate;
+  return state.heading;
+}
+
 export function makeFollowers(seed: number) {
   const start = hash(seed, 9) * Math.PI * 2;
   return Array.from({ length: 2 + Math.floor(hash(seed, 8) * 3) }, (_, i) => ({
@@ -12,7 +28,7 @@ export function makeFollowers(seed: number) {
     lag: 85 + i * 93 + hash(seed, i + 5) * 67,
     speed: .72 + hash(seed, i + 12) * .61,
     size: .61 + hash(seed, i + 16) * .24,
-    heading: NaN, course: NaN, x: 0, z: 0, pace: 0,
+    heading: NaN, bank: 0, course: NaN, x: 0, z: 0, pace: 0,
     next: { x: 0, z: 0 },
   }));
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { makeFollowers, steer } from "./school-motion";
+import { makeFollowers, steer, swimHeading } from "./school-motion";
 
 const water = () => true;
 
@@ -39,4 +39,18 @@ it("keeps reduced-motion offsets steady", () => {
   const last = { ...fish };
   steer(fish, members, lead, 1, .02, 23, 0, true, water);
   expect(fish).toEqual(last);
+});
+
+it("banks through a reversal without snapping or reversing across the angle seam", () => {
+  for (const hz of [30, 60, 120]) {
+    const state = { heading: 0, yawRate: 0 };
+    for (let frame = 0; frame < 2*hz; frame++) {
+      const before = state.heading;
+      const next = swimHeading(state, Math.PI - .01 + .02*(frame%2), 1/hz, 1.4, 0);
+      expect(Math.abs(next-before)).toBeLessThan(3/hz);
+      if (frame < hz/2) expect(next).toBeGreaterThan(before);
+    }
+    expect(state.heading).toBeCloseTo(Math.PI, 1);
+    expect(Math.abs(state.yawRate)).toBeLessThan(.1);
+  }
 });

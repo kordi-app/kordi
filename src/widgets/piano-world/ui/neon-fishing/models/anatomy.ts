@@ -122,7 +122,7 @@ export function finRays(s: FishSculpt, root: XY, ends: XY[], color: string) {
         [
           [rx, ry, 0.008 * side],
           [(rx + x) / 2, (ry + y) / 2, 0.009 * side],
-          [x, y, 0.008 * side],
+          [rx + .88 * (x-rx), ry + .88 * (y-ry), 0.006 * side],
         ],
         [0.0035, 0.003, 0.0014],
         color,

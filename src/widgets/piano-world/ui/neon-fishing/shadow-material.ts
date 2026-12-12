@@ -11,6 +11,8 @@ const shadowVertex = /* glsl */ `
   attribute float fishSwim;
   attribute float fishPhase;
   attribute float fishTile;
+  attribute float fishBank;
+  uniform float uMotion;
   varying vec2 vUv;
   varying float vFishOpacity;
   varying vec2 vMark;
@@ -29,7 +31,14 @@ const shadowVertex = /* glsl */ `
     vTile = fishTile;
     vSwim = fishSwim;
     vSwimPhase = fishPhase;
-    vec4 instancePosition = instanceMatrix * vec4(position, 1.0);
+    // Curve the spine around the centre of mass. The snout leads and the
+    // caudal peduncle stays behind. Retain arc length through the turn.
+    float bend = fishBank * uMotion;
+    vec3 spine = position;
+    float arc = position.z * bend;
+    spine.x += .5 * arc * position.z;
+    spine.z *= 1.0 - arc * arc / 6.0;
+    vec4 instancePosition = instanceMatrix * vec4(spine, 1.0);
     vec4 world = modelMatrix * instancePosition;
     vWaterXZ = world.xz;
     // Follow the ocean grid itself so the sea can't intermittently cover the decal.
@@ -233,7 +242,7 @@ export function createShadowLayer() {
   // Small triangles keep each silhouette close to the waves. The shader
   // attributes share one dynamic upload, independent of the instance transforms.
   const geometry = new THREE.PlaneGeometry(.62, 1.12, 6, 10).rotateX(Math.PI / 2);
-  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(SHADOW_CAP * 7), 7)
+  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(SHADOW_CAP * 8), 8)
     .setUsage(THREE.DynamicDrawUsage);
   function attribute(name: string, size: number, offset: number) {
     const value = new THREE.InterleavedBufferAttribute(data, size, offset);
@@ -246,6 +255,7 @@ export function createShadowLayer() {
   const swimStyle = attribute("fishSwim", 1, 4);
   const phase = attribute("fishPhase", 1, 5);
   const tile = attribute("fishTile", 1, 6);
+  const bank = attribute("fishBank", 1, 7);
   const material = new THREE.ShaderMaterial({
     vertexShader: shadowVertex,
     fragmentShader: shadowFragment,
@@ -259,7 +269,7 @@ export function createShadowLayer() {
     },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
-  return { geometry, material, data, marks, opacity, form, swimStyle, phase, tile, transform: new THREE.Matrix4() };
+  return { geometry, material, data, marks, opacity, form, swimStyle, phase, tile, bank, transform: new THREE.Matrix4() };
 }
 
 /** The head-to-tail axis follows screen up, independent of the direction of travel. */

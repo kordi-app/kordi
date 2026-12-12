@@ -1,5 +1,6 @@
-"""Run from the client with Blender MCP after exporting bases. Set batch="residents" for the next 30."""
+"""Run from the client with Blender MCP after exporting bases. Use batch="expansion", "residents" or "collection"."""
 from pathlib import Path
+from math import sin, cos
 import runpy
 import bpy
 from mathutils import Vector
@@ -7,7 +8,9 @@ from mathutils import Vector
 root = Path.cwd()
 base = root / 'scripts/model-fish-collection.py'
 shared = runpy.run_path(str(base))
-residents = globals().get("batch") == "residents"
+batch = globals().get("batch", "expansion")
+assert batch in {"expansion", "residents", "collection"}
+residents = batch == "residents"
 ids = shared['FISH_RESIDENTS' if residents else 'FISH_EXPANSION']
 if residents:
     shared['FISH_ROAM'].update(['bonito', 'ayu', 'lenok', 'capelin', 'cherrySalmon', 'stripedShiner', 'icefish'])
@@ -15,7 +18,11 @@ if residents:
 shared['FISH_ROAM'].update(['arcticChar', 'pollock', 'mandarinFish', 'bitterling'])
 shared['FISH_EELS'].add('catfish')
 shared['FISH_FLAT'].add('moorishIdol')
-FISH_BASE = shared['FISH_BASE']
+FISH_BASE = Path(globals().get("bases",shared['FISH_BASE']))
+if batch == "collection":
+    ids = sorted(p.stem for p in FISH_BASE.glob("*.glb") if p.stem not in
+                 {*shared["FISH_EXPANSION"], *shared["FISH_RESIDENTS"], *shared["FISH_HEROES"]})
+    assert len(ids) == 40
 fish_surface = shared['fish_surface']
 fish_shape_keys = shared['fish_shape_keys']
 
@@ -46,7 +53,7 @@ for pos,energy,color in [((3,-4,5),370,(1,.94,.83)),((-3,-2,1),110,(.72,.87,1)),
     lamp=attach('Softbox',bpy.data.lights.new('Softbox','AREA'),pos)
     lamp.data.energy, lamp.data.size, lamp.data.color = energy,4,color
 objects=[]
-for name in ids:
+for name in sorted(ids, key=lambda name: name not in ("arcticChar","pollock")):
     bpy.ops.import_scene.gltf(filepath=str(FISH_BASE / (name+'.glb')))
     obj=bpy.context.selected_objects[0]
     assert obj.name == name
@@ -56,16 +63,23 @@ for name in ids:
     obj.select_set(True)
     dest=root/'public/world/fish'
     bpy.ops.export_scene.gltf(filepath=str(dest/'models'/(name+'.glb')),export_format='GLB',use_selection=True,use_active_scene=True,export_vertex_color='MATERIAL',export_morph=True,export_morph_normal=False,export_animations=False)
-    cam.data.ortho_scale=max(bounds[2]*1.13,bounds[4]*2.02)
+    # Reveal the upper surface of flattened species without turning the upright seahorse.
+    pitch = {"crayfish":1., "stingray":.62, "flyingfish":.46, "seaRobin":.51}.get(name,.22)
+    cam.location = (1.6,-7*cos(pitch),7*sin(pitch))
+    cam.rotation_euler = (-cam.location).to_track_quat('-Z','Y').to_euler()
+    cam.data.ortho_scale=max(bounds[2]*1.14,(bounds[4]*cos(pitch)+bounds[3]*sin(pitch))*1.91)
     scene.render.filepath=str(dest/(name+'.webp'))
     bpy.ops.render.render(write_still=True)
     obj.hide_render=True
     objects.append(obj)
 for i,obj in enumerate(objects):
     obj.hide_render=False
+    if batch == "collection":
+        obj.location = ((i%8-3.5)*2.6,0,(2-i//8)*1.75)
+        continue
     obj.location = (((i%6)-2.5)*2.6,0,(2-i//6)*1.75) if residents else (((i%4)-1.5)*2.6,0,(.5-i//4)*1.75)
 cam.location = (0, -11, 1.8)
 cam.rotation_euler = (-cam.location).to_track_quat('-Z', 'Y').to_euler()
-cam.data.ortho_scale=16 if residents else 11
-bpy.data.libraries.write(str(root/'art/piano-world'/('fish-residents.blend' if residents else 'fish-expansion.blend')),{scene},compress=True)
+cam.data.ortho_scale=22 if batch == "collection" else 16 if residents else 11
+bpy.data.libraries.write(str(root/'art/piano-world'/f'fish-{batch}.blend'),{scene},compress=True)
 print('Completed',ids)

@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 export type Point = readonly [number, number, number];
 /** An elliptical cross section along the spine from tail to head. */
 export type Ring = readonly [x: number, y: number, height: number, breadth: number, z?: number];
-type Tint = (x: number, y: number, z: number, up: number, angle: number) => string | undefined;
+type Tint = (x: number, y: number, z: number, up: number, angle: number) => string | THREE.Color | undefined;
 
 function stationSlope(prev: Ring, station: Ring, next: Ring, axis: number) {
   const spanA = station[0] - prev[0], spanB = next[0] - station[0];
@@ -161,13 +161,23 @@ export class FishSculpt {
 
   /** A rounded thin fin with a solid edge, including notched/forked outlines. */
   fin(outline: readonly Point[], color: string, thickness = 0.024, rimColor = color) {
-    const points = outline.map((p) => new THREE.Vector3(...p));
-    if (points.length < 3) return;
+    if (outline.length < 3) return;
+    // Round the silhouette itself. Limit the trim on long spines and deep forks.
+    const corners = outline.map(p => new THREE.Vector3(...p));
+    const points = corners.flatMap((p, i) => {
+      const prev = corners[(i + corners.length - 1) % corners.length];
+      const next = corners[(i + 1) % corners.length];
+      const cut = Math.min(.043, .33 * p.distanceTo(prev), .33 * p.distanceTo(next));
+      if (cut < .003) return [p];
+      const a = p.clone().lerp(prev, cut / p.distanceTo(prev));
+      const b = p.clone().lerp(next, cut / p.distanceTo(next));
+      return [a, p.clone().multiplyScalar(.5).addScaledVector(a,.25).addScaledVector(b,.25), b];
+    });
     const normal = new THREE.Vector3();
     points.forEach((p, i) => normal.add(new THREE.Vector3().crossVectors(p, points[(i + 1) % points.length])));
     if (normal.lengthSq() < 1e-12) return;
     normal.normalize();
-    const u = new THREE.Vector3().subVectors(points[1], points[0]).normalize();
+    const u = new THREE.Vector3().subVectors(corners[1], corners[0]).normalize();
     const v = new THREE.Vector3().crossVectors(normal, u);
     const contour = points.map((p) => new THREE.Vector2(p.dot(u), p.dot(v)));
     const winding = Math.sign(THREE.ShapeUtils.area(contour)) || 1;
@@ -186,6 +196,8 @@ export class FishSculpt {
     const positions: number[] = [],
       indices: number[] = [],
       colors: number[] = [];
+    const center = points.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(n);
+    const span = Math.max(...points.map(p => p.distanceTo(center)));
     const face = new THREE.Color(color),
       rim = new THREE.Color(rimColor);
     const bevel = face.clone().lerp(rim, 0.42);
@@ -198,11 +210,14 @@ export class FishSculpt {
     ];
     for (const loop of loops) {
       points.forEach((p, i) => {
-        const edge = p.clone().addScaledVector(normal, thickness * loop.depth)
+        const radial = p.distanceTo(center) / span;
+        const depth = thickness * loop.depth * (1.65 - .98 * radial ** 2);
+        const edge = p.clone().addScaledVector(normal, depth)
           .addScaledVector(u, bevels[i].x * loop.inset)
           .addScaledVector(v, bevels[i].y * loop.inset);
         positions.push(edge.x, edge.y, edge.z);
-        colors.push(loop.tint.r, loop.tint.g, loop.tint.b);
+        const shade = loop.tint.clone().lerp(rim, .28 * radial ** 2).multiplyScalar(.78 + .22 * radial);
+        colors.push(shade.r, shade.g, shade.b);
       });
     }
     const last = (loops.length - 1) * n;

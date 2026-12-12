@@ -19,6 +19,10 @@ describe.each(SPECIES)("specimen %s", (fish) => {
       expect([size.x, size.y, size.z].every((v) => Number.isFinite(v) && v > 0)).toBe(true);
       expect(model.getAttribute("color").count).toBe(position.count);
       expect(model.getAttribute("normal").count).toBe(position.count);
+      // The base exporter packs linear colour into normalized bytes. A value
+      // above 1 wraps to a dark channel and produces false bands on fin tips.
+      const values = model.getAttribute("color").array;
+      expect(values.every(value => value >= 0 && value <= 1)).toBe(true);
       expect(model.index!.count).toBeGreaterThan(0);
       expect(model.index!.count % 3).toBe(0);
       expect(model.index!.array.every((index) => index < position.count)).toBe(true);

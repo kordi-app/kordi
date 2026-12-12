@@ -1,3 +1,4 @@
+import { Color } from "three";
 import {
   eyes,
   finRays,
@@ -328,30 +329,41 @@ export function mandarinFish(s: FishSculpt) {
   );
 }
 
+// Fluted, tapered membranes. Each ray has a curved path and a rounded tip.
+function northernFan(s: FishSculpt, x: number, base: number, span: number, height: number,
+  sweep: number, peak: number, color: string, edge: string) {
+  const cap: XY[] = [];
+  for (let i = 0; i <= 18; i++) {
+    const t = i / 18;
+    const arch = Math.sin(Math.PI*t) ** .63 * (1 + peak * (t - .5));
+    cap.push([x + span*t - sweep*arch, base + height*arch*(i%2 ? 1 : .98)]);
+  }
+  midFin(s, [[x,base-.028*Math.sign(height)], ...cap, [x+span,base-.028*Math.sign(height)]], color,edge);
+  for (let i=1; i<18; i+=2) {
+    const [tx,ty] = cap[i];
+    const rx = x + span * (.13 + .75*i/18);
+    for (const d of sides) s.tube([
+      [rx, base-.008*Math.sign(height), d*.009],
+      [rx*.55+tx*.45-.009, base*.52+ty*.48, d*.012],
+      [rx*.11+tx*.89, base*.11+ty*.89, d*.006],
+    ], [.0038,.0026,.0011],edge,5);
+  }
+}
+
 export function arcticChar(s: FishSculpt) {
   const r: Ring[] = [
     [-0.8, 0, 0.044, 0.036],
     [-0.57, 0.019, 0.087, 0.058],
-    [-0.23, 0.035, 0.161, 0.101],
-    [0.15, 0.019, 0.191, 0.119],
-    [0.45, 0, 0.15, 0.095],
+    [-0.23, 0.035, 0.169, 0.127],
+    [0.15, 0.019, 0.202, 0.15],
+    [0.45, 0, 0.161, 0.12],
     [0.658, -0.019, 0.091, 0.068],
     [0.78, -0.035, 0.029, 0.036],
   ];
   s.body(r, "#163f49", "#ffdeb1", "#43716b", (x, y, z, u) => (u < -0.15 && x < 0.43 ? "#f56835" : undefined));
   forkTail(s, -0.76, 0.31, 0.2, "#3b6061", "#90aaa1", 0.74);
-  fan(
-    s,
-    [-0.325, 0.172],
-    [
-      [-0.39, 0.311],
-      [-0.24, 0.329],
-      [-0.14, 0.347],
-    ],
-    [0.056, 0.191],
-    "#446666",
-    "#85a391",
-  );
+  northernFan(s,-.345,.177,.405,.169,.076,.7,"#305a60","#93bab0");
+  northernFan(s,-.54,-.063,.19,-.094,.048,.5,"#c15230","#ffdfb3");
   midFin(
     s,
     [
@@ -371,8 +383,8 @@ export function arcticChar(s: FishSculpt) {
         r,
         x,
         y + h * (Math.floor(i / 12) * 0.32 - 0.19 + 0.09 * Math.sin(i * 3)),
-        0.014,
-        0.012,
+        0.011 + .004*Math.sin(i*7),
+        0.009 + .003*Math.sin(i*7),
         i % 2 ? "#ffbf78" : "#ffdaac",
         d,
       );
@@ -383,45 +395,23 @@ export function arcticChar(s: FishSculpt) {
 
 export function pollock(s: FishSculpt) {
   const r: Ring[] = [
-    [-0.84, 0, 0.057, 0.029],
-    [-0.58, 0, 0.083, 0.054],
-    [-0.17, 0.017, 0.139, 0.094],
-    [0.177, 0.015, 0.165, 0.115],
-    [0.44, 0.008, 0.149, 0.11],
-    [0.695, -0.016, 0.079, 0.072],
-    [0.788, -0.008, 0.022, 0.03],
+    [-.84,0,.053,.041],[-.64,.003,.079,.064],[-.39,.01,.123,.102],
+    [-.17,.017,.152,.129],[.177,.015,.182,.153],[.38,.012,.177,.149],
+    [.49,.006,.15,.128],[.62,-.004,.119,.105],[.743,-.013,.065,.065],[.788,-.008,.027,.035],
   ];
-  s.body(r, "#354242", "#ede8d0", "#86958a", (x, y, z, u) =>
-    u > 0.07 && Math.cos(24 * x + u * 6) + Math.sin(52 * x - u * 4) > 0.84 ? "#474f43" : undefined,
-  );
-  forkTail(s, -0.79, 0.28, 0.15, "#526567", "#a7b4a5", 0.85);
-  for (const x of [-0.51, -0.203, 0.134]) {
-    const [, y, h] = sampleBodyRing(r, x);
-    fan(
-      s,
-      [x - 0.16, y + h - 0.045],
-      [
-        [x - 0.16, y + h + 0.047],
-        [x - 0.08, y + h + 0.098],
-        [x + 0.027, y + h + 0.134],
-      ],
-      [x + 0.133, y + h - 0.027],
-      "#506161",
-      "#9ca790",
-    );
-  }
-  for (const x of [-0.59, -0.245])
-    midFin(
-      s,
-      [
-        [x, -0.065],
-        [x - 0.033, -0.176],
-        [x + 0.2, -0.214],
-        [x + 0.27, -0.087],
-      ],
-      "#919583",
-      "#d5d5ba",
-    );
+  const silver = new Color("#799797"), back = new Color("#233c40"), mark = new Color("#243c37");
+  s.body(r, "#233c40", "#fff2d6", "#799797", (x, y, z, u) => {
+    if (x > .48 || u <= .12) return;
+    const cloud = Math.cos(24*x+u*5)+Math.sin(33*x-u*4)+.36*Math.sin(42*x+12*u);
+    const amount = Math.min(1,(u-.12)*4,(.48-x)*9) * Math.max(0,cloud) * .37;
+    return silver.clone().lerp(back,u**1.4).lerp(mark,amount);
+  });
+  forkTail(s,-.79,.28,.163,"#36575d","#97aba1",.83);
+  northernFan(s,-.663,.077,.305,.119,.032,.21,"#38595a","#98b6a7");
+  northernFan(s,-.344,.141,.316,.124,.048,.47,"#345155","#a4bfa9");
+  northernFan(s,-.013,.173,.289,.149,.064,.86,"#324f53","#a8bfad");
+  northernFan(s,-.625,-.068,.279,-.093,.029,.1,"#758f83","#d8dac1");
+  northernFan(s,-.331,-.114,.36,-.099,.055,.37,"#779483","#e1debf");
   paired(s, r, 0.326, "#747b68", "#cbd1ad");
   flankLine(
     s,
@@ -433,8 +423,8 @@ export function pollock(s: FishSculpt) {
       [0.178, 0.059],
       [0.36, 0.053],
     ],
-    "#e4deb6",
-    0.007,
+    "#d5d4b2",
+    0.004,
   );
   cheek(s, r, 0.589, 0.053, "#d2c38b", "#3c4140");
   s.tube(
