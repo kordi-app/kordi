@@ -6,7 +6,7 @@ import { SculptMeshes, useWardrobeSculpt } from "./blender-wardrobe";
 import { CrownMesh } from "./crown-mesh";
 
 /**
- * Wearables, placed in the body group's space: the head's top is at y ≈ 1.22,
+ * Wearables, placed in the body group's space: the sculpted head's top is at y ≈ 1.43,
  * the face sits on the front surface (z ≈ 0.4 around the eyes), the waist
  * around y ≈ 0.55. Shared geometry and materials, like the body's.
  */
@@ -146,9 +146,13 @@ export function Hat({ hat, motion }: { hat: HatId; motion?: import("./encore-cro
     </group>;
   }
   if (hat === "crown" || hat === "star-crown" || hat === "flame-crown") {
-    return <><BaseHat hat={hat} />{parts ? <SculptMeshes parts={parts} /> : null}</>;
+    return <group position-y={.105}><BaseHat hat={hat} />{parts ? <SculptMeshes parts={parts} /> : null}</group>;
   }
-  return parts ? <SculptMeshes parts={parts} /> : <BaseHat hat={hat} />;
+  const model = parts ? <SculptMeshes parts={parts} /> : <BaseHat hat={hat} />;
+  if (hat === "beret") return <group position={[0,.153,.033]}>{model}</group>;
+  if (hat === "ribbon") return <group position={[-.024,.068,.126]}>{model}</group>;
+  if (hat === "flower") return <group position={[-.012,.015,.034]}>{model}</group>;
+  return model;
 }
 
 /** The built-in fit and the source for the Blender workshop. */

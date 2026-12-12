@@ -18,6 +18,7 @@ export function EncoreCrown({ kind, motion }: { kind: EncoreKind; motion?: Motio
   const parts = useWardrobeSculpt(kind + "-crown");
   const base = useRef<THREE.Group>(null);
   const orbit = useRef<THREE.Group>(null);
+  const hands = useRef<THREE.Group>(null);
   const wings = useRef<THREE.Group>(null);
   const wave = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>>(null);
   const last = useRef(0);
@@ -25,6 +26,9 @@ export function EncoreCrown({ kind, motion }: { kind: EncoreKind; motion?: Motio
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
     if (base.current) base.current.position.y = .04 + .028 * Math.sin(t * 2);
+    hands.current?.children.forEach((hand,i) => {
+      hand.rotation.z = i ? -.83 - t*.32 : 1.08 - t*.32/12;
+    });
     orbit.current?.children.forEach((o, i) => {
       if (kind === "chrono") o.rotation.z = (i ? -1 : 1) * t + i * Math.PI / 12;
       else if (kind === "tide") {
@@ -59,11 +63,22 @@ export function EncoreCrown({ kind, motion }: { kind: EncoreKind; motion?: Motio
       <group ref={orbit} position={[0,.06,.31]}>
         {[-1,1].map(s => <mesh key={s} position-x={s*.094} geometry={geometry("Gear")} material={light} rotation-x={Math.PI/2} rotation-order="ZXY" />)}
       </group>
-      <group position={[0,-.09,-.36]}>
-        <mesh geometry={geometry("Dial")} rotation-x={Math.PI/2} material={light} />
+      {/* Keep the whole dial behind the back, with XII up and III on the viewer's right. */}
+      <group position={[0,-.27,-.59]} rotation-y={Math.PI} scale={1.12}>
+        <mesh geometry={geometry("Dial")} rotation-x={-Math.PI/2} material={light} />
+        <mesh geometry={ring} scale={.447} material={gleam}/>
+        <group ref={hands}>
+          {[.235,.395].map((length,i) => <group key={length}>
+            <mesh material={gleam} position={[0,length*.45,.018]}>
+              <coneGeometry args={[i ? .017 : .025,length,6]}/>
+            </mesh>
+          </group>)}
+        </group>
+        <mesh geometry={geometry("Gear")} material={light} rotation-x={Math.PI/2} scale={.62}/>
       </group>
     </> : <>
-      <group ref={wings} position={[0,-.62,-.28]} scale-x={.97}>
+      <group ref={wings} position={[0,-.62,-.46]} scale-x={.97}>
+        <mesh geometry={geometry("Note")} material={light} rotation-y={Math.PI} position={[0,0,-.05]} scale={1.28}/>
         {[-1,1].map(s => <mesh key={s} scale-x={s} geometry={geometry("Wing")} material={light} />)}
       </group>
       <group ref={orbit} position-y={.12}>

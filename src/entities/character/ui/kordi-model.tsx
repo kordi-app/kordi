@@ -38,6 +38,24 @@ export interface KordiMotion {
   bank: number;
 }
 
+// Front-to-back clearance over the coat, including the moving strap and pendant.
+// Keep arm and head anchors unchanged when layering a garment.
+function accessoryFit(look: TailorLook | undefined, item: Appearance["accessory"]) {
+  const id = look?.trinket ?? item;
+  if (!look?.garment || !id || id === "glasses") return undefined;
+  const cape = look.garment === "cloud-cape";
+  const mantle = look.garment === "aurora-mantle";
+  const bulky = cape || mantle;
+  const depth = cape ? 1.27 : mantle ? 1.22 : 1.12;
+  if (id === "moth-wings" || id === "comet-ribbon") return { "position-z": bulky ? -.126 : -.058 };
+  if (id === "musicbox-brooch" || id === "compass-pin" || id === "bowtie") {
+    return { "position-z": cape ? .132 : mantle ? .101 : .05 };
+  }
+  const strap = id === "tide-lantern" || id === "courier-satchel";
+  const scale: [number,number,number] = [bulky ? 1.12 : 1.05, 1, depth + (strap ? .058 : 0)];
+  return { scale, "position-y": cape && !strap ? .045 : 0 };
+}
+
 /** Arms trail the body: a soft spring on how far they're swept back. */
 const ARM_STIFFNESS = 90;
 const ARM_DAMPING = 9;
@@ -306,7 +324,12 @@ export const KordiModel = forwardRef<
         {fishing && <Suspense fallback={null}><FishingRod state={fishing} catchModel={catchModel}/></Suspense>}
         {tailoring?.garment && <Suspense fallback={null}><TailorGarment id={tailoring.garment} /></Suspense>}
         {tailoring?.headwear ? <Suspense fallback={null}><TailorHeadwear id={tailoring.headwear} /></Suspense> : appearance.hat ? <Hat motion={motion} hat={appearance.hat} /> : null}
-        {tailoring?.trinket ? <Suspense fallback={null}><TailorAccessory id={tailoring.trinket} /></Suspense> : appearance.accessory ? <Accessory accessory={appearance.accessory} /> : null}
+        {(tailoring?.trinket || appearance.accessory) && (
+          <group key={tailoring?.trinket ?? appearance.accessory ?? undefined} {...accessoryFit(tailoring,appearance.accessory)}>
+            {tailoring?.trinket ? <Suspense fallback={null}><TailorAccessory id={tailoring.trinket} /></Suspense>
+              : appearance.accessory ? <Accessory accessory={appearance.accessory} /> : null}
+          </group>
+        )}
 
       </group>
       </group>
