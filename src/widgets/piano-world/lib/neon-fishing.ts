@@ -1,7 +1,7 @@
 import { specimen, updateRecord, type FishRecord } from "./fish-record";
 import { worldNow } from "../world-clock";
 import economy from "@/shared/config/world-economy.json";
-import { planEncounter, isFishingFood, type Encounter, type FishingFood, type FishingHabitat } from "./fishing-encounter";
+import { ENCOUNTER_VERSION, SPLASH_MS, SEARCH_MS, planEncounter, isFishingFood, type Encounter, type FishingFood, type FishingHabitat } from "./fishing-encounter";
 import type { CastTarget } from "../fishing-target";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, tailorSlot, tryTailorItem, type TailorItemId, type TailorLook, type TailorSlot } from "@/entities/character/catalog";
 
@@ -22,7 +22,7 @@ export interface FishingCast {
   encounter?: Encounter | null;
   dry?: boolean;
   lure?: CastTarget | null;
-  /** Stable school and shadow, chosen when the line lands. */
+  /** Stable school and shadow once a fish notices the float. */
   shadow?: string | null;
   school?: number | null;
   target?: CastTarget | null;
@@ -110,7 +110,8 @@ export type FishingAction =
   | { type: "buyFashion" | "wearFashion"; item: TailorItemId }
   | { type: "removeFashion"; slot: TailorSlot }
   | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number; target?: CastTarget;
-      hunt?: boolean; useBait?: boolean; habitat?: FishingHabitat; localWater?: (point: CastTarget) => boolean }
+      live?: boolean; hunt?: boolean; useBait?: boolean; habitat?: FishingHabitat; localWater?: (point: CastTarget) => boolean }
+  | { type: "search"; site: FishingSite; id: string; at: number; habitat: FishingHabitat; localWater: (point: CastTarget) => boolean }
   | { type: "reel"; site: FishingSite; at: number; id: string }
   | { type: "startTourney"; at: number; site: FishingSite }
   | { type: "claimTourney"; at: number }
@@ -140,6 +141,14 @@ function settleBaitLoss(ledger: FishingLedger, at: number) {
   return { ...losses, [cast.site]: cast.encounter.outcome === "stolen" ? Math.min(2, (losses[cast.site] ?? 0) + 1) : 0 };
 }
 
+// While searching, bite is the earliest allowed scan and end releases abandoned lines.
+function waitingLine(id: string, site: FishingSite, target: CastTarget, started: number, food: FishingFood,
+  baited: boolean, next: number, frightened: string[] = []): FishingCast {
+  const delay = next - started;
+  return { id, site, target, started, bite: next, end: next + 12000, dry: true,
+    encounter: { version: ENCOUNTER_VERSION, food, baited, frightened, outcome: "searching", notice: delay, arrival: delay, taps: [] } };
+}
+
 /** Apply one command to the most recently committed balance and active cast. */
 export function applyFishing(ledger: FishingLedger, action: FishingAction, random: () => number = Math.random): FishingChange {
   const result = (receipt: FishingReceipt, next = ledger): FishingChange => ({ ledger: next, receipt });
@@ -152,7 +161,9 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
       const baitLosses = settleBaitLoss(ledger, action.at);
       const { id, site, at: started, target } = action;
       let cast: FishingCast;
-      if (action.hunt && target && action.localWater) {
+      if (action.live && action.hunt && target) {
+        cast = waitingLine(id, site, target, started, ledger.food ?? "basic", baited, started + SPLASH_MS);
+      } else if (action.hunt && target && action.localWater) {
         const synced = worldNow(started);
         const plan = planEncounter(site, target, synced, ledger.food ?? "basic", baited, Object.fromEntries(Object.entries(shy).map(([key, until]) => [key, until + synced - started])), baitLosses[site] ?? 0,
           ledger.upgraded, action.localWater, random, action.habitat);
@@ -162,9 +173,26 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
         const bite = started + 5000 + Math.round(action.waitRoll * 4500);
         cast = { id, site, started, target, fish, bite, end: bite + fishReelWindow(fish, ledger.upgraded) };
       }
-      return result({ type: cast.dry ? "dry" : "cast" }, {
+      return result({ type: cast.dry && !action.live ? "dry" : "cast" }, {
         ...ledger, cast, shy, baitLosses, recentCasts: [...(ledger.recentCasts ?? []).slice(-63), id], bait: ledger.bait - Number(baited),
       });
+    }
+    case "search": {
+      const line = ledger.cast;
+      const { at, site, id } = action;
+      if (!line?.target || line.started == null || line.site !== site || line.id !== id ||
+          line.encounter?.outcome !== "searching" || at < line.bite || at > line.end) return result({ type: "stale" });
+      const { food, baited = false } = line.encounter;
+      const synced = worldNow(at);
+      const shy = Object.fromEntries(Object.entries(ledger.shy).map(([key, until]) => [key, until + synced - at]));
+      const plan = planEncounter(site, line.target, synced - SPLASH_MS, food, baited, shy, ledger.baitLosses?.[site] ?? 0,
+        ledger.upgraded, action.localWater, random, action.habitat, line.bite !== line.started + SPLASH_MS);
+      const elapsed = at - SPLASH_MS - line.started;
+      const cast = plan.dry
+        ? waitingLine(id, site, line.target, line.started, food, baited, at + SEARCH_MS, plan.encounter.frightened)
+        : { ...line, ...plan, bite: plan.bite + (at - synced), end: plan.end + (at - synced),
+            encounter: { ...plan.encounter, notice: elapsed + plan.encounter.notice, arrival: elapsed + plan.encounter.arrival } };
+      return result({ type: "cast" }, { ...ledger, cast });
     }
     case "reel": {
       const cast = ledger.cast;

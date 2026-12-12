@@ -3,7 +3,7 @@ export interface RodAction {
   castAt: number;
   biteAt: number;
   endAt: number;
-  encounter?: { outcome: "empty" | "bite" | "stolen" | "observe"; food: string; notice: number; arrival: number;
+  encounter?: { outcome: "searching" | "empty" | "bite" | "stolen" | "observe"; food: string; school?: number | null; notice: number; arrival: number;
     minShore?: number; behavior?: string; motion?: string; frightened?: readonly string[];
     via?: { x: number; z: number } | null; taps: readonly number[] };
   lureKey?: string | null;

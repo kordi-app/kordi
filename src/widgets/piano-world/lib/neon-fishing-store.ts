@@ -45,8 +45,8 @@ async function accountTransaction(action?: FishingAction) {
     hooks: { beforeRequest: [() => { started = performance.now(); }] },
   });
   else {
-    const command = action.type === "cast" || action.type === "reel"
-      ? { type: action.type, site: action.site, id: action.id, ...(action.type === "cast" ? { target: action.target, hunt: action.hunt, useBait: action.useBait } : {}) }
+    const command = action.type === "cast" || action.type === "search" || action.type === "reel"
+      ? { type: action.type, site: action.site, id: action.id, ...(action.type === "cast" ? { target: action.target, live: action.live, hunt: action.hunt, useBait: action.useBait } : {}) }
       : action.type === "startTourney" ? { type: action.type, site: action.site }
       : action.type === "claimTourney" ? { type: action.type } : action;
     let quotedPrice: number | undefined;
@@ -100,6 +100,7 @@ function guestChange(ledger: FishingLedger, action: FishingAction): FishingChang
   switch (action.type) {
     case "equipFood":
     case "cast":
+    case "search":
     case "reel":
     case "startTourney":
     case "donateFish":

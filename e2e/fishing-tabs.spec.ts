@@ -171,14 +171,16 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect.poll(() => landing(page)).not.toBeNull();
   const preview = (await landing(page))!;
   await page.mouse.click(water.x, water.y);
-  await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "dry");
+  await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "searching");
   await expect.poll(() => landing(page)).toBeNull();
   const clickedLine = await readGuestCast(page);
-  expect(clickedLine.encounter).toMatchObject({ food: "bottom", outcome: "empty" });
+  expect(clickedLine.encounter).toMatchObject({ food: "bottom", outcome: "searching" });
   expect(clickedLine.target?.x).toBeCloseTo(preview.x, 1);
   expect(clickedLine.target?.z).toBeCloseTo(preview.z, 1);
-  await page.clock.setFixedTime(clickedLine.end + 10_000);
-  await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "emptyWater");
+  await page.clock.setFixedTime(clickedLine.bite);
+  await expect.poll(async () => (await readGuestCast(page)).bite).toBe(clickedLine.bite + 2400);
+  await expect(dialog.getByText(/입질이 없어요/)).toHaveCount(0);
+  await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "searching");
   await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
   await expect.poll(() => landing(page)).toBeNull();
   await page.keyboard.press("r");
@@ -188,7 +190,7 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(dialog.getByText(/줄을 걷었어요/)).toBeVisible();
   await food.selectOption("basic");
   await expect(food).toHaveValue("basic");
-  await page.evaluate(() => { Math.random = () => .26; });
+  await page.clock.setFixedTime(at - 2400);
   const creek = (p: { x: number; z: number }) => isFishingWater(true, p);
   await waitForCreekCamera(page);
   // Choose an actual fish under a visible marker. UI covers part of the creek on small screens.
@@ -212,8 +214,16 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   }
   expect(expectedShadow, "a reachable fish at the creek").toBeTruthy();
   await expect(dialog.getByText(/찌를 지켜보세요/)).toBeVisible();
+  // Force one miss, then allow a fish to approach the same float on the next scan.
+  const waiting = await readGuestCast(page);
+  await page.clock.setFixedTime(waiting.bite);
+  await expect.poll(async () => (await readGuestCast(page)).bite).toBe(at + 860);
+  await page.evaluate(() => { Math.random = () => .26; });
+  await page.clock.setFixedTime(at + 860);
+  await expect.poll(async () => (await readGuestCast(page)).shadow).toBe(expectedShadow);
   const line = await readGuestCast(page);
-  expect(line.encounter!.notice).toBeGreaterThan(860);
+  expect(line.id).toBe(waiting.id);
+  expect(line.encounter!.notice).toBeGreaterThan(3260);
   await page.clock.setFixedTime(line.started! + line.encounter!.notice);
   await expect(dialog.getByText(/찌가 조금 흔들려도/)).toBeVisible();
   expect(line.site).toBe("stream");
@@ -375,13 +385,8 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
   await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
   const next = await readGuestCast(page);
   expect(next.target).toEqual(selected);
+  expect(next.encounter?.outcome).toBe("searching");
   await page.clock.setFixedTime(next.end + 1);
-  if (next.encounter?.outcome === "empty") {
-    // A dry search ends without a bite, but the angler still holds the line.
-    await expect(dialog.getByText(/입질이 없어요/)).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
-    await page.keyboard.press("r");
-  }
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
   await expect.poll(() => landing(page)).toEqual(selected);
   await page.keyboard.press("r");

@@ -260,7 +260,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     const site: FishingSite = creek ? "stream" : position.z < (SEA.zMin + SEA.zMax) / 2 ? "north" : "front";
     const offset = now - worldNow(now);
     const lock = state?.lureKey && state.encounter && !state.reelAt && now < state.castAt + state.encounter.notice;
-    const school = schoolRevision((lock ? state.castAt : now) - offset);
+    const school = schoolRevision(lock ? state.encounter?.school ?? state.castAt - offset : now - offset);
     if (!creek && seaDistance(position.x, position.z) < -16) {
       layer.count = 0;
       return;

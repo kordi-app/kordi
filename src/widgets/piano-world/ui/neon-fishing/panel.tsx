@@ -87,7 +87,7 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
     void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
   }
   return { ...IDLE_ROD, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
-    encounter: cast.encounter ? { ...cast.encounter, motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
+    encounter: cast.encounter ? { ...cast.encounter, school: cast.school, motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
 
@@ -144,7 +144,8 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       const previous = latest.current;
       latest.current = saved;
       setLedger(saved);
-      if (!previous || previous.cast?.id !== saved.cast?.id) {
+      if (!previous || previous.cast?.id !== saved.cast?.id ||
+          previous.cast?.encounter?.outcome === "searching" && previous.cast !== saved.cast) {
         setReceipt(previous?.cast && !saved.cast ? { type: "stale" } : null);
         if (site) {
           const rod = restoredRod(saved.cast, site);
@@ -166,14 +167,14 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     };
   }, [owner, site, onRod]);
   const line = ledger?.cast;
-  // An empty search ends the chance of a bite. The angler still holds the line until
-  // reeling or leaving this panel. Never revive an old miss when reopening the pier.
+  // Previously saved one-shot misses remain retractable.
   const cast = line?.site === site ? line : null;
   const holdingEmpty = cast?.id === emptyLine;
   const lineBlocksCast = holdingEmpty || castBlocksNewLine(line, now);
   const otherShore = site && line && line.site !== site && lineBlocksCast ? line.site : null;
   const showReel = Boolean(cast && lineBlocksCast);
-  const phase = !cast ? "ready" : cast.encounter?.outcome === "stolen" && now >= cast.bite ? "stolen"
+  const searching = cast?.encounter?.outcome === "searching" && lineBlocksCast;
+  const phase = !cast ? "ready" : searching ? "searching" : cast.encounter?.outcome === "stolen" && now >= cast.bite ? "stolen"
     : cast.encounter?.outcome === "empty" && now >= cast.end ? "emptyWater" : now > cast.end ? "late" : cast.dry ? "dry" : now < cast.bite ? "waiting" : "bite";
   const aimReady = Boolean(site && ledger && !failed && !busy && !lineBlocksCast);
   const canAim = aimReady && !guide && !(handheld && toolsOpen);
@@ -198,6 +199,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const drySettles = cast?.dry && cast.started != null ? (cast.encounter ? cast.end : cast.started + 1800) : 0;
   const approachAt = cast?.encounter && cast.started != null ? cast.started + cast.encounter.notice : 0;
   const boundary = !line || !lineBlocksCast ? null
+    : searching ? (line.recastAfter ?? line.end) + 1
     : now < drySettles ? drySettles
     : holdingEmpty ? null
     : now < approachAt ? approachAt
@@ -230,6 +232,28 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       .map(delay => window.setTimeout(() => playFishingBite(true), delay));
     return () => timers.forEach(timer => window.clearTimeout(timer));
   }, [cast]);
+
+  // Let the feed serialize scans with manual reels without disabling the reel button.
+  useEffect(() => {
+    if (!searching || !cast?.target || failed || busy || suspended) return;
+    const { site, id, target, bite, end } = cast;
+    const stream = site === "stream";
+    let timer: number;
+    function check() {
+      const at = Date.now();
+      if (at > end) return;
+      if (at < bite || document.hidden) {
+        timer = window.setTimeout(check, Math.max(100, bite - at, document.hidden ? 1000 : 0));
+        return;
+      }
+      void fishingTransaction(owner, { type: "search", site, id, at, habitat: fishingHabitat(stream, target),
+        localWater: point => isFishingWater(stream, point) }).catch(() => {
+        // The shared feed reconciles a lost response or publishes a read failure.
+      });
+    }
+    timer = window.setTimeout(check, Math.max(0, bite - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [owner, cast, searching, failed, busy, suspended]);
 
   async function run(action?: FishingAction) {
     if (pending.current) return;
@@ -305,7 +329,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       setAimStatus(null);
       const hunt = Boolean(point);
       void run({ type: "cast", site, id: crypto.randomUUID(), at, waitRoll: Math.random(), fishRoll: Math.random(),
-        target: point ?? undefined, habitat: point ? fishingHabitat(site === "stream", point) : undefined, hunt, useBait: bait, localWater: candidate => isFishingWater(site === "stream", candidate) }).finally(() => release?.());
+        target: point ?? undefined, habitat: point ? fishingHabitat(site === "stream", point) : undefined, hunt, live: hunt, useBait: bait, localWater: candidate => isFishingWater(site === "stream", candidate) }).finally(() => release?.());
     }
   }
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
@@ -388,6 +412,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     if (otherShore) return t("lineAtOtherPier", { pier: t(siteTitle(otherShore)) });
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
     if (phase === "stolen" || receipt?.type === "stolen") return t("stolen");
+    if (cast?.encounter?.outcome === "searching") return t(searching ? "watchFloat" : "lineEnded");
     if (phase === "emptyWater") return t(holdingEmpty ? handheld ? "dryTouch" : "dryWater" : "emptyWater");
     if (phase === "dry") return t(now < drySettles ? "watchFloat" : handheld ? "dryTouch" : "dryWater");
     if (receipt?.type === "retracted") return t("lineRetracted");
@@ -441,7 +466,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
         type="button"
         aria-expanded={guide}
         aria-controls={guideId}
-        disabled={busy || (!guide && (phase === "bite" || phase === "waiting" || phase === "dry"))}
+        disabled={busy || (!guide && (phase === "bite" || phase === "waiting" || phase === "searching" || phase === "dry"))}
         onClick={() => {
           setAimStatus(null);
           setInvalidAim(false);

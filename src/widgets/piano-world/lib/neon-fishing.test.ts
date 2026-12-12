@@ -210,6 +210,29 @@ describe("habitat fishing and collecting", () => {
     expect(empty.cast?.lure).toBeUndefined();
   });
 
+  it("keeps one baited float out through a miss and catches a later visitor", () => {
+    const at = Date.UTC(2026, 11, 8, 3);
+    const home = schoolNear("stream", { x: 51, z: 5 }, 4, at, localWater)[0];
+    const pose = oceanShadowPose(home, at + 860, localWater, { x: 0, z: 0, facing: 0 });
+    const target = { x: pose.x + .2 * Math.sin(pose.facing), z: pose.z + .2 * Math.cos(pose.facing) };
+    const start = applyFishing({ ...emptyFishingLedger(), bait: 2 },
+      { ...aimed, target, at: at - 2400, live: true, useBait: true }, () => { throw Error("premature roll"); }).ledger;
+    const scan = { type: "search", site: "stream", id: aimed.id, at: at - 2400 + 860, habitat: "riffle", localWater } as const;
+    const waiting = readFishingLedger(applyFishing(start, scan, () => .9999).ledger);
+    expect(waiting.cast?.encounter?.outcome).toBe("searching");
+    expect(applyFishing(waiting, scan).receipt?.type).toBe("stale");
+    const reel = { type: "reel", site: "stream", id: aimed.id, at } as const;
+    const pulled = applyFishing(waiting, reel);
+    expect(pulled.receipt?.type).toBe("retracted");
+    expect(applyFishing(pulled.ledger, { ...scan, at: at + 860 }).ledger.cast).toBeNull();
+    const found = applyFishing(waiting, { ...scan, at: at + 860 }, () => .6).ledger;
+    expect(found.bait).toBe(1);
+    expect(found.cast?.shadow).toBe(home.key);
+    expect(found.cast?.started).toBe(at - 2400);
+    expect(found.cast?.encounter?.notice).toBeGreaterThan(3260);
+    expect(applyFishing(found, { ...reel, at: found.cast!.bite }).receipt?.type).toBe("caught");
+  });
+
   it("lands the shadow seen at detection and marks it shy after reeling", () => {
     const at = Date.UTC(2026, 11, 8, 3);
     const home = schoolNear("stream", { x: 51, z: 5 }, 4, at, localWater)[0];

@@ -4,8 +4,10 @@ import { oceanShadowPose, schoolNear, schoolTime } from "../fishing-water";
 import type { Fish, FishingSite } from "./fishing-catalog";
 import catalog from "./fishing-encounters.json";
 
+export const ENCOUNTER_VERSION = catalog.version;
 export const SPLASH_MS = catalog.splashMs;
-const SEARCH_END = SPLASH_MS + catalog.searchMs;
+export const SEARCH_MS = catalog.searchMs;
+const SEARCH_END = SPLASH_MS + SEARCH_MS;
 
 export const FOODS = ["basic", "insect", "bottom", "minnow", "plankton"] as const;
 export type FishingHabitat = "riffle" | "open" | "sand" | "reef";
@@ -18,8 +20,9 @@ export const fishGrade = (fish: Fish) => catalog.species[fish].grade;
 export type Encounter = {
   version: number;
   food: FishingFood;
+  baited?: boolean;
   fish?: Fish | null;
-  outcome: "empty" | "bite" | "stolen" | "observe";
+  outcome: "searching" | "empty" | "bite" | "stolen" | "observe";
   notice: number;
   arrival: number;
   frightened?: string[];
@@ -50,7 +53,7 @@ function path(from: CastTarget, to: CastTarget, water: Water) {
 
 export function planEncounter(site: FishingSite, target: CastTarget, at: number, food: FishingFood, bait: boolean,
   shy: Readonly<Record<string, number>>, streak: number, upgraded: boolean, water: Water, random: () => number,
-  habitat: FishingHabitat = site === "stream" ? "riffle" : "open") {
+  habitat: FishingHabitat = site === "stream" ? "riffle" : "open", settled = false) {
   const frightened: string[] = [];
   let winner: Candidate | undefined;
   const school = schoolTime(at);
@@ -64,7 +67,7 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
     const speed = profile.speed * (.9 + .2 * random());
     // The splash can scare fish immediately. A feeding turn takes longer for wary fish.
     const pose = oceanShadowPose(home, at + SPLASH_MS, home.water, { x: 0, z: 0, facing: 0 });
-    if (startled && distance(pose, target) < .6) {
+    if (!settled && startled && distance(pose, target) < .6) {
       frightened.push(home.key);
       continue;
     }
