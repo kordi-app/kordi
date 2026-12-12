@@ -171,6 +171,8 @@ for s in [-1,1]:
     tube([(s*.59,-.35,1.5),(s*.16,0,.92)],[.03,.03],gold)
     gem(s*.16,0,.92,.09,.09,pearl)
 piece("Drum")
+# Keep the original instruments in the source scene only.
+bpy.ops.object.select_all(action="DESELECT")
 for r in [.18,.78,.91]:
     ring(r,0,.054,gold if r!=.78 else brass)
 for i in range(24):
@@ -226,14 +228,92 @@ for i in range(18):
          [.042-.002*j for j in range(19)],mint if i%3 else rose)
     tube([(r*cos(a),r*sin(a),z) for r,z in [(.95,0),(.92,.32),(.67,.54),(.34,.66),(0,.69)]],[.016]*5,mint,4)
 piece("Jelly")
-tube([(x,0,z) for x,z in [(-2,.48),(-1.4,.05),(-.5,0),(.5,0),(1.3,0),(1.57,0)]],[.05,.19,.45,.67,.51,0],blue,18)
-for s in [-1,1]:
-    tube([(-1.85,0,.4),(-2.1,s*.43,.59),(-2.28,s*.75,.73)],[.12,.14,0],mint)
-    tube([(.2,s*.48,-.1),(-.15,s*.92,-.28),(-.55,s*1.25,-.32)],[.21,.14,0],blue)
-    gem(.92,s*.595,.02,.06,.06,indigo)
-    for i in range(6):
-        gem(-.9+i*.23,s*(.32+.056*i),.07,.033,.035,pearl)
+# Moon whale. Elliptical cross sections from the tail stock to a rounded forehead.
+def blend(a, b, t):
+    return tuple(u + (v-u)*t for u, v in zip(a, b))
+
+
+def loft(rows, point, paint, sides=16):
+    for i, row in enumerate(rows):
+        base = len(vertices)
+        for j in range(sides):
+            a = tau*j/sides
+            vertices.append(point(row, cos(a), sin(a)))
+            colors.append((*paint(row, cos(a), sin(a)), 1))
+            if i:
+                m, n = base+j, base+(j+1)%sides
+                faces.append((m-sides, n-sides, n, m))
+
+
+def oval(x, y, z, w, d, h, color):
+    angles = [tau*(i/16-.25) for i in range(9)]
+    loft(angles, lambda t,c,s: (x+w*cos(t)*c, y+d*cos(t)*s, z+h*sin(t)),
+         lambda *_: color, 12)
+
+
+navy, sky, foam = (.026,.069,.31), (.08,.56,.93), (.68,.98,1)
+ribs = [(-1.93,.25,.025,.024),(-1.83,.23,.12,.076),(-1.65,.19,.14,.12),
+        (-1.43,.15,.156,.163),(-1.24,.11,.197,.223),(-1,.076,.26,.30),
+        (-.70,.052,.353,.399),(-.42,.04,.44,.493),(-.14,.03,.532,.575),
+        (.13,.023,.604,.635),(.41,.02,.66,.682),(.67,.018,.681,.69),
+        (.88,.015,.667,.659),(1.05,.01,.62,.605),(1.22,.0,.55,.525),
+        (1.36,-.009,.46,.432),(1.47,-.022,.35,.325),(1.55,-.037,.225,.216),
+        (1.59,-.043,.135,.135),(1.608,-.045,.065,.066),(1.614,-.045,.002,.002)]
+
+
+def skin(r,c,s):
+    if s < -.29:
+        return blend(foam, (.39,.81,1), -s)
+    return blend(sky, navy, max(0, min(1, (s+.24)*.89)))
+
+
+loft(ribs, lambda r,c,s: (r[0], r[2]*c, r[1]+r[3]*s), skin, 40)
+# A small swept dorsal fin.
+loft([i/12 for i in range(13)],
+     lambda t,c,s: (-.57-.37*t+.25*(1-t)**2*c,.079*(1-t)*s,.398+.30*t),
+     lambda t,*_: blend(navy,sky,t))
+for side in [-1,1]:
+    # Wide, thin flukes, with a notch between the two lobes.
+    def fluke(t,c,s):
+        chord = .24*(1-t)**.64 + .092*sin(tau*t/2)
+        return (-1.89-.23*t-.28*t*t+chord*c, side*(.012+.96*t),
+                .23+.16*t*t+.073*c+.088*s*(1-t)**.67)
+    loft([i/18 for i in range(19)], fluke, lambda t,c,s: blend(blue,mint,t*t))
+    def flipper(t,c,s):
+        w = (.17+.15*sin(tau*t/2))*(1-t)**.52
+        return (.38-.72*t-.26*t*t+w*c, side*(.49+.99*t-.11*t*t),
+                -.102-.62*t+.24*t*t+.42*w*c+.106*s*(1-t)**.67)
+    loft([i/18 for i in range(19)], flipper, lambda t,c,s: blend(sky,foam,t**3) if s>-.3 else foam)
+    oval(.88,side*.659,.01,.086,.041,.093,indigo)
+    oval(.908,side*.693,.045,.025,.012,.025,pearl)
+    oval(.792,side*.654,-.103,.068,.014,.03,(1,.42,.56))
+    smile = [(x,side*w*cos(a),z-h*sin(a)) for (x,z,w,h),a in zip(ribs[13:],
+             [.165,.256,.30,.32,.31,.29,.22,.03])]
+    tube(smile,[.008,.014,.014,.013,.012,.011,.009,.006],indigo)
+    for i in range(11):
+        x,z,w,h = ribs[3+i]
+        a=.41+.13*sin(2.32*i)
+        radius=.018+.014*(i%3)/2
+        oval(x,side*w*cos(a),z+h*sin(a),radius,.016,radius,foam)
+    for j in range(3):
+        a=.67+j*.30
+        tube([(x,side*(w+.003)*cos(a),z-(h+.003)*sin(a)) for x,z,w,h in ribs[8:-2]],
+             [.007]*11,(.24,.64,.87),5)
 piece("Whale")
+whale = bpy.context.view_layer.objects.active
+for polygon in whale.data.polygons:
+    polygon.use_smooth = True
+whale.shape_key_add(name="Basis")
+# Quadrature shapes let the wave reach the flukes after it passes the spine.
+for name, wave in [("Stroke",sin), ("Follow",cos)]:
+    key = whale.shape_key_add(name=name)
+    key.slider_min = -1
+    for v in key.data:
+        x,y,z = v.co
+        tail = max(0,min(1,(.28-x)/2.62))
+        v.co.z += .51*tail**2*wave(2.32*tail)
+        if x > -1 and abs(y) > .68:
+            v.co.z += .18*(abs(y)-.68)**2*wave(.6)
 bpy.ops.export_scene.gltf(filepath=str(root / "public/world/models/encore.glb"),
     use_active_scene=True, use_selection=True, export_format="GLB", export_vertex_color="ACTIVE",
     export_animations=False, export_materials="NONE")

@@ -24,7 +24,6 @@ import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "./copy";
 import { EMOTES } from "../engine/interactables";
 import { WARP_STONES, warpArrival, type WarpStoneId } from "../engine/island";
-import { courseRuntime } from "../engine/course";
 import { REGIONS, type RegionDef, type RegionFeature, type RegionId } from "../engine/regions";
 import { useCourseResume, useCourseRun } from "./hooks/use-course-run";
 import { useEmote } from "./hooks/use-emote";
@@ -377,14 +376,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       const active = regionRef.current.course;
       if (!active) return;
       handleCoursePlatform(active, index);
-      if (active.id !== "symphony" || index === null) return;
-      const note = active.platforms[index].midi;
-      if (courseRuntime.voices >= 1) voice("crystal", note - 12, .32);
-      if (courseRuntime.voices >= 2) voice("harp", note + 4, .36, .12);
-      if (courseRuntime.voices >= 3) voice("violin", note - 5, .34, .24);
-      if (courseRuntime.voices >= 4) voice("drum", 36, .45);
     },
-    [handleCoursePlatform, regionRef, voice],
+    [handleCoursePlatform, regionRef],
   );
 
   const handleRelay = useCallback((event: NeonRelayEvent) => {

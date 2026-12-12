@@ -32,7 +32,7 @@ export function useCourseResume(owner: string, active: CourseId | undefined, rew
     [active, key, rewards]);
 }
 
-const freshRun = (course: CourseId): CourseRun => ({ course, reached: 0, voices: 0, finished: false });
+const freshRun = (course: CourseId): CourseRun => ({ course, reached: 0, litStars: 0, finished: false });
 
 export function useCourseRun(onFinish: () => void, initialCourse: CourseId = "clouds", signedIn = false) {
   const [localRewards, setLocalRewards] = useState<HatId[]>(() => signedIn ? [] : readLocalRewards());
@@ -41,7 +41,7 @@ export function useCourseRun(onFinish: () => void, initialCourse: CourseId = "cl
 
   const enter = useCallback((course: CourseDef) => {
     phase.current = "ready";
-    courseRuntime.voices = 0;
+    courseRuntime.litStars = 0;
     setRun(freshRun(course.id));
   }, []);
 
@@ -52,7 +52,7 @@ export function useCourseRun(onFinish: () => void, initialCourse: CourseId = "cl
     if (finished) {
       const climbed = phase.current === "climbing";
       phase.current = "summit";
-      if (!climbed || (course.id === "symphony" && courseRuntime.voices !== 4)) return;
+      if (!climbed || (course.id === "symphony" && courseRuntime.litStars !== 4)) return;
       if (!signedIn) {
         markCleared(course.id);
         setLocalRewards(readLocalRewards());
@@ -60,10 +60,10 @@ export function useCourseRun(onFinish: () => void, initialCourse: CourseId = "cl
       onFinish();
     } else {
       phase.current = "climbing";
-      if (course.platforms[index].part === courseRuntime.voices) courseRuntime.voices++;
+      if (course.platforms[index].part === courseRuntime.litStars) courseRuntime.litStars++;
     }
-    const voices = courseRuntime.voices;
-    setRun(previous => ({ course: course.id, reached: Math.max(previous.reached, index), finished, voices }));
+    const litStars = courseRuntime.litStars;
+    setRun(previous => ({ course: course.id, reached: Math.max(previous.reached, index), finished, litStars }));
   }, [enter, onFinish, signedIn]);
 
   return { run, localRewards, enter, handlePlatform };

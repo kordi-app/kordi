@@ -4,7 +4,7 @@ import type { CourseId } from "../../engine/course";
 export interface CourseRun {
   course: CourseId;
   reached: number;
-  voices: number;
+  litStars: number;
   finished: boolean;
 }
 

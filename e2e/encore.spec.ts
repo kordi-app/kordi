@@ -2,6 +2,18 @@ import { expect, test } from "@playwright/test";
 import { COURSES } from "../src/widgets/piano-world/engine/course";
 import { collectErrors, jumpUntilUp, openWorld, seedGuest, teleport, waitForRegion, where } from "./world";
 
+for (const id of ["clouds", "night", "ruins"] as const) {
+  test(id + " advances without playing a platform note", async ({ page }) => {
+    await seedGuest(page, { bests: { clouds: 1, night: 1 } });
+    await openWorld(page, id);
+    const p = COURSES[id].platforms.find((step,i) => i > 0 && step.kind === "rest")!;
+    await teleport(page, { x: p.x, y: p.y, z: p.z });
+    await expect.poll(async () => (await where(page)).y).toBeCloseTo(p.y);
+    await expect(page.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow", "0");
+    expect(await page.evaluate(() => window.__kordi!.steps)).toEqual([]);
+  });
+}
+
 for (const id of ["lagoon", "clockwork", "symphony"] as const) {
   test(id + " awards a guest clear without a time", async ({ page }) => {
     const errors = collectErrors(page);
@@ -19,10 +31,11 @@ for (const id of ["lagoon", "clockwork", "symphony"] as const) {
     await expect.poll(() => page.evaluate(id => localStorage.getItem("kordi:v1:world.cleared."+id), id)).toBe("true");
     expect(await page.evaluate(id => localStorage.getItem("kordi:v1:world.course-best."+id),id)).toBeNull();
     if (id === "symphony") {
-      await expect(page.getByText("♫ 4/4")).toBeVisible();
+      await expect(page.getByText("✦ 4/4")).toBeVisible();
       const voices = await page.evaluate(()=>window.__kordi!.voices.map(v => v.id));
-      expect(voices).toEqual(expect.arrayContaining(["crystal","harp","violin","drum"]));
+      expect(voices.filter(id => ["crystal","harp","violin","drum"].includes(id))).toEqual([]);
     }
+    expect(await page.evaluate(() => window.__kordi!.steps)).toEqual([]);
     expect(errors).toEqual([]);
   });
 }
@@ -42,14 +55,14 @@ test("resume remembers the last challenge even with a later course unlocked", as
 
 test.describe("mobile encore", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-  test("touch resume starts the last unlocked stage with no voices or reward", async ({ page }) => {
+  test("touch resume starts the last unlocked stage with no stars or reward", async ({ page }) => {
     await seedGuest(page, { bests: { clouds: 1, night: 1, ruins: 1, lagoon: 1, clockwork: 1 } });
     await openWorld(page, "clouds");
     const resume = page.getByRole("button", { name: "6단계부터 이어 하기" });
     await expect(resume).toBeInViewport({ ratio: 1 });
     await resume.tap();
     await waitForRegion(page, "symphony");
-    await expect(page.getByText("♫ 0/4")).toBeVisible();
+    await expect(page.getByText("✦ 0/4")).toBeVisible();
     await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
     expect(await page.evaluate(() => localStorage.getItem("kordi:v1:world.cleared.symphony"))).toBeNull();
   });

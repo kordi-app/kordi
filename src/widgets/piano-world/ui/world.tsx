@@ -348,9 +348,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     }
     if (midi !== s.midi) {
       s.midi = midi;
-      events.onStep(midi);
+      if (!course) events.onStep(midi);
       // my whale sings along now and then, an octave up
-      if (midi !== null && appearance.pet && Math.random() < PET_ECHO_CHANCE) events.onVoice("crystal", midi + 12, 0.3);
+      if (!course && midi !== null && appearance.pet && Math.random() < PET_ECHO_CHANCE) events.onVoice("crystal", midi + 12, 0.3);
       if (midi !== null) {
         const accent = region.theme.accent;
         fx.current?.notes(s.pos.x, s.pos.y, s.pos.z, accent);
@@ -363,7 +363,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         }
       }
     }
-    if (feet.current) {
+    if (!course && feet.current) {
       const view = camera.matrixWorld.elements;
       stepFootsteps(feet.current, now, region, s.pos, !s.airborne, ground, remotes.current, events.onFootstep, view[0], view[2]);
     }
@@ -469,7 +469,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       if (remote.m !== null) down.add(remote.m);
       if (remoteNotes.current.get(remote.id) !== remote.m) {
         remoteNotes.current.set(remote.id, remote.m);
-        events.onRemoteStep(remote.id, remote.m);
+        if (!course) events.onRemoteStep(remote.id, remote.m);
       }
     }
     for (const id of remoteNotes.current.keys()) {

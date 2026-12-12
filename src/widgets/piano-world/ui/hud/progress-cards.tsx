@@ -135,7 +135,7 @@ export function CourseCard({ run, copy, resume }: {
   return (
     <ProgressCard
       title={justFinished ? (run.course === "night" ? copy.nightDone : copy.courseDone) : look.title}
-      value={run.course === "symphony" ? "♫ " + run.voices + "/4" : null}
+      value={run.course === "symphony" ? "✦ " + run.litStars + "/4" : null}
       ratio={run.reached / COURSES[run.course].goalIndex}
       barClass={look.bar}
       hint={justFinished ? copy.regions[run.course] : look.hint}

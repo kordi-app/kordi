@@ -17,7 +17,7 @@
  *   and sinks, and bell stones that vanish each time the temple bell tolls
  */
 
-import { encore } from "./encore";
+import { anchorStar, encore, starWindow } from "./encore";
 import {
   COURSE_BOUNDS,
   COURSE_CLIMBS,
@@ -271,7 +271,7 @@ const FOOT_RADIUS = PLAYER_RADIUS * 0.6;
  * renderer — one source of truth. Reset whenever a different course opens.
  */
 export const courseRuntime = {
-  voices: 0,
+  litStars: 0,
   courseId: null as CourseId | null,
   time: 0,
   /** the previous frame's time: fire is tested over the whole stretch it swept since then */
@@ -323,7 +323,7 @@ export const alwaysLit = (p: Platform) => p.kind === "rest" || p.kind === "goal"
 export function tickCourse(course: CourseDef, t: number) {
   if (courseRuntime.courseId !== course.id) {
     courseRuntime.courseId = course.id;
-    courseRuntime.voices = 0;
+    courseRuntime.litStars = 0;
     courseRuntime.crumbling.clear();
     courseRuntime.fallenUntil.clear();
     courseRuntime.litUntil.clear();
@@ -354,16 +354,33 @@ export function clockAngle(t: number) {
   return (8 - Math.abs(t % 16 - 8)) * Math.PI / 2;
 }
 
+function gearStep(course: CourseDef, i: number) {
+  return Math.round((course.platforms[i].y - FIRST_STEP_Y) / COURSE_CLIMBS.clockwork.rise);
+}
+
+// Alternate teeth retract at each reversal. The other set remains a safe perch.
+export function gearState(course: CourseDef, i: number, t: number) {
+  const phase = (t + (gearStep(course,i) % 2) * 8) % 16;
+  if (phase < 1) return "retracted";
+  return phase > 14.9 ? "warning" : "ready";
+}
+
+export function gearPhase(course: CourseDef, i: number, t: number) {
+  const step = gearStep(course,i);
+  return clockAngle(t) * (step % 2 ? 1 : -1) + step * 1.21;
+}
+
 /** The outer pad follows the tip of a reversing clock hand. */
 export function depthOffset(course: CourseDef, i: number, t: number = courseRuntime.time) {
   return course.id === "clockwork" && course.platforms[i].behavior === "slide"
-    ? -.55 * Math.cos(clockAngle(t) + i) : 0;
+    ? -1.17 * Math.cos(gearPhase(course, i, t)) : 0;
 }
 
 /** Sliding offset of platform `i` at time `t` (0 for platforms that don't move). */
 export function slideOffset(course: CourseDef, i: number, t: number = courseRuntime.time) {
   if (course.platforms[i].behavior !== "slide") return 0;
-  if (course.id === "clockwork") return .55 * Math.sin(clockAngle(t) + i);
+  if (course.id === "lagoon") return 1.74 * Math.sin(t * (1.1 + i * .011) + i);
+  if (course.id === "clockwork") return .28 * Math.sin(gearPhase(course, i, t));
   return Math.sin((t / SLIDE_PERIOD) * Math.PI * 2 + i) * SLIDE_AMPLITUDE;
 }
 
@@ -456,7 +473,10 @@ export function touchCrumble(course: CourseDef, i: number, t: number) {
 
 /** Can you stand on / collide with platform `i` right now? */
 export function isSolid(course: CourseDef, i: number) {
-  if (course.id === "symphony" && i > 32 && i < course.goalIndex && courseRuntime.voices < 4) return false;
+  if (course.id === "symphony" && i > 32 && i < course.goalIndex && courseRuntime.litStars < 4) return false;
+  if (course.id === "symphony" && !anchorStar(i) && starWindow(i, courseRuntime.time) <= 0) return false;
+  if (course.id === "clockwork" && course.platforms[i].behavior === "slide" &&
+      gearState(course,i,courseRuntime.time) === "retracted") return false;
   if (courseRuntime.fallenUntil.has(i)) return false;
   if (bellGone(course, i)) return false;
   if (!course.beams || alwaysLit(course.platforms[i])) return true;

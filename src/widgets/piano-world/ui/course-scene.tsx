@@ -18,6 +18,7 @@ import {
   beamLight,
   beamWidthAt,
   beamX,
+  gearState,
   goalSpots,
   courseRuntime,
   isSolid,
@@ -28,6 +29,7 @@ import {
   type CourseDef,
   type Platform,
 } from "../engine/course";
+import { anchorStar, starPreview, starWindow } from "../engine/encore";
 import { EncoreScene, MovingTrim, stepTint } from "./encore-scene";
 import { CrownMesh } from "@/entities/character/three";
 import { useKeySprings } from "./hooks/use-key-springs";
@@ -510,8 +512,8 @@ export const CourseScene = memo(function CourseScene({
   );
   useEffect(() => () => poolTexture.dispose(), [poolTexture]);
   const outlines = useMemo(
-    () => night ? platforms.map((p) => landingOutline(p.width, p.depth)) : [],
-    [night, platforms],
+    () => night || course.id === "symphony" ? platforms.map((p) => landingOutline(p.width, p.depth)) : [],
+    [course.id, night, platforms],
   );
   useEffect(() => () => outlines.forEach((g) => g.dispose()), [outlines]);
   // the same boxes as before, with softened edges (same bounds: the top is exactly where you land)
@@ -567,7 +569,7 @@ export const CourseScene = memo(function CourseScene({
         x += Math.sin(t * 60) * 0.04 * urgency;
       }
       const backAt = courseRuntime.fallenUntil.get(i);
-      group.visible = course.id !== "symphony" || isSolid(course,i) || p.behavior === "crumble";
+      group.visible = true;
       if (backAt !== undefined) {
         const fallen = t - (backAt - CRUMBLE_DOWN_TIME);
         y = -fallen * fallen * FALL_SPEED;
@@ -584,6 +586,31 @@ export const CourseScene = memo(function CourseScene({
         material.emissiveIntensity = down ? 0.6 : restGlow[i].intensity;
       }
 
+      if (course.id === "symphony" && !anchorStar(i)) {
+        const left = starWindow(i,t);
+        const locked = i > 32 && courseRuntime.litStars < 4;
+        // An outline precedes each landing. Only a full slab is solid.
+        group.visible = !locked;
+        group.children.forEach(child => {
+          if (child instanceof THREE.LineSegments) child.visible = left <= 0 && starPreview(i,t);
+          if (child instanceof THREE.Mesh) child.visible = left > 0;
+        });
+        if (top && left > 0 && left < .8) {
+          const mat = top.material as THREE.MeshStandardMaterial;
+          mat.emissive.set("#ff5824");
+          mat.emissiveIntensity = .66+.28*Math.sin(t*22);
+        }
+        return;
+      }
+      if (course.id === "clockwork" && p.behavior === "slide") {
+        const gear = gearState(course,i,t);
+        group.visible = gear !== "retracted";
+        if (top && gear === "warning") {
+          const mat = top.material as THREE.MeshStandardMaterial;
+          mat.emissive.set("#ff4508");
+          mat.emissiveIntensity = .7+.28*Math.sin(t*14);
+        }
+      }
       if (p.behavior === "bell") {
         // bell stones shudder and glow as the toll nears, vanish on it, and come back
         const phase = bellPhase(i, t);
@@ -641,6 +668,12 @@ export const CourseScene = memo(function CourseScene({
         </>
       )}
 
+      {course.id === "lagoon" && platforms.map((p,i) => p.behavior === "slide" && (
+        <mesh key={i} position={[p.x,p.y-.26,p.z]} rotation-z={Math.PI/2}>
+          <cylinderGeometry args={[.025,.025,3.48,6]} />
+          <meshBasicMaterial color="#ffe499" transparent opacity={.78} />
+        </mesh>
+      ))}
       {platforms.map((p, i) => {
         // on the night course, steps that come and go fade with the light (bell stones with the bell)
         const fading = (night && !alwaysLit(p)) || p.behavior === "bell";
@@ -682,13 +715,13 @@ export const CourseScene = memo(function CourseScene({
                 opacity={fading && night ? 0 : 1}
               />
             </mesh>
-            {fading && night ? (
+            {(fading && night) || (course.id === "symphony" && !anchorStar(i)) ? (
               // a faint outline in the dark, so you can learn the route before the light comes
               <lineSegments geometry={outlines[i]} position={[p.x, p.y + 0.012, p.z]}>
-                <lineBasicMaterial color="#a4b6ff" transparent opacity={0.44} depthWrite={false} />
+                <lineBasicMaterial color={night ? "#a4b6ff" : "#ffefa8"} transparent opacity={night ? .44 : .88} depthWrite={false} />
               </lineSegments>
             ) : null}
-            {((course.id === "lagoon" && p.behavior) || (course.id === "clockwork" && p.behavior === "slide")) &&
+            {((course.id === "lagoon" && p.behavior && p.behavior !== "crumble") || (course.id === "clockwork" && p.behavior === "slide")) &&
               <MovingTrim p={p} index={i} course={course} />}
             {lantern && p.kind === "rest" ? <Lantern x={p.x - p.width / 2 + 0.2} y={p.y} z={p.z - p.depth / 2 + 0.2} /> : null}
           </group>
