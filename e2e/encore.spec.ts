@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { COURSES } from "../src/widgets/piano-world/engine/course";
-import { collectErrors, jumpUntilUp, openWorld, seedGuest, teleport, where } from "./world";
+import { collectErrors, jumpUntilUp, openWorld, seedGuest, teleport, waitForRegion, where } from "./world";
 
 for (const id of ["lagoon", "clockwork", "symphony"] as const) {
   test(id + " awards a guest clear without a time", async ({ page }) => {
@@ -27,8 +27,33 @@ for (const id of ["lagoon", "clockwork", "symphony"] as const) {
   });
 }
 
+test("resume remembers the last challenge even with a later course unlocked", async ({ page }) => {
+  await seedGuest(page, { bests: { clouds: 1, night: 1, ruins: 1, lagoon: 1, clockwork: 1 } });
+  await openWorld(page, "lagoon");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("kordi:v1:world.last-course.guest"))).toBe('"lagoon"');
+  await openWorld(page, "clouds");
+  await page.getByRole("button", { name: "4단계부터 이어 하기" }).click();
+  await waitForRegion(page, "lagoon");
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
+  await page.reload();
+  await waitForRegion(page, "lagoon");
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
+});
+
 test.describe("mobile encore", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test("touch resume starts the last unlocked stage with no voices or reward", async ({ page }) => {
+    await seedGuest(page, { bests: { clouds: 1, night: 1, ruins: 1, lagoon: 1, clockwork: 1 } });
+    await openWorld(page, "clouds");
+    const resume = page.getByRole("button", { name: "6단계부터 이어 하기" });
+    await expect(resume).toBeInViewport({ ratio: 1 });
+    await resume.tap();
+    await waitForRegion(page, "symphony");
+    await expect(page.getByText("♫ 0/4")).toBeVisible();
+    await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
+    expect(await page.evaluate(() => localStorage.getItem("kordi:v1:world.cleared.symphony"))).toBeNull();
+  });
+
   for (const id of ["lagoon","clockwork","symphony"] as const) {
     test(id + " responds to touch jumps", async ({page,context}) => {
       const errors = collectErrors(page);

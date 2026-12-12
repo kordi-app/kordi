@@ -1,14 +1,36 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { courseRuntime, type CourseDef, type CourseId } from "../../engine/course";
 import { hasCleared, markCleared, type CourseRun } from "./course-record";
-import type { HatId } from "@/entities/character";
+import { readStored, writeStored } from "@/shared/lib/storage";
+import type { HatId, RewardId } from "@/entities/character";
 
 /** Guests keep course rewards in this browser: the hat each course unlocks. */
 export const REWARD_OF: Record<CourseId, HatId> = { clouds: "crown", night: "star-crown", ruins: "flame-crown", lagoon: "tide-crown", clockwork: "chrono-crown", symphony: "maestro-crown" };
 const readLocalRewards = (): HatId[] =>
   (Object.keys(REWARD_OF) as CourseId[]).filter((c) => hasCleared(c)).map((c) => REWARD_OF[c]);
+
+const stages: readonly CourseId[] = ["clouds", "night", "ruins", "lagoon", "clockwork", "symphony"];
+
+export function courseResume(last: unknown, rewards: readonly RewardId[]) {
+  const saved = stages.findIndex(id => id === last);
+  // Older saves only have crowns. The previous stage's crown opens the next start.
+  for (let i = saved > 0 ? saved : stages.length - 1; i > 0; i--) {
+    if (rewards.includes(REWARD_OF[stages[i - 1]])) return { id: stages[i], stage: i + 1 };
+  }
+  return null;
+}
+
+export function useCourseResume(owner: string, active: CourseId | undefined, rewards: readonly RewardId[]) {
+  const key = `world.last-course.${owner}`;
+  useEffect(() => {
+    // Passing back through the entrance must not erase the last challenge.
+    if (active && active !== "clouds") writeStored(key, active);
+  }, [active, key]);
+  return useMemo(() => active === "clouds" ? courseResume(readStored(key, null), rewards) : null,
+    [active, key, rewards]);
+}
 
 const freshRun = (course: CourseId): CourseRun => ({ course, reached: 0, voices: 0, finished: false });
 

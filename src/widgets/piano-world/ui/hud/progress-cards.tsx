@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { JumpIcon } from "./jump-icon";
 import { midiToNoteName } from "@/shared/lib/music";
 import { cn } from "@/shared/lib/utils";
@@ -36,7 +37,9 @@ function ProgressCard({
   ratio,
   barClass,
   hint,
+  children,
 }: {
+  children?: ReactNode;
   title: ReactNode;
   value: ReactNode;
   ratio: number;
@@ -77,6 +80,7 @@ function ProgressCard({
         />
       </div>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground hud-compact:line-clamp-2">{hint}</p>
+      {children}
     </div>
   );
 }
@@ -110,7 +114,12 @@ export function MelodyCard({
   );
 }
 
-export function CourseCard({ run, copy }: { run: CourseRun; copy: PianoWorldCopy }) {
+export function CourseCard({ run, copy, resume }: {
+  run: CourseRun;
+  copy: PianoWorldCopy;
+  resume: { stage: number; start: () => void } | null;
+}) {
+  const t = useTranslations("home.world");
   const justFinished = run.finished;
   // each course's own heading, hint and bar colour (the cloud course is the plain one).
   // The 500 steps: a 300 is too pale to tell from the track on cream.
@@ -130,7 +139,14 @@ export function CourseCard({ run, copy }: { run: CourseRun; copy: PianoWorldCopy
       ratio={run.reached / COURSES[run.course].goalIndex}
       barClass={look.bar}
       hint={justFinished ? copy.regions[run.course] : look.hint}
-    />
+    >
+      {resume && (
+        <button type="button" onClick={resume.start}
+          className="pointer-events-auto mt-2 min-h-11 w-full rounded-xl bg-palette-purple-700 px-3 text-sm font-semibold text-white hover:bg-palette-purple-800 active:scale-[.98]">
+          {t("resumeCourse", { stage: resume.stage })}
+        </button>
+      )}
+    </ProgressCard>
   );
 }
 

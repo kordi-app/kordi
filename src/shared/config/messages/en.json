@@ -590,6 +590,7 @@
       "melodyHint": "repeat notes: jump ({jump}) and land again",
       "melodyDone": "Done!",
       "melodyNextSong": "Next tune coming up…",
+      "resumeCourse": "Resume from stage {stage}",
       "courseTitle": "Climb to the top",
       "courseHint": "{jump} to jump · fall and you start over",
       "nightTitle": "Only lit keys hold you up",
