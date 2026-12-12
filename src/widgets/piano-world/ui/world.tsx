@@ -148,6 +148,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const view = useRef({ skyAt: -Infinity, nearKeys: true });
   /** where the sun light points (follows the sky on the island) */
   const sunAim = useRef(createSunAim());
+  const weatherCenter = useMemo(() => new THREE.Vector3(), []);
   const lookTarget = useRef(new THREE.Vector3(SPAWN.x, 0.6, SPAWN.z - 1.2));
   const scratch = useRef({ camera: new THREE.Vector3(), look: new THREE.Vector3() });
 
@@ -596,6 +597,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     camera.position.lerp(wantCamera, follow);
     lookTarget.current.lerp(look, follow);
     camera.lookAt(lookTarget.current);
+    // A drum launches the character well above the ground the camera still sees.
+    weatherCenter.set(s.pos.x, lookTarget.current.y - .6, s.pos.z);
     updateAim.current?.();
     const landingPoint = fishingReady ? aimLanding.current : null;
     if (landingPoint) castPreview.value.set(landingPoint.x, landingPoint.z, streamFishing ? 2 : 1);
@@ -631,7 +634,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
 
   return (
     <>
-      {region.id === "hall" && <WorldWeather position={playerPos} />}
+      {region.id === "hall" && <WorldWeather position={weatherCenter} />}
       {region.id === "hall" && <FishingShadows position={playerPos} stream={fishing ? streamFishing : undefined} fishing={fishing} collection={fishCollection} />}
       <directionalLight
         ref={light}
