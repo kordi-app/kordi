@@ -38,7 +38,8 @@ const shadowVertex = /* glsl */ `
   vec2 tangentAt(float z, float beat, float power, float eel) {
     float tail = smoothstep(-.19, .48, -z);
     float trail = mix(fishBank.x, fishBank.y, smoothstep(.0, .38, -z));
-    float turn = trail * min(.13,z) * mix(1.55,1.95,eel);
+    // The nose leads, the trunk bows and the tail keeps its earlier tangent.
+    float turn = trail * clamp(z, -.48, .23) * mix(2.55,2.85,eel);
     float wave = sin(beat + z * mix(6.0,8.4,eel));
     float angle = turn + wave * power * mix(.045 + .39*tail, .135 + .40*tail, eel);
     angle *= 1.0 - fishBank.z * smoothstep(-.22, .0, z);

@@ -129,14 +129,19 @@ describe.each(SPECIES)("specimen %s", (fish) => {
         }
         rotation.setFromEuler(new Euler(0, yaw, placed.roll)).invert();
         normal.set(0, 0, 1).applyQuaternion(rotation);
+        const side = new Vector3(1, 0, 0).applyQuaternion(rotation);
         const pivot = point.set(...placed.pivot).dot(normal);
+        const lateral = point.dot(side);
         let rear = Infinity;
         for (let i = 0; i < position.count; i++) {
           let z = point.fromBufferAttribute(position, i).dot(normal) * scale + pivot;
+          const x = placed.x + placed.scale * (point.dot(side)*scale + lateral);
+          let edge = Math.abs(x);
           for (const delta of geometry.morphAttributes.position!) {
             z -= Math.abs(point.fromBufferAttribute(delta, i).dot(normal)) * scale;
+            edge -= Math.abs(point.dot(side)) * scale * placed.scale;
           }
-          rear = Math.min(rear, placed.z + placed.scale * z);
+          if (edge <= .55) rear = Math.min(rear, placed.z + placed.scale * z);
         }
         expect(rear).toBeGreaterThanOrEqual(CATCH_BODY_FRONT - 1e-6);
       }

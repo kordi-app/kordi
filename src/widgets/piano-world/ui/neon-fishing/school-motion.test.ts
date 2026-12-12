@@ -105,3 +105,44 @@ it("keeps a barracuda moving head first through the reef turn and pursuit", () =
     expect(travelled).toBeGreaterThan(10);
   }
 });
+
+it("carries a long body forward through a U-turn without circling the new course", () => {
+  for (const hz of [30, 60, 120]) {
+    const state = { centre: { x: 0, z: 0 }, heading: 0 };
+    let rotation = 0, width = 0;
+    for (let i = 0; i <= 10 * hz; i++) {
+      const { x, z } = state.centre;
+      const before = state.heading;
+      const target = { x: 0, z: -.25 * i / hz };
+      const heading = trackSwim(state, target, Math.PI, 1/hz, 4, 0, water);
+      const angle = Math.abs(heading - before);
+      const forward = (target.x-x)*Math.sin(heading) + (target.z-z)*Math.cos(heading);
+      if (angle * hz > .7) expect(forward).toBeGreaterThan(.3 * angle);
+      width = Math.max(width, Math.abs(target.x));
+      rotation += angle;
+    }
+    expect(width).toBeGreaterThan(.6);
+    expect(rotation).toBeLessThan(1.6 * Math.PI);
+    expect(Math.abs(state.centre.x)).toBeLessThan(.25);
+  }
+});
+
+it("rounds the submerged rock at the front pier before the clipped chase reverses", () => {
+  const at = 1796749200000 + 65600;
+  const fish = schoolNear("front", {x:-10,z:58}, 5, at, isFishingWater.bind(null, false))
+    .find(f => f.key === "-3:14")!;
+  for (const hz of [30, 60, 120]) {
+    const state = {};
+    let pivot = 0;
+    let previous: { x: number; z: number; heading: number } | undefined;
+    for (let frame = 0; frame < hz * 8; frame++) {
+      const point = oceanShadowPose(fish, at + frame*1000/hz, fish.water, {x:0,z:0,facing:0});
+      const heading = trackSwim(state, point, point.facing, 1/hz, 1.901, 0, fish.water);
+      if (previous && Math.hypot(point.x-previous.x,point.z-previous.z) < 1e-5) {
+        pivot += Math.abs(heading-previous.heading);
+      }
+      previous = { ...point, heading };
+    }
+    expect(pivot).toBeLessThan(.25);
+  }
+});

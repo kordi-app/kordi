@@ -6,38 +6,49 @@ import { loadBlenderFish } from "./blender-fish";
 
 type HeldSpecimen = {
   geometry: BufferGeometry;
-  grip: Pick<NonNullable<FishingMotion["catchGrip"]>, "mouth" | "clearance" | "upright">;
+  grip: Pick<NonNullable<FishingMotion["catchGrip"]>, "mouth" | "clearance" | "upright" | "sections">;
   sweep?: number;
   finFlex?: number;
 };
 const prepared = new Map<Fish, Promise<HeldSpecimen>>();
 
 /** Bound the rendered fish across both signed shape keys, not just the rest pose. */
-function movingExtents(geometry: BufferGeometry): [number, number, number] {
+function movingExtents(geometry: BufferGeometry) {
   const positions = geometry.getAttribute("position");
   const morphs = geometry.morphAttributes.position ?? [];
+  const slices = Array.from({ length: 24 }, () => new Box3());
+  const corner = new Vector3();
   const reach: [number, number, number] = [0, 0, 0];
   for (let i = 0; i < positions.count; i++) {
-    let x = Math.abs(positions.getX(i));
-    let y = Math.abs(positions.getY(i));
-    let z = Math.abs(positions.getZ(i));
+    const px = positions.getX(i), py = positions.getY(i), pz = positions.getZ(i);
+    let x = 0, y = 0, z = 0;
     for (const delta of morphs) {
       x += Math.abs(delta.getX(i));
       y += Math.abs(delta.getY(i));
       z += Math.abs(delta.getZ(i));
     }
+    const box = slices[MathUtils.clamp(Math.floor((px + .5) * slices.length), 0, slices.length - 1)];
+    box.expandByPoint(corner.set(px-x, py-y, pz-z));
+    box.expandByPoint(corner.set(px+x, py+y, pz+z));
+    x += Math.abs(px);
+    y += Math.abs(py);
+    z += Math.abs(pz);
     reach[0] = Math.max(reach[0], x);
     reach[1] = Math.max(reach[1], y);
     reach[2] = Math.max(reach[2], z);
   }
-  return reach;
+  const sections = slices.filter(box => !box.isEmpty()).map(({ min, max }) => [
+    (max.x + min.x)/2, (max.z + min.z)/2, (max.x - min.x)/2,
+    Math.max(Math.abs(min.y), Math.abs(max.y)), (max.z - min.z)/2,
+  ] as const);
+  return { clearance: reach, sections };
 }
 
 /** Fit the actual specimen to the arms. Flat fish bank to show their wings and dorsal markings. */
 export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen {
   const mouth = new Vector3().fromArray(fishMeasurements[fish]);
   const upright = fish === "seahorse";
-  const bank = upright ? [0, 0] : fish === "mantaRay" ? [0.32, -1.30]
+  const bank = upright ? [0, 0] : fish === "mantaRay" ? [0.16, -1.24]
     : fish === "stingray" ? [0.70, 0.38]
     : fish === "crayfish" || fish === "halibut" ? [0.76, 0.14]
     : fish === "hammerhead" ? [0.23, 0.06]
@@ -66,24 +77,23 @@ export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen 
     grip: {
       upright,
       mouth: [mouth.x, mouth.y, mouth.z],
-      clearance: movingExtents(geometry),
+      ...movingExtents(geometry),
     },
   };
 }
 
 // A fin or cephalofoil can be far below or behind the actual belly.
 // Pick a separate rear-facing contact on each side of the trunk once at mount.
-function palmContact(geometry: BufferGeometry, scale: number, x: number): [number, number, number] {
+function palmContact(geometry: BufferGeometry, scale: number, x: number, rear: number): [number, number, number] {
   const points = geometry.getAttribute("position");
   const offsets = geometry.morphAttributes.position ?? [];
-  const rear = MathUtils.clamp(scale * .105, .08, .33);
   let best = Infinity, index = 0;
   for (let i = 0; i < points.count; i++) {
     const dx = points.getX(i)*scale - x;
     const y = points.getY(i)*scale, z = points.getZ(i)*scale;
     // Prefer the lower curve of the belly over the moving tips of fins.
     const motion = offsets.reduce((sum, delta) => sum + Math.abs(delta.getZ(i)) + Math.abs(delta.getY(i)), 0);
-    const score = 5*dx*dx + (y + .32)**2 + .65*(z + rear)**2 + motion*scale*.5;
+    const score = 1.8*dx*dx + (y + .19)**2 + 7*(z + rear)**2 + motion*scale*.5;
     if (score < best) { best = score; index = i; }
   }
   return [points.getX(index)*scale, points.getY(index)*scale, points.getZ(index)*scale];
@@ -95,10 +105,16 @@ export function sizeCatch(model: HeldSpecimen, fish: Fish, sample?: { mm: number
   const kg = (sample?.grams ?? FISH[fish].grams) / 1000;
   const scaled = ([x,y,z]: readonly number[]): [number, number, number] => [x*scale, y*scale, z*scale];
   const palmSpan = MathUtils.clamp(clearance[0] * scale * .49, .09, .37);
-  const support = [palmContact(model.geometry, scale, -palmSpan), palmContact(model.geometry, scale, palmSpan)] as const;
+  const sections = model.grip.sections?.map(([x,z,w,h,d]) => [x*scale,z*scale,w*scale,h*scale,d*scale] as const);
+  let rear = 0;
+  for (const [x,z,w,,d] of sections ?? []) {
+    if (Math.abs(x)-w < .68) rear = Math.max(rear, d-z);
+  }
+  const support = [palmContact(model.geometry, scale, -palmSpan, rear), palmContact(model.geometry, scale, palmSpan, rear)] as const;
   const grip = {
     upright, mouth: scaled(mouth), clearance: scaled(clearance),
     effort: Math.min(1, Math.sqrt(kg / 110)),
+    sections,
     palmSpan, support,
     belly: Math.min(clearance[1] * scale * .62, .31),
   };

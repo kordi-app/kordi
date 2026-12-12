@@ -19,7 +19,7 @@ export function swimHeading(state: TurnState, target: number, dt: number, size: 
   const start = state.heading ?? target;
   const step = Math.min(.08, Math.max(0, dt));
   const speed = state.yawRate ?? 0;
-  const limit = Math.min(5, 3.35 / Math.sqrt(Math.max(.5, size))) + 4 * alarm;
+  const limit = Math.min(5, (3.35 + 2.4 * alarm) / Math.sqrt(Math.max(.5, size)));
   let angle = wrapAngle(target - start);
   if (Math.abs(angle) > 2.8 && Math.abs(speed) > .01) angle = Math.sign(speed) * Math.abs(angle);
   const goal = Math.max(-limit, Math.min(limit, angle * 6));
@@ -117,7 +117,7 @@ export function steer(m: Follower, group: Follower[], lead: Point, heading: numb
 }
 
 // The world-clock route can reverse before a long body has finished banking.
-// Keep its last visible centre until the new course is ahead, then catch up
+// Steer towards a lookahead point and carry momentum through the bend
 // within a speed budget. Never translate tail-first or snap the heading.
 export function trackSwim(state: TurnState, point: Point, course: number, dt: number, size: number,
   alarm: number, water: Water) {
@@ -130,10 +130,55 @@ export function trackSwim(state: TurnState, point: Point, course: number, dt: nu
   }
   const dx = point.x - prev.x, dz = point.z - prev.z;
   const distance = Math.hypot(dx, dz);
-  const aim = distance > .00001 ? Math.atan2(dx, dz) : state.heading ?? course;
-  const error = Math.abs(wrapAngle(aim - (state.heading ?? aim)));
-  const urge = Math.min(1, distance * 2 + alarm);
-  const heading = swimHeading(state, error > .42 || distance > .04 ? aim : course, dt, size, urge);
+  // Pursue a point ahead of the route, not the point we just passed.
+  // Otherwise steering chases its own wake when the route doubles back.
+  const length = Math.min(4.5, Math.max(.55, size));
+  const lead = Math.min(1.28, .52 * length);
+  let aim = Math.atan2(dx + lead * Math.sin(course), dz + lead * Math.cos(course));
+  const urge = Math.min(1, distance * 1.25 + alarm);
+  const before = state.heading ?? course;
+  // Begin rounding the reef before the centre reaches it. A route close
+  // to the boundary may briefly reverse as the water mask clips a chase.
+  const probe = Math.min(.55, lead * .7);
+  const open = (a: number) => {
+    point.x = prev.x + probe * Math.sin(a);
+    point.z = prev.z + probe * Math.cos(a);
+    return water(point);
+  };
+  if (!open(before)) {
+    const side = (state.yawRate ?? 0) < 0 ? -1 : 1;
+    for (let i = 1; i <= 6; i++) {
+      const candidate = before + (i % 2 ? side : -side) * Math.ceil(i/2) * .54;
+      if (open(candidate)) {
+        aim = candidate;
+        break;
+      }
+    }
+  }
+  point.x = prev.x + dx;
+  point.z = prev.z + dz;
+  const heading = swimHeading(state, aim, dt, size, urge);
+  const turn = Math.abs(heading - before);
+  const alignment = Math.cos(aim - heading);
+  const forward = (dx * Math.sin(heading) + dz * Math.cos(heading)) / Math.max(distance, .001);
+  if (alignment < .95 || Math.abs(state.yawRate ?? 0) > .65 || (distance > .015 && forward < .94)) {
+    // Couple yaw to forward travel. The radius opens up as the fish
+    // straightens, then the normal pursuit takes over without a sideways snap.
+    const step = Math.min(.08, dt);
+    const glide = Math.min(distance, step * (1 + urge)) * Math.max(0, forward);
+    const stride = Math.min(step * (1.12 + urge),
+      turn * length * (.13 + .065 * Math.max(0, alignment)) + glide);
+    const mid = (before + heading) * .5;
+    point.x = prev.x + Math.sin(mid) * stride;
+    point.z = prev.z + Math.cos(mid) * stride;
+    if (water(point)) {
+      prev.x = point.x;
+      prev.z = point.z;
+      return heading;
+    }
+    point.x = prev.x + dx;
+    point.z = prev.z + dz;
+  }
   advanceCentre(state, point, heading, dt, urge, water);
   return heading;
 }

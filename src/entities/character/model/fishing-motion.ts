@@ -42,6 +42,8 @@ export interface CatchGrip {
   belly: number;
   /** Half extents including the animated fins and tail in either direction. */
   clearance: readonly [number, number, number];
+  /** Slices along the fish, including morphs: centre X/Z, half width/height/depth. */
+  sections?: readonly (readonly [number, number, number, number, number])[];
   /** How much effort the pose suggests (a visual cue, not a gameplay weight). */
   effort: number;
 }
@@ -87,7 +89,7 @@ export function catchPose(state: FishingMotion, now: number) {
     x: .02 - .50 * stow,
     y: centerY * (1 - stow) + .23 * stow,
     z: CATCH_BODY_FRONT + grip.clearance[2] * (1 - pocket),
-    support: grip.support,
+    support: grip.support, sections: grip.sections,
     span: grip.palmSpan * (1 - pocket), belly: grip.belly * (1 - pocket), mouth: grip.mouth,
     clearance: grip.clearance, upright: grip.upright,
   };
@@ -105,11 +107,24 @@ export function placeCatch(show: NonNullable<ReturnType<typeof catchPose>>, bob:
   const ay = Math.sin(wriggle) * Math.sin(roll);
   const az = Math.cos(wriggle);
   const [w, height, d] = show.clearance;
-  const rear = scale * (Math.abs(ax) * w + Math.abs(ay) * height + Math.abs(az) * d
-    - (ax * pivot[0] + ay * pivot[1] + az * pivot[2]));
-  const requestedZ = bob.z + (show.z - bob.z) * h;
-  const z = Math.max(requestedZ, CATCH_BODY_FRONT + rear);
   const x = bob.x + (show.x - bob.x) * h;
+  const pivotDepth = ax * pivot[0] + ay * pivot[1] + az * pivot[2];
+  let rear = scale * (Math.abs(ax)*w + Math.abs(ay)*height + Math.abs(az)*d - pivotDepth);
+  if (show.sections && h > .25) {
+    // Only the portion overlapping the mascot needs clearance. A hammerhead's
+    // far cheek or a ray's wing can pass beside the shoulder.
+    const bx = az * Math.cos(roll), by = -az * Math.sin(roll), bz = Math.sin(wriggle);
+    const origin = x + scale * (bx*pivot[0] + by*pivot[1] + bz*pivot[2]);
+    let depth = 0;
+    for (const [cx, cz, rx, ry, rz] of show.sections) {
+      const edge = Math.abs(origin + scale * (bx*cx + bz*cz))
+        - scale * (Math.abs(bx)*rx + Math.abs(by)*ry + Math.abs(bz)*rz);
+      const back = scale * (Math.abs(ax)*rx + Math.abs(ay)*ry + az*rz - ax*cx - az*cz - pivotDepth);
+      depth = Math.max(depth, back * (1 - smooth(edge, .55, .78)));
+    }
+    rear += (depth - rear) * smooth(h, .25, .85);
+  }
+  const z = Math.max(bob.z * (1 - h) + CATCH_BODY_FRONT * h, CATCH_BODY_FRONT + rear);
   const y = bob.y - .102 + (show.y - bob.y + .102) * h;
   // Use the same pivot and XYZ rotation as the rendered hook. Every point
   // stays attached while the fish rolls, twists and moves into the bag.

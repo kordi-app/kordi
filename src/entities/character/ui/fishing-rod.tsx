@@ -113,13 +113,14 @@ export function poseFishingArm(arm: THREE.Mesh | null | undefined, side: -1 | 1,
     .475 - .035 * pose.lift + (right ? .012 : -.031)).addScaledVector(direction, -.235);
   arm.scale.y = 1;
   if (contact && weight > 0) {
-    // Reach from inside the shoulder, keeping the rounded mitten tip at the belly.
-    shoulder.set(side * .345, .665, .265);
+    // Rotate a rigid mitten from its own side. Never scale the arm or sleeve
+    // to span a distant cheek, wing or tail during the handoff.
+    const x = side * THREE.MathUtils.clamp(side * contact.x, .105, .38);
+    shoulder.set(side * THREE.MathUtils.clamp(side * x, .21, .305),
+      THREE.MathUtils.clamp(contact.y + .055, .46, .72), .385);
     arm.position.lerp(shoulder, weight);
-    shoulder.set(contact.x, contact.y - .065, contact.z + .045).sub(arm.position);
-    const length = shoulder.length();
+    shoulder.set(x, contact.y - .043, contact.z).sub(arm.position);
     direction.lerp(shoulder.normalize(), weight).normalize();
-    arm.scale.y = THREE.MathUtils.lerp(1, length / .295, weight);
   }
   arm.quaternion.setFromUnitVectors(down, direction);
 }

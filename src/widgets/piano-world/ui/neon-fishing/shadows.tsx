@@ -17,7 +17,7 @@ import { onFishingReef } from "../../engine/hall-reefs";
 import { schoolAlarm } from "../../swim-route";
 import { oceanShadowPose, SHADOW_CACHE_UPDATE, SHADOW_PROFILES, schoolRevision, shadowCooldownOpacity, shadowOpacity, shadowReleaseOpacity, visibleSchool, swimmingWater, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
 import { worldNow } from "../../world-clock";
-import { escapeTurn, feedingPose, routeHeading } from "../../lib/feeding-motion";
+import { escapeOffset, escapeTurn, feedingPose, routeHeading } from "../../lib/feeding-motion";
 import { SPLASH_MS } from "../../lib/fishing-encounter";
 import type { FishingLedger, FishingSite } from "../../lib/neon-fishing";
 import { createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-material";
@@ -332,7 +332,10 @@ export function FishingShadows({ position, stream, fishing, collection }: {
           const probing = style === "circle" && cue.encounter.outcome !== "observe";
           const side = probing ? .26 * arc : pose.side;
           const forward = probing ? -.28 * arc : pose.forward;
-          const turn = probing ? -.46 * arc : pose.turn;
+          // Once the mouth reaches the lure, inspect with a short nod.
+          // A wide yaw here sweeps the entire body around a pinned snout.
+          const limit = .42 / Math.max(1, cue.profile[1]);
+          const turn = limit * Math.tanh((probing ? -.46 * arc : pose.turn) / limit);
           anchor = { x, z };
           x += Math.cos(bearing) * side + Math.sin(bearing) * forward;
           z += Math.cos(bearing) * forward - Math.sin(bearing) * side;
@@ -384,8 +387,8 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         const turn = observing ? 0 : escapeTurn(elapsed, cue.profile[1]);
         heading = start.heading + turn;
         bank = bank * (1 - smooth(elapsed, 0, 200)) + .85 * Math.sin(turn / .77);
-        const travel = 1.85 * smooth(elapsed, observing ? 0 : 110, 1150);
-        const next = { x: start.x + Math.sin(heading) * travel, z: start.z + Math.cos(heading) * travel };
+        const travel = escapeOffset(start.heading, elapsed, cue.profile[1], observing);
+        const next = { x: start.x + travel.x, z: start.z + travel.z };
         ({ x, z } = stayInWater(cue.water, start, next));
       }
       const fade = (baited ? smooth(time, cue.castAt + 700, cue.castAt + 1240) : 1) * leavingOpacity;

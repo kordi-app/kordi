@@ -39,3 +39,19 @@ export function routeHeading(incoming: number, outgoing: number, progress: numbe
   const delta = outgoing - incoming;
   return incoming + Math.atan2(Math.sin(delta), Math.cos(delta)) * easeUnit(.5 + (progress - corner) / (2 * span));
 }
+
+/** Integrate forward strokes instead of sweeping the whole escape distance around the bait. */
+export function escapeOffset(heading: number, elapsed: number, size: number, observing: boolean) {
+  const duration = Math.min(1150, Math.max(0, elapsed));
+  let x = 0, z = 0, prior = 0;
+  for (let t = 0; t < duration; t += 40) {
+    const end = Math.min(t + 40, duration);
+    const angle = heading + (observing ? 0 : escapeTurn((t + end) * .5, size));
+    const u = end / 1150;
+    const distance = 1.85 * (.52 * u + .48 * easeUnit(u));
+    x += Math.sin(angle) * (distance - prior);
+    z += Math.cos(angle) * (distance - prior);
+    prior = distance;
+  }
+  return { x, z };
+}
