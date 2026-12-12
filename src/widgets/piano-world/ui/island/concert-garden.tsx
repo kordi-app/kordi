@@ -12,6 +12,34 @@ import { roundedRect } from "./shared";
 
 const useCarvings = makeSceneMeshesHook("concert-garden.glb", ["Lyre", "Parterre"] as const);
 
+// A shallow inscription follows the lower rim of the compass at spawn.
+function inscribeRim(ctx: CanvasRenderingContext2D) {
+  const verse = "Come to me, all you who are weary and burdened, and I will give you rest.  ·  Matthew 11:28";
+  ctx.save();
+  ctx.translate(SPAWN.x, 6.42);
+  ctx.scale(.01, .01);
+  ctx.font = '17.5px Georgia, "Times New Roman", serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const radius = 246;
+  const widths = Array.from(verse, letter => ctx.measureText(letter).width + .6);
+  const length = widths.reduce((sum, w) => sum + w, 0);
+  const fit = Math.min(1, radius * 2.74 / length);
+  let cursor = -length / 2;
+  for (const [i, width] of widths.entries()) {
+    ctx.save();
+    ctx.rotate(-(cursor + width / 2) * fit / radius);
+    ctx.scale(fit, 1);
+    ctx.fillStyle = "rgba(24,48,43,.26)";
+    ctx.fillText(verse[i], 0, radius + 1.8);
+    ctx.fillStyle = "rgba(255,232,177,.32)";
+    ctx.fillText(verse[i], 0, radius);
+    ctx.restore();
+    cursor += width;
+  }
+  ctx.restore();
+}
+
 // Work in metres, with the tesserae centred on middle C. This local map
 // keeps fine grout and brass lines sharp without enlarging the island map.
 function paving() {
@@ -90,8 +118,10 @@ function paving() {
   circle(0,0,2.23,gold,.05);
   for(let i=0;i<48;i++) {
     ctx.rotate(Math.PI/24);
-    if(i%3===0) circle(0,2.46,.068,ivory);
-    else { ctx.fillStyle=gold; ctx.fillRect(-.022,2.36,.044,.2); }
+    if(i >= 11 && i <= 35) {
+      if(i%3===0) circle(0,2.46,.068,ivory);
+      else { ctx.fillStyle=gold; ctx.fillRect(-.022,2.36,.044,.2); }
+    }
     if(i%3) continue;
     const tip = i%6 ? 1.7 : 2.14;
     for(const side of [-1,1]) {
@@ -120,6 +150,7 @@ function paving() {
     circle(x,z,.32,"#ae874d",.035);
     circle(x,z,.23,"#77664e");
   }
+  inscribeRim(ctx);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
