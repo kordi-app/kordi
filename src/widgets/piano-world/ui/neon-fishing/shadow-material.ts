@@ -10,12 +10,14 @@ const shadowVertex = /* glsl */ `
   attribute float fishForm;
   attribute float fishSwim;
   attribute float fishPhase;
+  attribute float fishTile;
   varying vec2 vUv;
   varying float vFishOpacity;
   varying vec2 vMark;
   varying float vForm;
   varying float vSwim;
   varying float vSwimPhase;
+  varying float vTile;
   varying vec2 vWaterXZ;
   ${SEA_SURFACE_GLSL}
   ${SEA_GRID_HEIGHT_GLSL}
@@ -24,6 +26,7 @@ const shadowVertex = /* glsl */ `
     vFishOpacity = fishOpacity;
     vMark = fishMark;
     vForm = fishForm;
+    vTile = fishTile;
     vSwim = fishSwim;
     vSwimPhase = fishPhase;
     vec4 instancePosition = instanceMatrix * vec4(position, 1.0);
@@ -40,12 +43,15 @@ const shadowFragment = /* glsl */ `
   uniform float uMotion;
   uniform float uStream;
   uniform vec3 uInk;
+  uniform sampler2D uRelief;
+  uniform bool uReady;
   varying vec2 vUv;
   varying float vFishOpacity;
   varying vec2 vMark;
   varying float vForm;
   varying float vSwim;
   varying float vSwimPhase;
+  varying float vTile;
   varying vec2 vWaterXZ;
 
   void main() {
@@ -98,6 +104,34 @@ const shadowFragment = /* glsl */ `
       p.y += .032 * sin(cycle * 2.25 + vSwimPhase) * uMotion;
       p.x += p.y * .14 * sin(cycle * 1.84 + vSwimPhase) * uMotion;
     }
+    // Red is coverage, green is the height of the back, blue the distance
+    // through the fish. Thin fins transmit more water light than the trunk.
+    if (uReady && vTile >= 0.0) {
+      float index = floor(vTile + .5);
+      vec2 tile = vec2(mod(index,9.0),8.0-floor(index/9.0));
+      vec2 local = clamp(p / vec2(.62,1.12) + .5, .015, .985);
+      vec2 coord = (tile + local) / 9.0;
+      vec3 relief = texture2D(uRelief, coord).rgb;
+      float wet = .5 + .5*sin(vSwimPhase + cycle*1.1)*uMotion;
+      float depth = .18 + .35*wet + .16*(1.0-stroke);
+      float coverage = smoothstep(.06,.89,relief.r);
+      float thickness = clamp(relief.b,0.0,1.0);
+      float back = relief.g;
+      // A raking highlight follows the ridge and breaks up with the waves.
+      float slope = texture2D(uRelief,coord-vec2(.004,0.0)).g
+                  - texture2D(uRelief,coord+vec2(.004,0.0)).g;
+      float sheen = max(0.0,.56*back + .6*slope + .16*ripple);
+      vec3 ink = vMark.x > 1.5 ? vec3(.68,.85,.96) : vMark.x > .5 ? vec3(.90,.46,.075) : uInk;
+      vec3 glint = vMark.x > .5 ? vec3(.18,.14,.08) : vec3(.022,.092,.106);
+      vec3 color = ink * (.45 + .35*depth) + glint * sheen*sheen;
+      float opacity = coverage*(.42+.39*sqrt(thickness))*(1.0-.38*depth);
+      float cover = smoothstep(vMark.y-.08,vMark.y+.08,p.y);
+      gl_FragColor = vec4(color,opacity*cover*vFishOpacity);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      return;
+    }
+    // Procedural fallback while the shared map loads or if offline.
     vec2 bodySize = vec2(0.147, 0.263);
     bool slender = vForm > .5 && vForm < 1.5;
     // Keep narrow schools readable against the bright, oblique creek surface.
@@ -199,7 +233,7 @@ export function createShadowLayer() {
   // Small triangles keep each silhouette close to the waves. The shader
   // attributes share one dynamic upload, independent of the instance transforms.
   const geometry = new THREE.PlaneGeometry(.62, 1.12, 6, 10).rotateX(Math.PI / 2);
-  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(SHADOW_CAP * 6), 6)
+  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(SHADOW_CAP * 7), 7)
     .setUsage(THREE.DynamicDrawUsage);
   function attribute(name: string, size: number, offset: number) {
     const value = new THREE.InterleavedBufferAttribute(data, size, offset);
@@ -211,6 +245,7 @@ export function createShadowLayer() {
   const form = attribute("fishForm", 1, 3);
   const swimStyle = attribute("fishSwim", 1, 4);
   const phase = attribute("fishPhase", 1, 5);
+  const tile = attribute("fishTile", 1, 6);
   const material = new THREE.ShaderMaterial({
     vertexShader: shadowVertex,
     fragmentShader: shadowFragment,
@@ -218,18 +253,27 @@ export function createShadowLayer() {
       uTime: { value: 0 },
       uMotion: { value: 0 },
       uStream: { value: 0 },
+      uRelief: { value: null },
+      uReady: { value: false },
       uInk: { value: new THREE.Color("#09283a") },
     },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
-  return { geometry, material, data, marks, opacity, form, swimStyle, phase, transform: new THREE.Matrix4() };
+  return { geometry, material, data, marks, opacity, form, swimStyle, phase, tile, transform: new THREE.Matrix4() };
 }
 
 /** The head-to-tail axis follows screen up, independent of the direction of travel. */
-export function uprightSeahorse(matrix: THREE.Matrix4, rightX: number, rightZ: number,
+export function uprightSeahorse(matrix: THREE.Matrix4, camera: THREE.Camera,
   x: number, y: number, z: number, size: number, heading: number) {
+  const view = camera.matrixWorldInverse.elements;
+  const rightX = view[0], rightZ = view[8];
+  const distance = Math.max(.1, -(view[2]*x + view[6]*y + view[10]*z + view[14]));
+  // Correct the perspective shear at the edges of the screen and the
+  // foreshortening of a vertical silhouette on a shallow water plane.
+  const shear = (view[0]*x + view[4]*y + view[8]*z + view[12]) / distance * Math.hypot(view[2],view[10]);
+  const height = size * THREE.MathUtils.clamp(.88*distance/Math.max(.1,camera.matrixWorld.elements[13]-y),1,1.85);
   const side = Math.sin(heading) * rightX + Math.cos(heading) * rightZ;
   const width = (side < 0 ? -1 : 1) * (.66 + .34 * Math.abs(side)) * size;
-  matrix.set(rightX * width, 0, rightZ * size, x, 0, size, 0, y,
-    rightZ * width, 0, -rightX * size, z, 0, 0, 0, 1);
+  matrix.set(rightX * width, 0, (rightZ + rightX*shear)*height, x, 0, size, 0, y,
+    rightZ * width, 0, (-rightX + rightZ*shear)*height, z, 0, 0, 0, 1);
 }

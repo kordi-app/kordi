@@ -32,7 +32,7 @@ import { baitSpecies, shadowCell, shadowSpecies, SHADOW_PROFILES } from "../../f
 import { fishingHabitat, isFishingWater } from "../../engine/hall-shore";
 import { fishingTransaction, isHarborPriceConflict, subscribeHarbor } from "../../lib/neon-fishing-store";
 import type { RefObject } from "react";
-import type { MarketStop } from "../../engine/neon-stops";
+import { fishingSite, type MarketStop } from "../../engine/neon-stops";
 import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 import { playFishingBite } from "../../audio/fishing-bite";
@@ -106,7 +106,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const wallet = useTranslations("wallet");
   const member = hasNoteWallet(owner);
   const [ledger, setLedger] = useState<FishingLedger | null>(null);
-  const site: FishingSite | null = kind === "hallStreamFishing" ? "stream" : kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
+  const site: FishingSite | null = fishingSite(kind);
   const [bait, setBait] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [guide, setGuide] = useState(false);

@@ -172,6 +172,20 @@ test.describe("touch joystick", () => {
     expect(await landing()).toEqual(end);
   });
 
+  test("stowing a line on touch returns to fresh aim at the front pier", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorld(page, "hall");
+    await openPier(page, false);
+    const cast = page.getByRole("button", { name: "낚싯줄 던지기" });
+    await cast.tap();
+    await expect(page.getByRole("button", { name: "줄 감기" })).toBeEnabled();
+    await page.getByRole("button", { name: "낚싯대 내려놓기" }).tap();
+    await page.getByRole("button", { name: /피아노 앞바다 낚시/ }).tap();
+    await expect(cast).toBeEnabled();
+    await expect(page.getByRole("group", { name: "낚싯대 조이스틱" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.landing)).toBeTruthy();
+  });
+
   test("fishing tools preserve invalid aim until the stick moves back over water", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorld(page, "hall");

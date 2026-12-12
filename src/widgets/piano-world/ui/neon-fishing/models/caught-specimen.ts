@@ -38,7 +38,22 @@ function movingExtents(geometry: BufferGeometry): [number, number, number] {
 export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen {
   geometry.computeBoundingBox();
   const mouth = new Vector3(geometry.boundingBox!.max.x, 0, 0);
-  const bank = fish === "mantaRay" ? [0.74, 1.05]
+  const upright = fish === "seahorse";
+  if (upright) {
+    // The seahorse's snout is high on its head. Use the centre of the lip
+    // instead of attaching the hook to empty space beside the belly.
+    const points = geometry.getAttribute("position");
+    // BoundingBox also includes the tail morph, which extends the X limit.
+    let tip = -Infinity;
+    for (let i = 0; i < points.count; i++) tip = Math.max(tip, points.getX(i));
+    const lip = new Box3();
+    const point = new Vector3();
+    for (let i = 0; i < points.count; i++) {
+      if (points.getX(i) >= tip - .04) lip.expandByPoint(point.fromBufferAttribute(points, i));
+    }
+    lip.getCenter(mouth);
+  }
+  const bank = upright ? [0, 0] : fish === "mantaRay" ? [0.74, 1.05]
     : fish === "stingray" ? [0.70, 0.38]
     : fish === "crayfish" || fish === "halibut" ? [0.76, 0.14]
     : fish === "hammerhead" ? [0.38, 0.13]
@@ -64,6 +79,7 @@ export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen 
   return {
     geometry,
     grip: {
+      upright,
       mouth: [mouth.x, mouth.y, mouth.z],
       palmSpan: MathUtils.clamp(size.x * 0.255, 0.105, 0.405),
       belly: Math.min(size.y * 0.35, 0.21),

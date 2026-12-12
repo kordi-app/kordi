@@ -32,6 +32,8 @@ export interface FishingMotion extends RodAction {
   catchShownAt?: number;
 }
 export interface CatchGrip {
+  /** The head is already above the tail in the source mesh. */
+  upright?: boolean;
   mouth: readonly [number, number, number];
   palmSpan: number;
   belly: number;
@@ -69,7 +71,7 @@ export function catchPose(state: FishingMotion, now: number) {
     z: CATCH_BODY_FRONT + grip.clearance[2] * (1 - pocket),
     palmZ: CATCH_BODY_FRONT + 0.025 * (1 - pocket),
     span: grip.palmSpan * (1 - pocket), belly: grip.belly * (1 - pocket), mouth: grip.mouth,
-    clearance: grip.clearance,
+    clearance: grip.clearance, upright: grip.upright,
   };
 }
 
@@ -77,7 +79,7 @@ export function catchPose(state: FishingMotion, now: number) {
 export function placeCatch(show: NonNullable<ReturnType<typeof catchPose>>, bob: { x: number; y: number; z: number }, wriggle: number) {
   const h = show.hands;
   const scale = 1 - show.pocket;
-  const roll = 1.17 + (0.045 - 1.17) * h;
+  const roll = show.upright ? 0 : 1.17 + (0.045 - 1.17) * h;
   const [mx, my, mz] = show.mouth;
   const pivot = [mx * (h - 1), my * (h - 1), mz * (h - 1)] as const;
   // Yaw follows roll. Project the rotated bounds and the moving mouth pivot onto +Z.

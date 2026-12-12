@@ -12,3 +12,7 @@ export const NEON_STOPS = {
 export type NeonStop = keyof typeof NEON_STOPS;
 export type NeonLandmark = "neonNoodles" | "neonRecords" | "neonPier";
 export type MarketStop = "hallStreamFishing" | "hallFrontFishing" | "hallFishing" | "neonFishmonger" | "neonTackle";
+
+export function fishingSite(kind: MarketStop): "stream" | "front" | "north" | null {
+  return kind === "hallStreamFishing" ? "stream" : kind === "hallFrontFishing" ? "front" : kind === "hallFishing" ? "north" : null;
+}

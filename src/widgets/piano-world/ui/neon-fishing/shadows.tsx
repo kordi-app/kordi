@@ -11,7 +11,7 @@ import { makeFollowers, steer } from "./school-motion";
 import { lerpAngle } from "../../engine/physics";
 import { debugSeam } from "../../lib/debug-seam";
 import { specimen } from "../../lib/fish-record";
-import { FISH, type Fish } from "../../lib/fishing-catalog";
+import { FISH, SPECIES, type Fish } from "../../lib/fishing-catalog";
 import { onFishingReef } from "../../engine/hall-reefs";
 import { oceanShadowPose, pursuit, SHADOW_CACHE_UPDATE, SHADOW_PROFILES, schoolRevision, shadowCooldownOpacity, shadowOpacity, shadowReleaseOpacity, visibleSchool, swimmingWater, shadowSwimStyle, type FishShadow, type ShadowProfile } from "../../fishing-water";
 import { worldNow } from "../../world-clock";
@@ -21,6 +21,8 @@ import type { FishingLedger, FishingSite } from "../../lib/neon-fishing";
 import { createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-material";
 import { excludeFromWaterReflection } from "../island/water-reflection";
 
+// Match the alphabetic layout in scripts/bake-fish-relief.mjs.
+const tileOf = new Map(SPECIES.toSorted().map((id, i) => [SHADOW_PROFILES[id], i]));
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 const creekWater = (point: { x: number; z: number }) => isFishingWater(true, point);
@@ -40,11 +42,12 @@ function stayInWater(water: Water, from: { x: number; z: number }, to: { x: numb
   return { x: mix(from.x, to.x, lo), z: mix(from.z, to.z, lo) };
 }
 
-type LureCue = { phase: number; tint: number; sand: boolean; castAt: number; biteAt: number; endAt: number; x: number; z: number; tx: number; tz: number; key?: string | null;
+type LureCue = { tile: number; phase: number; tint: number; sand: boolean; castAt: number; biteAt: number; endAt: number; x: number; z: number; tx: number; tz: number; key?: string | null;
   water: Water; encounter?: FishingMotion["encounter"]; profile: ShadowProfile; swim: number; caught?: boolean };
 
 type RenderFish = FishShadow & {
   species: Fish;
+  tile: number;
   tint: number;
   hiding: boolean;
   entered: number;
@@ -73,7 +76,7 @@ function updateSchool(previous: SchoolCache, position: THREE.Vector3, site: Fish
     const same = prior?.species === fish.species;
     const phase = fish.facing * 3.7 + fish.cellX * 5.13 + fish.cellZ * 2.77;
     const followers = same ? prior.followers : FISH[fish.species].role === "school" ? makeFollowers(phase) : undefined;
-    return { ...fish, profile, tint, hiding, phase, followers, entered: same ? prior.entered : now,
+    return { ...fish, tile: tileOf.get(base)!, profile, tint, hiding, phase, followers, entered: same ? prior.entered : now,
       heading: same ? prior.heading : undefined, swim: shadowSwimStyle(profile) };
   });
   return { x, z, site, school, shadows };
@@ -110,6 +113,20 @@ export function FishingShadows({ position, stream, fishing, collection }: {
   }, []);
   const swimPose = useRef({ x: 0, z: 0, facing: 0 });
   const assets = useMemo(createShadowLayer, []);
+  useEffect(() => {
+    let active = true;
+    const texture = new THREE.TextureLoader().load("/world/fish/relief-v1.png", map => {
+      if (!active) return;
+      assets.material.uniforms.uRelief.value = map;
+      assets.material.uniforms.uReady.value = true;
+    });
+    return () => {
+      active = false;
+      assets.material.uniforms.uReady.value = false;
+      assets.material.uniforms.uRelief.value = null;
+      texture.dispose();
+    };
+  }, [assets]);
   useEffect(() => () => {
     assets.geometry.dispose();
     assets.material.dispose();
@@ -143,6 +160,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       const selected = shadows.find(fish => fish.key === state.lureKey);
       const profile = selected?.profile ?? state.lureProfile ?? [1, 1] as const;
       lastCue.current = {
+        tile: selected?.tile ?? tileOf.get(profile) ?? -1,
         phase: selected?.phase ?? 0, tint: selected?.tint ?? 0, sand: !!selected && FISH[selected.species].role === "sand",
         castAt: state.castAt, biteAt: state.biteAt, endAt: state.endAt,
         x: state.lure.x, z: state.lure.z, tx: state.target.x, tz: state.target.z,
@@ -168,16 +186,15 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     const leave = releaseAt.current;
     const elapsed = leave ? Math.max(0, now - leave) : 0;
     if (leave && elapsed > 2400) lastCue.current = null;
-    // The horizontal camera right vector gives a stable upright axis on the water.
-    const rightX = camera.matrixWorld.elements[0], rightZ = camera.matrixWorld.elements[2];
+    camera.updateMatrixWorld();
     let count = 0;
-    function place(x: number, z: number, heading: number, profile: ShadowProfile, swim: number, alpha: number, tint = 0, cover = -1, scale = 1, phase = 0) {
+    function place(x: number, z: number, heading: number, profile: ShadowProfile, swim: number, alpha: number, tint = 0, cover = -1, scale = 1, phase = 0, tile = -1) {
       const visible = alpha * shadowOpacity(Math.hypot(position.x - x, position.z - z));
       if (visible < .002 || count >= SHADOW_CAP) return;
       // Ordinary silhouettes point along the swim path. Seahorses keep their crown up.
       const size = profile[1] * scale;
       if (profile[0] === 4) {
-        uprightSeahorse(transform, rightX, rightZ, x, y, z, size, heading);
+        uprightSeahorse(transform, camera, x, y, z, size, heading);
       } else {
         const c = Math.cos(heading) * size, s = Math.sin(heading) * size;
         transform.set(c, 0, s, x, 0, size, 0, y, -s, 0, c, z, 0, 0, 0, 1);
@@ -187,6 +204,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       form.setX(count, profile[0]);
       swimStyle.setX(count, swim);
       assets.phase.setX(count, phase);
+      assets.tile.setX(count, tile);
       opacity.setX(count++, visible);
     }
     const approachAt = cue ? cue.castAt + (cue.encounter?.notice ?? 0) : 0;
@@ -226,7 +244,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       fish.heading = facing;
       const cover = fish.hiding ? -.12 + .18 * Math.sin((now - offset) * .001 + fish.cellX) + panic * .18 : -1;
       const puff = fish.species === "pufferfish" && !reduced ? 1 + .48 * panic : 1;
-      place(swam.x, swam.z, facing, fish.profile, fish.swim, role === "sand" ? alpha * .68 : alpha, fish.tint, cover, puff, fish.phase);
+      place(swam.x, swam.z, facing, fish.profile, fish.swim, role === "sand" ? alpha * .68 : alpha, fish.tint, cover, puff, fish.phase, fish.tile);
       // The lead shadow is the catchable territory. Reserve one slot for every lead and the lure.
       if (fish.followers) {
         const alarm = matched && leave ? elapsed
@@ -237,7 +255,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
           const scatter = reduced ? 0 : Math.max(startled, fish.chase ? pursuit(fish.chase, now - offset - lag) : 0);
           steer(member, fish.followers, swam, facing, dt, time, scatter, reduced, fish.water);
           place(member.x, member.z, member.heading, fish.profile, fish.swim,
-            schoolAlpha * .78, 0, -1, member.size, member.phase);
+            schoolAlpha * .78, 0, -1, member.size, member.phase, fish.tile);
         }
       }
     }
@@ -321,7 +339,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
           }
         }
       }
-      place(x, z, heading, cue.profile, cue.swim, fade, cue.tint, -1, 1, cue.phase);
+      place(x, z, heading, cue.profile, cue.swim, fade, cue.tint, -1, 1, cue.phase, cue.tile);
     }
     layer.count = count;
     if (count) {

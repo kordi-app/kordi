@@ -81,6 +81,11 @@ describe.each(SPECIES)("specimen %s", (fish) => {
       const pose = catchPose(state, state.reelAt + elapsed)!;
       for (const yaw of [-1, 1].map(sign => sign * (0.24 - 0.21 * pose.hands))) {
         const placed = placeCatch(pose, { x: 0.223, y: 1.4, z: 0.44 }, yaw);
+        if (fish === "seahorse") {
+          expect(placed.roll).toBe(0);
+          expect(grip.mouth[1]).toBeGreaterThan(bounds.max.y * .3);
+          expect(grip.mouth[0]).toBeGreaterThan(bounds.max.x * .7);
+        }
         rotation.setFromEuler(new Euler(0, yaw, placed.roll)).invert();
         normal.set(0, 0, 1).applyQuaternion(rotation);
         const pivot = point.set(...placed.pivot).dot(normal);

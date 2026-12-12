@@ -1,5 +1,7 @@
 "use client";
 
+import { fishingSite } from "../engine/neon-stops";
+import { fishingTransaction } from "../lib/neon-fishing-store";
 import { isObservation } from "../lib/fishing-encounter";
 import type { Fish } from "../lib/neon-fishing";
 
@@ -233,6 +235,24 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
 
   const { isMobile, openMobile } = useSidebar();
   const menuOpen = isMobile && openMobile;
+  const fishingCopy = useTranslations("neonFishing");
+  const fishing = useRef<FishingMotion>({ ...IDLE_ROD, distance: 2.88, waterY: -0.19, reduced: false });
+  const [stowing, setStowing] = useState(false);
+  function closePanel() {
+    const current = panelRef.current;
+    if (!current) return false;
+    const site = current.kind === "neonMarket" && fishingSite(current.stop);
+    const { lineId, pendingReelAt, reelAt } = fishing.current;
+    if (site && lineId && !pendingReelAt && !reelAt) {
+      // Queue behind an in-flight cast before a reopened panel reads the ledger.
+      setStowing(true);
+      void fishingTransaction(owner, { type: "retract", site, id: lineId, at: Date.now() })
+        .catch(() => say(fishingCopy("error")))
+        .finally(() => setStowing(false));
+    }
+    setPanel(null);
+    return true;
+  }
   const [fishingReady, setFishingReady] = useState(false);
   const { input, containerRef, visible, takeJump, moveStick, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus } = useWorldControls({
     panelOpen: interactions.panel !== null,
@@ -252,11 +272,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       return false;
     },
     onEmote: (index) => playEmote(EMOTES[index]),
-    onEscape: () => {
-      if (!panelRef.current) return false;
-      setPanel(null);
-      return true;
-    },
+    onEscape: closePanel,
   });
 
   const { handlePlatform: handleCoursePlatform, enter: enterCourse } = course;
@@ -463,7 +479,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   );
 
   const { panel } = interactions;
-  const fishingCopy = useTranslations("neonFishing");
   const aim = useRef<FishingAim | null>(null);
   const [catchCard, setCatchCard] = useState<Fish | null>(null);
   useEffect(() => {
@@ -472,7 +487,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     return () => window.clearTimeout(timer);
   }, [catchCard]);
   const [hookFish, setHookFish] = useState<Fish | null>(null);
-  const fishing = useRef<FishingMotion>({ ...IDLE_ROD, distance: 2.88, waterY: -0.19, reduced: false });
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => {
@@ -506,8 +520,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     },
     [sendFishingFx],
   );
-  const atStream = panel?.kind === "neonMarket" && panel.stop === "hallStreamFishing";
-  const atWater = atStream || panel?.kind === "neonMarket" && (panel.stop === "hallFishing" || panel.stop === "hallFrontFishing");
+  const site = panel?.kind === "neonMarket" ? fishingSite(panel.stop) : null;
+  const atStream = site === "stream";
+  const atWater = site !== null && !stowing;
   return (
     <section
       ref={containerRef}
@@ -611,7 +626,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         guest={isGuest ? { appearance, save: equipGuest } : undefined} onClose={() => setPanel(null)} />}
       {panel?.kind === "tailor" && <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />}
       {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonMarket" ? <NeonFishingPanel handheld={isMobile} suspended={menuOpen} onGuestFishing={isGuest ? reportGuestAction : undefined} onAimReadyChange={atWater ? setFishingReady : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={() => setPanel(null)} /> : null}
+      {panel?.kind === "neonMarket" && (!site || !stowing) ? <NeonFishingPanel handheld={isMobile} suspended={menuOpen} onGuestFishing={isGuest ? reportGuestAction : undefined} onAimReadyChange={atWater ? setFishingReady : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={closePanel} /> : null}
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel
           card={panel.card}

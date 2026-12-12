@@ -50,17 +50,16 @@ test("two guest tabs share one line across shores and only the successful reel e
   page,
   context,
 }) => {
+  // Install the shared clock before either world starts rendering.
+  const start = Date.now();
+  const clock = (time: number) => context.clock.setFixedTime(time);
+  await clock(start);
   const second = await context.newPage();
   await Promise.all([openWorld(page, "hall"), openWorld(second, "hall")]);
   const [north, front] = await Promise.all([openPier(page, true), openPier(second, false)]);
   const cast = { name: "낚싯줄 던지기" };
   const reel = { name: "줄 감기" };
-  const start = Date.now();
-  async function clock(time: number) {
-    await Promise.all([page.clock.setFixedTime(time), second.clock.setFixedTime(time)]);
-  }
   await expect(north.getByRole("button", cast)).toBeEnabled();
-  await clock(start);
   await seedGuestLine(page, {
     id: "north-fixture", site: "north", fish: "smelt", started: start,
     bite: start + 5000, end: start + 6100, target: { x: 18, z: -86 },
@@ -382,6 +381,26 @@ test("a Blender hammerhead flexes as it comes out of the water and settles in bo
   await page.clock.setFixedTime(shownAt + 1700);
   await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe("hammerhead");
   await expect.poll(async () => Math.abs((await tailSweep()) ?? 1)).toBeLessThan(0.2);
+});
+
+test("Escape stows both a saved line and a pending cast before E reopens fishing", async ({ page }) => {
+  await openWorld(page, "hall");
+  await teleport(page, { x: 49, y: 0.5, z: 0 });
+  await expect(page.getByRole("button", { name: "실로폰 다리에서 낚시" })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "실로폰 다리 개울" });
+  const cast = dialog.getByRole("button", { name: "낚싯줄 던지기" });
+  await page.keyboard.press("e");
+  await expect(cast).toBeEnabled();
+  for (const waitForSave of [true, false]) {
+    await page.keyboard.press("r");
+    if (waitForSave) await expect.poll(() => readGuestCast(page)).toBeTruthy();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.keyboard.press("e");
+    await expect(cast).toBeEnabled();
+    await expect.poll(() => landing(page)).toEqual({ x: 49, z: 4.6 });
+    expect(await readGuestCast(page)).toBeNull();
+  }
 });
 
 test("keyboard aim turns Kordi, the rod and the camera without sliding the cast point", async ({ page }) => {
