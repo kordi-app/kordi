@@ -682,6 +682,14 @@
     "instructions": "A–J white keys · W E T Y U black keys · MIDI pianos are detected automatically",
     "key": "Key",
     "autoKey": "Auto",
+    "micStart": "Mic",
+    "micStop": "Stop mic",
+    "mic": {
+      "starting": "Allow microphone access.",
+      "listening": "Play three notes together on your piano.",
+      "denied": "Allow microphone access in your site settings.",
+      "unavailable": "Microphone unavailable. Check your device and browser settings."
+    },
     "playHint": "Press some keys — the chord name shows up here.",
     "octave": "Octave",
     "velocity": "Velocity",

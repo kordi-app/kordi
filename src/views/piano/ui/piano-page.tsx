@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { usePianoInput, InstrumentSelector } from "@/features/piano-player";
+import { usePianoMic, usePianoInput, InstrumentSelector } from "@/features/piano-player";
 import {
   AudioStartPrompt,
   ChordDisplay,
@@ -11,7 +11,7 @@ import {
   MidiStatus,
   PianoKeyboard,
 } from "@/widgets/piano-keyboard";
-import { Minus, Plus, Volume2, VolumeX } from "lucide-react";
+import { Mic, Minus, Plus, Volume2, VolumeX } from "lucide-react";
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useMediaQuery } from "@/shared/lib/react/use-media-query";
 import { MAX_OCTAVE, MIN_OCTAVE, offsetToMidi, type KeySignature } from "@/shared/lib/music";
@@ -41,6 +41,8 @@ export function FreePianoScreen({ piano, touch = false }: { piano: ReturnType<ty
     sound,
   } = piano;
 
+  const mic = usePianoMic();
+  const displayNotes = mic.active && !activeNotes.length && !ringingNotes.length ? mic.notes : ringingNotes;
   const [musicKey, setMusicKey] = useState<KeySignature | null>(null);
   return (
     <section aria-label={t("title")} className="free-piano practice-surface flex min-w-0 flex-1 flex-col px-page-x pt-4 pb-page-y md:px-page-x-wide md:pt-5">
@@ -53,6 +55,15 @@ export function FreePianoScreen({ piano, touch = false }: { piano: ReturnType<ty
             label={t("key")}
             autoLabel={t("autoKey")}
           />
+          <button
+            type="button"
+            aria-pressed={mic.active}
+            onClick={mic.toggle}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm hover:bg-muted aria-pressed:bg-foreground aria-pressed:text-background"
+          >
+            <Mic size={16} aria-hidden />
+            {t(mic.active ? "micStop" : "micStart")}
+          </button>
           <MidiStatus inline midi={midi} fallback={t("noMidiDevice")} />
         </div>
       </div>
@@ -60,9 +71,9 @@ export function FreePianoScreen({ piano, touch = false }: { piano: ReturnType<ty
       <div className="free-piano-chord flex min-h-24 flex-1 sm:min-h-48 flex-col items-center justify-center">
         <ChordDisplay
           activeNotes={activeNotes}
-          ringingNotes={ringingNotes}
+          ringingNotes={displayNotes}
           musicKey={musicKey}
-          placeholder={t("playHint")}
+          placeholder={t(mic.state === "off" ? "playHint" : `mic.${mic.state}`)}
         />
       </div>
 
@@ -79,7 +90,7 @@ export function FreePianoScreen({ piano, touch = false }: { piano: ReturnType<ty
         />}
 
         <div className="relative">
-          {!isAudioStarted ? (
+          {!isAudioStarted && !mic.active ? (
             <AudioStartPrompt
               variant="overlay"
               title={t("clickToStart")}
@@ -93,7 +104,7 @@ export function FreePianoScreen({ piano, touch = false }: { piano: ReturnType<ty
               startMidi={KEYBOARD_START_MIDI}
               endMidi={KEYBOARD_END_MIDI}
               activeNotes={activeNotes}
-              ringingNotes={ringingNotes}
+              ringingNotes={displayNotes}
               onNoteOn={mouse.onNoteOn}
               onNoteOff={mouse.onNoteOff}
               showShortcuts={!touch}
