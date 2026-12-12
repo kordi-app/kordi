@@ -85,7 +85,10 @@ it("keeps an empty float in the water until the angler reels it in", () => {
 it("holds the line at the reel input until the catch is resolved", () => {
   const pending = { ...cast, pendingReelAt: cast.endAt };
   expect(rodLineActive(pending, cast.endAt + 2000)).toBe(true);
-  expect(rodPose(pending, cast.endAt + 2000)).toEqual(rodPose(cast, cast.endAt));
+  const waiting = rodPose(pending, cast.endAt + 2000);
+  expect(waiting).toMatchObject({ progress: 1, biting: true, pulling: false });
+  expect(waiting.lift).toBeGreaterThan(0);
+  expect(waiting.pitch).toBeLessThan(rodPose(cast, cast.endAt).pitch);
   expect(rodPose({ ...pending, pendingReelAt: cast.biteAt - 1 }, cast.biteAt + 100)).toMatchObject({ biting: false });
 });
 
@@ -106,4 +109,23 @@ it("blends back to idle from a withdrawal or a missed bite", () => {
   }
   expect(rodPose(cast, 14290).progress).toBeCloseTo(.5);
   expect(rodPose(cast, 14580).progress).toBe(0);
+});
+
+it("does not sink the float again when a fast hook is confirmed late", () => {
+  for (const delay of [0, 35, 120, 450]) {
+    const input = cast.biteAt + delay;
+    const strike = rodPose(cast, input);
+    const caught = { ...cast, reelInputAt: input, reelAt: input + 650, caught: true };
+    expect(strike.depth).toBeLessThanOrEqual(.09);
+    expect(rodPose(caught, caught.reelAt).depth).toBeCloseTo(strike.depth);
+    expect(rodPose(caught, caught.reelAt + 65).depth).toBeLessThanOrEqual(strike.depth);
+    expect(rodPose(caught, caught.reelAt + 140).depth).toBe(0);
+  }
+});
+
+it("keeps the same throw arc when the server supplies a later start", () => {
+  const response = { ...cast, castAt: cast.castAt + 480, tossAt: cast.castAt };
+  expect(rodPose(response, 10500).progress).toBeCloseTo(rodPose(cast, 10500).progress);
+  expect(rodPose(response, 10860).progress).toBe(1);
+  expect(rodPose(response, cast.biteAt - 1).biting).toBe(false);
 });

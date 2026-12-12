@@ -56,7 +56,10 @@ const ORGANIZATION = { studioContainer: true };
 const noop = () => {};
 
 function Interactable({ id, active }: { id: string; active: boolean }) {
-  const item = INTERACTABLES.find((entry) => entry.id === id);
+  // Retain the standalone sculptures in the studio without placing them in the hall.
+  const item = id === "teacher" || id === "chordCard"
+    ? { id, region: "hall", x: 0, z: 0, radius: 0, solid: 0 } as const
+    : INTERACTABLES.find(entry => entry.id === id);
   if (!item) return null;
   switch (item.id) {
     case "cat": return <PianoCat petting={active} walkedAt={null} onKey={noop} onPosition={noop} />;

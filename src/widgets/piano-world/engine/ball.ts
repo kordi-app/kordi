@@ -206,11 +206,5 @@ export interface BallSnapshot {
  */
 export function ballSpawns(region: string, spawn: { x: number; z: number }): { x: number; z: number }[] {
   if (!(WORLD_CONTRACT.balls.regions as readonly string[]).includes(region)) return [];
-  if (region === "hall") {
-    return [
-      { x: spawn.x + 3, z: spawn.z + 1.2 },
-      { x: spawn.x - 4.5, z: spawn.z + 2 },
-    ];
-  }
   return [{ x: spawn.x + 3, z: spawn.z + 1.2 }];
 }

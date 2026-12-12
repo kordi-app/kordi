@@ -1,5 +1,6 @@
 "use client";
 
+import { CrownFire } from "./crown-fire";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -7,7 +8,6 @@ import * as THREE from "three";
 // Every variant supplies its points through the mesh's geometry prop. Mixing
 // that prop with an attached geometry child loses the child when leaving star.
 const GOLD_POINT = new THREE.ConeGeometry(0.06, 0.18, 6);
-const FLAME_POINT = new THREE.ConeGeometry(0.055, 0.2, 8);
 
 const STYLE = {
   gold: { color: "#f2c14e", emissive: "#a06a00", glow: 0.25, tip: "#f2c14e" },
@@ -38,7 +38,7 @@ export function CrownMesh({ kind = "gold" }: { kind?: keyof typeof STYLE }) {
           emissiveIntensity={style.glow}
         />
       </mesh>
-      {[0, 1, 2, 3, 4].map((i) => {
+      {kind === "flame" ? <CrownFire /> : [0, 1, 2, 3, 4].map((i) => {
         const angle = (i / 5) * Math.PI * 2;
         const x = Math.cos(angle) * 0.24;
         const z = Math.sin(angle) * 0.24;
@@ -46,11 +46,6 @@ export function CrownMesh({ kind = "gold" }: { kind?: keyof typeof STYLE }) {
           // little stars instead of spikes, glowing like the night they came from
           <mesh key={i} position={[x, 0.21, z]} rotation={[0, -angle + Math.PI / 2, 0]} scale={0.085} geometry={STAR_GEOMETRY}>
             <meshStandardMaterial color={style.tip} emissive={style.tip} emissiveIntensity={1.3} toneMapped={false} />
-          </mesh>
-        ) : kind === "flame" ? (
-          // tongues of fire instead of spikes, still burning from the dragon's breath
-          <mesh key={i} position={[x, 0.2, z]} scale={[1, 1.3, 1]} geometry={FLAME_POINT}>
-            <meshStandardMaterial color={style.tip} emissive="#ff6a1f" emissiveIntensity={1.4} toneMapped={false} />
           </mesh>
         ) : (
           <mesh key={i} position={[x, 0.17, z]} geometry={GOLD_POINT}>

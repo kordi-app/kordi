@@ -61,6 +61,11 @@ export const Switching: Story = {
       await waitFor(() => {
         const element = canvasElement.querySelector("canvas");
         const scene = element && scenes.get(element);
+        if (kind === "flame") {
+          const fire = scene?.getObjectByName("crown-flames");
+          expect(fire && "count" in fire && fire.count).toBe(5);
+          return;
+        }
         const expectedShape = kind === "star" ? "ExtrudeGeometry" : "ConeGeometry";
         let visiblePoints = 0;
         scene?.traverse((object) => {

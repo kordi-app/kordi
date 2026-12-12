@@ -135,11 +135,8 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       restZ = tz + 0.026;
     const observing = m.encounter?.outcome === "observe";
     const clock = m.pendingReelAt ?? now;
-    const biteAge = (clock - m.biteAt) / 1000;
-    const dip = p.biting && !observing ? (m.reduced ? 1 : THREE.MathUtils.smoothstep(biteAge, 0, .105))
-      : p.pulling && m.caught && !observing ? 1 - THREE.MathUtils.smoothstep(p.reel, 0, .16) : 0;
     const settle = p.cast && !m.reduced ? -.062 * Math.sin((1 - p.splash) * 9) * p.splash ** 2 : 0;
-    const bobbing = settle - .25 * dip - .052 * p.nibble + (m.reduced ? 0 : .016 * Math.sin(clock * .004));
+    const bobbing = settle - p.depth - .035 * p.nibble + (m.reduced ? 0 : .012 * Math.sin((m.reelInputAt ?? clock) * .004));
     const drag = !m.reduced && m.encounter?.motion === "drag" ? p.nibble : 0;
     const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress) + .13 * drag,
       fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);

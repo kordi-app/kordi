@@ -113,9 +113,9 @@ test("the island: the statue's music box, then through the illusory wall to the 
 test("the face marker needs substantial cover", async ({ page }) => {
   await openWorld(page, "hall");
   const marker = () => page.evaluate(() => window.__kordi?.markerVisible);
-  const teacher = { x: 4, z: 3.85 };
+  const openPlaza = { x: 4, z: 3.85 };
   const lamp = { x: 30, z: 2.8 };
-  for (const partial of [teacher, lamp]) {
+  for (const partial of [openPlaza, lamp]) {
     // Start hidden behind the crown to verify that the marker also switches off again.
     await teleport(page, { x: -4.66, y: 0, z: -23.4 });
     await expect.poll(marker).toBe(true);
@@ -130,4 +130,16 @@ test("the face marker needs substantial cover", async ({ page }) => {
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(rearTread.top);
   await page.waitForTimeout(1800);
   await expect.poll(marker).toBe(false);
+});
+
+test("the storm temple crown orbits five flames and lights the hall", async ({ page }) => {
+  const errors = collectErrors(page);
+  await seedGuest(page, { bests: { clouds: 60_000, night: 90_000, ruins: 120_000 } });
+  await openWorld(page, "hall");
+  const fire = () => page.evaluate(() => window.__kordi?.crownFire);
+  await expect.poll(async () => (await fire())?.count).toBe(5);
+  const first = (await fire())!;
+  expect(first.light).toBeGreaterThan(0);
+  await expect.poll(async () => Math.abs((await fire())!.x - first.x)).toBeGreaterThan(.05);
+  expect(errors).toEqual([]);
 });

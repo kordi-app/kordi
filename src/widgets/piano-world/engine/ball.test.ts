@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { adoptBall, applyBallNews, ballResting, newBall, stepBall, type BallWorld } from "./ball";
+import { interactablesIn } from "./interactables";
+import { ballSpawns, adoptBall, applyBallNews, ballResting, newBall, stepBall, type BallWorld } from "./ball";
 
 const flat: BallWorld = {
   ground: () => ({ height: 0, midi: null }),
@@ -80,4 +81,14 @@ describe("note ball", () => {
       expect(ball.mine).toBe(false);
     });
   });
+});
+
+it("keeps the hall plaza clear while other keyboard rooms retain their ball", () => {
+  const spawn = { x: 0, z: 0 };
+  expect(ballSpawns("hall", spawn)).toEqual([]);
+  for (const room of ["neon", "lounge", "cathedral"]) expect(ballSpawns(room, spawn)).toHaveLength(1);
+  const props = interactablesIn("hall").map(item => item.id);
+  expect(props).not.toContain("teacher");
+  expect(props).not.toContain("chordCard");
+  expect(props).toContain("cat");
 });

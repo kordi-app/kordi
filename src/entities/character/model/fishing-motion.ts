@@ -2,6 +2,9 @@
 export interface RodAction {
   lineId?: string;
   pendingReelAt?: number;
+  /** Local animation clock, independent of the server's search and bite deadlines. */
+  tossAt?: number;
+  reelInputAt?: number;
   castAt: number;
   biteAt: number;
   endAt: number;
@@ -107,8 +110,10 @@ export function nibbleOffsets(waitMs: number): readonly number[] {
 }
 
 export function rodPose(state: FishingMotion, now: number, reduced = false) {
+  const wallTime = now;
   now = state.pendingReelAt ?? now;
-  const t = (now - state.castAt) / 1000,
+  const tossAt = state.tossAt ?? state.castAt;
+  const t = (now - tossAt) / 1000,
     reel = (now - state.reelAt) / 1000;
   const landed = Math.min(1, Math.max(0, (t - 0.27) / 0.59));
   const biting = state.encounter?.outcome !== "stolen" && !state.dry && !state.reelAt && state.biteAt > 0 && now >= state.biteAt && now <= state.endAt;
@@ -128,6 +133,8 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
     const v = Math.max(0, Math.min(1, x));
     return v * v * (3 - 2 * v);
   };
+  const input = state.pendingReelAt ?? state.reelInputAt;
+  const tension = input == null ? 0 : ease(((state.reelAt || wallTime) - input) / 180) * (pulling ? 1 - ease(reel / .23) : 1);
   const lift = pulling
     ? 0.94 * Math.sin(Math.PI * ease(reel / 0.8))
     : toss
@@ -143,12 +150,14 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   let pitch = cast ? castPitch(t) + tug(now) : idle;
   if (pulling) {
     // Start at the actual angle of the rod, even on a mid-cast withdrawal.
-    const start = castPitch((state.reelAt - state.castAt) / 1000) + tug(state.reelAt);
+    const at = input ?? state.reelAt;
+    const start = castPitch((at - tossAt) / 1000) + tug(at);
     pitch = start + (idle - start) * ease(reel / .91)
       - (state.caught ? .89 : .52) * Math.sin(Math.PI * ease(reel / .91));
   }
+  if (deployed) pitch -= tension * .21;
   if (reduced) pitch = pulling ? 0.38 : cast ? 0.73 : 0.41 + (state.aimPitch ?? 0);
-  const releaseAtReel = Math.min(1, Math.max(0, (state.reelAt - state.castAt - 270) / 590));
+  const releaseAtReel = Math.min(1, Math.max(0, ((input ?? state.reelAt) - tossAt - 270) / 590));
   const expired = cast && state.encounter?.outcome !== "empty" ? ease((now - state.endAt) / 580) : 0;
   pitch += (idle - pitch) * expired;
   const progress = pulling ? releaseAtReel * (1 - ease(reel / 0.69)) : cast ? landed * (1 - expired) : 0;
@@ -156,5 +165,10 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const impact = pulling ? reel : t - .86;
   const wet = pulling ? releaseAtReel >= 1 : cast;
   const splash = wet && !reduced && impact >= 0 ? Math.max(0, 1 - impact / (pulling ? .56 : .44)) : 0;
-  return { nibble, pitch, lift: reduced ? 0 : lift, progress, biting, pulling, toss, cast, splash, reel };
+  // The tip remains readable. Reeling releases the actual dip at input, never a new full plunge.
+  const biteAge = (input ?? now) - state.biteAt;
+  const dipped = state.encounter?.outcome !== "observe" && (biting || (pulling && state.caught));
+  const dip = dipped ? (reduced ? 1 : ease(biteAge / 105)) * (pulling ? 1 - ease(reel / .14) : 1) : 0;
+  const depth = .09 * dip;
+  return { depth, nibble, pitch, lift: reduced ? 0 : lift + (deployed ? .16 * tension : 0), progress, biting, pulling, toss, cast, splash, reel };
 }

@@ -37,3 +37,17 @@ describe.each(wardrobe)("Blender wardrobe %s", (id) => {
     }
   });
 });
+
+it("loads a single swept flame with the Blender heat gradient", async () => {
+  const url = new URL("../../../../public/world/wardrobe/crown-fire.glb", import.meta.url);
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync(url)).buffer, "");
+  expect(scene.children).toHaveLength(1);
+  const flame = scene.getObjectByName("CrownFire") as Mesh;
+  const colors = flame.geometry.getAttribute("color");
+  expect(colors.count).toBe(flame.geometry.getAttribute("position").count);
+  const green = Array.from({ length: colors.count }, (_, i) => colors.getY(i));
+  expect(Math.max(...green) - Math.min(...green)).toBeGreaterThan(.7);
+  const box = new Box3().setFromObject(flame);
+  expect(box.min.y).toBeCloseTo(0);
+  expect(box.max.y).toBeCloseTo(.272);
+});

@@ -2,7 +2,7 @@
 
 import type { Fish, FishingLedger } from "../lib/neon-fishing";
 
-import { lazy, Suspense, useMemo, useRef, type RefObject } from "react";
+import { lazy, memo, Suspense, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BOUNDS, SPAWN } from "../engine/layout";
@@ -45,7 +45,7 @@ import { crownLabelLift, EmoteBubble } from "./emote-bubble";
 import { debugSeam } from "../lib/debug-seam";
 import { catchPose, rodLineActive, type KordiMotion, type FishingMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
-import { Portal } from "./portal";
+import { Portal as WorldPortal } from "./portal";
 import { NeonWorldDressing } from "./neon-world-dressing";
 import { FishingShadows } from "./neon-fishing/shadows";
 import type { FishingAim } from "./neon-fishing/aim";
@@ -55,7 +55,7 @@ import { CastPreviewContext } from "./neon-fishing/cast-preview";
 import { createFishingSight, FishingSightContext, updateFishingSight } from "./neon-fishing/fishing-sight";
 import { RegionDecor } from "./region-decor";
 import { RemoteKordi } from "./remote-kordi";
-import { StepEffects, type StepEffectsApi } from "./step-effects";
+import { StepEffects as WorldEffects, type StepEffectsApi } from "./step-effects";
 import { TargetBeam } from "./target-beam";
 import { ChordCardStand, DiscoBall, Jukebox, MusicBox, PianoCat, Teacher } from "./world-props";
 import type { WorldDisplay, WorldEvents, WorldPresence } from "./world-types";
@@ -84,6 +84,8 @@ const CAT_SIGNAL_EARSHOT = 22;
 /** How often my pet echoes a key I step on, an octave up */
 const PET_ECHO_CHANCE = 0.3;
 
+const StepEffects = memo(WorldEffects);
+const Portal = memo(WorldPortal);
 const HookedFish = lazy(() => import("./neon-fishing/hooked-fish"));
 
 interface WorldProps {
@@ -130,6 +132,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const light = useRef<THREE.DirectionalLight>(null);
   const bubble = useRef<THREE.Group>(null);
   const lantern = useRef<THREE.Group>(null);
+  const flameCrown = appearance.hat === "flame-crown" && !display.tailoring?.headwear;
   const crownLight = useRef<THREE.PointLight>(null);
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
@@ -503,7 +506,10 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     }
     if (crownLight.current) {
       crownLight.current.position.set(s.pos.x, s.pos.y + 2.88, s.pos.z + 0.36);
-      crownLight.current.intensity = 0.20 + 0.8 * nightGlow.current;
+      // Only the wearer illuminates the scene. Remote crowns share the unlit flames.
+      crownLight.current.intensity = flameCrown
+        ? 1.18 + .55 * nightGlow.current + .065 * Math.sin(state.clock.elapsedTime * 6.5)
+        : 0.20 + 0.8 * nightGlow.current;
     }
     if (light.current) {
       aimSunLight(light.current, sunAim.current, s.pos, { extent: SHADOW_EXTENT, mapSize: quality.shadowMap, distance: SHADOW_DISTANCE });
@@ -605,6 +611,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       fishingSight.active = false;
     }
     if (debugSeam) {
+      const flames = flameCrown ? kordi.current?.getObjectByName("crown-flames") : null;
+      debugSeam.crownFire = flames instanceof THREE.InstancedMesh && flames.geometry.hasAttribute("color")
+        ? { count: flames.count, x: flames.instanceMatrix.array[12], light: crownLight.current?.intensity ?? 0 } : undefined;
       const pose = presentation && caughtFish ? kordi.current?.getObjectByName("caught-fish-pose") : null;
       const held = pose?.visible && pose.scale.x > 0.99 && Math.abs(pose.rotation.z) < 0.06;
       const specimen = caughtFish ? pose?.getObjectByName(`caught-${caughtFish}`) : null;
@@ -613,7 +622,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         landing: landingPoint,
         heading: bodyHeading, pitch: tackle.aimPitch ?? 0,
         cameraX: camera.position.x, cameraZ: camera.position.z,
-        catchShownAt: tackle.catchShownAt,
+        catchShownAt: tackle.caught ? tackle.catchShownAt : undefined,
         tailSweep: specimen instanceof THREE.Mesh ? specimen.morphTargetInfluences?.[0] : undefined,
         heldFish: held && specimen ? (caughtFish ?? null) : null,
       } : undefined;
@@ -714,9 +723,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       ))}
 
       {/* scaled up so the character reads at a glance against the giant keys */}
-      <KordiModel catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
-      {cosmicCrown && region.feature !== "cave" ? (
-        <pointLight ref={crownLight} name="Starlight from worn crown" color="#c8caff" intensity={0.2} distance={3.2} decay={2} />
+      <KordiModel catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
+      {(flameCrown || (cosmicCrown && region.feature !== "cave")) ? (
+        <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />
       ) : null}
       {course?.beams ? (
         // a small lantern Kordi carries through the dark

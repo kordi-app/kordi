@@ -54,7 +54,7 @@ type PanelProps = {
   onAimReadyChange?: (enabled: boolean) => void;
   aim?: RefObject<FishingAim | null>;
   onGuestFishing?: (kind: "cast" | "catch", detail: FishingSite | Fish) => void;
-  onRod?: (action: RodAction, fish?: Fish) => void;
+  onRod?: (action: RodAction & { preparedFish?: Fish }, fish?: Fish) => void;
 };
 const primary =
   "min-h-11 w-full rounded-lg border border-[#e7ca8a] bg-[#f4d792] px-4 font-bold text-[#24313c] hover:bg-[#ffe7b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9be5df] disabled:cursor-default disabled:border-[#506169] disabled:bg-[#364850] disabled:text-[#ced8d3]";
@@ -78,7 +78,7 @@ function isFishingCanvas(target: EventTarget | null) {
   return target instanceof HTMLCanvasElement && target.closest("[data-fishing-world]") !== null;
 }
 
-function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "cast" }>): RodAction {
+function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "cast" }>): RodAction & { preparedFish?: Fish } {
   const fish = cast.encounter?.fish ?? cast.fish ?? (cast.school == null ? undefined
     : cast.shadow ? shadowSpecies(cast.site, shadowCell(cast.shadow), cast.school)
       : cast.lure && cast.target ? baitSpecies(cast.site, cast.target, cast.school) : undefined);
@@ -86,7 +86,7 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
     // Warm this species while the float is out, including when a saved line is restored.
     void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
   }
-  return { ...IDLE_ROD, lineId: cast.id, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
+  return { ...IDLE_ROD, preparedFish: fish, lineId: cast.id, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
     encounter: cast.encounter ? { ...cast.encounter, school: cast.school, motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
@@ -262,6 +262,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     pending.current = true;
     setBusy(true);
     const pulling = action?.type === "reel" || action?.type === "retract";
+    if (action?.type === "cast" && action.target) {
+      // Start the throw on input. A failed or rejected command restores the committed line below.
+      onRod?.({ ...IDLE_ROD, lineId: action.id, castAt: action.at, tossAt: action.at,
+        target: action.target, dry: true, endAt: Infinity });
+    }
     if (pulling && cast) {
       setReeling(true);
       onRod?.({ ...castRod(cast), pendingReelAt: action.at });
@@ -285,7 +290,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
         onRod?.(
           {
             ...castRod(cast),
-            reelAt: action.at,
+            reelAt: action.at, reelInputAt: action.at,
             caught: change.receipt.type === "caught",
           },
           change.receipt.type === "caught" ? change.receipt.fish : undefined,
@@ -302,7 +307,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       setNow(Date.now());
       setFailed(false);
     } catch (error) {
-      if (pulling && active === requests.current.revision && site) onRod?.(restoredRod(cast, site));
+      if ((pulling || action?.type === "cast") && active === requests.current.revision && site) onRod?.(restoredRod(cast, site));
       failedAction = isHarborPriceConflict(error) ? "price" : true;
     } finally {
       pending.current = false;

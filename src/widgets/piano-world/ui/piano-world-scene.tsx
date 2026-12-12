@@ -478,8 +478,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     return () => media.removeEventListener("change", update);
   }, []);
   const updateRod = useCallback(
-    (action: RodAction, fish?: Fish) => {
-      setHookFish(fish ?? null);
+    (action: RodAction & { preparedFish?: Fish }, fish?: Fish) => {
+      setHookFish(fish ?? (action.reelAt ? null : action.preparedFish ?? null));
       setCatchCard(fish ?? null);
       const last = fishing.current;
       const now = Date.now();
@@ -493,7 +493,10 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       }
       const castAt = action.reelAt && last.castAt ? last.castAt : action.castAt;
       // Judge the reel at its input time, then play the full lift when the ledger confirms the catch.
-      Object.assign(last, action, { castAt, lineId: action.lineId, pendingReelAt: action.pendingReelAt, reelAt: action.caught ? now : action.reelAt,
+      last.catchShownAt = action.caught && last.catchGrip ? now : undefined;
+      const tossAt = action.tossAt ?? (last.lineId === action.lineId ? last.tossAt : undefined);
+      Object.assign(last, action, { castAt, tossAt, reelInputAt: action.reelInputAt, lineId: action.lineId,
+        pendingReelAt: action.pendingReelAt, reelAt: action.reelAt ? now : 0,
         encounter: action.encounter, lureKey: action.lureKey, target: action.target, dry: action.dry, lure: action.lure, lureProfile: action.lureProfile });
     },
     [sendFishingFx],
