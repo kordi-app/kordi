@@ -384,8 +384,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const bearing = aimed ? Math.atan2(aimed.x - s.pos.x, aimed.z - s.pos.z) : s.heading;
     if (tackle && !steering && !s.airborne) {
       const towardViewer = Math.atan2(camera.position.x - s.pos.x, camera.position.z - s.pos.z);
-      const facing = presentation ? lerpAngle(bearing, towardViewer + .14 * presentation.load, presentation.framing) : bearing;
-      turn.current = lerpAngle(turn.current ?? s.heading, facing, 1 - Math.exp(-dt * 12));
+      const facing = presentation ? lerpAngle(bearing, towardViewer + .30 * presentation.load, presentation.framing) : bearing;
+      turn.current = lerpAngle(turn.current ?? s.heading, facing, 1 - Math.exp(-dt * (presentation ? 9 : 12)));
     } else {
       turn.current = null;
     }

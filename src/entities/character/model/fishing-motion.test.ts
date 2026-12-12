@@ -147,3 +147,23 @@ it("casts high at range and skims back before the longer lift", () => {
   expect(returning(far).tilt).toBeLessThan(0);
   expect(rodPose(far, 10565, true).height).toBe(0);
 });
+
+it("keeps tension until the first mitten takes the load and delays the heavy retrieve", () => {
+  const reelAt = 12300;
+  const heavy: FishingMotion = { ...cast, caught: true, reelAt, distance: 5.5,
+    catchGrip: { mouth: [1.5, 0, 0], palmSpan: .37, belly: .3, clearance: [1.6, .6, .9], effort: 1 } };
+  const light = { ...heavy, catchGrip: { ...heavy.catchGrip!, effort: .05 } };
+  const pull = rodPose(heavy, reelAt + 220);
+  expect(pull.progress).toBe(1);
+  expect(pull.flex).toBeGreaterThan(rodPose(light, reelAt + 220).flex);
+  expect(rodPose(light, reelAt + 220).progress).toBeLessThan(.9);
+  expect(rodPose(heavy, reelAt + 939)).toMatchObject({ progress: 0, flex: 0 });
+  expect(rodPose(heavy, reelAt + 220, true).flex).toBe(0);
+  for (const state of [light, heavy]) {
+    for (let t = 0; t <= 1800; t += 13) {
+      const pose = catchPose(state, reelAt + t)!;
+      if (!pose.onLine) expect(pose.leftWeight).toBe(1);
+      else expect(pose.rodScale).toBe(1);
+    }
+  }
+});

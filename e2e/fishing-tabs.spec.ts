@@ -358,6 +358,11 @@ test("a whale shark observation shows the live specimen and retains its record e
 });
 
 test("a Blender hammerhead flexes as it comes out of the water and settles in both hands", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error" && /TypeError|Shader Error/.test(message.text())) errors.push(message.text());
+  });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const start = Date.now();
   await page.clock.setFixedTime(start);
@@ -385,6 +390,15 @@ test("a Blender hammerhead flexes as it comes out of the water and settles in bo
   await page.clock.setFixedTime(shownAt + 1700);
   await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe("hammerhead");
   await expect.poll(async () => Math.abs((await tailSweep()) ?? 1)).toBeLessThan(0.2);
+  // Multiple presses during the hold must leave this specimen on screen,
+  // then start a single new cast without reeling it back in.
+  await page.keyboard.press("r");
+  await page.keyboard.press("r");
+  await expect(pier.getByRole("button", { name: /낚싯줄 던지기 …/ })).toBeVisible();
+  expect(await page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe("hammerhead");
+  await page.clock.setFixedTime(shownAt + 3500);
+  await expect(pier.getByRole("button", { name: "줄 감기" })).toBeEnabled({ timeout: 8000 });
+  expect(errors).toEqual([]);
 });
 
 test("Escape stows both a saved line and a pending cast before E reopens fishing", async ({ page }) => {

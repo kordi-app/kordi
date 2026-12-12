@@ -45,10 +45,13 @@ export default function HookedFish({ fish, tackleRef }: CatchProps) {
     const pose = state.reduced ? null : catchPose(state, now);
     const t = (now - (state.catchShownAt ?? state.reelAt)) * 0.001;
     // One strong shake out of the water, then a small settling flick in the hands.
-    const energy = pose ? (0.86 - 0.70 * pose.hands) * (1 - pose.pocket) : 0;
+    const ray = fish === "mantaRay" || fish === "stingray";
+    const rate = ray ? 6 : fish === "seahorse" ? 7 : 13 - 3.1 * (pose?.load ?? 0);
+    const energy = pose ? (.86 - .70 * pose.hands) * (1 - pose.pocket)
+      * (1 - .15 * Math.sin(5 * t) ** 2) : 0;
     const { sweep, finFlex } = model;
-    if (sweep !== undefined) mesh.current.morphTargetInfluences[sweep] = Math.sin(t * (11.5 - 1.6 * (pose?.load ?? 0))) * energy;
-    if (finFlex !== undefined) mesh.current.morphTargetInfluences[finFlex] = Math.sin(t * (fish === "mantaRay" ? 6 : 9) + 0.65) * energy;
+    if (sweep !== undefined) mesh.current.morphTargetInfluences[sweep] = Math.sin(t * rate) * energy * (ray ? .38 : 1);
+    if (finFlex !== undefined) mesh.current.morphTargetInfluences[finFlex] = Math.sin(t * (ray ? 6 : rate * .85) + 0.65) * energy;
   });
   return <mesh ref={mesh} name={`caught-${fish}`} geometry={model.geometry} material={skin} dispose={null} />;
 }

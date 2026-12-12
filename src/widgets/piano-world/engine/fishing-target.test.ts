@@ -15,6 +15,13 @@ describe("fishing targets", () => {
     expect(hallFishingTargetAt(-2.5, 51.8, target)).toEqual(aim);
   });
 
+  it("leaves room to nudge the front-pier target forward without hitting the reef", () => {
+    const aim = hallFishingDefault(-2.5, 51.42, 0)!;
+    const nudged = { x: aim.targetX, z: aim.targetZ + .7 };
+    expect(touchesFishingRock(nudged, .35)).toBe(false);
+    expect(hallFishingTargetAt(-2.5, 51.42, nudged)).not.toBeNull();
+  });
+
   it("uses the angler's half of either side coast even when casting across the midpoint", () => {
     const mid = (SEA.zMin + SEA.zMax) / 2;
     for (const side of [-1, 1]) {

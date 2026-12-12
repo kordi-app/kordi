@@ -159,6 +159,10 @@ test.describe("touch joystick", () => {
     const cdp = await context.newCDPSession(page);
     const rest = { id: 1, ...await center(stick) };
     const landing = () => page.evaluate(() => window.__kordi!.fishingView!.landing!);
+    // The DOM stick mounts before the first 3D frame publishes its target.
+    await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.landing)).toMatchObject({
+      x: expect.any(Number), z: expect.any(Number),
+    });
     const start = await landing();
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rest] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...rest, y: rest.y - 12 }] });

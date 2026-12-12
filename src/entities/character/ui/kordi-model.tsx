@@ -221,7 +221,7 @@ export const KordiModel = forwardRef<
     let bodyY = Math.abs(swing) * 0.045;
     let bodyRotY = 0;
     let catchLean = 0;
-    const bodyRotZ = Math.sin(phase) * 0.05 * amount;
+    let bodyRotZ = Math.sin(phase) * 0.05 * amount;
     let feetForward = 0;
 
     switch (m.emote) {
@@ -260,7 +260,8 @@ export const KordiModel = forwardRef<
       // Brace the body under a heavy catch before lifting. The feet stay on the bank.
       if (show && !fishing.current.reduced) {
         bodyY += 0.036 * show.framing - (.068 + .032 * show.load) * show.brace;
-        catchLean = 0.105 * show.brace - (0.055 + .085 * show.load) * (fishing.current.catchGrip?.effort ?? 0) * show.framing;
+        bodyRotZ += show.bank;
+        catchLean = .105 * show.brace - .19 * show.pull - (0.055 + .085 * show.load) * (fishing.current.catchGrip?.effort ?? 0) * show.framing;
       }
     }
     if (body.current) {
@@ -299,7 +300,7 @@ export const KordiModel = forwardRef<
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
 
-        {fishing && <Suspense fallback={null}><FishingRod leftArm={leftArm} rightArm={rightArm} state={fishing} catchModel={catchModel}/></Suspense>}
+        {fishing && <Suspense fallback={null}><FishingRod body={body} leftArm={leftArm} rightArm={rightArm} state={fishing} catchModel={catchModel}/></Suspense>}
         {tailoring?.garment && <Suspense fallback={null}><TailorGarment id={tailoring.garment} /></Suspense>}
         {tailoring?.headwear ? <Suspense fallback={null}><TailorHeadwear id={tailoring.headwear} /></Suspense> : appearance.hat ? <Hat motion={motion} hat={appearance.hat} /> : null}
         {(tailoring?.trinket || appearance.accessory) && (

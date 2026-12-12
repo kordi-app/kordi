@@ -64,7 +64,10 @@ export function catchPose(state: FishingMotion, now: number) {
   const hands = smooth(elapsed, 440 + 100 * effort, 890 + 310 * effort + 150 * load);
   const raise = smooth(elapsed, 700 + 160 * effort, 1120 + 400 * effort + 250 * load);
   const pocket = smooth(elapsed, 2730, 3210);
-  const release = smooth(elapsed, 3100, CATCH_SHOW_MS);
+  const release = smooth(elapsed, 3160, CATCH_SHOW_MS);
+  const stow = smooth(elapsed, 2620, 3190);
+  const turn = smooth(elapsed, 460 + 60 * load, 1250 + 60 * load);
+  const framing = turn * (1 - smooth(elapsed, 2860, CATCH_SHOW_MS));
   const brace = state.reduced ? 0 : effort * smooth(elapsed, 210, 620) * (1 - smooth(elapsed, 780 + 220 * load, 1520 + 260 * load));
   const strain = state.reduced ? 0 : load * raise * (1 - pocket) * (.008 * Math.sin(elapsed * .026) + .005 * Math.sin(elapsed * .039));
   // Brace with the torso. Subtracting fin height here as well as at the
@@ -73,12 +76,16 @@ export function catchPose(state: FishingMotion, now: number) {
   return {
     hands, pocket, brace, load,
     // The free mitten scoops first. Keep the other on the cork until the line goes slack.
-    leftWeight: smooth(hands, .21, .83) * (1 - release),
-    armWeight: smooth(hands, .49, .98) * (1 - release),
-    rodScale: 1 - smooth(hands, .48, .82) * (1 - release),
-    framing: smooth(elapsed, 550 - 280 * load, 1230 - 260 * load) * (1 - smooth(elapsed, 2830, CATCH_SHOW_MS)),
-    x: 0.02 - 0.36 * pocket,
-    y: centerY * (1 - pocket) + 0.36 * pocket,
+    leftWeight: smooth(hands, .24, .68) * (1 - release),
+    armWeight: smooth(hands, .69, .99) * (1 - release),
+    onLine: hands < .69,
+    rodScale: 1 - smooth(hands, .69, .94) * (1 - release),
+    framing,
+    // Bank slightly through the turn and settle under the load.
+    bank: state.reduced ? 0 : .075 * Math.sin(Math.PI * turn) * (1 - stow),
+    pull: state.reduced ? 0 : effort * smooth(elapsed, 60, 380) * (1 - smooth(elapsed, 480, 970)),
+    x: .02 - .50 * stow,
+    y: centerY * (1 - stow) + .23 * stow,
     z: CATCH_BODY_FRONT + grip.clearance[2] * (1 - pocket),
     support: grip.support,
     span: grip.palmSpan * (1 - pocket), belly: grip.belly * (1 - pocket), mouth: grip.mouth,
@@ -89,7 +96,7 @@ export function catchPose(state: FishingMotion, now: number) {
 /** Place the entire fish in front, even as it spins off the line and shrinks into the bag. */
 export function placeCatch(show: NonNullable<ReturnType<typeof catchPose>>, bob: { x: number; y: number; z: number }, wriggle: number) {
   const h = show.hands;
-  const scale = 1 - show.pocket;
+  const scale = 1 - show.pocket ** 2;
   const roll = show.upright ? 0 : 0.045 + (1.125 - .48 * show.load) * (1 - h);
   const [mx, my, mz] = show.mouth;
   const pivot = [mx * (h - 1), my * (h - 1), mz * (h - 1)] as const;
@@ -190,7 +197,17 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const releaseAtReel = Math.min(1, Math.max(0, ((input ?? state.reelAt) - tossAt - 270) / 590));
   const expired = cast && state.encounter?.outcome !== "empty" ? ease((now - state.endAt) / 580) : 0;
   pitch += (idle - pitch) * expired;
-  const retrieve = ease(reel / (.49 + .20 * reach));
+  // A heavy fish resists near the surface before breaking water. Keep the
+  // entire retrieve inside the 940 ms line lifetime, even at maximum range.
+  const effort = state.catchGrip?.effort ?? Math.min(1, Math.sqrt((state.sample?.grams ?? 0) / 110000));
+  const load = pulling && state.caught && !reduced ? effort : 0;
+  const drag = smooth(load, .55, 1);
+  const retrieve = ease((reel - .22 * drag) / (.49 + .20 * reach + .025 * load));
+  const biteFlex = biting ? .12 * ease((now - state.biteAt) / 85) : 0;
+  const flex = reduced ? 0 : pulling && state.caught
+    ? (.12 * ease(((input ?? state.reelAt) - state.biteAt) / 85) + (.18 + .70 * load) * ease(reel / .16))
+      * (1 - ease((reel - .22 - .21 * drag) / .42))
+    : biteFlex + .045 * nibble;
   const progress = pulling ? releaseAtReel * (1 - retrieve) : cast ? landed * (1 - expired) : 0;
   // A distant float skims towards the angler before lifting. Blend the
   // outgoing arc into an interrupted cast without snapping to the water.
@@ -209,5 +226,5 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const dipped = state.encounter?.outcome !== "observe" && (biting || (pulling && state.caught));
   const dip = dipped ? (reduced ? 1 : ease(biteAge / 105)) * (pulling ? 1 - ease(reel / .14) : 1) : 0;
   const depth = .09 * dip;
-  return { height, sweep, tilt, depth, nibble, pitch, lift: reduced ? 0 : lift + (deployed ? .16 * tension : 0), progress, biting, pulling, toss, cast, splash, reel };
+  return { flex, height, sweep, tilt, depth, nibble, pitch, lift: reduced ? 0 : lift + (deployed ? .16 * tension : 0), progress, biting, pulling, toss, cast, splash, reel };
 }

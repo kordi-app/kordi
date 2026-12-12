@@ -63,6 +63,16 @@ const blank = assemble((beam, oval) => {
   beam([-0.095, -0.059, -0.023], [-0.122, -0.112, -0.028], 0.009, 0.009, "#9daeb2");
   oval([-0.127, -0.115, -0.028], [0.019, 0.013, 0.015], "#364955");
 });
+// Bake a single flex target. Each rod owns its influence, so nearby players
+// can pull independently without rebuilding geometry during a frame.
+const tipDrop = .12, tipForward = .39;
+const bent = blank.getAttribute("position").clone();
+for (let i = 0; i < bent.count; i++) {
+  const u = Math.max(0, (bent.getY(i) - .18) / (tip[1] - .18));
+  bent.setY(i, bent.getY(i) - tipDrop * u ** 3);
+  bent.setZ(i, bent.getZ(i) + tipForward * u ** 2);
+}
+blank.morphAttributes.position = [bent];
 const bob = assemble((beam, oval) => {
   oval([0, 0, 0], [0.056, 0.074, 0.056], "#fff3d5");
   oval([0, 0.043, 0], [0.053, 0.048, 0.053], "#f26c52");
@@ -114,9 +124,12 @@ export function poseFishingArm(arm: THREE.Mesh | null | undefined, side: -1 | 1,
   arm.quaternion.setFromUnitVectors(down, direction);
 }
 
-export function FishingRod({ state, catchModel, leftArm, rightArm }: {
+export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
+  body?: RefObject<THREE.Group | null>;
   state: RefObject<FishingMotion>; catchModel?: ReactNode; leftArm?: Arm; rightArm?: Arm;
 }) {
+  const water = useMemo(() => ({ point: new THREE.Vector3(), inverse: new THREE.Matrix4(), rotation: new THREE.Quaternion() }), []);
+  const pole = useRef<THREE.Mesh>(null);
   const shaft = useRef<THREE.Group>(null),
     float = useRef<THREE.Mesh>(null),
     ring = useRef<THREE.Mesh>(null),
@@ -154,11 +167,13 @@ export function FishingRod({ state, catchModel, leftArm, rightArm }: {
       gz = 0.475 - 0.035 * p.lift;
     shaft.current.position.set(0.223, gy, gz);
     shaft.current.rotation.x = p.pitch;
+    if (pole.current?.morphTargetInfluences) pole.current.morphTargetInfluences[0] = p.flex;
+    const tipY = tip[1] - tipDrop * p.flex, tipZ = tip[2] + tipForward * p.flex;
     const cx = Math.cos(p.pitch),
       sx = Math.sin(p.pitch),
       tx = 0.223 + tip[0],
-      ty = gy + tip[1] * cx - tip[2] * sx,
-      tz = gz + tip[1] * sx + tip[2] * cx;
+      ty = gy + tipY * cx - tipZ * sx,
+      tz = gz + tipY * sx + tipZ * cx;
     // The hanging float lags behind a moving rod tip, then swings through rest.
     const swing = pendulum.current;
     if (!Number.isFinite(swing.lastZ) || m.reduced || dt > .1 || p.progress >= 1) {
@@ -176,15 +191,24 @@ export function FishingRod({ state, catchModel, leftArm, rightArm }: {
     const settle = p.cast && !m.reduced ? -.062 * Math.sin((1 - p.splash) * 9) * p.splash ** 2 : 0;
     const bobbing = settle - p.depth - .035 * p.nibble + (m.reduced ? 0 : .012 * Math.sin((m.reelInputAt ?? clock) * .004));
     const drag = !m.reduced && m.encounter?.motion === "drag" ? p.nibble : 0;
-    const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress) + .13 * drag + p.sweep,
-      fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);
-    const fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress) + p.height;
+    // Water coordinates belong to the avatar root. Undo the torso's lean
+    // and breathing so a long cast doesn't lift the splash into the air.
+    const { point, inverse, rotation } = water;
+    if (body?.current) {
+      const torso = body.current;
+      inverse.compose(torso.position, torso.quaternion, torso.scale).invert();
+      rotation.copy(torso.quaternion).invert();
+    }
+    point.set(m.lateral ?? 0, m.waterY + .026, m.distance).applyMatrix4(inverse);
+    const fx = THREE.MathUtils.lerp(tx, point.x, p.progress) + .13 * drag + p.sweep,
+      fz = THREE.MathUtils.lerp(restZ, point.z, p.progress);
+    const fy = THREE.MathUtils.lerp(restY, point.y + .002 + bobbing, p.progress) + p.height;
     float.current.position.set(fx, fy, fz);
     // Stow the tackle while both mittens are occupied. It returns as the fish slips into the pocket.
     const rodScale = show?.rodScale ?? 1;
     shaft.current.scale.setScalar(rodScale);
     shaft.current.visible = rodScale > 0.01;
-    float.current.visible = thread.current.visible = !show || show.hands < .48 || (show.pocket >= 1 && rodScale > .99);
+    float.current.visible = thread.current.visible = !show || show.onLine || (show.pocket >= 1 && rodScale > .99);
     let placement: ReturnType<typeof placeCatch> | undefined;
     if (hook.current && specimenPivot.current) {
       hook.current.visible = Boolean(show && show.pocket < 1);
@@ -197,7 +221,7 @@ export function FishingRod({ state, catchModel, leftArm, rightArm }: {
         hook.current.scale.setScalar(placement.scale);
         // The line meets the mouth on the way out of the water. The hands support the body.
         specimenPivot.current.position.set(...placement.pivot);
-        if (float.current.visible && show.hands < .48) {
+        if (show.onLine) {
           const { lip } = placement;
           float.current.position.set(lip.x, lip.y + .102, lip.z);
         }
@@ -216,7 +240,7 @@ export function FishingRod({ state, catchModel, leftArm, rightArm }: {
       attr.setXYZ(
         i,
         THREE.MathUtils.lerp(tx, float.current.position.x - .09 * Math.sin(eye.z), u),
-        THREE.MathUtils.lerp(ty, float.current.position.y + eyeY * Math.cos(eye.x), u) - Math.sin(Math.PI * u) * (0.022 + 0.12 * p.progress),
+        THREE.MathUtils.lerp(ty, float.current.position.y + eyeY * Math.cos(eye.x), u) - Math.sin(Math.PI * u) * (0.022 + 0.12 * p.progress) * (1 - .94 * p.flex),
         THREE.MathUtils.lerp(tz, float.current.position.z + eyeY * Math.sin(eye.x), u),
       );
     }
@@ -229,7 +253,7 @@ export function FishingRod({ state, catchModel, leftArm, rightArm }: {
         const age = Math.max(0, (now - m.castAt - 860) / 1000);
         const drift = m.reduced ? 0 : age;
         const cloud = kind === "plankton" || observing;
-        food.current.position.set(fx, m.waterY + .021, fz);
+        food.current.position.set(fx, point.y - .005, fz);
         for (let i = 0; i < food.current.children.length; i++) {
           const crumb = food.current.children[i] as THREE.Mesh;
           crumb.visible = cloud || i === 0;
@@ -245,16 +269,25 @@ export function FishingRod({ state, catchModel, leftArm, rightArm }: {
     }
     if (wake.current) {
       wake.current.visible = p.splash > 0;
-      wake.current.position.set(m.lateral ?? 0, m.waterY + .026, m.distance);
+      wake.current.position.copy(point);
+      wake.current.quaternion.copy(rotation);
       wake.current.scale.setScalar(.105 + (m.caught ? .66 : .43) * (1 - p.splash ** 2));
       wake.current.material.opacity = .68 * p.splash;
     }
-    ring.current.visible = p.cast && p.progress >= 1;
-    ring.current.position.set(fx, m.waterY + 0.024, fz);
+    // The initial splash stays at the bite. A second smaller wake travels
+    // with the fish while its head is still close to the water.
+    const churn = !m.reduced && show && show.load > 0 && p.pulling && p.progress > .62;
+    ring.current.visible = (p.cast && p.progress >= 1) || Boolean(churn);
+    ring.current.quaternion.copy(rotation);
+    if (churn) {
+      ring.current.position.set((m.lateral ?? 0) * p.progress, m.waterY + .024, m.distance * p.progress).applyMatrix4(inverse);
+    } else ring.current.position.set(fx, point.y - .002, fz);
     const size = p.biting
       ? 0.2 + 0.065 * Math.sin(now * 0.013)
       : 0.119 + .06 * p.nibble + 0.014 * Math.sin(clock * 0.003);
-    if (observing && m.encounter && !p.pulling && now >= m.castAt + m.encounter.arrival) {
+    if (churn) {
+      ring.current.scale.setScalar((.12 + .23 * show.load + .055 * Math.sin(32 * p.reel)) * THREE.MathUtils.smoothstep(p.progress, .62, .86));
+    } else if (observing && m.encounter && !p.pulling && now >= m.castAt + m.encounter.arrival) {
       const progress = THREE.MathUtils.clamp((now - m.castAt - m.encounter.arrival) / Math.max(1, m.biteAt - m.castAt - m.encounter.arrival), 0, 1);
       ring.current.scale.setScalar(p.biting ? .18 : .55 - .37 * progress);
     } else ring.current.scale.setScalar(m.reduced ? 0.14 : size);
@@ -262,7 +295,7 @@ export function FishingRod({ state, catchModel, leftArm, rightArm }: {
   return (
     <group dispose={null} name="held-fishing-tackle">
       <group ref={shaft} name="fishing-rod">
-        <mesh geometry={blank} material={skin} />
+        <mesh ref={pole} args={[blank, skin]} />
       </group>
       <group ref={hook} visible={false} name="caught-fish-pose">
         <group ref={specimenPivot}>{catchModel}</group>

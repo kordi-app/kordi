@@ -54,16 +54,23 @@ export function hallFishingCastAt(x: number, z: number, heading: number) {
 /** Only auto-aim can shift a landing point. Leave room for a fish beside submerged rocks. */
 export function hallFishingDefault(x: number, z: number, heading: number) {
   const straight = hallFishingCastAt(x, z, heading);
-  if (!straight || !touchesFishingRock({ x: straight.targetX, z: straight.targetZ }, .65)) return straight;
+  if (!straight) return null;
+  // Start with enough clear water for a light stick movement. In narrow
+  // coves keep the nearest safe option. Never snap a manually chosen point.
+  const origin = { x: straight.targetX, z: straight.targetZ };
+  if (!touchesFishingRock(origin, 1.15)) return straight;
+  let fallback = touchesFishingRock(origin, .65) ? null : straight;
   for (const offset of [.5, 1, 1.5, 2, 2.5]) {
     for (const [distance, angle] of [[HALL_CAST_LENGTH - offset, heading], [HALL_CAST_LENGTH + offset, heading],
       [HALL_CAST_LENGTH, heading + offset / HALL_CAST_LENGTH], [HALL_CAST_LENGTH, heading - offset / HALL_CAST_LENGTH]]) {
       const point = { x: x + Math.sin(angle) * distance, z: z + Math.cos(angle) * distance };
       const aim = hallFishingTargetAt(x, z, point);
-      if (aim && !touchesFishingRock(point, .65)) return aim;
+      if (!aim) continue;
+      if (!touchesFishingRock(point, 1.15)) return aim;
+      if (!fallback && !touchesFishingRock(point, .65)) fallback = aim;
     }
   }
-  return null;
+  return fallback;
 }
 
 /** Facing an offshore rock is still facing the fishing ground, not the land. */

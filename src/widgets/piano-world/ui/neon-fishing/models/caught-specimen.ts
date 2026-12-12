@@ -76,13 +76,14 @@ export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen 
 function palmContact(geometry: BufferGeometry, scale: number, x: number): [number, number, number] {
   const points = geometry.getAttribute("position");
   const offsets = geometry.morphAttributes.position ?? [];
+  const rear = MathUtils.clamp(scale * .105, .08, .33);
   let best = Infinity, index = 0;
   for (let i = 0; i < points.count; i++) {
     const dx = points.getX(i)*scale - x;
     const y = points.getY(i)*scale, z = points.getZ(i)*scale;
     // Prefer the lower curve of the belly over the moving tips of fins.
     const motion = offsets.reduce((sum, delta) => sum + Math.abs(delta.getZ(i)) + Math.abs(delta.getY(i)), 0);
-    const score = 5*dx*dx + (y + .32)**2 + .42*(z + .08)**2 + motion*scale*.5;
+    const score = 5*dx*dx + (y + .32)**2 + .65*(z + rear)**2 + motion*scale*.5;
     if (score < best) { best = score; index = i; }
   }
   return [points.getX(index)*scale, points.getY(index)*scale, points.getZ(index)*scale];

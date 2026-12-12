@@ -114,6 +114,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const [guide, setGuide] = useState(false);
   const guideId = useId();
   const [receipt, setReceipt] = useState<FishingReceipt | null>(null);
+  const [queuedCast, setQueuedCast] = useState<{
+    receipt: FishingReceipt;
+    point: ReturnType<FishingAim["target"]> | undefined;
+    pointer: boolean;
+  } | null>(null);
   const [settledCatch, setSettledCatch] = useState<FishingReceipt | null>(null);
   useEffect(() => {
     if (receipt?.type !== "caught") return;
@@ -323,11 +328,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   }
 
   const [invalidAim, setInvalidAim] = useState(false);
-  function fish(event: MouseEvent | null = null) {
+  function fish(event: MouseEvent | null = null, queued?: NonNullable<typeof queuedCast>) {
     if (!site || guide || (handheld && toolsOpen) || suspended || !ledger || busy || failed) return;
     const at = Date.now();
     const active = showReel || holdingEmpty || castBlocksNewLine(line, at);
-    if (active && (event || !cast)) return;
+    if (active && (event || queued || !cast)) return;
     setInvalidAim(false);
     if (cast && active) {
       if (cast.target) aim?.current?.remember?.(cast.target);
@@ -336,12 +341,18 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       void run({ type: hook ? "reel" : "retract", site, id: cast.id, at });
     }
     else {
-      const point = aim?.current?.target(event);
+      const point = queued ? queued.point : aim?.current?.target(event);
       if (aim && !point) {
         setInvalidAim(true);
         return;
       }
-      const release = point && aim?.current?.hold?.(point, event ? "pointer" : undefined);
+      // Save the world target before the camera turns back. A queued cast must
+      // never reel in a new line or reuse the previous cast's timestamp.
+      if (!queued && showingCatch && receipt) {
+        setQueuedCast({ receipt, point, pointer: Boolean(event) });
+        return;
+      }
+      const release = point && aim?.current?.hold?.(point, event || queued?.pointer ? "pointer" : undefined);
       if (!release) aim?.current?.clear();
       setAimStatus(null);
       const hunt = Boolean(point);
@@ -349,6 +360,15 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
         target: point ?? undefined, habitat: point ? fishingHabitat(site === "stream", point) : undefined, hunt, live: hunt, useBait: bait, localWater: candidate => isFishingWater(site === "stream", candidate) }).finally(() => release?.());
     }
   }
+  const flushCast = useEffectEvent((queued: NonNullable<typeof queuedCast>) => {
+    setQueuedCast(null);
+    if (queued.receipt === receipt && !line && !suspended && !guide && !toolsOpen) fish(null, queued);
+  });
+  useEffect(() => {
+    if (queuedCast && (queuedCast.receipt !== receipt || receipt === settledCatch || line || suspended || guide || toolsOpen)) {
+      flushCast(queuedCast);
+    }
+  }, [queuedCast, receipt, settledCatch, line, suspended, guide, toolsOpen]);
   const keyboard = useEffectEvent((event: KeyboardEvent) => {
     if (suspended || event.defaultPrevented || event.isComposing || guide || !ledger || failed) return;
     const focusedDialog = event.target instanceof Element && event.target.closest('[role="dialog"]');
@@ -549,7 +569,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
             {failed ? <button {...secondaryTouchButton} type="button" className={button} disabled={busy} onClick={() => void run()}>{t("retry")}</button> :
               <button {...secondaryTouchButton} type="button" className={button} disabled={!ledger || busy || Boolean(otherShore) || toolsOpen}
                 onClick={() => fish()}>
-                {actionLabel}
+                {actionLabel}{queuedCast && " …"}
               </button>}
           </div>
         </div>
@@ -618,7 +638,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                         <strong>{fishingStatus()}</strong>
                       </div>
                       <button type="button" className={journal.primary} data-bite={phase === "bite"} disabled={busy || Boolean(otherShore)} onClick={() => fish()} aria-keyshortcuts="R">
-                        {actionLabel}
+                        {actionLabel}{queuedCast && " …"}
                         <kbd aria-hidden>R</kbd>
                       </button>
                       {aim && !lineBlocksCast && !showingCatch && (
