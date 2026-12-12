@@ -143,6 +143,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const fishingSight = useMemo(createFishingSight, []);
   const sightTargets = useRef({ angler: new THREE.Vector3(), float: new THREE.Vector3() });
   const turn = useRef<number | null>(null);
+  const contact = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null);
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
@@ -313,6 +314,13 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     fall.island = terrain;
     fall.drift = island ? SKY_DRIFT : null;
     const landing = jumpAndFall(s, m, dt, ground, jump, fall);
+    if (contact.current) {
+      const gap = Math.max(0, s.pos.y - ground.height);
+      const pad = contact.current;
+      pad.visible = gap < 2.2 && !s.drifting;
+      pad.position.set(s.pos.x, ground.height + .012, s.pos.z);
+      pad.material.uniforms.strength.value = .38 * Math.max(0,1-gap/2.2);
+    }
     if (landing && landing.impact > HARD_LANDING) fx.current?.dust(s.pos.x, s.pos.y, s.pos.z);
     // the region's own rules once you've moved (the island's secrets, the cave, the dream…)
     const inputs = reused.inputs;
@@ -731,6 +739,19 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       ))}
 
       {/* scaled up so the character reads at a glance against the giant keys */}
+      <mesh ref={contact} rotation-x={-Math.PI/2}>
+        <planeGeometry args={[2.06,1.49]} />
+        <shaderMaterial transparent depthWrite={false} uniforms={{strength:{value:0}}}
+          vertexShader={`varying vec2 at;
+            void main() { at = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`}
+          fragmentShader={`uniform float strength; varying vec2 at;
+            void main() {
+              float d = dot(at,at);
+              float alpha = pow(max(0.,1.-d),2.);
+              gl_FragColor = vec4(.11,.055,.06,alpha*strength);
+              #include <colorspace_fragment>
+            }`} />
+      </mesh>
       <KordiModel catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {(flameCrown || maestro || (cosmicCrown && region.feature !== "cave")) ? (
         <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : maestro ? "#82ffe2" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />

@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BLOSSOMS, BUSHES, FLOWER_BEDS, ROCKS, TREES, bloom, woodland } from "../../engine/nature";
 import { BRIDGE_DEPTH, DRUMS, ISLAND_BOUNDS, LAMPS, PATHS, STREAM_SECTIONS, TOWER, XYLO_BARS, XYLO_BAR_WIDTH, hash, streamBankX, streamSection } from "../../engine/island";
-import { WHITE_L, keySpan } from "../../engine/layout";
+import { ConcertGarden } from "./concert-garden";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { SEA_MESH, SEA_SURFACE_GLSL } from "./sea-surface";
@@ -317,61 +317,6 @@ function paintGround() {
   ctx.roundRect(px(-33.62), pz(-8.62), 67.24 * U, 23.24 * U, 5.7 * U);
   ctx.stroke();
   ctx.restore();
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(px(-33.2), pz(-8.2), 66.4 * U, 22.4 * U, 5.4 * U);
-  ctx.clip();
-  ctx.fillStyle = "#e0d7c5";
-  ctx.fillRect(px(-34), pz(-9), 68 * U, 24 * U);
-  // Limestone slabs in unequal widths, with warm chips and a little wear.
-  const slabDepth = 1.6;
-  for (let row = 0, z = -8.2; z < 14.2; row++, z += slabDepth) {
-    let x = -35 - hash(row, 608);
-    for (let slab = 0; x < 34; slab++) {
-      const seed = row * 127 + slab;
-      const width = 1.75 + hash(seed, 609) * 1.3;
-      const tone = 218 + Math.floor(hash(seed, 61) * 20);
-      const top = pz(z) + 0.8;
-      const left = px(x) + 0.75;
-      const stamp = ctx.createLinearGradient(left, top, left, top + slabDepth * U);
-      stamp.addColorStop(0, `rgb(${tone + 10},${tone + 5},${tone - 5})`);
-      stamp.addColorStop(0.2, `rgb(${tone + 2},${tone - 2},${tone - 12})`);
-      stamp.addColorStop(1, `rgb(${tone - 2},${tone - 6},${tone - 17})`);
-      ctx.fillStyle = stamp;
-      ctx.beginPath();
-      ctx.roundRect(left, top, width * U - 1.5, slabDepth * U - 1.6, 1.5);
-      ctx.fill();
-      ctx.fillStyle = "rgba(128,101,65,0.16)";
-      for (let fleck = 0; fleck < 3; fleck++) {
-        ctx.fillRect(left + (0.06 + 0.85 * hash(seed, 620 + fleck)) * width * U,
-          top + (0.08 + 0.76 * hash(seed, 635 + fleck)) * slabDepth * U, 1.2, 0.7);
-      }
-      x += width;
-    }
-  }
-  // an inlaid stave across the open front of the plaza, with a few notes resting on it
-  const STAVE = { x0: -22, x1: 22, z: 10.2, gap: 0.45 };
-  ctx.strokeStyle = "#c4b597";
-  ctx.lineWidth = 0.12 * U;
-  for (let line = 0; line < 5; line++) {
-    ctx.beginPath();
-    ctx.moveTo(px(STAVE.x0), pz(STAVE.z + line * STAVE.gap));
-    ctx.lineTo(px(STAVE.x1), pz(STAVE.z + line * STAVE.gap));
-    ctx.stroke();
-  }
-  ctx.fillStyle = "#b9a888";
-  [[-14, 3], [-10, 2], [-6, 4], [-2, 1], [3, 3], [7, 2], [11, 0], [15, 2]].forEach(([x, step]) => {
-    ctx.beginPath();
-    ctx.ellipse(px(x), pz(STAVE.z + (4 - step) * STAVE.gap), 0.32 * U, 0.22 * U, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  // the great keyboard's weight on the paving: a soft shade round its case, so it rests
-  // on the plaza even where no shadows are drawn
-  const keys = keySpan();
-  const caseHalf = (WHITE_L + 0.9) / 2;
-  softRect(keys.left - 1, keys.right + 1, -0.15 - caseHalf - 0.5, -0.15 + caseHalf + 0.9, "rgba(104, 90, 68, 0.3)", 0.7, 7);
-  ctx.restore();
-
   // a round stone footing under each lamp post
   LAMPS.forEach((lamp) => {
     ctx.fillStyle = "#a99d86";
@@ -491,6 +436,7 @@ export function Ground({ surfAtlas }: { surfAtlas?: THREE.DataTexture } = {}) {
 
   return (
     <group>
+      <ConcertGarden />
       <Water kind="sea" geometry={assets.sea} shore={SEA_SHORE} position={[0, SEA.level, 0]} surfAtlas={surfAtlas} />
       <mesh position={[0, -0.02, 0]} geometry={assets.beach} material={assets.sand.material} receiveShadow />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} geometry={assets.grass} receiveShadow>

@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, lazy, Suspense, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { forwardRef, lazy, Suspense, useEffect, useMemo, useRef, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BODY_COLORS, DEFAULT_APPEARANCE } from "../model/catalog";
@@ -100,30 +100,32 @@ const SKIN = {
   ankle: new THREE.MeshStandardMaterial({ color: "#b58d66", roughness: 0.65 }),
 };
 
-/** Share each paint scheme across characters without adding meshes to the face. */
-const BODY_SKINS = new Map<string, THREE.MeshStandardMaterial>();
+/** Per-character eyelids share the same compiled program, with independent timing. */
 function bodySkin(color: BodyColor, face: FaceId) {
-  const key = `${color}/${face}`;
-  let skin = BODY_SKINS.get(key);
-  if (!skin) {
-    skin = new THREE.MeshStandardMaterial({ color: BODY_COLORS[color], vertexColors: true, roughness: 0.54 });
-    skin.onBeforeCompile = (shader) => {
-      shader.uniforms.kordiBlush = { value: new THREE.Color(FACE_DESIGN.blush) };
-      shader.uniforms.kordiExpression = { value: FACE_STYLE[face] };
-      shader.vertexShader = "varying vec3 vMascotPoint;\n" + shader.vertexShader.replace(
-        "#include <begin_vertex>", "#include <begin_vertex>\nvMascotPoint = position;",
-      );
-      shader.fragmentShader = `varying vec3 vMascotPoint; uniform vec3 kordiBlush; uniform float kordiExpression;\n${FACE_PAINT}\n` + shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        "#include <color_fragment>\nfloat kordiInkMask;\ndiffuseColor.rgb = kordiFace(diffuseColor.rgb, vMascotPoint, kordiBlush, kordiExpression, kordiInkMask);",
-      ).replace(
-        "#include <roughnessmap_fragment>",
-        "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.92, kordiInkMask);",
-      );
-    };
-    BODY_SKINS.set(key, skin);
-  }
-  return skin;
+  const blink = { value: 0 };
+  const skin = new THREE.MeshStandardMaterial({ color: BODY_COLORS[color], vertexColors: true, roughness: .77 });
+  skin.onBeforeCompile = (shader) => {
+    shader.uniforms.kordiBlink = blink;
+    shader.uniforms.kordiBlush = { value: new THREE.Color(FACE_DESIGN.blush) };
+    shader.uniforms.kordiExpression = { value: FACE_STYLE[face] };
+    shader.vertexShader = "varying vec3 vMascotPoint;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\nvMascotPoint = position;",
+    );
+    shader.fragmentShader = `varying vec3 vMascotPoint; uniform vec3 kordiBlush; uniform float kordiExpression; uniform float kordiBlink;\n${FACE_PAINT}\n` + shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      "#include <color_fragment>\nfloat kordiInkMask, kordiHighlight;\ndiffuseColor.rgb = kordiFace(diffuseColor.rgb, vMascotPoint, kordiBlush, kordiExpression, kordiInkMask, kordiHighlight);",
+    ).replace(
+      "#include <opaque_fragment>",
+      `float fuzz = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)),0.0,1.0), 2.6);
+       outgoingLight += (1.0 - kordiInkMask) * diffuseColor.rgb * vec3(.23,.18,.14) * fuzz;
+       outgoingLight += vec3(.84,.90,1.) * kordiHighlight;
+       #include <opaque_fragment>`,
+    ).replace(
+      "#include <roughnessmap_fragment>",
+      "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.92, kordiInkMask);",
+    );
+  };
+  return { skin, setBlink(value: number) { blink.value = value; } };
 }
 
 /**
@@ -144,7 +146,17 @@ export const KordiModel = forwardRef<
     glow?: number | RefObject<number>;
   }
 >(function KordiModel({ motion, scale = 1, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, glow = 0 }, ref) {
-  const skin = bodySkin(appearance.body, appearance.face);
+  const { skin, setBlink } = useMemo(() => bodySkin(appearance.body, appearance.face), [appearance.body, appearance.face]);
+  useEffect(() => () => skin.dispose(), [skin]);
+  const idle = useRef({ age: 0, nextBlink: 0, weight: 0, reduced: false });
+  useEffect(() => {
+    const pref = matchMedia("(prefers-reduced-motion: reduce)");
+    const state = idle.current;
+    const update = () => { state.reduced = pref.matches; };
+    update();
+    pref.addEventListener("change", update);
+    return () => pref.removeEventListener("change", update);
+  }, []);
   const sculpt = useWardrobeSculpt("kordi");
   const footGeometry = sculpt?.find((part) => part.name === "Boot")?.geometry ?? PARTS.foot;
   const armGeometry = sculpt?.find((part) => part.name === "Mitten")?.geometry ?? PARTS.arm;
@@ -164,6 +176,13 @@ export const KordiModel = forwardRef<
   useFrame((_, dt) => {
     const m = motion.current;
     const { phase, amount } = m;
+    const rest = idle.current;
+    rest.age += Math.min(dt,.1);
+    if (rest.age > rest.nextBlink + .18 || !rest.nextBlink) rest.nextBlink = rest.age + 2.6 + Math.random()*3.7;
+    const lid = (rest.age - rest.nextBlink) / .18;
+    setBlink(rest.reduced || lid < 0 ? 0 : Math.sin(Math.PI*lid)**2);
+    rest.weight = THREE.MathUtils.damp(rest.weight, m.emote || fishing || rest.reduced || Math.abs(m.stretch) > .01 || m.land > .01 || amount > .02 ? 0 : 1, 8, dt);
+    const breath = rest.weight * Math.sin(rest.age*2.3 + .24*Math.sin(rest.age*.94) + skin.id);
     const swing = Math.sin(phase) * amount;
     const run = m.emote ? 0 : Math.max(0, amount - 1);
     // emote clock is local: restart whenever the emote changes
@@ -178,8 +197,8 @@ export const KordiModel = forwardRef<
     // walk cycle (the baseline every emote layers on top of)
     let leftArmX = -swing * 0.5;
     let rightArmX = swing * 0.5;
-    let leftArmZ = 0.5;
-    let rightArmZ = -0.5;
+    let leftArmZ = 0.5 + .036*breath;
+    let rightArmZ = -0.5 - .036*breath;
     let bodyY = Math.abs(swing) * 0.045;
     let bodyRotY = 0;
     let catchLean = 0;
@@ -249,7 +268,8 @@ export const KordiModel = forwardRef<
       }
     }
     if (body.current) {
-      body.current.position.y = bodyY;
+      body.current.position.y = bodyY + .008*breath;
+      body.current.scale.set(1 - .006*breath, 1 + .011*breath, 1 - .006*breath);
       // lean into acceleration and bank into turns (emotes keep their own posture)
       const lean = m.emote ? 0 : m.lean * 0.22 + run * 0.42;
       const bank = m.emote ? 0 : -m.bank * 0.18;

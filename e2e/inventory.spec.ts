@@ -1,5 +1,27 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { jumpUntilUp, openWorld, waitForRegion, walkUntilMoved, where } from "./world";
+import { jumpUntilUp, openWorld, seedGuest, waitForRegion, walkUntilMoved, where } from "./world";
+
+test("the bag uses each earned crown and accessory's own artwork", async ({ page }) => {
+  await seedGuest(page, { bests: { clouds: 1, night: 1, ruins: 1, lagoon: 1, clockwork: 1, symphony: 1 }, necklace: true });
+  await openWorld(page, "neon");
+  await page.keyboard.press("KeyI");
+  const bag = page.getByRole("dialog", { name: "인벤토리" });
+  for (const [name,id] of Object.entries({
+    "황금 목걸이":"gold-necklace", "안경":"glasses", "베레모":"beret", "꽃":"flower",
+    "불꽃 왕관":"flame-crown", "심해의 왕관":"tide-crown",
+  })) {
+    const button = bag.getByRole("button", { name: new RegExp("^" + name + " ·") });
+    await expect(button).toBeVisible();
+    const path = await button.evaluate(async (el) => {
+      const span = el.querySelector("span[aria-hidden]")!;
+      const image = new Image();
+      image.src = getComputedStyle(span).backgroundImage.slice(5,-2);
+      await image.decode();
+      return new URL(image.src).pathname;
+    });
+    expect(path).toBe(`/world/wardrobe/icons/${id}.webp`);
+  }
+});
 
 test("the inventory takes keyboard focus and releases movement when closed", async ({ page }) => {
   await openWorld(page, "neon");

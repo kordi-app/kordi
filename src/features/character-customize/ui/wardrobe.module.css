@@ -53,7 +53,7 @@
 .socket { display: grid; place-items: center; width: 100%; aspect-ratio: 1.18; max-height: 58px; border-radius: 11px; border: 1px solid #dfd6e6; background: linear-gradient(145deg,#faf7fc,#eee7f2); }
 .socket[data-empty="true"] { background: #f7f4f8; border-style: dashed; }
 .ghost { width: 37%; height: 37%; stroke-width: 1.35; color: #897d94; }
-.art { display: block; width: 83%; height: auto; aspect-ratio: 1; max-height: 100%; background-image: url('/kordi/wardrobe-items.webp'); background-repeat: no-repeat; background-size: 400% 400%; }
+.art { display: block; width: 86%; aspect-ratio: 1; max-height: 100%; background: center / contain no-repeat; filter: drop-shadow(0 1px 1px #44220d33); }
 .error { margin: 0 18px 16px; color: #973c47; font-size: .86rem; }
 .previewLoading { height: 100%; width: 100%; background: #78748b30; }
 .loadingTile { aspect-ratio: 1; border-radius: 8px; }
@@ -113,8 +113,6 @@
 :global([data-world-inventory]) .ghost { color: #726b57; }
 :global([data-world-inventory]) .error { color: #8c3d3b; }
 :global([data-world-inventory]) .inventory button:focus-visible { outline: 2px solid #185a56; outline-offset: 1px; }
-
-.tailoredArt { display: block; width: 100%; height: 100%; background-size: contain; background-position: center; background-repeat: no-repeat; }
 
 .inventory[data-view] .layout { display: block; height: auto; }
 .inventory[data-view="equipment"] .loadout { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); align-items: start; gap: 12px; overflow: visible; }

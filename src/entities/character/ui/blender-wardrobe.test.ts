@@ -2,10 +2,21 @@ import { readFileSync } from "node:fs";
 import { Box3, Mesh } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it } from "vitest";
-import { ACCESSORY_IDS, HAT_IDS } from "../model/catalog";
+import { ACCESSORY_IDS, HAT_IDS, PET_IDS } from "../model/catalog";
 import { TAILOR_STOCK } from "../model/tailor";
 
 const wardrobe = ["kordi", ...HAT_IDS, ...ACCESSORY_IDS, ...Object.values(TAILOR_STOCK).flat()];
+
+it("ships a distinct transparent wardrobe thumbnail for every catalogue item", () => {
+  const items = [...HAT_IDS, ...ACCESSORY_IDS, ...PET_IDS];
+  const pictures = items.map(id => {
+    const bytes = readFileSync(new URL(`../../../../public/world/wardrobe/icons/${id}.webp`, import.meta.url));
+    expect(bytes.toString("ascii", 8, 16)).toBe("WEBPVP8X");
+    expect(bytes[20] & 16).toBe(16);
+    return bytes.toString("base64");
+  });
+  expect(new Set(pictures).size).toBe(items.length);
+});
 
 describe.each(wardrobe)("Blender wardrobe %s", (id) => {
   it("loads only the intended piece at Kordi's original wear scale", async () => {

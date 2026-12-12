@@ -18,24 +18,14 @@ const EQUIPPED_SLOTS = ["garment", "hat", "accessory", "pet", "rod"] as const;
 const SLOTS = EQUIPPED_SLOTS.filter((category) => category !== "rod");
 type Slot = typeof SLOTS[number];
 const ICONS = { garment: Shirt, hat: Crown, accessory: Gem, pet: PawPrint };
-/** Empty cells preserve the positions baked into the wardrobe atlas. */
-const ART = [
-  "crown", "star-crown", "flame-crown", "tide-crown", "chrono-crown", "maestro-crown", "ribbon", "beret", "headphones", "flower", null,
-  null, null, null, "scarf", "bowtie", "glasses", "gold-necklace", "moon-whale",
-];
 
 function ItemArt({ slot, item, tailored }: { slot: Slot; item: string | null; tailored?: boolean }) {
-  if (item && tailored) return <span aria-hidden className={styles.tailoredArt} style={{ backgroundImage: `url(/world/tailor/${item}.webp)` }} />;
   if (!item) {
     const Icon = ICONS[slot];
     return <Icon aria-hidden className={styles.ghost} />;
   }
-  if (item === "musicbox-brooch") {
-    return <span aria-hidden className={styles.art} style={{ background: "url('/kordi/musicbox-brooch.webp') center / contain no-repeat" }} />;
-  }
-  const index = ART.indexOf(item);
-  if (index < 0) return null;
-  return <span aria-hidden className={styles.art} style={{ backgroundPosition: `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 100 / 3}%` }} />;
+  const folder = tailored ? "tailor" : "wardrobe/icons";
+  return <span aria-hidden className={styles.art} style={{ backgroundImage: `url(/world/${folder}/${item}.webp)` }} />;
 }
 
 type InventoryData = {
