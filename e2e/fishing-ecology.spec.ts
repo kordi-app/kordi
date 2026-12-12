@@ -38,6 +38,9 @@ for (const site of ["stream", "front", "north"] as const) {
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", msg => { if (msg.text().includes("Shader Error")) errors.push(msg.text()); });
+    // Mount the pier on the first encounter's clock. Rewinding an already
+    // open panel can otherwise expire the restored line before its first frame.
+    await page.clock.setFixedTime(lines.values().next().value!.started!);
     await openWorld(page, "hall");
     if (site === "stream") {
       await teleport(page, { x: 49, y: .5, z: 0 });
