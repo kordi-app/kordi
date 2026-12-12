@@ -8,7 +8,7 @@ import { HALL_CAST_LENGTH } from "../engine/hall-shore";
 import { SEA, waterLevelAt } from "../engine/water";
 import { CASE_H, PRESS_DEPTH, keyAt, type KeyRange } from "../engine/layout";
 import { stepGait } from "../engine/player";
-import { lerpAngle } from "../engine/physics";
+import { RemoteMotion } from "../net/remote-motion";
 import { IDLE_ROD, type FishingMotion, DEFAULT_APPEARANCE, TAILOR_STOCK, type TailorLook, type Appearance, type KordiMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { useLabelTexture } from "./label-texture";
@@ -30,11 +30,7 @@ function remoteTailoring(wire?: Partial<TailorLook>): TailorLook {
   };
 }
 
-/**
- * Another visitor's Kordi. Network updates arrive ~10×/s; the model eases
- * toward the latest one every frame so motion stays smooth, and the walk
- * cycle is driven by how fast it is actually moving.
- */
+/** The avatar, name tag and fishing rod follow the same interpolated pose. */
 export function RemoteKordi({
   id,
   name,
@@ -61,8 +57,8 @@ export function RemoteKordi({
   const rodShown = useRef(false);
   const initial = remotes.current.get(id);
   const pos = useRef(new THREE.Vector3(initial?.x ?? 0, 0, initial?.z ?? 0));
-  const heading = useRef(initial?.h ?? 0);
-  const { texture, aspect } = useLabelTexture(name);
+  const [movement] = useState(() => new RemoteMotion());
+  const { texture, aspect } = useLabelTexture(name, { nameTag: true });
   // the emote bubble is React state, but only changes when the emote does
   const [emote, setEmote] = useState<EmoteId | null>(null);
   const emoteShown = useRef<EmoteId | null>(null);
@@ -88,28 +84,27 @@ export function RemoteKordi({
       setHoldingRod(active);
     }
     const dt = Math.min(rawDelta, 0.05);
-    const ease = 1 - Math.exp(-dt * 12);
+    const pose = movement.sample(target, performance.now());
 
     const beforeX = pos.current.x;
     const beforeZ = pos.current.z;
-    pos.current.x = THREE.MathUtils.lerp(pos.current.x, target.x, ease);
-    pos.current.z = THREE.MathUtils.lerp(pos.current.z, target.z, ease);
+    pos.current.x = pose.x;
+    pos.current.z = pose.z;
     // Use the reported height when the server relays it (jumps, the climb);
     // otherwise stand on whatever is underfoot
-    let targetY = target.y;
+    let targetY = pose.y;
     if (targetY === undefined) {
       const key = course ? null : keyAt(pos.current.x, pos.current.z, keys);
       targetY = key ? CASE_H + key.height - PRESS_DEPTH : 0;
     }
     const beforeY = pos.current.y;
-    pos.current.y = THREE.MathUtils.lerp(pos.current.y, targetY, 1 - Math.exp(-dt * 18));
+    pos.current.y = pose.y ?? THREE.MathUtils.lerp(beforeY, targetY, 1 - Math.exp(-dt * 18));
 
-    heading.current = lerpAngle(heading.current, target.h, ease);
     if (active && cast) {
       const point = cast.cue.target;
       const dx = (point?.x ?? pos.current.x) - pos.current.x;
       const dz = (point?.z ?? pos.current.z) - pos.current.z;
-      const sin = Math.sin(heading.current), cos = Math.cos(heading.current);
+      const sin = Math.sin(pose.h), cos = Math.cos(pose.h);
       const water = point ? waterLevelAt(point.x, point.z) ?? SEA.level : SEA.level;
       Object.assign(fishing.current, cast.cue, {
         distance: point ? (dx * sin + dz * cos) / SCALE : HALL_CAST_LENGTH / SCALE,
@@ -118,14 +113,16 @@ export function RemoteKordi({
       });
     }
 
-    const speed = Math.hypot(pos.current.x - beforeX, pos.current.z - beforeZ) / Math.max(dt, 1e-3);
+    const elapsed = Math.max(rawDelta, 1e-3);
+    const speed = movement.reset ? 0 : Math.hypot(pose.x - beforeX, pose.z - beforeZ) / elapsed;
     const m = motion.current;
     stepGait(m, dt, speed);
     // rising fast reads as a jump (their pet spouts stars, like mine)
-    m.stretch = THREE.MathUtils.clamp((pos.current.y - beforeY) / Math.max(dt, 1e-3) / 7.5, -0.4, 1);
+    const stretch = THREE.MathUtils.clamp((pos.current.y - beforeY) / elapsed / 7.5, -.4, 1);
+    m.stretch = movement.reset ? 0 : THREE.MathUtils.damp(m.stretch, stretch, 17, dt);
 
     group.current.position.copy(pos.current);
-    group.current.rotation.y = heading.current;
+    group.current.rotation.y = pose.h;
     if (tag.current) {
       const far = THREE.MathUtils.smoothstep(camera.position.distanceTo(pos.current), TAG_NEAR, TAG_FAR);
       tag.current.opacity = 1 - far * (1 - TAG_MIN_OPACITY);
@@ -162,8 +159,8 @@ export function RemoteKordi({
     <group ref={group}>
       <KordiModel fishing={holdingRod?fishing:undefined} motion={motion} scale={SCALE} appearance={look} tailoring={tailoring} glow={glow} />
       {/* name tag floats above the head and always faces the camera */}
-      <sprite position={[0, 2.55 + labelLift, 0]} scale={[0.42 * aspect, 0.42, 1]}>
-        <spriteMaterial ref={tag} map={texture} transparent depthWrite={false} />
+      <sprite position={[0, 2.78 + labelLift, 0]} scale={[0.40 * aspect, 0.40, 1]}>
+        <spriteMaterial ref={tag} map={texture} toneMapped={false} transparent depthWrite={false} />
       </sprite>
       {/* keyed by emote so each new one pops in */}
       {emote ? <EmoteBubble key={emote} emote={emote} offsetY={3.15 + labelLift} /> : null}

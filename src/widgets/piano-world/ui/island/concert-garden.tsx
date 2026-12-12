@@ -12,7 +12,7 @@ import { roundedRect } from "./shared";
 
 const useCarvings = makeSceneMeshesHook("concert-garden.glb", ["Lyre", "Parterre"] as const);
 
-// A shallow inscription follows the lower rim of the compass at spawn.
+// A shallow inscription follows the lower rim of the medallion at spawn.
 function inscribeRim(ctx: CanvasRenderingContext2D) {
   const verse = "Come to me, all you who are weary and burdened, and I will give you rest.  ·  Matthew 11:28";
   ctx.save();
@@ -116,30 +116,33 @@ function paving() {
   circle(0,0,2.60,jade);
   circle(0,0,2.32,ivory);
   circle(0,0,2.23,gold,.05);
-  for(let i=0;i<48;i++) {
-    ctx.rotate(Math.PI/24);
-    if(i >= 11 && i <= 35) {
-      if(i%3===0) circle(0,2.46,.068,ivory);
-      else { ctx.fillStyle=gold; ctx.fillRect(-.022,2.36,.044,.2); }
-    }
-    if(i%3) continue;
-    const tip = i%6 ? 1.7 : 2.14;
-    for(const side of [-1,1]) {
-      ctx.beginPath();
-      ctx.moveTo(0,.32); ctx.lineTo(.24*side,.98); ctx.lineTo(0,tip);
-      ctx.fillStyle=side===1 ? "#83aba1" : "#568c85";
-      ctx.fill();
-    }
-    circle(0,tip+.04,.048,gold);
+  for (let i = 12; i <= 36; i++) {
+    ctx.save();
+    ctx.rotate(i * Math.PI / 24);
+    if (i % 3 === 0) circle(0,2.46,.068,ivory);
+    else { ctx.fillStyle = gold; ctx.fillRect(-.022,2.36,.044,.2); }
+    ctx.restore();
   }
-  circle(0,0,.65,gold);
-  circle(0,0,.57,jade);
-  circle(0,0,.41,"#f1c578",.036);
-  circle(0,0,.2,ivory);
+  // Inlaid Latin cross, upright from the arrival camera.
+  const cross = new Path2D("M-.24 -1.87 H.24 V-.76 H1.26 V-.28 H.24 V1.87 H-.24 V-.28 H-1.26 V-.76 H-.24 Z");
+  ctx.lineJoin = "round";
+  ctx.lineWidth = .145;
+  ctx.strokeStyle = "#a97e43";
+  ctx.stroke(cross);
+  ctx.lineWidth = .104;
+  ctx.strokeStyle = "#e7be73";
+  ctx.stroke(cross);
+  const enamel = ctx.createLinearGradient(-.7,-1.8,.7,1.8);
+  enamel.addColorStop(0,"#76a69c");
+  enamel.addColorStop(.55,jade);
+  enamel.addColorStop(1,"#305f60");
+  ctx.fillStyle = enamel;
+  ctx.fill(cross);
   ctx.restore();
   for(let i=0;i<460;i++) {
     const x = hash(i,51)*61-30.5;
     const y = i%2 ? -8+hash(i,57)**2*4 : 4.1+hash(i,56)*9;
+    if (Math.hypot(x - SPAWN.x, y - 6.42) < 2.83) continue;
     ctx.fillStyle=i%4 ? "#e9a3a5a6" : "#9c9e57a1";
     ctx.beginPath(); ctx.ellipse(x,y,.11,.053,hash(i,55)*Math.PI,0,Math.PI*2); ctx.fill();
   }

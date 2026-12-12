@@ -9,8 +9,6 @@ import type { PresenceInfo } from "../../net/use-world-presence";
 import type { AudioState } from "../../audio/use-world-audio";
 import { HUD_CARD, HUD_CHIP } from "./surface";
 
-const MAX_LISTED = 8;
-
 /** The quiet chips of the bottom-left stack: one height, one type size */
 const STATUS_CHIP = cn(HUD_CHIP, "flex h-7 items-center gap-1.5 px-3 text-xs text-muted-foreground");
 
@@ -75,23 +73,11 @@ function PresencePanel({ info, copy }: { info: PresenceInfo; copy: PianoWorldCop
       </div>
     );
   }
-  const listed = info.others.slice(0, MAX_LISTED);
-  const hidden = info.others.length - listed.length;
   return (
-    <div className={cn(HUD_CARD, "max-w-64 px-3 py-2 text-xs")}>
-      <div className="flex items-center gap-1.5 text-foreground">
-        <StatusDot tone="on" />
-        <span className="font-semibold">{copy.channel.replace("{channel}", String(info.channel ?? ""))}</span>
-        <span className="text-muted-foreground">
-          {copy.online.replace("{count}", (info.others.length + 1).toLocaleString())}
-        </span>
-      </div>
-      {listed.length > 0 ? (
-        <p className="mt-1 truncate text-muted-foreground hud-compact:hidden">
-          {listed.map((p) => p.name).join(", ")}
-          {hidden > 0 ? ` +${hidden}` : ""}
-        </p>
-      ) : null}
+    <div className={STATUS_CHIP}>
+      <StatusDot tone="on" />
+      <span className="font-semibold text-foreground">{copy.channel.replace("{channel}", String(info.channel ?? ""))}</span>
+      <span>{copy.online.replace("{count}", (info.others.length + 1).toLocaleString())}</span>
     </div>
   );
 }
