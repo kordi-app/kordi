@@ -9,6 +9,7 @@ const shadowVertex = /* glsl */ `
   attribute float fishOpacity;
   attribute float fishForm;
   attribute float fishSwim;
+  attribute float fishPhase;
   varying vec2 vUv;
   varying float vFishOpacity;
   varying vec2 vMark;
@@ -24,7 +25,7 @@ const shadowVertex = /* glsl */ `
     vMark = fishMark;
     vForm = fishForm;
     vSwim = fishSwim;
-    vSwimPhase = dot(instanceMatrix[3].xz, vec2(0.55, 0.83));
+    vSwimPhase = fishPhase;
     vec4 instancePosition = instanceMatrix * vec4(position, 1.0);
     vec4 world = modelMatrix * instancePosition;
     vWaterXZ = world.xz;
@@ -53,31 +54,38 @@ const shadowFragment = /* glsl */ `
     float ripple = sin(phase - uTime * 2.1) * uMotion;
     float tail = smoothstep(-0.09, 0.43, -p.y);
     float style = floor(vSwim + 0.5);
-    float beat = vSwimPhase + uTime * 5.6;
+    float tempo = 1.0 + .17 * sin(vSwimPhase * 3.31);
+    float cycle = uTime * tempo;
+    float stroke = .5 + .5 * sin(cycle * 2.22 + vSwimPhase + .63 * sin(cycle * .95));
+    float effort = smoothstep(.12, .85, stroke);
+    float beat = vSwimPhase + cycle * 5.6;
     float amplitude = 0.044;
     p.x += ripple * 0.012;
     if (style == ${SWIM_STYLE.dart}.0) {
-      beat = vSwimPhase + uTime * 10.5;
+      beat = vSwimPhase + cycle * 10.5;
       // Tiny fish paddle in short spurts rather than beating in sync.
       amplitude = mix(0.022, 0.074, pow(0.5 + 0.5 * sin(uTime * 2.8 + vSwimPhase), 2.0));
     } else if (style == ${SWIM_STYLE.sweep}.0) {
-      beat = vSwimPhase + uTime * 3.3;
+      beat = vSwimPhase + cycle * 3.3;
       amplitude = 0.075;
     } else if (style == ${SWIM_STYLE.surge}.0) {
-      beat = vSwimPhase + uTime * 7.5;
+      beat = vSwimPhase + cycle * 7.5;
       amplitude = mix(0.025, 0.061, pow(0.5 + 0.5 * cos(uTime * 1.9 + vSwimPhase), 2.0));
     } else if (style == ${SWIM_STYLE.hover}.0) {
-      beat = vSwimPhase + uTime * 3.8;
+      beat = vSwimPhase + cycle * 3.8;
       amplitude = 0.024;
     }
+    amplitude *= .32 + .84 * effort;
+    beat += stroke * .96;
+    p.x += sin(beat + p.y * 5.0) * (.014 + .008 * effort) * uMotion * (1.0 - smoothstep(.02, .38, abs(p.y)));
     if (style == ${SWIM_STYLE.slither}.0) {
       // A wave runs along the entire eel, building from head to tail.
       float spine = smoothstep(-0.32, 0.35, -p.y);
-      p.x += sin(vSwimPhase + uTime * 4.5 + p.y * 15.0) * mix(0.017, 0.074, spine) * uMotion;
+      p.x += sin(vSwimPhase + cycle * 4.5 + p.y * 15.0) * mix(0.017, 0.074, spine) * uMotion;
     } else if (style == ${SWIM_STYLE.ray}.0) {
       // Rays flap their wings in waves and steer with a much softer tail motion.
       float wing = smoothstep(0.04, 0.29, abs(p.x));
-      float flap = sin(vSwimPhase + uTime * 3.5 - abs(p.x) * 8.0);
+      float flap = sin(vSwimPhase + cycle * 3.5 - abs(p.x) * 8.0);
       p.y += flap * wing * 0.052 * uMotion;
       p.x *= 1.0 + (0.5 + 0.5 * flap) * wing * 0.15 * uMotion;
       p.x += tail * sin(beat + p.y * 5.0) * 0.027 * uMotion;
@@ -85,6 +93,11 @@ const shadowFragment = /* glsl */ `
       p.x += tail * sin(beat + p.y * 6.0) * amplitude * uMotion;
     }
 
+    bool horse = vForm > 3.5 && vForm < 4.5;
+    if (horse) {
+      p.y += .032 * sin(cycle * 2.25 + vSwimPhase) * uMotion;
+      p.x += p.y * .14 * sin(cycle * 1.84 + vSwimPhase) * uMotion;
+    }
     vec2 bodySize = vec2(0.147, 0.263);
     if (vForm > 0.5 && vForm < 1.5) bodySize = vec2(0.065, 0.34);
     if (vForm > 1.5 && vForm < 2.5) bodySize = vec2(0.098, 0.31);
@@ -108,10 +121,23 @@ const shadowFragment = /* glsl */ `
       float wing = abs(p.x) / 0.27 + abs(p.y - 0.065 + abs(p.x) * 0.28) / 0.20;
       edge = min(edge, wing);
     }
-    if (vForm > 3.5 && vForm < 4.5) {
-      float head = length((p - vec2(0.047, 0.247)) / vec2(0.082, 0.088));
-      float hook = length((p - vec2(-0.036, -0.13)) / vec2(0.062, 0.10));
-      edge = min(body, min(head, hook));
+    if (horse) {
+      // Profile view: arched neck, coronet, tubular snout and an open spiral.
+      float head = length((p - vec2(.012,.273)) / vec2(.108,.092));
+      float snout = length((p - vec2(.139,.243)) / vec2(.106,.035));
+      float lip = length((p - vec2(.226,.243)) / vec2(.024,.046));
+      float crown = abs(p.x + .060 + .38*(p.y-.34))/.055 + abs(p.y-.342)/.093;
+      float neck = length((p - vec2(-.068,.164)) / vec2(.073,.145));
+      float belly = length((p - vec2(-.008,.005)) / vec2(.119,.167));
+      float sail = abs(p.x+.13)/.064 + abs(p.y-.055)/.11;
+      float stem = length((p - vec2(-.068,-.158)) / vec2(.05,.132));
+      vec2 q = p - vec2(.020,-.259);
+      float angle = mod(atan(q.y, q.x) + 3.57, 6.283185);
+      float coil = abs(length(q) - (.11 - .010 * angle)) / (.038 - .003 * angle);
+      if (angle > 5.57) coil = 2.0;
+      float curl = length((p - vec2(-.002,-.210)) / vec2(.026,.025));
+      edge = min(min(min(head, snout), min(lip, crown)), min(neck, min(belly, sail)));
+      edge = min(edge, min(stem, min(coil, curl)));
     }
     if (vForm > 4.5 && vForm < 5.5) {
       float claw = length((vec2(abs(p.x), p.y) - vec2(0.129, 0.27)) / vec2(0.063, 0.12));
@@ -144,7 +170,7 @@ const shadowFragment = /* glsl */ `
       float whip = length(vec2((p.x + 0.012) / 0.022, (p.y + 0.225) / mix(0.27, 0.21, manta)));
       edge = min(body, min(wing, whip));
     }
-    float silhouette = 1.0 - smoothstep(0.64, 1.20, edge);
+    float silhouette = 1.0 - smoothstep(horse ? .78 : .64, 1.20, edge);
     float opacity = mix(0.46, 0.49, uStream) * (0.93 + 0.07 * ripple);
     vec3 ink = vMark.x > 1.5 ? vec3(.68,.85,.96) : vMark.x > .5 ? vec3(.98,.53,.08) : uInk;
     float cover = smoothstep(vMark.y - .08, vMark.y + .08, p.y);
@@ -161,10 +187,10 @@ const shadowFragment = /* glsl */ `
 export const SHADOW_CAP = 80;
 
 export function createShadowLayer() {
-  // Small triangles keep each silhouette close to the waves. The four shader
+  // Small triangles keep each silhouette close to the waves. The shader
   // attributes share one dynamic upload, independent of the instance transforms.
   const geometry = new THREE.PlaneGeometry(.62, 1.12, 6, 10).rotateX(Math.PI / 2);
-  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(SHADOW_CAP * 5), 5)
+  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(SHADOW_CAP * 6), 6)
     .setUsage(THREE.DynamicDrawUsage);
   function attribute(name: string, size: number, offset: number) {
     const value = new THREE.InterleavedBufferAttribute(data, size, offset);
@@ -175,6 +201,7 @@ export function createShadowLayer() {
   const opacity = attribute("fishOpacity", 1, 2);
   const form = attribute("fishForm", 1, 3);
   const swimStyle = attribute("fishSwim", 1, 4);
+  const phase = attribute("fishPhase", 1, 5);
   const material = new THREE.ShaderMaterial({
     vertexShader: shadowVertex,
     fragmentShader: shadowFragment,
@@ -186,5 +213,5 @@ export function createShadowLayer() {
     },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
-  return { geometry, material, data, marks, opacity, form, swimStyle, transform: new THREE.Matrix4() };
+  return { geometry, material, data, marks, opacity, form, swimStyle, phase, transform: new THREE.Matrix4() };
 }

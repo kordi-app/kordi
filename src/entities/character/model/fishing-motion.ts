@@ -135,16 +135,18 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   };
   const input = state.pendingReelAt ?? state.reelInputAt;
   const tension = input == null ? 0 : ease(((state.reelAt || wallTime) - input) / 180) * (pulling ? 1 - ease(reel / .23) : 1);
+  const reach = smooth(Math.hypot(state.distance, state.lateral ?? 0), .8, 5.4);
   const lift = pulling
-    ? 0.94 * Math.sin(Math.PI * ease(reel / 0.8))
+    ? (.73 + .32 * reach) * Math.sin(Math.PI * ease(reel / 0.8))
     : toss
-      ? 0.86 * Math.sin(Math.PI * ease(t / 0.31))
+      ? (.61 + .36 * reach) * Math.sin(Math.PI * ease(t / 0.31))
       : 0;
   const idle = 0.41 + (state.aimPitch ?? 0);
+  const forward = .82 + .38 * reach;
   const castPitch = (age: number) => age < .27
     ? idle - (idle + .36) * ease(age / .27)
-    : age < .5 ? -.36 + 1.46 * ease((age - .27) / .23)
-    : 1.1 - .35 * ease((age - .5) / .34);
+    : age < .5 ? -.36 + (forward + .36) * ease((age - .27) / .23)
+    : forward - (forward - .75) * ease((age - .5) / .34);
   const tug = (at: number) => state.encounter?.outcome !== "stolen" && !state.dry && state.biteAt > 0
     && at >= state.biteAt && at <= state.endAt ? .12 * Math.sin((at - state.biteAt) * .014) : 0;
   let pitch = cast ? castPitch(t) + tug(now) : idle;
@@ -153,14 +155,23 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
     const at = input ?? state.reelAt;
     const start = castPitch((at - tossAt) / 1000) + tug(at);
     pitch = start + (idle - start) * ease(reel / .91)
-      - (state.caught ? .89 : .52) * Math.sin(Math.PI * ease(reel / .91));
+      - (state.caught ? .72 : .38) * (.77 + reach * .36) * Math.sin(Math.PI * ease(reel / .91));
   }
   if (deployed) pitch -= tension * .21;
   if (reduced) pitch = pulling ? 0.38 : cast ? 0.73 : 0.41 + (state.aimPitch ?? 0);
   const releaseAtReel = Math.min(1, Math.max(0, ((input ?? state.reelAt) - tossAt - 270) / 590));
   const expired = cast && state.encounter?.outcome !== "empty" ? ease((now - state.endAt) / 580) : 0;
   pitch += (idle - pitch) * expired;
-  const progress = pulling ? releaseAtReel * (1 - ease(reel / 0.69)) : cast ? landed * (1 - expired) : 0;
+  const retrieve = ease(reel / (.49 + .20 * reach));
+  const progress = pulling ? releaseAtReel * (1 - retrieve) : cast ? landed * (1 - expired) : 0;
+  // A distant float skims towards the angler before lifting. Blend the
+  // outgoing arc into an interrupted cast without snapping to the water.
+  const returnBlend = pulling ? ease(reel / .18) : 0;
+  const arc = reduced ? 0 : 4 * progress * (1 - progress);
+  const height = arc * ((.24 + .61 * reach) * (1 - returnBlend)
+    + returnBlend * (.16 + .24 * reach - .38 * reach * progress));
+  const sweep = arc * (.055 + .14 * reach) * (1 - 1.8 * returnBlend);
+  const tilt = arc * (.38 + reach * .53) * (1 - 2 * returnBlend);
   // A wake expands from the contact point, even while the float travels back.
   const impact = pulling ? reel : t - .86;
   const wet = pulling ? releaseAtReel >= 1 : cast;
@@ -170,5 +181,5 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const dipped = state.encounter?.outcome !== "observe" && (biting || (pulling && state.caught));
   const dip = dipped ? (reduced ? 1 : ease(biteAge / 105)) * (pulling ? 1 - ease(reel / .14) : 1) : 0;
   const depth = .09 * dip;
-  return { depth, nibble, pitch, lift: reduced ? 0 : lift + (deployed ? .16 * tension : 0), progress, biting, pulling, toss, cast, splash, reel };
+  return { height, sweep, tilt, depth, nibble, pitch, lift: reduced ? 0 : lift + (deployed ? .16 * tension : 0), progress, biting, pulling, toss, cast, splash, reel };
 }

@@ -4,7 +4,7 @@ import { createShadowLayer, SHADOW_CAP } from "./shadow-material";
 it("packs shadow attributes into one upload without overwriting neighbouring fish", () => {
   const { geometry, material, marks, opacity, form, swimStyle, data } = createShadowLayer();
   try {
-    for (const name of ["fishMark", "fishOpacity", "fishForm", "fishSwim"]) {
+    for (const name of ["fishMark", "fishOpacity", "fishForm", "fishSwim", "fishPhase"]) {
       const attribute = geometry.getAttribute(name);
       expect(attribute.count).toBe(SHADOW_CAP);
       expect("data" in attribute && attribute.data === data).toBe(true);

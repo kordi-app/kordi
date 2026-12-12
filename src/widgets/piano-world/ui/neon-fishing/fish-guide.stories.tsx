@@ -22,7 +22,7 @@ export const NorthShore: Story = { args: { site: "north" } };
 export const MantaRay: Story = {
   args: { site: "front", initialFish: "mantaRay", now: Date.UTC(2026, 6, 7, 4) },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("heading", { name: /22종|22 species/ })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: /27종|27 species/ })).toBeVisible();
     await expect(canvas.getByRole("button", { name: /^(만타가오리|Manta Ray)$/ })).toHaveAttribute("aria-pressed", "true");
     await expect(canvas.getByText(/출현 확률|Spawn chance/)).toBeVisible();
     await expect(canvas.getByText(/0\.86초|0\.86s/)).toBeVisible();

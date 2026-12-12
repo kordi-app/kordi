@@ -6,17 +6,26 @@ const northFish = [
   "smelt", "wrasse", "amberjack", "cod", "halibut", "wolffish",
   "herring", "rockfish", "dogfish", "monkfish", "sardine", "mackerel",
   "haddock", "redSnapper", "atlanticSalmon", "seaRobin", "bluefinTuna", "swordfish",
-  "arcticChar", "pollock", "oarfish", "coelacanth",
+  "arcticChar", "pollock",
+  "capelin", "atkaMackerel", "sablefish", "lumpfish", "bonito",
+  "oarfish", "coelacanth",
 ] as const;
 const southFish = [
   "clownfish", "butterflyfish", "seahorse", "lionfish", "stingray", "pufferfish",
   "flyingfish", "needlefish", "parrotfish", "blueTang", "goby", "royalGramma",
   "triggerfish", "morayEel", "mahiMahi", "oceanSunfish", "hammerhead", "mantaRay",
-  "moorishIdol", "cardinalfish", "sailfish", "whaleShark",
+  "moorishIdol", "cardinalfish",
+  "yellowTang", "emperorAngel", "sergeantMajor", "squirrelfish", "barracuda",
+  "sailfish", "whaleShark",
 ] as const;
 
 const streamFish = [
-  "minnow", "crucian", "bitterling", "catfish", "mandarinFish", "trout", "crayfish",
+  "minnow", "crucian", "bitterling", "catfish", "mandarinFish",
+  "stripedShiner", "darkChub", "ayu", "lenok", "cherrySalmon",
+  "carp", "koi", "grassCarp", "silverCarp", "loach",
+  "spinedLoach", "gudgeon", "perch", "bluegill", "bass",
+  "snakehead", "riverEel", "bullhead", "icefish", "shiner",
+  "trout", "crayfish",
 ] as const;
 
 export type StreamFish = typeof streamFish[number];
@@ -66,17 +75,20 @@ const KST_OFFSET = 9 * 3_600_000;
 export const fishingDay = (now: number) => Math.floor((now + KST_OFFSET) / 86_400_000);
 export const fishingHour = worldHour;
 const dayFish = new Set<Fish>([
+  "stripedShiner", "ayu", "cherrySalmon", "koi", "grassCarp", "perch", "bluegill", "atkaMackerel", "bonito", "yellowTang", "emperorAngel",
   "bitterling", "arcticChar", "moorishIdol",
   "wrasse", "amberjack", "clownfish", "butterflyfish", "flyingfish", "blueTang",
   "mackerel", "redSnapper", "bluefinTuna", "swordfish", "royalGramma", "mahiMahi",
   "oceanSunfish", "mantaRay", "sailfish", "whaleShark",
 ]);
 const nightFish = new Set<Fish>([
+  "loach", "snakehead", "riverEel", "bullhead", "sablefish", "squirrelfish",
   "catfish", "cardinalfish",
   "wolffish", "dogfish", "monkfish", "lionfish", "needlefish", "crayfish",
   "seaRobin", "oarfish", "coelacanth", "morayEel", "hammerhead",
 ]);
 const coolSeason = new Set<Fish>([
+  "lenok", "cherrySalmon", "icefish", "capelin", "atkaMackerel", "sablefish", "lumpfish",
   "arcticChar", "pollock",
   "smelt", "cod", "halibut", "herring", "trout", "sardine", "mackerel",
   "haddock", "atlanticSalmon", "bluefinTuna", "oarfish", "coelacanth",

@@ -1,4 +1,4 @@
-"""Run from the client with Blender MCP after exporting the eight new bases."""
+"""Run from the client with Blender MCP after exporting bases. Set batch="residents" for the next 30."""
 from pathlib import Path
 import runpy
 import bpy
@@ -7,7 +7,11 @@ from mathutils import Vector
 root = Path.cwd()
 base = root / 'scripts/model-fish-collection.py'
 shared = runpy.run_path(str(base))
-ids = shared['FISH_EXPANSION']
+residents = globals().get("batch") == "residents"
+ids = shared['FISH_RESIDENTS' if residents else 'FISH_EXPANSION']
+if residents:
+    shared['FISH_ROAM'].update(['bonito', 'ayu', 'lenok', 'capelin', 'cherrySalmon', 'stripedShiner', 'icefish'])
+    shared['FISH_EELS'].update(['riverEel', 'loach', 'snakehead', 'spinedLoach', 'barracuda'])
 shared['FISH_ROAM'].update(['arcticChar', 'pollock', 'mandarinFish', 'bitterling'])
 shared['FISH_EELS'].add('catfish')
 shared['FISH_FLAT'].add('moorishIdol')
@@ -15,7 +19,7 @@ FISH_BASE = shared['FISH_BASE']
 fish_surface = shared['fish_surface']
 fish_shape_keys = shared['fish_shape_keys']
 
-scene = bpy.data.scenes.new("Kordi · Eight new residents")
+scene = bpy.data.scenes.new(f"Kordi · {len(ids)} new residents")
 bpy.context.window.scene = scene
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = 8
@@ -59,9 +63,9 @@ for name in ids:
     objects.append(obj)
 for i,obj in enumerate(objects):
     obj.hide_render=False
-    obj.location = (((i%4)-1.5)*2.6,0,(.5-i//4)*1.75)
+    obj.location = (((i%6)-2.5)*2.6,0,(2-i//6)*1.75) if residents else (((i%4)-1.5)*2.6,0,(.5-i//4)*1.75)
 cam.location = (0, -11, 1.8)
 cam.rotation_euler = (-cam.location).to_track_quat('-Z', 'Y').to_euler()
-cam.data.ortho_scale=11
-bpy.data.libraries.write(str(root/'art/piano-world/fish-expansion.blend'),{scene},compress=True)
+cam.data.ortho_scale=16 if residents else 11
+bpy.data.libraries.write(str(root/'art/piano-world'/('fish-residents.blend' if residents else 'fish-expansion.blend')),{scene},compress=True)
 print('Completed',ids)

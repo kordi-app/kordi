@@ -30,7 +30,7 @@ it("pays the new special prices while preserving the original base weights", () 
   }
 });
 
-it("discovers, reels, records and trades one of each of the 51 species with basic tackle", () => {
+it("discovers, reels, records and trades one of each of the 81 species with basic tackle", () => {
   const seen = new Set<Fish>();
   for (const site of ["north", "front", "stream"] as const) {
     const local = new Set<Fish>(FISH_BY_SITE[site]);
@@ -72,7 +72,7 @@ it("discovers, reels, records and trades one of each of the 51 species with basi
 });
 
 it("lets a fish steal twice and then guarantees its next genuine bite at that shore", () => {
-  const site = "stream", at = Date.UTC(2026, 11, 8, 3);
+  const site = "stream", at = 1796699700000;
   const home = shadowAtCell(12, 1)!;
   const water = () => true;
   const pose = oceanShadowPose(home, at + catalog.splashMs, water, { x: 0, z: 0, facing: 0 });

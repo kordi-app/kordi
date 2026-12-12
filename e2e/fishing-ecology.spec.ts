@@ -16,7 +16,7 @@ function playableLines(site: FishingSite) {
   const stand = creek ? { x: 49, z: 0 } : site === "front" ? HALL_FRONT_PIER : HALL_PIER;
   const water = (p: { x: number; z: number }) => isFishingWater(creek, p);
   const lines = new Map<Fish, FishingCast>();
-  for (let hour = 0; hour < 4500 && lines.size < FISH_BY_SITE[site].length; hour++) {
+  for (let hour = 0; hour < 16000 && lines.size < FISH_BY_SITE[site].length; hour++) {
     const at = Date.UTC(2026, 11, 8, hour, 10);
     for (const home of schoolNear(site, stand, 10, at, water)) {
       if (lines.has(home.species)) continue;

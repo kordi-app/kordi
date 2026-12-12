@@ -1,10 +1,11 @@
+import ko from "../src/shared/config/messages/ko.json";
 import { openPier, seedGuestLine } from "./fishing-fixtures";
 import { expect, test, type Page } from "@playwright/test";
 import { WARP_STONES } from "../src/widgets/piano-world/engine/island";
 import { HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
 import { isFishingWater } from "../src/widgets/piano-world/engine/hall-shore";
 import { planEncounter, reelRange } from "../src/widgets/piano-world/lib/fishing-encounter";
-import type { FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
+import { FISH_BY_SITE, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
 import { openWorld, teleport, waitForRegion, where } from "./world";
 
 async function hoverFishingPoint(page: Page, point: { x: number; y: number; z: number }) {
@@ -238,7 +239,7 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(dialog.getByText(/입질이다/)).toBeVisible();
   await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "bite");
   await page.keyboard.press("r");
-  await expect(page.locator("[data-fishing-catch]")).toContainText(/피라미|송어|민물가재|붕어|메기|쏘가리/);
+  await expect(page.locator("[data-fishing-catch]")).toContainText(ko.neonFishing[line.fish!]);
   await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
   const shownAt = await page.evaluate(() => window.__kordi!.fishingView!.catchShownAt!);
   await page.clock.setFixedTime(shownAt + 1600);
@@ -266,8 +267,8 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect(guide).toHaveAttribute("aria-expanded", "false");
   await guide.click();
   await expect(dialog.getByRole("button", { name: "낚시로 돌아가기" })).toHaveAttribute("aria-expanded", "true");
-  await expect(dialog.getByText(/발견 1\/7/)).toBeVisible();
-  await expect(dialog.getByRole("button", { pressed: true, name: /피라미|송어|민물가재|붕어|메기|쏘가리/ })).toBeVisible();
+  await expect(dialog.getByText(`발견 1/${FISH_BY_SITE.stream.length}`)).toBeVisible();
+  await expect(dialog.getByRole("button", { pressed: true, name: ko.neonFishing[line.fish!] })).toBeVisible();
   await dialog.getByRole("button", { name: "1마리 기증" }).click();
   const inTank = () => page.evaluate(() => window.__kordi?.aquarium?.("stream"));
   await expect.poll(inTank).toContain(`donated-${line.fish}`);

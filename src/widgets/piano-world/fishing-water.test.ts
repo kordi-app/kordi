@@ -52,13 +52,13 @@ describe("fishing habitats", () => {
     expect(shadowForCast({ x: fish.x + dx, z: fish.z + dz }, single)?.key).toBe(fish.key);
     expect(shadowForCast({ x: fish.x - dx, z: fish.z - dz }, single)).toBeUndefined();
     const at = Date.UTC(2026, 11, 8, 3);
-    expect(shadowSpecies("front", fish, at)).toBe("pufferfish");
+    expect(shadowSpecies("front", fish, at)).toBe("parrotfish");
     expect(SHADOW_PROFILES.seahorse[0]).not.toBe(SHADOW_PROFILES.needlefish[0]);
-    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("sardine");
+    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("mackerel");
   });
 
   it("gives rare giants the same territory as HarborSchools and distinct large silhouettes", () => {
-    expect(shadowSpecies("front", { cellX: -1, cellZ: 13 }, 1799445600000)).toBe("mantaRay");
+    expect(shadowSpecies("front", { cellX: -1, cellZ: 13 }, 1797847200000)).toBe("mantaRay");
     expect(shadowSpecies("front", { cellX: 2, cellZ: 17 }, 1796781600000)).toBe("whaleShark");
     expect(shadowSpecies("north", { cellX: 7, cellZ: -21 }, 1797292800000)).toBe("coelacanth");
     expect(SHADOW_PROFILES.mantaRay[1]).toBeGreaterThan(SHADOW_PROFILES.stingray[1]);
@@ -106,7 +106,7 @@ describe("fishing habitats", () => {
 });
 
 it("uses the splash for fright and keeps swimming until the feeding turn", () => {
-  const at = Date.UTC(2026, 11, 8, 3);
+  const at = 1796702400000;
   const water = isFishingWater.bind(null, true);
   const home = shadowAtCell(12, 1)!;
   const pose = oceanShadowPose(home, at + 860, water, { x: 0, z: 0, facing: 0 });
@@ -118,7 +118,7 @@ it("uses the splash for fright and keeps swimming until the feeding turn", () =>
 });
 
 it("keeps the surf empty and excludes a manta from a shallow cell even with paid bait", () => {
-  const at = 1799445600000;
+  const at = 1797847200000;
   const water = isFishingWater.bind(null, false);
   const home = shadowAtCell(-1, 13)!;
   expect(shadowSpecies("front", home, at)).toBe("mantaRay");
@@ -139,8 +139,8 @@ it("keeps the surf empty and excludes a manta from a shallow cell even with paid
 });
 
 it.each([
-  ["front", 3, 14, 1796788800000, "seahorse", 13.7406320175, 56.8800602542],
-  ["stream", 10, -4, 1796709600000, "crayfish", 42.1954276021, -15.0351647674],
+  ["front", 3, 14, 1796706000000, "seahorse", 13.7699674623, 56.5010489579],
+  ["stream", 10, -4, 1796799600000, "crayfish", 42.3022194567, -15.5165999384],
 ] as const)("matches the server's %s school and splash position", (site, cx, cz, at, species, x, z) => {
   const home = shadowAtCell(cx, cz)!;
   const [fish] = schoolNear(site, home, .01, at, isFishingWater.bind(null, site === "stream"));
@@ -167,7 +167,7 @@ it("concentrates fish only in suitable habitat without overriding the day or sho
 });
 
 it("excludes the reef cleft and keeps full silhouettes off rocks throughout a swim cycle", () => {
-  const at = 1796788800000;
+  const at = 1796706000000;
   const rock = shadowAtCell(3, 13)!;
   expect(touchesFishingRock(rock, FISH.blueTang.rockRadius)).toBe(true);
   expect(schoolNear("front", rock, .01, at, isFishingWater.bind(null, false))).toEqual([]);

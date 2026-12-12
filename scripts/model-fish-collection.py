@@ -14,6 +14,7 @@ FISH_CLIENT = Path.cwd()
 FISH_BASE = Path("/tmp/kordi-fish-bases")
 FISH_HEROES = {"hammerhead", "mantaRay", "whaleShark"}
 FISH_EXPANSION = ("crucian", "bitterling", "catfish", "mandarinFish", "arcticChar", "pollock", "moorishIdol", "cardinalfish")
+FISH_RESIDENTS = ('stripedShiner', 'darkChub', 'ayu', 'lenok', 'cherrySalmon', 'carp', 'koi', 'grassCarp', 'silverCarp', 'loach', 'spinedLoach', 'gudgeon', 'perch', 'bluegill', 'bass', 'snakehead', 'riverEel', 'bullhead', 'icefish', 'shiner', 'capelin', 'atkaMackerel', 'sablefish', 'lumpfish', 'bonito', 'yellowTang', 'emperorAngel', 'sergeantMajor', 'squirrelfish', 'barracuda')
 FISH_FLAT = {"stingray", "flyingfish", "seaRobin", "halibut", "butterflyfish"}
 FISH_EELS = {"oarfish", "morayEel", "needlefish", "wolffish"}
 FISH_ROAM = {"amberjack", "bluefinTuna", "herring", "mackerel", "sardine", "smelt", "swordfish", "sailfish",
@@ -105,7 +106,7 @@ def fish_shape_keys(id, obj, bounds):
 
 def fish_collection_scene():
     assert (FISH_CLIENT / "scripts/model-fish-collection.py").is_file(), "Run Blender from Kordi client."
-    paths = [path for path in sorted(FISH_BASE.glob("*.glb")) if path.stem not in FISH_HEROES and path.stem not in FISH_EXPANSION]
+    paths = [path for path in sorted(FISH_BASE.glob("*.glb")) if path.stem not in FISH_HEROES and path.stem not in FISH_EXPANSION and path.stem not in FISH_RESIDENTS]
     assert len(paths) == 40, "Export the procedural fish bases first."
     scene = bpy.data.scenes.new("Kordi fish collection")
     bpy.context.window.scene = scene

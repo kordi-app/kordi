@@ -129,3 +129,21 @@ it("keeps the same throw arc when the server supplies a later start", () => {
   expect(rodPose(response, 10860).progress).toBe(1);
   expect(rodPose(response, cast.biteAt - 1).biting).toBe(false);
 });
+
+it("casts high at range and skims back before the longer lift", () => {
+  const near = { ...cast, distance: 1 };
+  const far = { ...cast, distance: 5.5 };
+  const short = rodPose(near, 10565), long = rodPose(far, 10565);
+  expect(long.height).toBeGreaterThan(short.height);
+  expect(long.tilt).toBeGreaterThan(short.tilt);
+  for (const line of [near, far]) {
+    expect(rodPose(line, 10860)).toMatchObject({ progress: 1, height: 0, tilt: 0 });
+    const early = rodPose({ ...line, reelAt: 10565 }, 10565);
+    expect(early.height).toBeCloseTo(rodPose(line, 10565).height);
+    expect(early.sweep).toBeCloseTo(rodPose(line, 10565).sweep);
+  }
+  const returning = (state: FishingMotion) => rodPose({ ...state, reelAt: 12300 }, 12600);
+  expect(returning(far).progress).toBeGreaterThan(returning(near).progress);
+  expect(returning(far).tilt).toBeLessThan(0);
+  expect(rodPose(far, 10565, true).height).toBe(0);
+});

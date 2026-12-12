@@ -98,6 +98,7 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
   const thread = useRef<THREE.Line>(null);
   const hook = useRef<THREE.Group>(null);
   const specimenPivot = useRef<THREE.Group>(null);
+  const pendulum = useRef({ lastZ: NaN, offset: 0, speed: 0 });
   const line = useMemo(() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(25 * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -116,7 +117,7 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
     },
     [line],
   );
-  useFrame(() => {
+  useFrame((_, dt) => {
     if (!shaft.current || !float.current || !ring.current || !thread.current) return;
     const now = Date.now(),
       m = state.current,
@@ -131,17 +132,26 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       tx = 0.223 + tip[0],
       ty = gy + tip[1] * cx - tip[2] * sx,
       tz = gz + tip[1] * sx + tip[2] * cx;
-    const restY = ty - 0.31,
-      restZ = tz + 0.026;
+    // The hanging float lags behind a moving rod tip, then swings through rest.
+    const swing = pendulum.current;
+    if (!Number.isFinite(swing.lastZ) || m.reduced || dt > .1 || p.progress >= 1) {
+      swing.offset = swing.speed = 0;
+    } else {
+      swing.offset = THREE.MathUtils.clamp(swing.offset + swing.lastZ - tz, -.23, .23);
+      swing.speed = (swing.speed - 105 * swing.offset * dt) * Math.exp(-8 * dt);
+      swing.offset = THREE.MathUtils.clamp(swing.offset + swing.speed * dt, -.23, .23);
+    }
+    swing.lastZ = tz;
+    const restY = ty - Math.sqrt(.31 ** 2 - swing.offset ** 2),
+      restZ = tz + .026 + swing.offset;
     const observing = m.encounter?.outcome === "observe";
     const clock = m.pendingReelAt ?? now;
     const settle = p.cast && !m.reduced ? -.062 * Math.sin((1 - p.splash) * 9) * p.splash ** 2 : 0;
     const bobbing = settle - p.depth - .035 * p.nibble + (m.reduced ? 0 : .012 * Math.sin((m.reelInputAt ?? clock) * .004));
     const drag = !m.reduced && m.encounter?.motion === "drag" ? p.nibble : 0;
-    const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress) + .13 * drag,
+    const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress) + .13 * drag + p.sweep,
       fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);
-    let fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress);
-    if (!m.reduced) fy += 4 * p.progress * (1 - p.progress) * (p.pulling ? 0.47 : 0.59);
+    const fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress) + p.height;
     float.current.position.set(fx, fy, fz);
     // Stow the tackle while both mittens are occupied. It returns as the fish slips into the pocket.
     const rodScale = 1 - (show?.armWeight ?? 0);
@@ -162,15 +172,18 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
         if (float.current.visible) float.current.position.z += placement.lineAdvance;
       }
     }
+    float.current.rotation.x = p.tilt - Math.asin(swing.offset / .31) * (1 - p.progress);
     float.current.rotation.z = m.reduced ? 0 : -.42 * drag + Math.sin(now * (p.biting ? 0.018 : 0.005)) * (p.biting ? 0.21 : 0.035);
+    const eye = float.current.rotation;
+    const eyeY = .09 * Math.cos(eye.z);
     const attr = thread.current.geometry.attributes.position;
     for (let i = 0; i < 25; i++) {
       const u = i / 24;
       attr.setXYZ(
         i,
-        THREE.MathUtils.lerp(tx, fx, u),
-        THREE.MathUtils.lerp(ty, fy + 0.09, u) - Math.sin(Math.PI * u) * (0.022 + 0.12 * p.progress),
-        THREE.MathUtils.lerp(tz, float.current.position.z, u),
+        THREE.MathUtils.lerp(tx, fx - .09 * Math.sin(eye.z), u),
+        THREE.MathUtils.lerp(ty, fy + eyeY * Math.cos(eye.x), u) - Math.sin(Math.PI * u) * (0.022 + 0.12 * p.progress),
+        THREE.MathUtils.lerp(tz, float.current.position.z + eyeY * Math.sin(eye.x), u),
       );
     }
     attr.needsUpdate = true;
