@@ -85,7 +85,7 @@ export function createMoveEncoder() {
  */
 /** What the server tells me that the page acts on (beyond who's where). */
 export interface PresenceHandlers {
-  /** a jump-course finish the server timed */
+  /** a jump-course reward the server confirmed */
   onRecord: (record: CourseRecordMessage) => void;
   /**
    * the star steps are open in my channel for `leftMs` more: `rung` when
@@ -101,7 +101,7 @@ export interface PresenceHandlers {
 
 /**
  * @param region joins that region's channels; reconnects when it changes
- * @param signedIn members prove who they are with a one-time ticket, so their course times rank
+ * @param signedIn members prove who they are with a one-time ticket, so the server can award their crowns
  */
 export function useWorldPresence(name: string, region: string, signedIn: boolean, handlers: PresenceHandlers) {
   const reportRecord = useEffectEvent((record: CourseRecordMessage) => handlers.onRecord(record));

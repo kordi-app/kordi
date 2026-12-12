@@ -37,7 +37,7 @@ test("guest visits keep their ID across a portal and get a new ID on refresh", a
 test("taking a course portal and refreshing preserves the destination and landing", async ({ page }) => {
   await openWorld(page, "clouds");
 
-  for (const [earlier, later] of [["clouds", "night"], ["night", "ruins"]] as const) {
+  for (const [earlier, later] of [["clouds", "night"], ["night", "ruins"], ["ruins","lagoon"], ["lagoon","clockwork"], ["clockwork","symphony"]] as const) {
     const course = COURSES[earlier];
     const gate = goalSpots(course).portal;
     const approach = { x: gate.x, y: gate.y, z: gate.z + 1.5 };
@@ -67,6 +67,7 @@ test("taking a course portal and refreshing preserves the destination and landin
     await expect.poll(async () => (await where(page)).y).toBeCloseTo(summit.y);
     const best = await page.evaluate((key) => localStorage.getItem(key), `kordi:v1:world.course-best.${earlier}`);
     expect(best).toBeNull();
+    expect(await page.evaluate(id => localStorage.getItem("kordi:v1:world.cleared."+id), earlier)).toBeNull();
     await walkThrough(page, "ArrowUp", later);
   }
 });

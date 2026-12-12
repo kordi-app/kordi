@@ -9,7 +9,7 @@
 | 비밀 | 어디서 | 여는 조건 | 보상 | 엔진 | 화면 | 서버 |
 |---|---|---|---|---|---|---|
 | 폭포 뒤 동굴 → 구름 건반 | 섬 북서쪽 하프 폭포 뒤 | 폭포 뒤 동굴 안쪽의 작은 포탈로 걸어 들어가기 | 점프 코스 입장 | `island.ts` `CAVE_PORTAL` | `island/` | - |
-| 점프 코스 3단계 | 구름 → 밤 → 폭풍의 신전 | 각 코스 꼭대기의 포탈이 다음 코스로 | 왕관 / **우주의 왕관** / 불꽃 왕관 | `course.ts` | `course-scene.tsx`, `storm-temple.tsx` | `CourseTimer`, `CharacterCatalog.REWARD_HATS` |
+| 점프 코스 6단계 | 구름 → 밤 → 신전 → 정원 → 대성당 → 오케스트라 | 각 코스 꼭대기의 포탈이 다음 코스로 | 왕관 / **우주의 왕관** / 불꽃 왕관 / 심해의 왕관 / 시간의 군주 / 천상의 지휘자 | `course.ts` | `course-scene.tsx`, `storm-temple.tsx` | `CourseTimer`, `CharacterCatalog.REWARD_HATS` |
 | 자정의 종 → 하늘섬 | 종탑 지붕의 종 | 밤에 종에 다가가기 | 별자리 완성 기록 | `sky-island.ts`, `island.ts` `BELL` | `island/sky-island.tsx` | `WorldLobby.ringBell` |
 | 고양이의 꿈 → 달고래의 바다 | 섬 남서쪽 풀밭 | 고양이를 3번 쓰다듬고 따라가, 고양이가 앉은 자리로 걸어 들어가기 | 아기 달고래 펫 | `cat-walk.ts`, `dream-sea.ts` | `dream-sea.tsx` | `WorldSocketHandler.adoptWhale` |
 | 환영 벽 → 별이 잠든 동굴 | 폭포 서쪽 절벽 | 절벽의 그 지점으로 걸어 들어가기 (왕관이 있어야 보임) | 황금 목걸이 | `cave.ts` | `cave.tsx` | `WorldSocketHandler.takeNecklace` |
@@ -20,14 +20,12 @@
 - 섬 북서쪽 하프 폭포(줄을 따라 걸으면 연주돼요) 뒤 절벽에 동굴 입구가 있어요(`CLIFF.caveX0`~`caveX1`).
 - 동굴 안에는 밟으면 울리는 수정 세 개가 있고, 가장 안쪽에 작고 희미한 포탈(`hidden`)이 있어요. 이 포탈이 구름 건반 코스로 가요.
 
-## 2. 점프 코스 3단계와 왕관
+## 2. 점프 코스 6단계와 왕관
 
-- 구름 건반 → 밤의 건반 → 폭풍의 신전 순서예요. 각 코스 꼭대기의 보물 뒤 포탈이 다음 코스로 이어지고, 신전 꼭대기는 홀로 돌아가요.
-- 직접 링크(`?region=night` 등)는 앞 코스를 깬 뒤에만 열려요(`use-region-travel.ts`).
-- 완주하면 왕관을 받아요.
-  - 회원: 서버가 잰 기록이 있으면 열려요(`CharacterCatalog.REWARD_HATS`). 따로 저장하지 않아요.
-  - 손님: 브라우저에 남은 최고 기록으로 열려요(`course-record.ts`).
-  - 구름: 왕관 / 밤: **우주의 왕관**(`star-crown`) / 신전: 불꽃 왕관.
+- 구름 건반 → 밤의 건반 → 폭풍의 신전 → 달빛 해파리 정원 → 시간의 대성당 → 천공의 오케스트라 → 홀 순서예요.
+- 직접 링크는 이전 단계 완주가 필요해요. 다음 코스에서 돌아오면 보상 없이 정상으로 복귀해요.
+- 4단계는 나선형, 5단계는 분기형, 6단계는 악기 섬 네 곳을 순서대로 밟으면 무지개 다리가 열려요.
+- 회원은 서버가 이동을 검증한 뒤 왕관을 character_unlocks에 저장하고 손님은 브라우저에 완주 여부만 남겨요. 이전 기록도 왕관 소유 판정에 사용해요.
 - 우주의 왕관은 5번 동굴의 열쇠이기도 해요.
 
 ## 3. 자정의 종 → 하늘섬
@@ -102,7 +100,7 @@
 
 | 키 | 내용 |
 |---|---|
-| `world.course-best.{clouds,night,ruins}` | 코스 최고 기록(ms). 있으면 그 코스 왕관을 가진 거예요 |
+| `world.cleared.{지역명}` | 코스를 완주하면 true |
 | `world.sky-found` | 하늘섬 별자리 완성 |
 | `world.dream-found`, `world.moon-whale` | 꿈의 바다 발견, 달고래 |
 | `world.cave-found`, `world.necklace` | 동굴 발견, 황금 목걸이 |
@@ -119,7 +117,7 @@
 __kordi.teleport = { x: -75, y: 0, z: -43 }; // 환영 벽 앞
 __kordi.teleport = { x: 76, y: 0.14, z: -39.4 }; // 꿈꾸는 석상 앞 거울 돌 위 (여기서 4번 키로 앉기)
 __kordi.night = true;                         // 자정의 종이 밤으로 친다
-localStorage.setItem("kordi:v1:world.course-best.night", "90000"); // 손님에게 우주의 왕관
+localStorage.setItem("kordi:v1:world.cleared.night", "true"); // 손님에게 우주의 왕관
 ```
 
 ## 레코드숍 뒷골목 (네온 거리)

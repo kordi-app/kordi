@@ -1,5 +1,5 @@
 import { bffClient, publicApiClient, unwrap, type ApiEnvelope } from "@/shared/api";
-import type { CourseRankingEntry, RankedCourse, RankingDifficulty, RankingEntry, RankingScope } from "../model/types";
+import type { RankingDifficulty, RankingEntry, RankingScope } from "../model/types";
 
 /** Friends boards use the session-aware BFF. Public boards receive Spring's response envelope. */
 function fetchRanking<Entry>(
@@ -15,8 +15,4 @@ function fetchRanking<Entry>(
 
 export function getRankings(difficulty: RankingDifficulty, scope: RankingScope = "ALL") {
   return fetchRanking<RankingEntry>("rankings", { difficulty }, scope);
-}
-
-export function getCourseRankings(course: RankedCourse, scope: RankingScope = "ALL") {
-  return fetchRanking<CourseRankingEntry>("course-rankings", { course }, scope);
 }

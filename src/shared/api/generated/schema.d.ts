@@ -203,7 +203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ranking_1"];
+        get: operations["ranking"];
         put?: never;
         post?: never;
         delete?: never;
@@ -301,22 +301,6 @@ export interface paths {
         };
         get: operations["get"];
         put: operations["update"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/course-rankings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ranking"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -795,6 +779,7 @@ export interface components {
             hunt: boolean;
             id: string;
             item: string;
+            live: boolean;
             /** Format: int32 */
             quotedPrice: number | null;
             site: string;
@@ -912,9 +897,6 @@ export interface components {
         ApiResponseListAdventureRankingResponse: {
             data: components["schemas"]["AdventureRankingResponse"][];
         };
-        ApiResponseListCourseRankingResponse: {
-            data: components["schemas"]["CourseRankingResponse"][];
-        };
         ApiResponseListFriendshipResponse: {
             data: components["schemas"]["FriendshipResponse"][];
         };
@@ -1027,23 +1009,6 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
-        /** @enum {string} */
-        Course: "CLOUDS" | "NIGHT" | "RUINS";
-        CourseBest: {
-            /** Format: date-time */
-            achievedAt: string;
-            course: components["schemas"]["Course"];
-            /** Format: int64 */
-            timeMs: number;
-        };
-        CourseRankingResponse: {
-            nickname: string;
-            profileImageUrl: string | null;
-            /** Format: int32 */
-            rank: number;
-            /** Format: int64 */
-            timeMs: number;
-        };
         Credentials: {
             email: string;
             password: string;
@@ -1058,6 +1023,7 @@ export interface components {
         Encounter: {
             /** Format: int32 */
             arrival: number;
+            baited: boolean;
             fish: string;
             food: string;
             frightened: string[];
@@ -1075,6 +1041,12 @@ export interface components {
          * @enum {integer}
          */
         ErrorCode: 1001 | 1003 | 1004 | 1005 | 1006 | 1007 | 1008 | 1009 | 1999 | 2001 | 2002 | 2003 | 2004 | 3001 | 3002 | 4001 | 4002 | 4003 | 4004;
+        FishRecord: {
+            heaviest: components["schemas"]["Specimen"];
+            last: components["schemas"]["Specimen"];
+            longest: components["schemas"]["Specimen"];
+            rare: components["schemas"]["Specimen"];
+        };
         FishStock: {
             /** Format: int32 */
             caught: number;
@@ -1129,6 +1101,9 @@ export interface components {
             food: string;
             models: string[];
             recentCasts: string[];
+            records: {
+                [key: string]: components["schemas"]["FishRecord"];
+            };
             shy: {
                 [key: string]: number;
             };
@@ -1189,7 +1164,6 @@ export interface components {
             accompaniment: components["schemas"]["AccompanimentProgressResponse"][];
             adventure: components["schemas"]["AdventureBest"];
             awakeWarpStones: string[];
-            courses: components["schemas"]["CourseBest"][];
             quiz: components["schemas"]["QuizBest"][];
             reading: components["schemas"]["ReadingCheck"][];
             recentQuiz: components["schemas"]["QuizAttempt"][];
@@ -1402,6 +1376,15 @@ export interface components {
             expiresIn: number;
             scope: string;
             token: string;
+        };
+        Specimen: {
+            /** Format: int64 */
+            at: number;
+            color: string;
+            /** Format: int32 */
+            grams: number;
+            /** Format: int32 */
+            mm: number;
         };
         /** @enum {string} */
         Stage: "before" | "practice" | "after" | "followup";
@@ -1935,7 +1918,7 @@ export interface operations {
             };
         };
     };
-    ranking_1: {
+    ranking: {
         parameters: {
             query?: never;
             header?: never;
@@ -2170,38 +2153,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponseCharacterResponse"];
-                };
-            };
-            /** @description Error (CoreExceptionCode) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-        };
-    };
-    ranking: {
-        parameters: {
-            query: {
-                course: string;
-                scope?: components["schemas"]["RankingScope"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseListCourseRankingResponse"];
                 };
             };
             /** @description Error (CoreExceptionCode) */

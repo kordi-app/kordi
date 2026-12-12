@@ -285,7 +285,7 @@ export const KordiModel = forwardRef<
 
         {fishing && <Suspense fallback={null}><FishingRod state={fishing} catchModel={catchModel}/></Suspense>}
         {tailoring?.garment && <Suspense fallback={null}><TailorGarment id={tailoring.garment} /></Suspense>}
-        {tailoring?.headwear ? <Suspense fallback={null}><TailorHeadwear id={tailoring.headwear} /></Suspense> : appearance.hat ? <Hat hat={appearance.hat} /> : null}
+        {tailoring?.headwear ? <Suspense fallback={null}><TailorHeadwear id={tailoring.headwear} /></Suspense> : appearance.hat ? <Hat motion={motion} hat={appearance.hat} /> : null}
         {tailoring?.trinket ? <Suspense fallback={null}><TailorAccessory id={tailoring.trinket} /></Suspense> : appearance.accessory ? <Accessory accessory={appearance.accessory} /> : null}
 
       </group>

@@ -18,7 +18,7 @@ import { worldNow } from "../../world-clock";
 import { escapeTurn, feedingPose, routeHeading } from "../../lib/feeding-motion";
 import { SPLASH_MS } from "../../lib/fishing-encounter";
 import type { FishingLedger, FishingSite } from "../../lib/neon-fishing";
-import { createShadowLayer, SHADOW_CAP } from "./shadow-material";
+import { createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-material";
 import { excludeFromWaterReflection } from "../island/water-reflection";
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -115,7 +115,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     assets.material.dispose();
   }, [assets]);
 
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera }, dt) => {
     const layer = mesh.current;
     if (!layer) return;
     const now = Date.now(), state = fishing?.current;
@@ -168,14 +168,20 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     const leave = releaseAt.current;
     const elapsed = leave ? Math.max(0, now - leave) : 0;
     if (leave && elapsed > 2400) lastCue.current = null;
+    // The horizontal camera right vector gives a stable upright axis on the water.
+    const rightX = camera.matrixWorld.elements[0], rightZ = camera.matrixWorld.elements[2];
     let count = 0;
     function place(x: number, z: number, heading: number, profile: ShadowProfile, swim: number, alpha: number, tint = 0, cover = -1, scale = 1, phase = 0) {
       const visible = alpha * shadowOpacity(Math.hypot(position.x - x, position.z - z));
       if (visible < .002 || count >= SHADOW_CAP) return;
-      // Only yaw and a uniform scale vary. Compose without an Euler/quaternion conversion.
+      // Ordinary silhouettes point along the swim path. Seahorses keep their crown up.
       const size = profile[1] * scale;
-      const c = Math.cos(heading) * size, s = Math.sin(heading) * size;
-      transform.set(c, 0, s, x, 0, size, 0, y, -s, 0, c, z, 0, 0, 0, 1);
+      if (profile[0] === 4) {
+        uprightSeahorse(transform, rightX, rightZ, x, y, z, size, heading);
+      } else {
+        const c = Math.cos(heading) * size, s = Math.sin(heading) * size;
+        transform.set(c, 0, s, x, 0, size, 0, y, -s, 0, c, z, 0, 0, 0, 1);
+      }
       layer!.setMatrixAt(count, transform);
       marks.setXY(count, tint, cover);
       form.setX(count, profile[0]);
@@ -226,16 +232,12 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         const alarm = matched && leave ? elapsed
           : state?.encounter?.frightened?.includes(fish.key) ? now - state.castAt - SPLASH_MS : -1;
         for (const member of fish.followers) {
-          if (count >= SHADOW_CAP - shadows.length - 1) break;
           const lag = member.lag;
           const startled = smooth(alarm, lag, lag + 410) * (1 - smooth(alarm, lag + 500, lag + 1800));
           const scatter = reduced ? 0 : Math.max(startled, fish.chase ? pursuit(fish.chase, now - offset - lag) : 0);
-          steer(member, facing, dt, time, scatter, reduced);
-          const x = swam.x + member.x, z = swam.z + member.z;
-          const follow = stayInWater(fish.water, swam, { x, z });
-          const clearance = Math.hypot(follow.x - swam.x, follow.z - swam.z);
-          place(follow.x, follow.z, member.heading, fish.profile, fish.swim,
-            schoolAlpha * .65 * smooth(clearance, .08, .32), 0, -1, member.size, member.phase);
+          steer(member, fish.followers, swam, facing, dt, time, scatter, reduced, fish.water);
+          place(member.x, member.z, member.heading, fish.profile, fish.swim,
+            schoolAlpha * .78, 0, -1, member.size, member.phase);
         }
       }
     }
@@ -323,6 +325,10 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     }
     layer.count = count;
     if (count) {
+      layer.instanceMatrix.clearUpdateRanges();
+      layer.instanceMatrix.addUpdateRange(0, count * 16);
+      assets.data.clearUpdateRanges();
+      assets.data.addUpdateRange(0, count * assets.data.stride);
       layer.instanceMatrix.needsUpdate = true;
       assets.data.needsUpdate = true;
     }

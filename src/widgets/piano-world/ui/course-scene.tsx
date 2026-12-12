@@ -23,10 +23,12 @@ import {
   isSolid,
   liftOffset,
   slideOffset,
+  depthOffset,
   type Beam,
   type CourseDef,
   type Platform,
 } from "../engine/course";
+import { EncoreScene, MovingTrim, stepTint } from "./encore-scene";
 import { CrownMesh } from "@/entities/character/three";
 import { useKeySprings } from "./hooks/use-key-springs";
 import { StormTemple } from "./storm-temple";
@@ -168,7 +170,7 @@ ${shader.fragmentShader}`.replace(
 }
 
 /** The goal's treasure: a chest with a crown hovering over it (just the chest once you own that crown). */
-function Treasure({ x, y, z, star, crown: showCrown }: { x: number; y: number; z: number; star: boolean; crown: boolean }) {
+function Treasure({ x, y, z, kind, crown: showCrown }: { x: number; y: number; z: number; kind: React.ComponentProps<typeof CrownMesh>["kind"]; crown: boolean }) {
   const crown = useRef<THREE.Group>(null);
   const lid = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
@@ -216,7 +218,7 @@ function Treasure({ x, y, z, star, crown: showCrown }: { x: number; y: number; z
       </group>
       {showCrown ? (
         <group ref={crown}>
-          <CrownMesh kind={star ? "star" : "gold"} />
+          <CrownMesh kind={kind} />
         </group>
       ) : null}
     </group>
@@ -489,6 +491,7 @@ export const CourseScene = memo(function CourseScene({
 }) {
   const { platforms, beams } = course;
   const night = beams !== undefined;
+  const encore = ["lagoon","clockwork","symphony"].includes(course.id);
   const temple = course.id === "ruins";
   const clouds = useMemo(
     () =>
@@ -564,13 +567,13 @@ export const CourseScene = memo(function CourseScene({
         x += Math.sin(t * 60) * 0.04 * urgency;
       }
       const backAt = courseRuntime.fallenUntil.get(i);
-      group.visible = true;
+      group.visible = course.id !== "symphony" || isSolid(course,i) || p.behavior === "crumble";
       if (backAt !== undefined) {
         const fallen = t - (backAt - CRUMBLE_DOWN_TIME);
         y = -fallen * fallen * FALL_SPEED;
         group.visible = y > -12; // gone once it's dropped well out of view
       }
-      group.position.set(x, y, 0);
+      group.position.set(x, y, depthOffset(course,i,t));
 
       // stepped on: glow (lit steps at night keep their light-driven intensity below)
       const top = tops.current[i];
@@ -621,7 +624,7 @@ export const CourseScene = memo(function CourseScene({
 
   return (
     <group>
-      {temple ? (
+      {encore ? <EncoreScene course={course} /> : temple ? (
         <StormTemple course={course} />
       ) : night ? (
         <>
@@ -670,7 +673,7 @@ export const CourseScene = memo(function CourseScene({
               receiveShadow
             >
               <meshStandardMaterial
-                color={p.behavior ? BEHAVIOR_COLORS[p.behavior] : (temple ? STONE_COLORS : COLORS)[p.kind]}
+                color={stepTint(course,p,i) ?? (p.behavior ? BEHAVIOR_COLORS[p.behavior] : (temple ? STONE_COLORS : COLORS)[p.kind])}
                 emissive={restGlow[i].colour}
                 emissiveIntensity={restGlow[i].intensity}
                 roughness={temple ? 0.82 : p.kind === "black" ? 0.33 : 0.46}
@@ -685,11 +688,13 @@ export const CourseScene = memo(function CourseScene({
                 <lineBasicMaterial color="#a4b6ff" transparent opacity={0.44} depthWrite={false} />
               </lineSegments>
             ) : null}
+            {((course.id === "lagoon" && p.behavior) || (course.id === "clockwork" && p.behavior === "slide")) &&
+              <MovingTrim p={p} index={i} course={course} />}
             {lantern && p.kind === "rest" ? <Lantern x={p.x - p.width / 2 + 0.2} y={p.y} z={p.z - p.depth / 2 + 0.2} /> : null}
           </group>
         );
       })}
-      <Treasure {...goalSpots(course).treasure} star={night} crown={!rewardOwned} />
+      <Treasure {...goalSpots(course).treasure} kind={({ clouds: "gold", night: "star", ruins: "flame", lagoon: "tide", clockwork: "chrono", symphony: "maestro" } as const)[course.id]} crown={!rewardOwned} />
     </group>
   );
 });

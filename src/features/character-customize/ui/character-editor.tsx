@@ -20,7 +20,7 @@ type Slot = typeof SLOTS[number];
 const ICONS = { garment: Shirt, hat: Crown, accessory: Gem, pet: PawPrint };
 /** Empty cells preserve the positions baked into the wardrobe atlas. */
 const ART = [
-  "crown", "star-crown", "flame-crown", "ribbon", "beret", "headphones", "flower", null,
+  "crown", "star-crown", "flame-crown", "tide-crown", "chrono-crown", "maestro-crown", "ribbon", "beret", "headphones", "flower", null,
   null, null, null, "scarf", "bowtie", "glasses", "gold-necklace", "moon-whale",
 ];
 

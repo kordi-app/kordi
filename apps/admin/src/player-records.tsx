@@ -8,7 +8,6 @@ const number = new Intl.NumberFormat("ko-KR");
 const seconds = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 const date = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" });
 const difficulty = { EASY: "쉬움", MEDIUM: "보통", HARD: "어려움" };
-const course = { CLOUDS: "구름 건반", NIGHT: "밤의 건반", RUINS: "폭풍의 신전" };
 const stage = { before: "연습 전", practice: "연습", after: "연습 후", followup: "다음 날" };
 const warpNames: Record<string, string> = messages.home.world.warpStones;
 const lessons: Record<string, { title: string }> = {
@@ -39,7 +38,7 @@ function RecordTable({ title, headers, children }: { title: string; headers: str
 }
 
 export function PlayerRecords({ records }: { records: PlayerDetail["records"] }) {
-  const { quiz, courses, adventure, accompaniment, reading, recentQuiz, review } = records;
+  const { quiz, adventure, accompaniment, reading, recentQuiz, review } = records;
   const awakeWarpStones = records.awakeWarpStones?.filter(id => Object.hasOwn(warpNames, id));
 
   return <>
@@ -80,7 +79,7 @@ export function PlayerRecords({ records }: { records: PlayerDetail["records"] })
 
     <MonoCard as="section" className="kordi-ops-card-content" aria-labelledby="ops-game-records-title">
       <h3 id="ops-game-records-title">게임 최고 기록</h3>
-      {quiz.length || courses.length || adventure ? <RecordTable title="게임 최고 기록" headers={["종류", "최고 기록", "달성일 (KST)"]}>
+      {quiz.length || adventure ? <RecordTable title="게임 최고 기록" headers={["종류", "최고 기록", "달성일 (KST)"]}>
         {quiz.map((entry) => <tr key={entry.difficulty}>
           <th scope="row">코드 퀴즈 · {difficulty[entry.difficulty]}</th>
           <td>{number.format(entry.score)}점 · {entry.correct}/{entry.questions} 정답</td>
@@ -91,11 +90,6 @@ export function PlayerRecords({ records }: { records: PlayerDetail["records"] })
           <td>{number.format(adventure.score)}점 · {number.format(adventure.defeated)}마리 처치 · {seconds.format(adventure.durationMs / 1000)}초</td>
           <td><DateCell value={adventure.achievedAt} /></td>
         </tr>}
-        {courses.map((entry) => <tr key={entry.course}>
-          <th scope="row">점프 코스 · {course[entry.course]}</th>
-          <td>{seconds.format(entry.timeMs / 1000)}초</td>
-          <td><DateCell value={entry.achievedAt} /></td>
-        </tr>)}
       </RecordTable> : <p className="kordi-ops-muted kordi-ops-empty-note">저장된 게임 기록이 없어요.</p>}
       {!!recentQuiz?.length && <div className="kordi-ops-record-group">
         <h4>최근 코드 퀴즈</h4>

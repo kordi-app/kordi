@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useId, type ReactNode } from "react";
 import { JumpIcon } from "./jump-icon";
-import { rankingQueries } from "@/entities/ranking";
 import { midiToNoteName } from "@/shared/lib/music";
 import { cn } from "@/shared/lib/utils";
 import { COURSES } from "../../engine/course";
-import { formatTime, type CourseRun } from "../hooks/course-record";
+import type { CourseRun } from "../hooks/course-record";
 import type { PianoWorldCopy } from "../copy";
 import type { Melody } from "../../engine/melodies";
 import type { MelodyProgress } from "../hooks/use-melody-game";
@@ -38,14 +36,12 @@ function ProgressCard({
   ratio,
   barClass,
   hint,
-  footer,
 }: {
   title: ReactNode;
   value: ReactNode;
   ratio: number;
   barClass: string;
   hint: ReactNode;
-  footer?: ReactNode;
 }) {
   const titleId = useId();
   const percent = Math.min(Math.max(ratio, 0), 1) * 100;
@@ -81,7 +77,6 @@ function ProgressCard({
         />
       </div>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground hud-compact:line-clamp-2">{hint}</p>
-      {footer}
     </div>
   );
 }
@@ -115,83 +110,26 @@ export function MelodyCard({
   );
 }
 
-/** Fill a "{rank}" template. */
-const withRank = (template: string, rank: number) => template.replace("{rank}", String(rank));
-
-/** All-time top three, and where the run you just finished landed. */
-function CourseRanking({ run, isGuest, copy }: { run: CourseRun; isGuest: boolean; copy: PianoWorldCopy }) {
-  const { data: top } = useQuery(rankingQueries.course(run.course));
-  const server = run.startedAt === null ? run.server : null;
-  const result = server
-    ? server.saved
-      ? withRank(copy.courseRankSaved, server.rank)
-      : isGuest
-        ? withRank(copy.courseRankGuest, server.rank)
-        : withRank(copy.courseRankMember, server.rank)
-    : null;
-  return (
-    <div className={cn("mt-2.5 border-t border-border pt-2.5", !result && "hud-compact:hidden")}>
-      {result ? <p className="mb-2 text-xs hud-compact:mb-0 font-semibold text-foreground">{result}</p> : null}
-      {/* a phone has no room for the board: just where your run landed */}
-      <div className="hud-compact:hidden">
-        <p className="text-t1 font-semibold tracking-[0.05em] text-muted-foreground">{copy.courseRankingTitle}</p>
-        {top && top.length > 0 ? (
-          <ol className="mt-1.5 space-y-1">
-            {top.slice(0, 3).map((entry) => (
-              <li key={entry.rank} className="flex items-baseline gap-2 text-xs text-foreground">
-                {/* the system's ranking colour, for whoever holds the record */}
-                <span
-                  className={cn(
-                    "w-3 text-center font-semibold tabular-nums",
-                    entry.rank === 1 ? "text-warning" : "text-muted-foreground",
-                  )}
-                >
-                  {entry.rank}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{entry.nickname}</span>
-                <span className="tabular-nums text-muted-foreground">{formatTime(entry.timeMs)}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{copy.courseRankingEmpty}</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function CourseCard({ run, isGuest, copy }: { run: CourseRun; isGuest: boolean; copy: PianoWorldCopy }) {
-  const [now, setNow] = useState(() => performance.now());
-  useEffect(() => {
-    if (run.startedAt === null) return;
-    const timer = setInterval(() => setNow(performance.now()), 100);
-    return () => clearInterval(timer);
-  }, [run.startedAt]);
-
-  // `now` only ticks during a run: right after a start it can still predate it
-  const elapsed = run.startedAt !== null ? Math.max(0, now - run.startedAt) : (run.finishedMs ?? 0);
-  const justFinished = run.finishedMs !== null && run.startedAt === null;
+export function CourseCard({ run, copy }: { run: CourseRun; copy: PianoWorldCopy }) {
+  const justFinished = run.finished;
   // each course's own heading, hint and bar colour (the cloud course is the plain one).
   // The 500 steps: a 300 is too pale to tell from the track on cream.
   const look = {
     clouds: { title: copy.courseTitle, hint: withJumpKey(copy.courseHint), bar: "bg-palette-purple-500" },
     night: { title: copy.nightTitle, hint: copy.nightHint, bar: "bg-palette-yellow-500" },
+    lagoon: { title: copy.lagoonTitle, hint: copy.lagoonHint, bar: "bg-cyan-400" },
+    clockwork: { title: copy.clockworkTitle, hint: copy.clockworkHint, bar: "bg-amber-400" },
+    symphony: { title: copy.symphonyTitle, hint: copy.symphonyHint, bar: "bg-violet-400" },
     ruins: { title: copy.ruinsTitle, hint: copy.ruinsHint, bar: "bg-palette-red-500" },
   }[run.course];
 
   return (
     <ProgressCard
       title={justFinished ? (run.course === "night" ? copy.nightDone : copy.courseDone) : look.title}
-      value={
-        <span className="text-lg font-semibold -tracking-[0.02em] tabular-nums text-foreground">
-          {formatTime(elapsed)}
-        </span>
-      }
+      value={run.course === "symphony" ? "♫ " + run.voices + "/4" : null}
       ratio={run.reached / COURSES[run.course].goalIndex}
       barClass={look.bar}
-      hint={run.best !== null ? `${copy.courseBest} ${formatTime(run.best)}` : look.hint}
-      footer={<CourseRanking run={run} isGuest={isGuest} copy={copy} />}
+      hint={justFinished ? copy.regions[run.course] : look.hint}
     />
   );
 }

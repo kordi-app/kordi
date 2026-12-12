@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { createShadowLayer, SHADOW_CAP } from "./shadow-material";
+import { Matrix4, PerspectiveCamera, Vector3 } from "three";
+import { createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-material";
 
 it("packs shadow attributes into one upload without overwriting neighbouring fish", () => {
   const { geometry, material, marks, opacity, form, swimStyle, data } = createShadowLayer();
@@ -20,5 +21,26 @@ it("packs shadow attributes into one upload without overwriting neighbouring fis
   } finally {
     geometry.dispose();
     material.dispose();
+  }
+});
+
+it("keeps a seahorse upright through a full camera orbit and both swim directions", () => {
+  const matrix = new Matrix4();
+  const camera = new PerspectiveCamera(50, 1, .1, 30);
+  for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 8;
+    camera.position.set(Math.sin(angle) * 6, 4, Math.cos(angle) * 6);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    for (const sign of [-1, 1]) {
+      uprightSeahorse(matrix, right.x, right.z, 0, 0, 0, 1, angle + sign * Math.PI / 2);
+      const crown = new Vector3(0, 0, .32).applyMatrix4(matrix).project(camera);
+      const tail = new Vector3(0, 0, -.28).applyMatrix4(matrix).project(camera);
+      const mouth = new Vector3(.22, 0, .24).applyMatrix4(matrix).project(camera);
+      expect(crown.y).toBeGreaterThan(tail.y);
+      expect(crown.x).toBeCloseTo(tail.x, 5);
+      expect(Math.sign(mouth.x)).toBe(sign);
+    }
   }
 });

@@ -6,7 +6,7 @@ import * as Tone from "tone";
  * each ring out on their own. Created lazily on first use, after the audio
  * context has been started by a user gesture.
  */
-export type VoiceId = "xylophone" | "drum" | "bell" | "pipe" | "harp" | "crystal";
+export type VoiceId = "xylophone" | "drum" | "bell" | "pipe" | "harp" | "crystal" | "violin";
 
 /** What we need from any PolySynth, whatever its voice type */
 type Voice = Pick<Tone.PolySynth, "triggerAttackRelease" | "dispose">;
@@ -76,6 +76,15 @@ const SPECS: Record<VoiceId, VoiceSpec> = {
       return s.toDestination();
     },
     hold: 0.6,
+  },
+  violin: {
+    make: () => {
+      const s = new Tone.PolySynth(Tone.Synth);
+      s.set({ oscillator: { type: "sawtooth5" }, envelope: { attack: .12, decay: .22, sustain: .62, release: .32 } });
+      s.volume.value = -17;
+      return s.toDestination();
+    },
+    hold: .48,
   },
   crystal: {
     make: () => {

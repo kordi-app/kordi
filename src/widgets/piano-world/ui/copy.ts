@@ -41,14 +41,15 @@ export interface PianoWorldCopy {
   courseTitle: string;
   courseHint: string;
   nightTitle: string;
-  courseRankingTitle: string;
-  courseRankingEmpty: string;
   /** "{rank}" is replaced */
-  courseRankSaved: string;
-  courseRankMember: string;
-  courseRankGuest: string;
   nightHint: string;
+  lagoonTitle: string;
+  clockworkTitle: string;
+  symphonyTitle: string;
   ruinsTitle: string;
+  lagoonHint: string;
+  clockworkHint: string;
+  symphonyHint: string;
   ruinsHint: string;
   // the dream sea
   dreamTitle: string;
@@ -79,7 +80,6 @@ export interface PianoWorldCopy {
   broochFound: string;
   broochUnconfirmed: string;
   broochUpdate: string;
-  courseBest: string;
   courseDone: string;
   /** the night course's finish: its crown is the cosmic one */
   nightDone: string;

@@ -19,7 +19,7 @@ import type { WorldAsset } from "./world-asset-view";
 const WorldAssetView = lazy(() => import("./world-asset-view").then((m) => ({ default: m.WorldAssetView })));
 const SessionGlb = lazy(() => import("./session-glb").then((m) => ({ default: m.SessionGlb })));
 
-export const CROWNS = { crown: "gold", "star-crown": "star", "flame-crown": "flame" } as const;
+export const CROWNS = { crown: "gold", "star-crown": "star", "flame-crown": "flame", "tide-crown": "tide", "chrono-crown": "chrono", "maestro-crown": "maestro" } as const;
 export type CrownId = keyof typeof CROWNS;
 export type Asset =
   | { kind: "character"; appearance: Appearance; tailoring: TailorLook }

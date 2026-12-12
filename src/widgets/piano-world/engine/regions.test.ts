@@ -20,7 +20,7 @@ describe("regions are described by data", () => {
 });
 
 describe("course portals", () => {
-  it.each([["night", "clouds"], ["ruins", "night"]] as const)(
+  it.each([["night", "clouds"], ["ruins", "night"], ["lagoon","ruins"], ["clockwork","lagoon"], ["symphony","clockwork"]] as const)(
     "returns from %s to the summit of %s without stepping into its gate",
     (later, earlier) => {
       const region = REGIONS[earlier];

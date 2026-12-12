@@ -8,7 +8,7 @@ export function guestHat(choices: Partial<Appearance> | null, rewards: readonly 
   const hat = choices?.hat;
   if (hat === null || (hat && HAT_IDS.includes(hat) && (!isRewardHat(hat) || rewards.includes(hat)))) return hat;
   if (inCave && rewards.includes("star-crown")) return "star-crown";
-  return (["flame-crown", "star-crown", "crown"] as const).find((id) => rewards.includes(id)) ?? null;
+  return (["maestro-crown", "chrono-crown", "tide-crown", "flame-crown", "star-crown", "crown"] as const).find((id) => rewards.includes(id)) ?? null;
 }
 
 export function guestOutfit(choices: Partial<Appearance> | null, hat: Appearance["hat"], rewards: readonly RewardId[]): Appearance {

@@ -16,7 +16,7 @@ export const BODY_COLORS: Record<BodyColor, string> = {
 };
 
 export const BODY_IDS = Object.keys(BODY_COLORS) as BodyColor[];
-export const HAT_IDS: HatId[] = ["crown", "star-crown", "flame-crown", "ribbon", "beret", "headphones", "flower"];
+export const HAT_IDS: HatId[] = ["crown", "star-crown", "flame-crown", "tide-crown", "chrono-crown", "maestro-crown", "ribbon", "beret", "headphones", "flower"];
 export const FACE_IDS: FaceId[] = ["default", "smile", "sparkle", "sleepy"];
 export const ACCESSORY_IDS: AccessoryId[] = ["scarf", "bowtie", "glasses", "gold-necklace", "musicbox-brooch"];
 /** Found, not chosen: only shows in the wardrobe once you have it */
@@ -27,10 +27,13 @@ export const isRewardAccessory = (accessory: AccessoryId): accessory is RewardAc
 export const PET_IDS: PetId[] = ["moon-whale"];
 
 /** Hats you earn by finishing a jump course (the world region it's in). */
-export const REWARD_HATS: Partial<Record<HatId, "clouds" | "night" | "ruins">> = {
+export const REWARD_HATS: Partial<Record<HatId, "clouds" | "night" | "ruins" | "lagoon" | "clockwork" | "symphony">> = {
   crown: "clouds",
   "star-crown": "night",
   "flame-crown": "ruins",
+  "tide-crown": "lagoon",
+  "chrono-crown": "clockwork",
+  "maestro-crown": "symphony",
 };
 
 export const isRewardHat = (hat: HatId) => hat in REWARD_HATS;

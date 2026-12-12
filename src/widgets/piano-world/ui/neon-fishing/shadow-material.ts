@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SWIM_STYLE } from "../../fishing-water";
+import { SHADOW_CACHE_RADIUS, SHADOW_SPACING, SWIM_STYLE } from "../../fishing-water";
 import { SEA_GRID_HEIGHT_GLSL, SEA_SURFACE_GLSL } from "../island/sea-surface";
 
 const shadowVertex = /* glsl */ `
@@ -99,10 +99,11 @@ const shadowFragment = /* glsl */ `
       p.x += p.y * .14 * sin(cycle * 1.84 + vSwimPhase) * uMotion;
     }
     vec2 bodySize = vec2(0.147, 0.263);
-    if (vForm > 0.5 && vForm < 1.5) bodySize = vec2(0.065, 0.34);
+    bool slender = vForm > .5 && vForm < 1.5;
+    // Keep narrow schools readable against the bright, oblique creek surface.
+    if (slender) bodySize = vec2(.092, .318);
     if (vForm > 1.5 && vForm < 2.5) bodySize = vec2(0.098, 0.31);
     if (vForm > 2.5 && vForm < 3.5) bodySize = vec2(0.17, 0.21);
-    if (vForm > 3.5 && vForm < 4.5) bodySize = vec2(0.074, 0.22);
     if (vForm > 5.5 && vForm < 6.5) bodySize = vec2(0.128, 0.294);
     if (vForm > 7.5 && vForm < 8.5) bodySize = vec2(0.100, 0.302);
     if (vForm > 8.5 && vForm < 9.5) bodySize = vec2(0.067, 0.286);
@@ -113,6 +114,11 @@ const shadowFragment = /* glsl */ `
     float fin = max(abs(p.x) / finWidth, max((p.y + 0.19) / 0.055,
       (-p.y - abs(p.x) * 0.45) / 0.36));
     float edge = min(min(body, peduncle), fin);
+    if (slender) {
+      float spread = .146 + .023 * sin(beat) * uMotion;
+      float fins = abs(p.x) / spread + abs(p.y - .16 + abs(p.x) * .82) / .085;
+      edge = min(edge, fins);
+    }
     if (vForm > 1.5 && vForm < 2.5) {
       float ridge = max(abs(p.x - 0.103) / 0.052 + (p.y - 0.055) * 2.6, abs(p.y - 0.055) / 0.138);
       edge = min(edge, ridge);
@@ -184,7 +190,10 @@ const shadowFragment = /* glsl */ `
   }
 `;
 
-export const SHADOW_CAP = 80;
+// One leader and up to four followers per cached cell, plus lure and five sand puffs.
+// Only the populated prefix is drawn.
+const cellsAcross = Math.ceil(2 * SHADOW_CACHE_RADIUS / SHADOW_SPACING) + 1;
+export const SHADOW_CAP = cellsAcross ** 2 * 5 + 6;
 
 export function createShadowLayer() {
   // Small triangles keep each silhouette close to the waves. The shader
@@ -214,4 +223,13 @@ export function createShadowLayer() {
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
   return { geometry, material, data, marks, opacity, form, swimStyle, phase, transform: new THREE.Matrix4() };
+}
+
+/** The head-to-tail axis follows screen up, independent of the direction of travel. */
+export function uprightSeahorse(matrix: THREE.Matrix4, rightX: number, rightZ: number,
+  x: number, y: number, z: number, size: number, heading: number) {
+  const side = Math.sin(heading) * rightX + Math.cos(heading) * rightZ;
+  const width = (side < 0 ? -1 : 1) * (.66 + .34 * Math.abs(side)) * size;
+  matrix.set(rightX * width, 0, rightZ * size, x, 0, size, 0, y,
+    rightZ * width, 0, -rightX * size, z, 0, 0, 0, 1);
 }

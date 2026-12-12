@@ -4,6 +4,7 @@ import {
   burning,
   courseRuntime,
   slideOffset,
+  depthOffset,
   tickCourse,
   tickDragon,
   touchCrumble,
@@ -33,10 +34,14 @@ export function stepCourseBefore(ctx: FrameContext, course: CourseDef, state: Co
   const { s, now, events, fx } = ctx;
   // ride along on a sliding platform (before anything else moves)
   if (!s.airborne && s.platform !== null) {
+    s.pos.z += depthOffset(course, s.platform, now) - depthOffset(course, s.platform, courseRuntime.time);
     s.pos.x += slideOffset(course, s.platform, now) - slideOffset(course, s.platform, courseRuntime.time);
   }
   const before = courseRuntime.time;
   tickCourse(course, now);
+  if (course.id === "clockwork" && now - before < .5 && Math.floor(now/8) !== Math.floor(before/8)) {
+    events.onVoice("bell", 43, .58);
+  }
   // the temple bell tolls as each set of bell stones goes (two sets, half a cycle apart)
   if (course.platforms.some((p) => p.behavior === "bell")) {
     for (const parity of [0, 1]) {

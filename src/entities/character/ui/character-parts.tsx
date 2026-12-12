@@ -138,8 +138,13 @@ export function Eyes({ face }: { face: FaceId }) {
   );
 }
 
-export function Hat({ hat }: { hat: HatId }) {
+export function Hat({ hat, motion }: { hat: HatId; motion?: import("./encore-crown").Motion }) {
   const parts = useWardrobeSculpt(hat);
+  if (hat === "tide-crown" || hat === "chrono-crown" || hat === "maestro-crown") {
+    return <group position-y={1.33}>
+      <CrownMesh motion={motion} kind={hat === "tide-crown" ? "tide" : hat === "chrono-crown" ? "chrono" : "maestro"} />
+    </group>;
+  }
   if (hat === "crown" || hat === "star-crown" || hat === "flame-crown") {
     return <><BaseHat hat={hat} />{parts ? <SculptMeshes parts={parts} /> : null}</>;
   }

@@ -132,6 +132,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const light = useRef<THREE.DirectionalLight>(null);
   const bubble = useRef<THREE.Group>(null);
   const lantern = useRef<THREE.Group>(null);
+  const maestro = appearance.hat === "maestro-crown" && !display.tailoring?.headwear;
   const flameCrown = appearance.hat === "flame-crown" && !display.tailoring?.headwear;
   const crownLight = useRef<THREE.PointLight>(null);
   const fx = useRef<StepEffectsApi>(null);
@@ -510,6 +511,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       // Only the wearer illuminates the scene. Remote crowns share the unlit flames.
       crownLight.current.intensity = flameCrown
         ? 1.18 + .55 * nightGlow.current + .065 * Math.sin(state.clock.elapsedTime * 6.5)
+        : maestro ? .48 + nightGlow.current * (1.1 + .22 * Math.sin(state.clock.elapsedTime * 1.5))
         : 0.20 + 0.8 * nightGlow.current;
     }
     if (light.current) {
@@ -523,8 +525,11 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const { camera: wantCamera, look } = scratch.current;
     const yaw = touchCamera === "off" ? 0 : orbit.current;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
-    wantCamera.set(s.pos.x + cameraOffset.z * sin + cameraOffset.x * cos, cameraY + cameraOffset.y,
-      s.pos.z + cameraOffset.z * cos - cameraOffset.x * sin);
+    // Leave the next landing visible beyond the wings on portrait touch screens.
+    const zoom = course && camera instanceof THREE.PerspectiveCamera && camera.aspect < .8
+      ? Math.min(1.46, .8 / camera.aspect) : 1;
+    wantCamera.set(s.pos.x + (cameraOffset.z * sin + cameraOffset.x * cos) * zoom, cameraY + cameraOffset.y * zoom,
+      s.pos.z + (cameraOffset.z * cos - cameraOffset.x * sin) * zoom);
     look.set(s.pos.x - 1.2 * sin, cameraY + 0.6, s.pos.z - 1.2 * cos);
     if (island) {
       const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
@@ -727,8 +732,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
 
       {/* scaled up so the character reads at a glance against the giant keys */}
       <KordiModel catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
-      {(flameCrown || (cosmicCrown && region.feature !== "cave")) ? (
-        <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />
+      {(flameCrown || maestro || (cosmicCrown && region.feature !== "cave")) ? (
+        <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : maestro ? "#82ffe2" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />
       ) : null}
       {course?.beams ? (
         // a small lantern Kordi carries through the dark

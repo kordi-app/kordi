@@ -6,7 +6,7 @@ import { storageKey } from "@/shared/lib/storage";
 import type { Arrival } from "../../engine/physics";
 import { REGIONS, arrivalPoint, isRegionId, type RegionDef, type RegionId } from "../../engine/regions";
 import { REWARD_OF } from "./use-course-run";
-import { readCourseBest } from "./course-record";
+import { hasCleared } from "./course-record";
 import { foundBefore, isSecretPlace } from "./secret-places";
 
 const FADE_MS = 260;
@@ -31,10 +31,13 @@ export function readRegionLink() {
 /** Members' course clears live on their character; guests' clears live in this browser. */
 export function resolveRegionLink(link: ReturnType<typeof readRegionLink>, memberRewards: readonly RewardId[] | null): RegionEntry {
   if (link.visit) return link.visit;
-  const cleared = (course: "clouds" | "night") => memberRewards === null
-    ? readCourseBest(course) !== null
+  const cleared = (course: keyof typeof REWARD_OF) => memberRewards === null
+    ? hasCleared(course)
     : memberRewards.includes(REWARD_OF[course]);
   let region = link.region;
+  if (region === "symphony" && !cleared("clockwork")) region = "clockwork";
+  if (region === "clockwork" && !cleared("lagoon")) region = "lagoon";
+  if (region === "lagoon" && !cleared("ruins")) region = "ruins";
   if (region === "ruins" && !cleared("night")) region = "night";
   if (region === "night" && !cleared("clouds")) region = "clouds";
   if (isSecretPlace(region) && !foundBefore(region)) region = "hall";

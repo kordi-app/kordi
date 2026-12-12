@@ -14,7 +14,11 @@ export function synchronizeWorld(serverMs: number, transit = 0) {
 }
 export const worldNow = (local = Date.now()) => local - correction;
 
-const forecast = ["clear", "wind", "rain", "clear", "fog", "clear", "rain", "wind", "clear", "fog", "wind", "clear", "rain"] as const;
+// Two showers every 19 quarter-hours. The cycle drifts across the six-hour day.
+const forecast = [
+  "clear", "wind", "rain", "clear", "fog", "clear", "clear", "wind", "clear", "fog", "wind",
+  "rain", "clear", "clear", "wind", "clear", "fog", "clear", "wind",
+] as const;
 export function weatherAt(ms: number) {
   const slot = Math.floor(ms / 900_000);
   return forecast[((slot % forecast.length) + forecast.length) % forecast.length];

@@ -11,7 +11,7 @@ import { useLabelTexture } from "./label-texture";
 /** Extra headroom for labels viewed over the raised, rear points of a course crown. */
 export function crownLabelLift(baseHat: HatId | null, tailoring?: TailorLook) {
   const hat = equippedHeadwear(baseHat, tailoring);
-  return hat === "crown" || hat === "star-crown" || hat === "flame-crown" ? 0.85 : 0;
+  return hat === "crown" || hat === "star-crown" || hat?.endsWith("-crown") ? 0.85 : 0;
 }
 
 const SIZE = 0.55;

@@ -1,5 +1,6 @@
 "use client";
 
+import { EncoreCrown, type EncoreKind, type Motion } from "./encore-crown";
 import { CrownFire } from "./crown-fire";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -22,7 +23,8 @@ const STYLE = {
  * night sky, gold rims, star points, a nebula gem and little stars circling it);
  * flame = the storm temple's (dark iron, burning tips)
  */
-export function CrownMesh({ kind = "gold" }: { kind?: keyof typeof STYLE }) {
+export function CrownMesh({ kind = "gold", motion }: { kind?: keyof typeof STYLE | EncoreKind; motion?: Motion }) {
+  if (kind === "tide" || kind === "chrono" || kind === "maestro") return <EncoreCrown key={kind} kind={kind} motion={motion} />;
   const style = STYLE[kind];
   return (
     <group>

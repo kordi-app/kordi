@@ -11,7 +11,7 @@ import { makeSceneMeshesHook } from "./scene-mesh-kit";
 export const WAYPOINT_MESHES = ["Cloud_Chimes", "Night_Orrery", "Ruins_Wingstone", "Dream_Coral", "Cave_Geode", "Comb_Relief", "Hall_Milepost"] as const;
 type WaypointPart = (typeof WAYPOINT_MESHES)[number];
 const useWaypoints = makeSceneMeshesHook("world-waypoints.glb", WAYPOINT_MESHES);
-const COURSE_MODELS = { clouds: "Cloud_Chimes", night: "Night_Orrery", ruins: "Ruins_Wingstone" } as const;
+const COURSE_MODELS = { clouds: "Cloud_Chimes", night: "Night_Orrery", ruins: "Ruins_Wingstone", lagoon: "Dream_Coral", clockwork: "Night_Orrery", symphony: "Cloud_Chimes" } as const;
 
 type Point = { x: number; y?: number; z: number };
 type Accent = { key: WaypointPart; at: Point; scale?: number; glow?: string };

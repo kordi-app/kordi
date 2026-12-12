@@ -3,7 +3,7 @@
  * maps). Steps are solid: you land on their tops, bump your head on their
  * undersides and can't walk through their sides.
  *
- * Laps run left→right on the front row and right→left on a back row, so no
+ * On the first three courses laps run left→right on the front row and right→left on a back row, so no
  * step ever sits directly above another within jumping reach — a solid step
  * overhead would otherwise make the climb impossible.
  *
@@ -13,10 +13,11 @@
  *
  * - clouds ("Cloud Keys"): daytime; some steps slide, crumble or bounce
  * - night ("Night Keys"): steps only exist while a sweeping searchlight is on them
- * - ruins ("Storm Temple"): the hardest — narrow stone steps, debris that rises
+ * - ruins ("Storm Temple"): a dragon guards the climb — narrow stone steps, debris that rises
  *   and sinks, and bell stones that vanish each time the temple bell tolls
  */
 
+import { encore } from "./encore";
 import {
   COURSE_BOUNDS,
   COURSE_CLIMBS,
@@ -38,6 +39,7 @@ export interface Platform {
   depth: number;
   /** note played on landing; climbing plays a rising scale */
   midi: number;
+  part?: number;
   kind: "white" | "black" | "rest" | "goal";
   /**
    * Terrain that does something:
@@ -215,6 +217,9 @@ export function goalSpots(course: CourseDef) {
 }
 
 export const COURSES: Record<CourseId, CourseDef> = {
+  lagoon: encore("lagoon"),
+  clockwork: encore("clockwork"),
+  symphony: encore("symphony"),
   clouds: defineCourse("clouds", {
     ...COURSE_CLIMBS.clouds,
     baseNote: 48, // C3 upward
@@ -227,7 +232,7 @@ export const COURSES: Record<CourseId, CourseDef> = {
     { amplitude: 9, period: 11, phase: 0, width: 5.5 },
     { amplitude: 9, period: 15, phase: Math.PI, width: 4.5 },
   ]),
-  // the hardest: narrow stone, and every lap mixes rising debris, bell stones and
+  // Storm Temple: narrow stone, and every lap mixes rising debris, bell stones and
   // crumbling steps. A lift always follows a steady step, so you can wait for it.
   ruins: defineCourse("ruins", {
     ...COURSE_CLIMBS.ruins,
@@ -266,6 +271,7 @@ const FOOT_RADIUS = PLAYER_RADIUS * 0.6;
  * renderer — one source of truth. Reset whenever a different course opens.
  */
 export const courseRuntime = {
+  voices: 0,
   courseId: null as CourseId | null,
   time: 0,
   /** the previous frame's time: fire is tested over the whole stretch it swept since then */
@@ -317,6 +323,7 @@ export const alwaysLit = (p: Platform) => p.kind === "rest" || p.kind === "goal"
 export function tickCourse(course: CourseDef, t: number) {
   if (courseRuntime.courseId !== course.id) {
     courseRuntime.courseId = course.id;
+    courseRuntime.voices = 0;
     courseRuntime.crumbling.clear();
     courseRuntime.fallenUntil.clear();
     courseRuntime.litUntil.clear();
@@ -342,9 +349,21 @@ export function tickCourse(course: CourseDef, t: number) {
   }
 }
 
+/** The escapement reverses at each eight-second chime. */
+export function clockAngle(t: number) {
+  return (8 - Math.abs(t % 16 - 8)) * Math.PI / 2;
+}
+
+/** The outer pad follows the tip of a reversing clock hand. */
+export function depthOffset(course: CourseDef, i: number, t: number = courseRuntime.time) {
+  return course.id === "clockwork" && course.platforms[i].behavior === "slide"
+    ? -.55 * Math.cos(clockAngle(t) + i) : 0;
+}
+
 /** Sliding offset of platform `i` at time `t` (0 for platforms that don't move). */
 export function slideOffset(course: CourseDef, i: number, t: number = courseRuntime.time) {
   if (course.platforms[i].behavior !== "slide") return 0;
+  if (course.id === "clockwork") return .55 * Math.sin(clockAngle(t) + i);
   return Math.sin((t / SLIDE_PERIOD) * Math.PI * 2 + i) * SLIDE_AMPLITUDE;
 }
 
@@ -437,6 +456,7 @@ export function touchCrumble(course: CourseDef, i: number, t: number) {
 
 /** Can you stand on / collide with platform `i` right now? */
 export function isSolid(course: CourseDef, i: number) {
+  if (course.id === "symphony" && i > 32 && i < course.goalIndex && courseRuntime.voices < 4) return false;
   if (courseRuntime.fallenUntil.has(i)) return false;
   if (bellGone(course, i)) return false;
   if (!course.beams || alwaysLit(course.platforms[i])) return true;
@@ -449,7 +469,7 @@ function overlaps(course: CourseDef, i: number, x: number, z: number, radius: nu
   const p = course.platforms[i];
   return (
     Math.abs(x - (p.x + slideOffset(course, i))) < p.width / 2 + radius &&
-    Math.abs(z - p.z) < p.depth / 2 + radius
+    Math.abs(z - p.z - depthOffset(course,i)) < p.depth / 2 + radius
   );
 }
 
@@ -489,7 +509,7 @@ export function courseDepenetrate(course: CourseDef, x: number, z: number, y: nu
     course.platforms.forEach((p, i) => {
       if (!isSolid(course, i) || topOf(course, i) <= y + STEP_UP || y + PLAYER_HEIGHT <= bottomOf(course, i)) return;
       const dx = x - (p.x + slideOffset(course, i));
-      const dz = z - p.z;
+      const dz = z - p.z - depthOffset(course,i);
       const overlapX = p.width / 2 + PLAYER_RADIUS - Math.abs(dx);
       const overlapZ = p.depth / 2 + PLAYER_RADIUS - Math.abs(dz);
       if (overlapX <= 0 || overlapZ <= 0) return;

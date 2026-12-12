@@ -22,7 +22,8 @@ import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "./copy";
 import { EMOTES } from "../engine/interactables";
 import { WARP_STONES, warpArrival, type WarpStoneId } from "../engine/island";
-import type { RegionDef, RegionFeature, RegionId } from "../engine/regions";
+import { courseRuntime } from "../engine/course";
+import { REGIONS, type RegionDef, type RegionFeature, type RegionId } from "../engine/regions";
 import { useCourseRun } from "./hooks/use-course-run";
 import { useEmote } from "./hooks/use-emote";
 import { useInteractions } from "./hooks/use-interactions";
@@ -71,7 +72,7 @@ interface PianoWorldProps {
 export default function PianoWorldScene(props: PianoWorldProps) {
   const [link] = useState(readRegionLink);
   const { data: character, isLoading } = useQuery({ ...characterQueries.me(), enabled: !props.isGuest });
-  const needsCourseClear = !link.visit && (link.region === "night" || link.region === "ruins");
+  const needsCourseClear = !link.visit && (link.region !== "clouds" && !!REGIONS[link.region].course);
   if (!props.isGuest && needsCourseClear && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
   const initialEntry = resolveRegionLink(link, props.isGuest ? null : character?.unlocked ?? NO_REWARDS);
   return <WorldScene {...props} character={character} initialEntry={initialEntry} />;
@@ -111,15 +112,12 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const course = useCourseRun(bumpCelebrate, region.course?.id, !isGuest);
   const { emote, play: playEmote, cancel: cancelEmote, toggle: toggleEmote } = useEmote();
   const queryClient = useQueryClient();
-  const { applyServerRecord } = course;
   const handleRecord = useCallback(
     (record: CourseRecordMessage) => {
-      applyServerRecord(record);
-      if (record.saved) void queryClient.invalidateQueries({ queryKey: ["ranking", "course", record.course] });
       // a first finish unlocks the crown and the server puts it on: refresh my look
       if (record.reward) void queryClient.invalidateQueries({ queryKey: characterQueries.me().queryKey });
     },
-    [applyServerRecord, queryClient],
+    [queryClient],
   );
 
   const { advance } = melody;
@@ -359,9 +357,16 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const handlePlatform = useCallback(
     (index: number | null) => {
       const active = regionRef.current.course;
-      if (active) handleCoursePlatform(active, index);
+      if (!active) return;
+      handleCoursePlatform(active, index);
+      if (active.id !== "symphony" || index === null) return;
+      const note = active.platforms[index].midi;
+      if (courseRuntime.voices >= 1) voice("crystal", note - 12, .32);
+      if (courseRuntime.voices >= 2) voice("harp", note + 4, .36, .12);
+      if (courseRuntime.voices >= 3) voice("violin", note - 5, .34, .24);
+      if (courseRuntime.voices >= 4) voice("drum", 36, .45);
     },
-    [handleCoursePlatform, regionRef],
+    [handleCoursePlatform, regionRef, voice],
   );
 
   const handleRelay = useCallback((event: NeonRelayEvent) => {
@@ -579,7 +584,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       {!isMobile && region.feature === "melody" && nearKeys ? (
         <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
       ) : null}
-      {region.feature === "course" ? <CourseCard run={course.run} isGuest={isGuest} copy={copy} /> : null}
+      {region.feature === "course" ? <CourseCard run={course.run} copy={copy} /> : null}
       {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
       <PlaceBanner banner={banner} />
       {!panel && <VenueGuide region={region.id} position={playerPos} />}

@@ -6,7 +6,7 @@ import type {} from "../src/widgets/piano-world/lib/debug-seam";
 /** Guest progress, as the world keeps it in this browser (src/shared/lib/storage.ts) */
 export interface GuestProgress {
   /** course bests: having one means having that course's crown (night: the cosmic crown) */
-  bests?: Partial<Record<"clouds" | "night" | "ruins", number>>;
+  bests?: Partial<Record<"clouds" | "night" | "ruins" | "lagoon" | "clockwork" | "symphony", number>>;
   caveFound?: boolean;
   dreamFound?: boolean;
   musicBoxFound?: boolean;

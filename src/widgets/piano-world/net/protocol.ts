@@ -11,7 +11,7 @@ import type { EmoteId } from "../engine/interactables";
  * - .../world/WorldMove.java   — a position report ({@link MoveMessage})
  * - .../world/WorldLook.java   — a member's look ({@link Appearance})
  * - .../world/WorldBall.java   — a note ball's state ({@link BallState})
- * - .../course/dto/CourseResult.java — the "record" payload
+ * - WorldSocketHandler.timeCourse — the legacy "record" tag now carries a reward only
  *
  * Field names must match those records exactly: the server (de)serializes them
  * with Jackson by name. Fields marked optional here are always sent by the
@@ -120,18 +120,10 @@ export interface OnlineMessage {
   regions?: RegionCounts;
 }
 
-/** A jump-course finish, timed by the server from the positions we sent (CourseResult). */
+/** A newly earned crown. The wire tag is retained for compatibility. */
 export interface CourseRecordMessage {
   /** the course's region name (Course.region()) */
   course: CourseId;
-  /** this run */
-  ms: number;
-  /** stored best (null for guests) */
-  best: number | null;
-  /** where this run places all-time (for guests: where it would) */
-  rank: number;
-  /** made it onto the ranking (signed in and a new best) */
-  saved: boolean;
   /** a reward item this finish unlocked (already put on by the server) */
   reward?: string | null;
 }

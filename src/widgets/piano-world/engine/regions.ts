@@ -20,7 +20,7 @@ import type { TerrainId } from "./terrains";
  * optionally, decor), not a scene change.
  */
 
-export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "whale", "cave", "musicbox", "salon"] as const;
+export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon"] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
 export function isRegionId(value: unknown): value is RegionId {
@@ -186,6 +186,21 @@ function goalPortal(course: CourseDef, to: RegionId, color: string): PortalDef {
     to, ...goalSpots(course).portal, color,
     // Returning from the next course puts you beside the gate, clear of the chest and exit.
     arrive: { x: summit.x - Math.sign(summit.x) * 1.5, y: summit.y, z: summit.z },
+  };
+}
+
+function encoreRegion(id: "lagoon" | "clockwork" | "symphony", from: RegionId, to: RegionId,
+  instrument: InstrumentId, background: string, accent: string): RegionDef {
+  const course = COURSES[id];
+  return {
+    id, instrument, feature: "course", camera: [0, 8, 12], course,
+    portals: [{ to: from, ...backPortal(course), color: "#ffcf80" }, goalPortal(course, to, accent)],
+    theme: {
+      background, fog: [20, 62], floor: background, keyboardCase: background,
+      white: "#ebe6ff", whitePressed: accent, black: "#28213c", blackPressed: accent,
+      pressedGlow: accent, sky: accent, ground: background, ambient: 1.25, sun: 1.6,
+      sunColor: "#ffefdc", dark: true, accent,
+    },
   };
 }
 
@@ -365,6 +380,9 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     },
   },
   // the third climb: a ruined temple adrift in an endless storm at dusk, with a dragon
+  lagoon: encoreRegion("lagoon", "ruins", "clockwork", "synth-pad", "#052545", "#64ffe4"),
+  clockwork: encoreRegion("clockwork", "lagoon", "symphony", "organ", "#301929", "#ffbe58"),
+  symphony: encoreRegion("symphony", "clockwork", "hall", "piano", "#100f36", "#c6acff"),
   ruins: {
     id: "ruins",
     instrument: "organ",
@@ -372,7 +390,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     camera: [0, 4.5, 12],
     portals: [
       { to: "night", ...backPortal(RUINS), color: "#ffb36a" },
-      goalPortal(RUINS, "hall", "#ffd36a"),
+      goalPortal(RUINS, "lagoon", "#ffd36a"),
     ],
     course: RUINS,
     theme: {

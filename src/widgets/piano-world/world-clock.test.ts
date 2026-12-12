@@ -79,3 +79,9 @@ it("keeps the cached school identical to casting throughout a whole world day", 
     expect(schoolHour(3, 13, cached)).toBe(schoolHour(3, 13, at));
   }
 });
+
+it("spaces two 15-minute showers nine and ten hours apart on the world clock", () => {
+  const rain = Array.from({ length: 38 }, (_, slot) => slot)
+    .filter(slot => weatherAt(slot * 900000) === "rain");
+  expect(rain).toEqual([2, 11, 21, 30]);
+});
