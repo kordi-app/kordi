@@ -333,7 +333,7 @@ test("a waiting withdrawal cannot hook a fish and a slow catch never flashes an 
   await expect(page.locator("[data-fishing-catch]")).toBeVisible();
 });
 
-test("a whale shark observation gives a record card and shows its exchange value", async ({ page }) => {
+test("a whale shark observation shows the live specimen and retains its record exchange value", async ({ page }) => {
   const start = Date.now();
   await page.clock.setFixedTime(start);
   await openWorld(page, "hall");
@@ -377,8 +377,11 @@ test("a Blender hammerhead flexes as it comes out of the water and settles in bo
   await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
   const shownAt = await page.evaluate(() => window.__kordi!.fishingView!.catchShownAt!);
   const tailSweep = () => page.evaluate(() => window.__kordi?.fishingView?.tailSweep);
-  await page.clock.setFixedTime(shownAt + 360);
-  await expect.poll(async () => Math.abs((await tailSweep()) ?? 0)).toBeGreaterThan(0.4);
+  // A heavy fish beats more slowly. Check both strokes before the hands take the load.
+  await page.clock.setFixedTime(shownAt + 155);
+  await expect.poll(tailSweep).toBeGreaterThan(0.6);
+  await page.clock.setFixedTime(shownAt + 440);
+  await expect.poll(tailSweep).toBeLessThan(-0.6);
   await page.clock.setFixedTime(shownAt + 1700);
   await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe("hammerhead");
   await expect.poll(async () => Math.abs((await tailSweep()) ?? 1)).toBeLessThan(0.2);

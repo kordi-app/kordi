@@ -2,6 +2,14 @@ import * as THREE from "three";
 import { SHADOW_CACHE_RADIUS, SHADOW_SPACING, SWIM_STYLE } from "../../fishing-water";
 import { SEA_GRID_HEIGHT_GLSL, SEA_SURFACE_GLSL } from "../island/sea-surface";
 
+// Elongated silhouettes bend in geometry space. Moving their UVs as well
+// would let the water stretch a fish as it crosses a ripple.
+const flexible = /* glsl */ `
+  bool flexibleBody(float form) {
+    return (form >= 0.0 && form < 1.5) || (form > 5.5 && form < 9.5);
+  }
+`;
+
 const shadowVertex = /* glsl */ `
   uniform float uTime;
   uniform float uStream;
@@ -11,7 +19,7 @@ const shadowVertex = /* glsl */ `
   attribute float fishSwim;
   attribute float fishPhase;
   attribute float fishTile;
-  attribute float fishBank;
+  attribute vec3 fishBank;
   uniform float uMotion;
   varying vec2 vUv;
   varying float vFishOpacity;
@@ -20,24 +28,56 @@ const shadowVertex = /* glsl */ `
   varying float vSwim;
   varying float vSwimPhase;
   varying float vTile;
+  varying float vContact;
   varying vec2 vWaterXZ;
   ${SEA_SURFACE_GLSL}
   ${SEA_GRID_HEIGHT_GLSL}
+  ${flexible}
+  // Integrate tangent angles along the spine. Equal steps stay equal in
+  // length during the stroke, and the tail follows the earlier turn.
+  vec2 tangentAt(float z, float beat, float power, float eel) {
+    float tail = smoothstep(-.19, .48, -z);
+    float trail = mix(fishBank.x, fishBank.y, smoothstep(.0, .38, -z));
+    float turn = trail * min(.13,z) * mix(1.55,1.95,eel);
+    float wave = sin(beat + z * mix(6.0,8.4,eel));
+    float angle = turn + wave * power * mix(.045 + .39*tail, .135 + .40*tail, eel);
+    angle *= 1.0 - fishBank.z * smoothstep(-.22, .0, z);
+    return vec2(sin(angle),cos(angle));
+  }
+  vec2 swimSpine(vec2 p) {
+    float eel = float(fishForm == 7.0);
+    float tempo = 1.0 + .13 * sin(fishPhase * 3.31);
+    float cycle = uTime * tempo;
+    float drive = .5 + .5 * sin(cycle*1.63 + fishPhase + .55*sin(cycle*.81));
+    float power = mix(.31,1.0,smoothstep(.05,.90,drive));
+    power = min(1.12,power + abs(fishBank.x)*.28);
+    float rate = fishSwim == 1.0 ? 8.8 : (fishSwim == 2.0 ? 3.0 : 5.6);
+    float beat = fishPhase + cycle*mix(rate,3.65,eel) + .68*drive;
+    float segment = p.y * .25;
+    vec2 centre = vec2(0.);
+    for (int i=0; i<4; i++) {
+      centre += segment * tangentAt((float(i)+.5)*segment, beat, power, eel);
+    }
+    vec2 dir = tangentAt(p.y,beat,power,eel);
+    return centre + p.x * mix(vec2(1.,0.),vec2(dir.y,-dir.x),.76);
+  }
   void main() {
     vUv = uv;
     vFishOpacity = fishOpacity;
     vMark = fishMark;
     vForm = fishForm;
     vTile = fishTile;
+    vContact = fishBank.z;
     vSwim = fishSwim;
     vSwimPhase = fishPhase;
-    // Curve the spine around the centre of mass. The snout leads and the
-    // caudal peduncle stays behind. Retain arc length through the turn.
-    float bend = fishBank * uMotion;
     vec3 spine = position;
-    float arc = position.z * bend;
-    spine.x += .5 * arc * position.z;
-    spine.z *= 1.0 - arc * arc / 6.0;
+    if (flexibleBody(fishForm) && uMotion > .5) {
+      spine.xz = swimSpine(position.xz);
+    } else {
+      float arc = position.z * fishBank.x * uMotion * (1.0 - fishBank.z);
+      spine.x += .5 * arc * position.z;
+      spine.z *= 1.0 - arc * arc / 6.0;
+    }
     vec4 instancePosition = instanceMatrix * vec4(spine, 1.0);
     vec4 world = modelMatrix * instancePosition;
     vWaterXZ = world.xz;
@@ -48,6 +88,7 @@ const shadowVertex = /* glsl */ `
 `;
 
 const shadowFragment = /* glsl */ `
+  ${flexible}
   uniform float uTime;
   uniform float uMotion;
   uniform float uStream;
@@ -61,51 +102,41 @@ const shadowFragment = /* glsl */ `
   varying float vSwim;
   varying float vSwimPhase;
   varying float vTile;
+  varying float vContact;
   varying vec2 vWaterXZ;
 
   void main() {
     vec2 p = (vUv - 0.5) * vec2(0.62, 1.12);
     float phase = dot(vWaterXZ, vec2(2.4, 4.1));
     float ripple = sin(phase - uTime * 2.1) * uMotion;
-    float tail = smoothstep(-0.09, 0.43, -p.y);
-    float style = floor(vSwim + 0.5);
     float tempo = 1.0 + .17 * sin(vSwimPhase * 3.31);
     float cycle = uTime * tempo;
     float stroke = .5 + .5 * sin(cycle * 2.22 + vSwimPhase + .63 * sin(cycle * .95));
-    float effort = smoothstep(.12, .85, stroke);
-    float beat = vSwimPhase + cycle * 5.6;
-    float amplitude = 0.044;
-    p.x += ripple * 0.012;
-    if (style == ${SWIM_STYLE.dart}.0) {
-      beat = vSwimPhase + cycle * 10.5;
-      // Tiny fish paddle in short spurts rather than beating in sync.
-      amplitude = mix(0.022, 0.074, pow(0.5 + 0.5 * sin(uTime * 2.8 + vSwimPhase), 2.0));
-    } else if (style == ${SWIM_STYLE.sweep}.0) {
-      beat = vSwimPhase + cycle * 3.3;
-      amplitude = 0.075;
-    } else if (style == ${SWIM_STYLE.surge}.0) {
-      beat = vSwimPhase + cycle * 7.5;
-      amplitude = mix(0.025, 0.061, pow(0.5 + 0.5 * cos(uTime * 1.9 + vSwimPhase), 2.0));
-    } else if (style == ${SWIM_STYLE.hover}.0) {
-      beat = vSwimPhase + cycle * 3.8;
-      amplitude = 0.024;
-    }
-    amplitude *= .32 + .84 * effort;
-    beat += stroke * .96;
-    p.x += sin(beat + p.y * 5.0) * (.014 + .008 * effort) * uMotion * (1.0 - smoothstep(.02, .38, abs(p.y)));
-    if (style == ${SWIM_STYLE.slither}.0) {
-      // A wave runs along the entire eel, building from head to tail.
-      float spine = smoothstep(-0.32, 0.35, -p.y);
-      p.x += sin(vSwimPhase + cycle * 4.5 + p.y * 15.0) * mix(0.017, 0.074, spine) * uMotion;
-    } else if (style == ${SWIM_STYLE.ray}.0) {
-      // Rays flap their wings in waves and steer with a much softer tail motion.
-      float wing = smoothstep(0.04, 0.29, abs(p.x));
-      float flap = sin(vSwimPhase + cycle * 3.5 - abs(p.x) * 8.0);
-      p.y += flap * wing * 0.052 * uMotion;
-      p.x *= 1.0 + (0.5 + 0.5 * flap) * wing * 0.15 * uMotion;
-      p.x += tail * sin(beat + p.y * 5.0) * 0.027 * uMotion;
-    } else {
-      p.x += tail * sin(beat + p.y * 6.0) * amplitude * uMotion;
+    if (!flexibleBody(vForm)) {
+      float tail = smoothstep(-.09,.43,-p.y);
+      float effort = smoothstep(.12,.85,stroke);
+      float beat = vSwimPhase + cycle * 5.6;
+      float amplitude = .044;
+      p.x += ripple * .012;
+      if (vSwim == ${SWIM_STYLE.dart}.0) {
+        beat = vSwimPhase + cycle * 10.5;
+        amplitude = mix(.022,.074,pow(.5+.5*sin(uTime*2.8+vSwimPhase),2.0));
+      } else if (vSwim == ${SWIM_STYLE.hover}.0) {
+        beat = vSwimPhase + cycle * 3.8;
+        amplitude = .024;
+      }
+      amplitude *= .32 + .84 * effort;
+      beat += stroke * .96;
+      p.x += sin(beat+p.y*5.0)*(.014+.008*effort)*uMotion*(1.0-smoothstep(.02,.38,abs(p.y)));
+      if (vSwim == ${SWIM_STYLE.ray}.0) {
+        float wing = smoothstep(.04,.29,abs(p.x));
+        float flap = sin(vSwimPhase+cycle*3.5-abs(p.x)*8.0);
+        p.y += flap*wing*.052*uMotion;
+        p.x *= 1.0+(.5+.5*flap)*wing*.15*uMotion;
+        p.x += tail*sin(beat+p.y*5.0)*.027*uMotion;
+      } else {
+        p.x += tail*sin(beat+p.y*6.0)*amplitude*uMotion;
+      }
     }
 
     bool horse = vForm > 3.5 && vForm < 4.5;
@@ -113,6 +144,7 @@ const shadowFragment = /* glsl */ `
       p.y += .032 * sin(cycle * 2.25 + vSwimPhase) * uMotion;
       p.x += p.y * .14 * sin(cycle * 1.84 + vSwimPhase) * uMotion;
     }
+    p = mix(p, (vUv - 0.5) * vec2(.62,1.12), vContact * smoothstep(-.18,.12,p.y));
     // Red is coverage, green is the height of the back, blue the distance
     // through the fish. Thin fins transmit more water light than the trunk.
     if (uReady && vTile >= 0.0) {
@@ -158,7 +190,7 @@ const shadowFragment = /* glsl */ `
       (-p.y - abs(p.x) * 0.45) / 0.36));
     float edge = min(min(body, peduncle), fin);
     if (slender) {
-      float spread = .146 + .023 * sin(beat) * uMotion;
+      float spread = .146 + .023 * sin(vSwimPhase + cycle * 5.6) * uMotion;
       float fins = abs(p.x) / spread + abs(p.y - .16 + abs(p.x) * .82) / .085;
       edge = min(edge, fins);
     }
@@ -203,8 +235,7 @@ const shadowFragment = /* glsl */ `
       }
     }
     if (vForm > 6.5 && vForm < 7.5) {
-      float bend = 0.040 * sin(p.y * 12.0 + phase * 0.12);
-      edge = length(vec2((p.x - bend) / 0.043, (p.y - 0.025) / 0.437));
+      edge = length(vec2(p.x / 0.043, (p.y - 0.025) / 0.437));
     }
     if (vForm > 8.5 && vForm < 9.5) {
       float bill = length((p - vec2(0.0, 0.357)) / vec2(0.022, 0.15));
@@ -241,8 +272,8 @@ export const SHADOW_CAP = cellsAcross ** 2 * 5 + 6;
 export function createShadowLayer() {
   // Small triangles keep each silhouette close to the waves. The shader
   // attributes share one dynamic upload, independent of the instance transforms.
-  const geometry = new THREE.PlaneGeometry(.62, 1.12, 6, 10).rotateX(Math.PI / 2);
-  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(SHADOW_CAP * 8), 8)
+  const geometry = new THREE.PlaneGeometry(.62, 1.12, 4, 16).rotateX(Math.PI / 2);
+  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(SHADOW_CAP * 10), 10)
     .setUsage(THREE.DynamicDrawUsage);
   function attribute(name: string, size: number, offset: number) {
     const value = new THREE.InterleavedBufferAttribute(data, size, offset);
@@ -255,7 +286,7 @@ export function createShadowLayer() {
   const swimStyle = attribute("fishSwim", 1, 4);
   const phase = attribute("fishPhase", 1, 5);
   const tile = attribute("fishTile", 1, 6);
-  const bank = attribute("fishBank", 1, 7);
+  const bank = attribute("fishBank", 3, 7);
   const material = new THREE.ShaderMaterial({
     vertexShader: shadowVertex,
     fragmentShader: shadowFragment,

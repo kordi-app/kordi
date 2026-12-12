@@ -70,6 +70,9 @@ for (const site of ["stream", "front", "north"] as const) {
           };
         }), fish);
         expect(saved).toEqual({ count: 1, sample: specimen(fish, line.shadow, line.school!) });
+        await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
+        await page.clock.setFixedTime(line.bite + 1950);
+        await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe(fish);
         await page.clock.setFixedTime(line.end + 5000);
       });
     }

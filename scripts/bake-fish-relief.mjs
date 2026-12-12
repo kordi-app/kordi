@@ -22,6 +22,19 @@ for (const [tile, id] of species.entries()) {
     ? [position.getX(i), position.getY(i), position.getZ(i)]
     // A slight bank keeps vertical tail fins visible from above.
     : [position.getZ(i)*.97 + position.getY(i)*.24, position.getX(i), position.getY(i)*.97 - position.getZ(i)*.24]);
+  // These two sculptures already pose the spine in an S. Remove that pose
+  // in the top-down projection only, leaving the fins and crest attached.
+  if (id === "oarfish" || id === "morayEel") {
+    const tail = points.reduce((min,p) => Math.min(min,p[1]), Infinity);
+    for (const p of points) {
+      const t = Math.min(1, (p[1]-tail) / (id === "oarfish" ? 3.38 : 2.4));
+      // Match the lateral and vertical stations in north-ocean and south-coastal.
+      const side = id === "oarfish" ? .15*Math.sin(2*Math.PI*t) : .27*Math.sin(2.55*Math.PI*t+.2);
+      const rise = id === "oarfish" ? .22*Math.sin(2.3*Math.PI*t-.6) : .17*Math.sin(2.24*Math.PI*t-.6)+.09*t;
+      p[0] -= .97*side + .24*rise;
+      p[2] -= .97*rise - .24*side;
+    }
+  }
   const lo = [Infinity,Infinity,Infinity], hi = [-Infinity,-Infinity,-Infinity];
   for (const p of points) for (let k=0;k<3;k++) {
     lo[k] = Math.min(lo[k],p[k]);

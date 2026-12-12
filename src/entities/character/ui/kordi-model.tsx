@@ -71,6 +71,7 @@ const armRotation = new THREE.Quaternion();
 
 function poseArm(arm: THREE.Mesh | null, side: number, x: number, z: number, wave: number, clap: number, time: number) {
   if (!arm) return;
+  arm.scale.y = 1;
   arm.position.set(side * 0.451, 0.754, 0.02);
   arm.rotation.set(x, 0, z);
   if (wave > 0.001) {
@@ -274,15 +275,16 @@ export const KordiModel = forwardRef<
           palmX = THREE.MathUtils.lerp(palmX, show.x + side * show.span, w);
           palmY = THREE.MathUtils.lerp(palmY, show.y - show.belly - 0.025 + side * 0.045 * show.span, w);
           palmZ = THREE.MathUtils.lerp(palmZ, show.palmZ, w);
+          arm.scale.y += w * Math.max(0, show.palmZ - .615) * 2;
           armDirection.lerp(shoulder.set(-side * 0.42, -0.18, 0.89), w).normalize();
         }
-        arm.position.set(palmX, palmY, palmZ).addScaledVector(armDirection, -0.235);
+        arm.position.set(palmX, palmY, palmZ).addScaledVector(armDirection, -0.235 * arm.scale.y);
         arm.quaternion.setFromUnitVectors(DOWN, armDirection);
       }
       // Brace the body under a heavy catch before lifting. The feet stay on the bank.
       if (show && !fishing.current.reduced) {
-        bodyY += 0.036 * show.framing - 0.084 * show.brace;
-        catchLean = 0.13 * show.brace - 0.055 * (fishing.current.catchGrip?.effort ?? 0) * show.framing;
+        bodyY += 0.036 * show.framing - (0.084 + .065 * show.load) * show.brace;
+        catchLean = 0.17 * show.brace - (0.055 + .085 * show.load) * (fishing.current.catchGrip?.effort ?? 0) * show.framing;
       }
     }
     if (body.current) {

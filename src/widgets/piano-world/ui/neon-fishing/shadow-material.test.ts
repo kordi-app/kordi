@@ -3,7 +3,7 @@ import { Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-material";
 
 it("packs shadow attributes into one upload without overwriting neighbouring fish", () => {
-  const { geometry, material, marks, opacity, form, swimStyle, data } = createShadowLayer();
+  const { geometry, material, marks, opacity, form, swimStyle, bank, data } = createShadowLayer();
   try {
     for (const name of ["fishMark", "fishOpacity", "fishForm", "fishSwim", "fishPhase", "fishTile", "fishBank"]) {
       const attribute = geometry.getAttribute(name);
@@ -11,6 +11,10 @@ it("packs shadow attributes into one upload without overwriting neighbouring fis
       expect("data" in attribute && attribute.data === data).toBe(true);
     }
     const last = SHADOW_CAP - 1;
+    bank.setXY(last, .8, -.4);
+    expect(bank.getX(last)).toBeCloseTo(.8);
+    expect(bank.getY(last)).toBeCloseTo(-.4);
+    expect(bank.getY(last - 1)).toBe(0);
     marks.setXY(last, 2, -.125);
     opacity.setX(last, .75);
     form.setX(last, 11);

@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { Euler, Mesh, Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { CATCH_BODY_FRONT, catchPose, placeCatch, type FishingMotion } from "@/entities/character";
-import { SPECIES } from "../../../lib/fishing-catalog";
+import { FISH, SPECIES } from "../../../lib/fishing-catalog";
 import { GIANT_CATCH_MODELS, buildFishModel } from "./specimen";
-import { fitForHands } from "./caught-specimen";
+import { displayLength, fishMeasurements, KORDI_SCALE, shadowSize } from "../fish-scale";
+import { fitForHands, sizeCatch } from "./caught-specimen";
 
 describe.each(SPECIES)("specimen %s", (fish) => {
   it("builds a centered, colored mesh for the catch and specimen views", () => {
@@ -55,11 +56,27 @@ describe.each(SPECIES)("specimen %s", (fish) => {
     if (GIANT_CATCH_MODELS.has(fish)) {
       expect(mesh.geometry.morphAttributes.normal).toHaveLength(2);
     }
-    const { grip, geometry } = fitForHands(fish, mesh.geometry);
+    const model = fitForHands(fish, mesh.geometry);
+    const { geometry } = model;
+    const mm = FISH[fish].cm * 10;
+    const { grip, scale } = sizeCatch(model, fish);
+    const larger = sizeCatch(model, fish, { mm: mm*1.3, grams: FISH[fish].grams*2 });
+    expect(larger.scale).toBeGreaterThan(scale);
+    expect(larger.grip.effort).toBeGreaterThanOrEqual(grip.effort);
+    const [, , , side, forward, reach] = fishMeasurements[fish];
+    expect(Math.abs(side)).toBeLessThan(.31);
+    expect(forward).toBeGreaterThan(0);
+    expect(forward).toBeLessThanOrEqual(reach/2 + 1e-5);
+    if (fish === "hammerhead") {
+      const big = sizeCatch(model, fish, { mm: 3000, grams: 160000 });
+      expect(big.scale).toBeGreaterThan(2 * 1.43);
+      expect(big.grip.effort).toBe(1);
+      expect(shadowSize(fish,3000)[1]*reach).toBeCloseTo(displayLength(3000)*KORDI_SCALE);
+    }
     geometry.computeBoundingBox();
     const bounds = geometry.boundingBox!;
-    expect(grip.palmSpan).toBeLessThan(bounds.max.x);
-    expect(grip.belly).toBeLessThan(bounds.max.y);
+    expect(grip.palmSpan).toBeLessThan(bounds.max.x * scale);
+    expect(grip.belly).toBeLessThan(bounds.max.y * scale);
     expect(grip.mouth.every(Number.isFinite)).toBe(true);
     if (GIANT_CATCH_MODELS.has(fish)) expect(grip.effort).toBeGreaterThan(0.8);
     for (const offsets of geometry.morphAttributes.position!) {
@@ -87,17 +104,17 @@ describe.each(SPECIES)("specimen %s", (fish) => {
         const placed = placeCatch(pose, { x: 0.223, y: 1.4, z: 0.44 }, yaw);
         if (fish === "seahorse") {
           expect(placed.roll).toBe(0);
-          expect(grip.mouth[1]).toBeGreaterThan(bounds.max.y * .3);
-          expect(grip.mouth[0]).toBeGreaterThan(bounds.max.x * .7);
+          expect(grip.mouth[1]).toBeGreaterThan(bounds.max.y * scale * .3);
+          expect(grip.mouth[0]).toBeGreaterThan(bounds.max.x * scale * .7);
         }
         rotation.setFromEuler(new Euler(0, yaw, placed.roll)).invert();
         normal.set(0, 0, 1).applyQuaternion(rotation);
         const pivot = point.set(...placed.pivot).dot(normal);
         let rear = Infinity;
         for (let i = 0; i < position.count; i++) {
-          let z = point.fromBufferAttribute(position, i).dot(normal) + pivot;
+          let z = point.fromBufferAttribute(position, i).dot(normal) * scale + pivot;
           for (const delta of geometry.morphAttributes.position!) {
-            z -= Math.abs(point.fromBufferAttribute(delta, i).dot(normal));
+            z -= Math.abs(point.fromBufferAttribute(delta, i).dot(normal)) * scale;
           }
           rear = Math.min(rear, placed.z + placed.scale * z);
         }

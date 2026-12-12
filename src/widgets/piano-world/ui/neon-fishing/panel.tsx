@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { CATCH_SHOW_MS, IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
 import { FishingFoodSelect } from "./food-select";
 import { weatherAt, worldNow, worldTime } from "../../world-clock";
+import { specimen } from "../../lib/fish-record";
 import { fishBehavior, isObservation } from "../../lib/fishing-encounter";
 import { BookOpen, Timer, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
@@ -82,11 +83,12 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
   const fish = cast.encounter?.fish ?? cast.fish ?? (cast.school == null ? undefined
     : cast.shadow ? shadowSpecies(cast.site, shadowCell(cast.shadow), cast.school)
       : cast.lure && cast.target ? baitSpecies(cast.site, cast.target, cast.school) : undefined);
-  if (fish && !isObservation(fish)) {
+  if (fish) {
     // Warm this species while the float is out, including when a saved line is restored.
     void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
   }
-  return { ...IDLE_ROD, preparedFish: fish, lineId: cast.id, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
+  return { ...IDLE_ROD, preparedFish: fish, sample: fish ? specimen(fish, cast.shadow, cast.school ?? cast.started ?? cast.bite) : undefined,
+    lineId: cast.id, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
     encounter: cast.encounter ? { ...cast.encounter, school: cast.school, motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
@@ -415,7 +417,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     };
   }, [site, aim]);
   const caught = receipt?.type === "caught" ? receipt.fish : null;
-  const showingCatch = Boolean(caught && receipt !== settledCatch);
+  const showingCatch = Boolean(caught && !line && receipt !== settledCatch);
   const sold = receipt?.type === "sold" ? receipt.coins : null;
   const stock = ledger ? SPECIES.reduce((sum, id) => sum + ledger.basket[id], 0) : 0;
   const value = ledger ? basketValue(ledger) : 0;
@@ -611,7 +613,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                   {!guide && (
                     <>
                       {caught && !line && !showingCatch ? <div className={journal.catchMount}><FishSpecimen fish={caught} record={ledger.records?.[caught]} /></div> : null}
-                      <div className={journal.status} data-phase={caught && !line ? "caught" : phase} role="status">
+                      <div className={showingCatch ? "sr-only" : journal.status} data-phase={caught && !line ? "caught" : phase} role="status">
                         <FloatStamp submerged={phase === "bite"} />
                         <strong>{fishingStatus()}</strong>
                       </div>
@@ -631,15 +633,15 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                           </span>
                         </>
                       )}
-                      {rigControls}
-                      <div className={journal.details}>
+                      {!showingCatch && rigControls}
+                      {!showingCatch && <div className={journal.details}>
                         <span>{worldTime(worldNow(now))} · {t(daytimeFishing(worldNow(now)) ? "periodDay" : "periodNight")} · {t(`weather.${weatherAt(worldNow(now))}`)}</span>
                         <span>{t("basket", { count: stock })}</span>
                         <span>{t(ledger.upgraded ? "brassRig" : "standardRig")}</span>
-                      </div>
+                      </div>}
                     </>
                   )}
-                  {shoreControls}
+                  {(!showingCatch || guide) && shoreControls}
                 </>
               ) : kind === "neonFishmonger" ? (
                 <>

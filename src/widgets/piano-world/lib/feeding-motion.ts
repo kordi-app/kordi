@@ -27,8 +27,9 @@ function easeUnit(t: number) {
 }
 
 /** Turn into the escape before accelerating away from the hook. */
-export function escapeTurn(elapsedMs: number) {
-  return Math.PI * .77 * easeUnit(elapsedMs / 270);
+export function escapeTurn(elapsedMs: number, size = 1) {
+  const duration = 270 + 105 * Math.max(0, size - 1);
+  return Math.PI * .77 * easeUnit(elapsedMs / duration);
 }
 
 /** Anticipate the bend while staying on the server's two safe route segments. */

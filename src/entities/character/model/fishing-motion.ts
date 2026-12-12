@@ -16,6 +16,7 @@ export interface RodAction {
   caught: boolean;
   dry?: boolean;
   lure?: { x: number; z: number };
+  sample?: { mm: number; grams: number };
   lureProfile?: readonly [shape: number, scale: number];
   target?: { x: number; z: number };
 }
@@ -57,19 +58,21 @@ export function catchPose(state: FishingMotion, now: number) {
   const grip = state.catchGrip;
   if (!state.caught || !state.reelAt || !grip || elapsed < 0 || elapsed >= CATCH_SHOW_MS) return null;
   const effort = grip.effort;
-  const hands = smooth(elapsed, 440 + 100 * effort, 890 + 310 * effort);
-  const raise = smooth(elapsed, 700 + 160 * effort, 1120 + 400 * effort);
+  const load = smooth(effort, .64, 1);
+  const hands = smooth(elapsed, 440 + 100 * effort, 890 + 310 * effort + 150 * load);
+  const raise = smooth(elapsed, 700 + 160 * effort, 1120 + 400 * effort + 250 * load);
   const pocket = smooth(elapsed, 2730, 3210);
   const release = smooth(elapsed, 3100, CATCH_SHOW_MS);
-  const brace = state.reduced ? 0 : effort * smooth(elapsed, 210, 620) * (1 - smooth(elapsed, 780, 1520));
-  const centerY = 0.48 + (0.25 - 0.09 * effort) * raise - Math.max(0, grip.belly - 0.12) * 0.55 - 0.055 * brace;
+  const brace = state.reduced ? 0 : effort * smooth(elapsed, 210, 620) * (1 - smooth(elapsed, 780 + 220 * load, 1520 + 260 * load));
+  const strain = state.reduced ? 0 : load * raise * (1 - pocket) * (.008 * Math.sin(elapsed * .026) + .005 * Math.sin(elapsed * .039));
+  const centerY = strain + 0.48 + (0.25 - 0.09 * effort) * raise - Math.max(0, grip.belly - 0.12) * 0.55 - 0.088 * brace;
   return {
-    hands, pocket, brace, armWeight: hands * (1 - release),
-    framing: smooth(elapsed, 550, 1230) * (1 - smooth(elapsed, 2830, CATCH_SHOW_MS)),
+    hands, pocket, brace, load, armWeight: hands * (1 - release),
+    framing: smooth(elapsed, 550 - 280 * load, 1230 - 260 * load) * (1 - smooth(elapsed, 2830, CATCH_SHOW_MS)),
     x: 0.02 - 0.36 * pocket,
     y: centerY * (1 - pocket) + 0.36 * pocket,
     z: CATCH_BODY_FRONT + grip.clearance[2] * (1 - pocket),
-    palmZ: CATCH_BODY_FRONT + 0.025 * (1 - pocket),
+    palmZ: CATCH_BODY_FRONT + (0.025 + Math.min(.24, grip.clearance[2] * .4)) * (1 - pocket),
     span: grip.palmSpan * (1 - pocket), belly: grip.belly * (1 - pocket), mouth: grip.mouth,
     clearance: grip.clearance, upright: grip.upright,
   };
@@ -79,7 +82,7 @@ export function catchPose(state: FishingMotion, now: number) {
 export function placeCatch(show: NonNullable<ReturnType<typeof catchPose>>, bob: { x: number; y: number; z: number }, wriggle: number) {
   const h = show.hands;
   const scale = 1 - show.pocket;
-  const roll = show.upright ? 0 : 1.17 + (0.045 - 1.17) * h;
+  const roll = show.upright ? 0 : 0.045 + (1.125 - .48 * show.load) * (1 - h);
   const [mx, my, mz] = show.mouth;
   const pivot = [mx * (h - 1), my * (h - 1), mz * (h - 1)] as const;
   // Yaw follows roll. Project the rotated bounds and the moving mouth pivot onto +Z.

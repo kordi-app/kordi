@@ -4,7 +4,15 @@ import { lerpAngle, wrapAngle } from "../../engine/physics";
 type Point = { x: number; z: number };
 type Water = (p: Point) => boolean;
 
-export type TurnState = { heading?: number; yawRate?: number };
+export type TurnState = { heading?: number; yawRate?: number; tailBank?: number };
+
+/** A longer fish takes more time to pass a steering impulse down to the tail. */
+export function followTurn(state: { tailBank?: number }, bank: number, size: number, dt: number) {
+  const lag = .075 + .085 * size;
+  const previous = state.tailBank ?? 0;
+  state.tailBank = bank + (previous - bank) * Math.exp(-dt / lag);
+  return state.tailBank;
+}
 
 /** Accelerate into a bank, keeping the turn direction across the ±π seam. */
 export function swimHeading(state: TurnState, target: number, dt: number, size: number, alarm: number) {
@@ -28,7 +36,7 @@ export function makeFollowers(seed: number) {
     lag: 85 + i * 93 + hash(seed, i + 5) * 67,
     speed: .72 + hash(seed, i + 12) * .61,
     size: .61 + hash(seed, i + 16) * .24,
-    heading: NaN, bank: 0, course: NaN, x: 0, z: 0, pace: 0,
+    heading: NaN, bank: 0, tailBank: 0, course: NaN, x: 0, z: 0, pace: 0,
     next: { x: 0, z: 0 },
   }));
 }

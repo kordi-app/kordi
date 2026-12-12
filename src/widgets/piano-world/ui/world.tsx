@@ -61,6 +61,7 @@ import { ChordCardStand, DiscoBall, Jukebox, MusicBox, PianoCat, Teacher } from 
 import type { WorldDisplay, WorldEvents, WorldPresence } from "./world-types";
 import type { FrameContext } from "./frame/context";
 import { framesFor, type FrameInputs, type RegionFrame } from "./frame/region-frames";
+import { KORDI_SCALE } from "./neon-fishing/fish-scale";
 import { createBallsFrame, enterBalls, stepBallsFrame } from "./frame/balls-frame";
 
 export type { WorldDisplay, WorldEvents, WorldPresence } from "./world-types";
@@ -69,7 +70,6 @@ export type { WorldDisplay, WorldEvents, WorldPresence } from "./world-types";
 const CAT_EARSHOT = 9;
 const PORTAL_HEIGHT_TOLERANCE = 1.2;
 const EMOTE_BUBBLE_HEIGHT = 2.75;
-const KORDI_SCALE = 1.6;
 /** Shadows are drawn for this far around Kordi (half-width); the map size comes from the quality tier */
 const SHADOW_EXTENT = 28;
 /** how far back along the light the shadow camera sits (clears the tower top) */
@@ -597,14 +597,17 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         // Stay on the bank and leave room for the whole character and the larger catches.
         const yaw = Math.atan2(tackle.target.x - s.pos.x, tackle.target.z - s.pos.z) - 0.15;
         const portrait = camera instanceof THREE.PerspectiveCamera && camera.aspect < 1;
-        const distance = portrait ? 8.25 : 7.15;
+        const halfWidth = presentation.clearance[0] * KORDI_SCALE;
+        const fit = camera instanceof THREE.PerspectiveCamera
+          ? halfWidth * 1.38 / (camera.aspect * Math.tan(camera.fov * Math.PI / 360)) + presentation.z * KORDI_SCALE : 0;
+        const distance = Math.max(portrait ? 8.25 : 7.15, fit, 5.4 + halfWidth * 1.88);
         const weight = presentation.framing * (tackle.reduced ? 0.48 : 1);
         wantCamera.x = THREE.MathUtils.lerp(wantCamera.x, s.pos.x - Math.sin(yaw) * distance, weight);
         wantCamera.z = THREE.MathUtils.lerp(wantCamera.z, s.pos.z - Math.cos(yaw) * distance, weight);
-        wantCamera.y = THREE.MathUtils.lerp(wantCamera.y, s.pos.y + 3.05, weight);
+        wantCamera.y = THREE.MathUtils.lerp(wantCamera.y, s.pos.y + 3.05 + presentation.load * .85, weight);
         look.x = THREE.MathUtils.lerp(look.x, s.pos.x, weight);
         look.z = THREE.MathUtils.lerp(look.z, s.pos.z, weight);
-        look.y = THREE.MathUtils.lerp(look.y, s.pos.y + (portrait ? 0.62 : 1.08), weight);
+        look.y = THREE.MathUtils.lerp(look.y, s.pos.y + (portrait ? 0.62 : 1.08 - .26 * presentation.load), weight);
       }
     }
     camera.position.lerp(wantCamera, follow);

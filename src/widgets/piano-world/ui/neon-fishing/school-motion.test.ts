@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { makeFollowers, steer, swimHeading } from "./school-motion";
+import { followTurn, makeFollowers, steer, swimHeading } from "./school-motion";
 
 const water = () => true;
 
@@ -52,5 +52,21 @@ it("banks through a reversal without snapping or reversing across the angle seam
     }
     expect(state.heading).toBeCloseTo(Math.PI, 1);
     expect(Math.abs(state.yawRate)).toBeLessThan(.1);
+  }
+});
+
+it("lets a long tail finish a turn after the head, independently of frame rate", () => {
+  const long = { tailBank: 0 }, short = { tailBank: 0 };
+  followTurn(short, 1, .75, .1);
+  followTurn(long, 1, 2.33, .1);
+  expect(long.tailBank).toBeGreaterThan(0);
+  expect(long.tailBank).toBeLessThan(short.tailBank);
+  expect(followTurn(long, -1, 2.33, 1/60)).toBeGreaterThan(0);
+  for (const fps of [30,60,120]) {
+    const state = { tailBank: 0 };
+    for (let i=0; i<fps/2; i++) followTurn(state, 1, 2.33, 1/fps);
+    expect(state.tailBank).toBeCloseTo(followTurn({}, 1, 2.33, .5), 6);
+    for (let i=0; i<fps*2; i++) followTurn(state, 0, 2.33, 1/fps);
+    expect(state.tailBank).toBeLessThan(.001);
   }
 });
