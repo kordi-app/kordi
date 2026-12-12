@@ -21,8 +21,9 @@ function itemName(id: string) {
 }
 
 function fishName(id: string) {
-  const fish = messages.neonFishing as Record<string, string>;
-  return Object.hasOwn(fish, id) ? fish[id] : id;
+  const labels: Record<string, unknown> = messages.neonFishing;
+  const name = Object.hasOwn(labels, id) ? labels[id] : undefined;
+  return typeof name === "string" ? name : id;
 }
 
 export function PlayerDetails({ data, titleRef }: { data: PlayerDetail; titleRef: Ref<HTMLHeadingElement> }) {

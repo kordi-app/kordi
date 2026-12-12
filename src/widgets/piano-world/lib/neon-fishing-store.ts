@@ -1,3 +1,4 @@
+import { synchronizeWorld } from "../world-clock";
 import { HTTPError } from "ky";
 import { bffClient } from "@/shared/api";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES } from "@/entities/character/catalog";
@@ -69,6 +70,7 @@ async function accountTransaction(action?: FishingAction) {
   const offset = Math.round(arrivalOffset - transit);
   const schoolOffset = Math.round(arrivalOffset - transit / 2);
   normalized.clockOffset = schoolOffset;
+  synchronizeWorld(serverTime, transit / 2);
   normalized.shy = Object.fromEntries(Object.entries(normalized.shy).map(([key, until]) => [key, until + schoolOffset]));
   // The reward may only be claimed after the server's end, like a replacement line.
   if (normalized.tourney) normalized.tourney = { ...normalized.tourney, end: normalized.tourney.end + arrivalOffset };
@@ -90,8 +92,8 @@ async function persist(owner: string, action?: FishingAction) {
 }
 
 /** Only free fishing progress crosses the guest storage boundary, including on legacy saves. */
-function guestProgress({ basket, cast, discovered, donated, models, shy, tourney, recentCasts, food, baitLosses }: FishingLedger) {
-  return { basket, cast, discovered, donated, models, shy, tourney, recentCasts, food, baitLosses };
+function guestProgress({ basket, cast, records, discovered, donated, models, shy, tourney, recentCasts, food, baitLosses }: FishingLedger) {
+  return { basket, cast, records, discovered, donated, models, shy, tourney, recentCasts, food, baitLosses };
 }
 
 function guestChange(ledger: FishingLedger, action: FishingAction): FishingChange {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { RotateCcw, RotateCw } from "lucide-react";
+import type { FishRecord } from "../../lib/fish-record";
 import type { Fish } from "../../lib/neon-fishing";
 import type { SpecimenStudio } from "./models/specimen";
 
@@ -14,7 +15,10 @@ export function FishPlate({ fish, className, src }: { fish: Fish; className: str
   );
 }
 
-export function FishSpecimen({ fish }: { fish: Fish }) {
+export function FishSpecimen({ fish, record, history }: { fish: Fish; record?: FishRecord; history?: boolean }) {
+  const color = record?.last.color;
+  const filter = color === "gold" ? "sepia(1) saturate(3.2) brightness(1.2)" :
+    color === "pearl" ? "saturate(.28) brightness(1.5)" : undefined;
   const t = useTranslations("neonFishing");
   const canvas = useRef<HTMLCanvasElement>(null);
   const studio = useRef<SpecimenStudio | null>(null);
@@ -54,6 +58,7 @@ export function FishSpecimen({ fish }: { fish: Fish }) {
   return (
     <div className="overflow-hidden rounded-lg border border-[#506b72] bg-[#17323d]">
       <div
+        style={{ filter }}
         role="img"
         aria-label={t("specimen", { fish: t(fish) })}
         className="relative h-[clamp(7.5rem,20dvh,12rem)] w-full bg-[radial-gradient(ellipse_at_center,#33515a,#152e39_80%)]"
@@ -80,6 +85,13 @@ export function FishSpecimen({ fish }: { fish: Fish }) {
           }}
         />
       </div>
+      {record && <div className="px-3 pt-2 text-xs leading-5 text-[#eaf8ff]">
+        <p>{t("latestCatch")} · {(record.last.mm / 10).toFixed(1)} cm · {record.last.grams < 1000 ? record.last.grams + " g" : record.last.grams / 1000 + " kg"} · {t(`fishColor.${record.last.color}`)}</p>
+        {!history && (record.last.at === record.longest.at || record.last.at === record.heaviest.at) &&
+          <strong className="text-[#ffdc8c]">{t("newBest")}</strong>}
+        {history && <p>{t("longest")} {record.longest.mm / 10} cm · {t("heaviest")} {record.heaviest.grams / 1000} kg</p>}
+        {history && record.rare && <p className="text-[#ffdc8c]">{t("rareCatch")} · {t(`fishColor.${record.rare.color}`)} · {record.rare.mm / 10} cm</p>}
+      </div>}
       <div className="flex items-center justify-between border-t border-[#43606b] px-2 text-sm">
         <span className="pl-1.5 font-semibold">{t(fish)}</span>
         {ready ? (

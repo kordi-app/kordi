@@ -1,17 +1,7 @@
-/**
- * The island's day follows the viewer's real local clock: morning sky in the
- * morning, stars at night. No server time needed — everyone in the same time
- * zone sees the same sky. Pure colour/intensity maths; the scene applies it.
- */
+import { worldFraction } from "../world-clock";
 
-/** Local hour at which the cycle's phase is 0 → sunrise ≈ 05:30, noon 12:30, sunset ≈ 19:30. */
 const PHASE_ZERO_HOUR = 6.5;
-
-/** Fraction of the viewer's local day since midnight (0–1). */
-export function localDayFraction(nowMs: number) {
-  const d = new Date(nowMs);
-  return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000) / 86_400;
-}
+export const localDayFraction = worldFraction;
 
 export interface Sky {
   /** 0 = full day, 1 = deep night */

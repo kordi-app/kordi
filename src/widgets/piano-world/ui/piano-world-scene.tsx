@@ -191,7 +191,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   const { ring } = sky;
   const handleBell = useCallback(
     (midnight: boolean, opened: boolean) => {
-      ring(opened);
+      if (!midnight || opened) ring(opened);
       if (midnight) sendBell();
     },
     [ring, sendBell],
@@ -547,7 +547,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
-            presence={{ remotes, others: presenceInfo.others, sendPosition, takeBallNews, sendBall }}
+            presence={{ online, remotes, others: presenceInfo.others, sendPosition, takeBallNews, sendBall }}
             display={display}
             events={events}
           />

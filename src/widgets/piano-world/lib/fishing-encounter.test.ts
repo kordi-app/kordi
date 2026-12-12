@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import { oceanShadowPose, schoolNear, shadowAtCell } from "../fishing-water";
 import { FISH, FISH_BY_SITE, SPECIES, type Fish } from "./fishing-catalog";
+import { feedingPose } from "./feeding-motion";
 import { isObservation } from "./fishing-encounter";
 import catalog from "./fishing-encounters.json";
 import { applyFishing, emptyFishingLedger } from "./neon-fishing";
@@ -18,7 +19,7 @@ const special = {
   sailfish: [59, 150], coelacanth: [68, 180], whaleShark: [68, 180],
 } as const;
 
-it("pays the new special prices while preserving the original distribution of swimming fish", () => {
+it("pays the new special prices while preserving the original base weights", () => {
   expect(Object.keys(special).sort()).toEqual(SPECIES.filter(id => catalog.species[id].grade === 4).sort());
   for (const fish of SPECIES) {
     const change = special[fish as keyof typeof special];
@@ -52,6 +53,9 @@ it("discovers, reels, records and trades one of each of the 43 species with basi
           const turn = oceanShadowPose(home, at + cast.cast.encounter!.notice, home.water, { x: 0, z: 0, facing: 0 });
           expect(cast.cast.lure).toEqual({ x: turn.x, z: turn.z });
           expect(cast.cast.encounter?.outcome).toBe(isObservation(fish) ? "observe" : "bite");
+          const taps = cast.cast.encounter!.taps;
+          expect(taps.length).toBeGreaterThanOrEqual(FISH[fish].minTaps);
+          for (let i = 1; i < taps.length; i++) expect(taps[i - 1] - taps[i]).toBeGreaterThanOrEqual(220);
           const reel = { type: "reel", site, at: cast.cast.bite, id: home.key } as const;
           const landing = applyFishing(cast, reel);
           expect(landing.ledger.discovered[fish]).toBe(1);
@@ -88,4 +92,19 @@ it("lets a fish steal twice and then guarantees its next genuine bite at that sh
   expect(next.cast?.encounter?.outcome).toBe("bite");
   const caught = applyFishing(next, { type: "reel", site, id: "second", at: next.cast!.bite });
   expect(caught.ledger.baitLosses?.stream).toBe(0);
+});
+
+it("returns circling fish to the hook and synchronizes pecks and sideways pulls with taps", () => {
+  for (const fish of ["dogfish", "hammerhead", "blueTang", "mantaRay"] as const) {
+    const motion = FISH[fish].motion;
+    expect(feedingPose(motion, .5, 0).side).toBeGreaterThan(.8);
+    expect(feedingPose(motion, 1, 0).side).toBeCloseTo(0);
+    expect(feedingPose(motion, 1, 0).forward).toBeCloseTo(0);
+  }
+  for (const fish of ["pufferfish", "triggerfish"] as const) {
+    expect(FISH[fish].minTaps).toBe(2);
+    expect(feedingPose(FISH[fish].motion, .5, 0).forward).toBeLessThan(0);
+    expect(feedingPose(FISH[fish].motion, .5, 1).forward).toBeCloseTo(0);
+  }
+  expect(feedingPose(FISH.crayfish.motion, .5, 1).side).toBeGreaterThan(0);
 });

@@ -15,6 +15,8 @@ import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
 import { interactablesIn, type InteractableId } from "../engine/interactables";
 import { decorColliders } from "../engine/decor";
+import { WorldWeather } from "./island/world-weather";
+import { weatherAt, worldDaylight, worldNow } from "../world-clock";
 import { skyAt } from "../engine/day-night";
 import { islandHits } from "../engine/island";
 import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from "../audio/island-ambience";
@@ -80,10 +82,6 @@ const PLAZA_REACH = { x: 36, zMin: -10, zMax: 16 };
 const CAT_SIGNAL_EARSHOT = 22;
 /** How often my pet echoes a key I step on, an octave up */
 const PET_ECHO_CHANCE = 0.3;
-
-/** It counts as night for the midnight bell from this far into dusk (day-night.ts: 0 day … 1 night) */
-const MIDNIGHT = 0.6;
-
 
 const HookedFish = lazy(() => import("./neon-fishing/hooked-fish"));
 
@@ -171,7 +169,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     [items, region],
   );
   const course = region.course ?? null;
-  /** How strongly luminous gear and pets show here. The island follows its local clock. */
+  /** How strongly luminous gear and pets show here. The island follows the shared clock. */
   const nightGlow = useRef(0);
   const island = region.island === true;
   /** solid ground beyond the keys (the island's, the dream sea's, the cave's) */
@@ -196,13 +194,12 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       bell: () => {
         const p = sim.current.pos;
         fx.current?.confetti(p.x, p.y, p.z);
-        // the island's sky follows the local clock, so "midnight" is the ringer's
-        const midnight = debugSeam?.night === true || skyAt(Date.now()).night > MIDNIGHT;
-        const opened = midnight && openSky(skyNow(), SKY_OPEN_SECONDS, true);
+        const midnight = debugSeam?.night === true || !worldDaylight(worldNow());
+        const opened = midnight && (!presence.online || debugSeam?.night === true) && openSky(skyNow(), SKY_OPEN_SECONDS, true);
         events.onBell(midnight, opened);
       },
     }),
-    [events],
+    [events, presence.online],
   );
 
   function enterRegion(clock: THREE.Clock) {
@@ -487,7 +484,15 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // On the island the sky (and the sun's angle) follows the wall clock, shared by everyone.
     if (island && now - view.current.skyAt > SKY_INTERVAL) {
       view.current.skyAt = now;
-      const sky = skyAt(Date.now());
+      const instant = worldNow();
+      const sky = skyAt(instant);
+      const weather = weatherAt(instant);
+      if (weather === "rain" || weather === "fog") sky.sunIntensity *= .68;
+      if (scene.fog instanceof THREE.Fog) {
+        const [near, far] = quality.tier === "minimal" ? [26, 62] : region.theme.fog;
+        scene.fog.near = weather === "fog" ? 10 : near;
+        scene.fog.far = weather === "fog" ? 39 : far;
+      }
       nightGlow.current = sky.night;
       applySky(scene, light.current, hemi.current, sky);
       sunAim.current.dir.set(...sky.lightDir);
@@ -615,6 +620,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
 
   return (
     <>
+      {region.id === "hall" && <WorldWeather position={playerPos} />}
       {region.id === "hall" && <FishingShadows position={playerPos} stream={fishing ? streamFishing : undefined} fishing={fishing} collection={fishCollection} />}
       <directionalLight
         ref={light}

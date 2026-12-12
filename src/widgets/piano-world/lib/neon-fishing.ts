@@ -1,3 +1,5 @@
+import { specimen, updateRecord, type FishRecord } from "./fish-record";
+import { worldNow } from "../world-clock";
 import economy from "@/shared/config/world-economy.json";
 import { planEncounter, isFishingFood, type Encounter, type FishingFood, type FishingHabitat } from "./fishing-encounter";
 import type { CastTarget } from "../fishing-target";
@@ -41,6 +43,7 @@ export interface FishingLedger {
   recentCasts?: string[];
   food?: FishingFood;
   baitLosses?: Partial<Record<FishingSite, number>>;
+  records?: Partial<Record<Fish, FishRecord>>;
   discovered: Partial<Record<Fish, number>>;
   donated: Fish[];
   models: Fish[];
@@ -150,9 +153,10 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
       const { id, site, at: started, target } = action;
       let cast: FishingCast;
       if (action.hunt && target && action.localWater) {
-        const plan = planEncounter(site, target, started, ledger.food ?? "basic", baited, shy, baitLosses[site] ?? 0,
+        const synced = worldNow(started);
+        const plan = planEncounter(site, target, synced, ledger.food ?? "basic", baited, Object.fromEntries(Object.entries(shy).map(([key, until]) => [key, until + synced - started])), baitLosses[site] ?? 0,
           ledger.upgraded, action.localWater, random, action.habitat);
-        cast = { id, site, started, target, ...plan };
+        cast = { id, site, started, target, ...plan, bite: plan.bite + (started - synced), end: plan.end + (started - synced) };
       } else {
         const fish = fishAt(site, action.fishRoll);
         const bite = started + 5000 + Math.round(action.waitRoll * 4500);
@@ -176,7 +180,8 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
       const eligible = Boolean(cast.lure) && round && round.site === cast.site && action.at <= round.end
         && (cast.started ?? 0) >= round.end - TOURNEY_LENGTH;
       return result({ type: "caught", fish }, {
-        ...next, basket: { ...ledger.basket, [fish]: ledger.basket[fish] + 1 },
+        ...next, records: { ...ledger.records, [fish]: updateRecord(ledger.records?.[fish],
+          specimen(fish, cast.shadow, cast.school ?? cast.started ?? action.at)) }, basket: { ...ledger.basket, [fish]: ledger.basket[fish] + 1 },
         discovered: { ...ledger.discovered, [fish]: (ledger.discovered[fish] ?? 0) + 1 },
         tourney: eligible ? { ...round, count: round.count + 1 } : round,
       });

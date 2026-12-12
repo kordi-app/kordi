@@ -1,3 +1,4 @@
+import { worldHour } from "../world-clock";
 import encounters from "./fishing-encounters.json";
 
 /** Each shore has its own catch table. Weights apply within that shore only. */
@@ -63,7 +64,7 @@ export function fishAt(site: FishingSite, roll: number): Fish {
 
 const KST_OFFSET = 9 * 3_600_000;
 export const fishingDay = (now: number) => Math.floor((now + KST_OFFSET) / 86_400_000);
-export const fishingHour = (now: number) => new Date(now + KST_OFFSET).getUTCHours();
+export const fishingHour = worldHour;
 const dayFish = new Set<Fish>([
   "wrasse", "amberjack", "clownfish", "butterflyfish", "flyingfish", "blueTang",
   "mackerel", "redSnapper", "bluefinTuna", "swordfish", "royalGramma", "mahiMahi",
@@ -95,11 +96,14 @@ export function catchWeight(fish: Fish, now: number) {
   return encounters.species[fish].weight * (cool === coolSeason.has(fish) ? 1.08 : 1);
 }
 
-export function seasonalFishAt(site: FishingSite, roll: number, now: number): Fish {
+export function seasonalFishAt(site: FishingSite, roll: number, now: number, habitat?: string, shoreDistance = 0): Fish {
+  // Only local concentrations change. The base table still applies in open water.
+  const weight = (id: Fish) => catchWeight(id, now) *
+    (habitat === "rocks" && id === "crayfish" ? 3 : habitat === FISH[id].habitat && shoreDistance >= FISH[id].minShore ? 2 : 1);
   const fish = FISH_BY_SITE[site].filter(id => catchWeight(id, now) > 0);
-  let ticket = roll * fish.reduce((sum, id) => sum + catchWeight(id, now), 0);
+  let ticket = roll * fish.reduce((sum, id) => sum + weight(id), 0);
   for (const id of fish) {
-    ticket -= catchWeight(id, now);
+    ticket -= weight(id);
     if (ticket < 0) return id;
   }
   return fish[fish.length - 1];

@@ -1,5 +1,6 @@
 "use client";
 
+import { worldNow } from "../../world-clock";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -439,10 +440,10 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
         }
       }
     }
-    // the clocks show the real local time
+    // The tower follows the same clock as the sky.
     if (now - last.current > 0.5) {
       last.current = now;
-      const phase = localDayFraction(Date.now());
+      const phase = localDayFraction(worldNow());
       for (const hand of hands.current) {
         if (!hand) continue;
         hand.rotation.z = -(hand.userData.minute ? phase * 24 : phase * 2) * Math.PI * 2;
@@ -479,7 +480,7 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
           <mesh geometry={dials}>
             <meshStandardMaterial vertexColors roughness={0.5} metalness={0.15} />
           </mesh>
-          {/* the clock hands: the clocks show the real local time */}
+          {/* the clock hands: The tower follows the same clock as the sky. */}
           {FACES.map(([rot, ox, oz], f) => (
             <group key={f} position={[ox * (TOWER.half + 0.02), CLOCK_Y, oz * (TOWER.half + 0.02)]} rotation={[0, rot, 0]}>
               {[hourHand, minuteHand].map((geometry, i) => (

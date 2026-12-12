@@ -1,5 +1,6 @@
 "use client";
 
+import { worldNow } from "../../world-clock";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -110,7 +111,7 @@ export function SurfSpray({ impacts }: { impacts: readonly SurfImpact[] }) {
     const { uniforms } = node.material;
     const time = clock.getElapsedTime();
     if (Math.floor(time * 4) !== Math.floor(uniforms.uTime.value * 4)) {
-      uniforms.uLight.value = 1 - skyAt(Date.now()).night * 0.55;
+      uniforms.uLight.value = 1 - skyAt(worldNow()).night * 0.55;
     }
     uniforms.uTime.value = time;
   });

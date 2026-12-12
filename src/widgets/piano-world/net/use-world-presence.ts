@@ -1,5 +1,6 @@
 "use client";
 
+import { synchronizeWorld } from "../world-clock";
 import { IDLE_ROD } from "@/entities/character";
 import type { FishingFx } from "./protocol";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -162,7 +163,11 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
         const message = parseServerMessage(event.data as string);
         if (!message) return;
         switch (message.t) {
+          case "clock":
+            synchronizeWorld(message.serverTime);
+            break;
           case "welcome":
+            if (message.serverTime != null) synchronizeWorld(message.serverTime);
             // A server without region support would mix every region into one
             // room — outside the hub, stay solo rather than show strangers
             if (message.region === undefined && region !== "hall") {
@@ -320,8 +325,13 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
       };
     };
 
+    const refresh = () => {
+      if (!document.hidden && live?.readyState === WebSocket.OPEN) live.send(encodeClientMessage({ t: "ping" }));
+    };
+    document.addEventListener("visibilitychange", refresh);
     connect();
     return () => {
+      document.removeEventListener("visibilitychange", refresh);
       disposed = true;
       abort.abort();
       clearTimeout(retryTimer);

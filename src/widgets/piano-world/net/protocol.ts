@@ -65,6 +65,9 @@ export type RegionCounts = Record<string, number>;
 export interface WelcomeMessage {
   fishFx?: boolean;
   t: "welcome";
+  serverTime?: number;
+  worldDayMs?: number;
+  clockVersion?: number;
   guestVisits?: boolean;
   guestActivity?: boolean;
   id: string;
@@ -182,6 +185,7 @@ export interface BallMessage extends BallState {
 
 export type ServerMessage =
   | (FishingFx & { id:string; resumed?: boolean })
+  | { t: "clock"; serverTime: number }
   | WelcomeMessage
   | JoinMessage
   | LeaveMessage

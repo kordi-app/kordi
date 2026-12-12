@@ -1,3 +1,4 @@
+import { feedingFactor } from "../world-clock";
 import type { CastTarget } from "../fishing-target";
 import { oceanShadowPose, schoolNear, schoolTime } from "../fishing-water";
 import type { Fish, FishingSite } from "./fishing-catalog";
@@ -58,7 +59,7 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
     const fish = home.species;
     const profile = catalog.species[fish];
     const affinity = food === "basic" ? 1 : profile.food === food ? (habitat === profile.habitat ? 1.22 : 1.10) : .45;
-    const radius = profile.radius * (bait ? 1.25 : 1);
+    const radius = profile.radius * (bait ? 1.25 : 1) * feedingFactor(fish, profile.food, at);
     const threshold = random(), startled = random() < profile.spook;
     const speed = profile.speed * (.9 + .2 * random());
     // The splash can scare fish immediately. A feeding turn takes longer for wary fish.
@@ -99,7 +100,7 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
   const pause = range(rule.pauseMin, rule.pauseMax);
   const bite = at + arrival + pause;
   const stolen = streak < 2 && random() < rule.steal;
-  const count = Math.min(Math.max(1, Math.floor(pause / 220)), Math.max(stolen ? 1 : 0, range(rule.tapsMin, rule.tapsMax)));
+  const count = Math.min(Math.max(1, Math.floor(pause / 220)), Math.max(catalog.species[winner.fish].minTaps, stolen ? 1 : 0, range(rule.tapsMin, rule.tapsMax)));
   const taps = Array.from({ length: count }, (_, i) => Math.round(pause / 2 + ((count - 1) / 2 - i) * Math.max(220, pause / (count + 1))));
   const encounter: Encounter = { version: catalog.version, frightened, food, fish: winner.fish, outcome: stolen ? "stolen" : style === "observe" ? "observe" : "bite",
     notice: winner.notice, arrival, via: winner.via, taps };

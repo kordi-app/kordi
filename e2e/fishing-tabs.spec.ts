@@ -376,6 +376,12 @@ test("keyboard aim turns Kordi, the rod and the camera without sliding the cast 
   const next = await readGuestCast(page);
   expect(next.target).toEqual(selected);
   await page.clock.setFixedTime(next.end + 1);
+  if (next.encounter?.outcome === "empty") {
+    // A dry search ends without a bite, but the angler still holds the line.
+    await expect(dialog.getByText(/입질이 없어요/)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "줄 감기" })).toBeEnabled();
+    await page.keyboard.press("r");
+  }
   await expect(dialog.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
   await expect.poll(() => landing(page)).toEqual(selected);
   await page.keyboard.press("r");

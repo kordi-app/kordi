@@ -4,7 +4,7 @@ export interface RodAction {
   biteAt: number;
   endAt: number;
   encounter?: { outcome: "empty" | "bite" | "stolen" | "observe"; food: string; notice: number; arrival: number;
-    minShore?: number; behavior?: string; frightened?: readonly string[];
+    minShore?: number; behavior?: string; motion?: string; frightened?: readonly string[];
     via?: { x: number; z: number } | null; taps: readonly number[] };
   lureKey?: string | null;
   reelAt: number;

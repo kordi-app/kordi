@@ -1,8 +1,11 @@
 import type { CastTarget } from "./fishing-target";
-import { seaDistance } from "./engine/water";
-import { FISH, seasonalFishAt, type Fish, type FishingSite } from "./lib/fishing-catalog";
+import { WORLD_DAY, worldDaylight } from "./world-clock";
+import { fishingHabitat } from "./engine/hall-shore";
+import { seaDistance, STREAM_ROCKS } from "./engine/water";
+import { FISH, fishPeriod, seasonalFishAt, type Fish, type FishingSite } from "./lib/fishing-catalog";
 
-export type FishShadow = CastTarget & { facing: number; size: number; cellX: number; cellZ: number; key: string };
+export type Chase = { x: number; z: number; phase: number; fleeing: boolean };
+export type FishShadow = CastTarget & { chase?: Chase; facing: number; size: number; cellX: number; cellZ: number; key: string };
 export const SHADOW_SPACING = 4;
 export const SHADOW_COOLDOWN_MS = 48_000;
 const OCEAN_ROAM = 1.56;
@@ -10,19 +13,49 @@ const FADE_EDGE = 14;
 export const SHADOW_CACHE_UPDATE = 1.25;
 export const SHADOW_CACHE_RADIUS = Math.ceil(FADE_EDGE + SHADOW_CACHE_UPDATE + OCEAN_ROAM);
 const OCEAN_PERIOD = 192_000;
-export const schoolTime = (at: number) => Math.floor(at / 3_600_000) * 3_600_000;
+export const schoolTime = (at: number) => Math.floor(at / 5000) * 5000;
 
 function mixSeed(seed: number) {
   const mixed = Math.imul(seed ^ (seed >>> 16), 0x7feb352d);
   return (mixed ^ (mixed >>> 15)) >>> 0;
 }
 
+/** Away from the three transition windows the cached school stays valid. */
+export function schoolRevision(at: number) {
+  const hour = Math.floor(at / 3_600_000) * 3_600_000;
+  const day = Math.floor(at / WORLD_DAY) * WORLD_DAY;
+  const boundary = Math.max(hour, at >= day + 17100000 ? day + 17100000 : at >= day + 5400000 ? day + 5400000 : day);
+  if (at >= hour + 3300000) return schoolTime(at);
+  return hour === boundary ? hour : Math.min(schoolTime(at), boundary + 300000);
+}
+
+/** Stagger turnover over the last five minutes of each real hour.
+ * At dawn and dusk only departing species change, over the next five minutes. */
+export function schoolHour(x: number, z: number, at: number) {
+  const slot = mixSeed(Math.imul(x, 31) ^ z) % 60;
+  return Math.floor((at + slot * 5000) / 3_600_000);
+}
+
 /** An hourly school, not another dice roll on reel. Mirrors HarborSchools on the API. */
 export function shadowSpecies(site: FishingSite, shadow: Pick<FishShadow, "cellX" | "cellZ">, at: number): Fish {
+  const hour = schoolHour(shadow.cellX, shadow.cellZ, at);
   const salt = site === "front" ? 0x27d4eb2d : site === "north" ? 0x165667b1 : 0x85ebca77;
   const roll = mixSeed(Math.imul(shadow.cellX, 0x632be5ab) ^ Math.imul(shadow.cellZ, 0x9e3779b1)
-    ^ Math.imul(Math.floor(at / 3_600_000), 0x94d049bb) ^ salt) / 0x1_0000_0000;
-  return seasonalFishAt(site, roll, schoolTime(at));
+    ^ Math.imul(hour, 0x94d049bb) ^ salt) / 0x1_0000_0000;
+  const home = shadowAtCell(shadow.cellX, shadow.cellZ);
+  let habitat: string | undefined;
+  if (home && site === "stream") {
+    if (STREAM_ROCKS.some(r => Math.hypot(home.x - r.x, home.z - r.z) <= r.r + 2.3)) habitat = "rocks";
+  } else if (home) {
+    const bed = fishingHabitat(false, home);
+    if (bed !== "open") habitat = bed;
+  }
+  const draw = (time: number) => seasonalFishAt(site, roll, time, habitat, home ? seaDistance(home.x, home.z) : 0);
+  const start = hour * 3_600_000;
+  const resident = draw(start);
+  const arrival = at - (1 + mixSeed(shadow.cellX ^ Math.imul(shadow.cellZ, 31)) % 60) * 5000;
+  return fishPeriod(resident) !== "any" && arrival > start && worldDaylight(start) !== worldDaylight(arrival)
+    ? draw(arrival) : resident;
 }
 
 export function shadowCell(key: string) {
@@ -98,12 +131,40 @@ export function swimmingWater(water: Water, minShore: number): Water {
   return minShore ? p => water(p) && seaDistance(p.x, p.z) >= minShore : water;
 }
 
+/** Check adjacent territories independently of the camera's cache. Both sides use
+ * the hunter's phase so the school fans out just after the lunge starts. */
+function chaseFor(site: FishingSite, home: FishShadow, species: Fish, at: number, water: Water) {
+  const role = FISH[species].role;
+  if (site === "stream" || (role !== "school" && role !== "hunter")) return;
+  const fleeing = role === "school";
+  let best = 5.6, chase: Chase | undefined;
+  for (const [dx, dz] of [[-1, 0], [0, -1], [0, 1], [1, 0]]) {
+    const other = shadowAtCell(home.cellX + dx, home.cellZ + dz);
+    if (!other || !water(other)) continue;
+    const x = other.x - home.x, z = other.z - home.z, d = Math.hypot(x, z);
+    if (d >= best) continue;
+    const profile = FISH[shadowSpecies(site, other, at)];
+    if (profile.role !== (fleeing ? "hunter" : "school") || seaDistance(other.x, other.z) < profile.minShore) continue;
+    if (![.25, .5, .75].every(t => water({ x: home.x + t*x, z: home.z + t*z }))) continue;
+    const hunter = fleeing ? other : home;
+    const sign = fleeing ? -1 : 1;
+    chase = { x: sign*x/d, z: sign*z/d, phase: hunter.cellX*31 + hunter.cellZ, fleeing };
+    best = d;
+  }
+  return chase;
+}
+
+export function pursuit(chase: Chase, now: number) {
+  const t = ((now + chase.phase * 1000 - (chase.fleeing ? 260 : 0)) % 12000 + 12000) % 12000;
+  return t < 3600 ? Math.sin(Math.PI * t / 3600) ** 2 : 0;
+}
+
 /** Leave unsuitable cells empty. Rerolling would change the hourly school. */
 export function schoolNear(site: FishingSite, point: CastTarget, distance: number, at: number, water: Water) {
   return shadowsNear(point, distance, water).flatMap(home => {
     const species = shadowSpecies(site, home, at);
     const swim = swimmingWater(water, FISH[species].minShore);
-    return swim(home) ? [{ ...home, species, water: swim }] : [];
+    return swim(home) ? [{ ...home, species, water: swim, chase: chaseFor(site, home, species, at, water) }] : [];
   });
 }
 
@@ -131,16 +192,22 @@ export function shadowReleaseOpacity(caught: boolean, elapsed: number) {
 export type ShadowPose = CastTarget & { facing: number };
 
 /** Softly varied, deterministic open-water routes. Java uses the same path at cast time. */
-export function oceanShadowPose(home: FishShadow, now: number, water: (point: CastTarget) => boolean, out: ShadowPose) {
+export function oceanShadowPose(home: FishShadow & { species?: Fish }, now: number, water: (point: CastTarget) => boolean, out: ShadowPose) {
   const seed = mixSeed(Math.imul(home.cellX, 0x632be5ab) ^ Math.imul(home.cellZ, 0x9e3779b1));
   const w = ((now % OCEAN_PERIOD + OCEAN_PERIOD) % OCEAN_PERIOD) / OCEAN_PERIOD * Math.PI * 2;
   const start = ((seed >>> 8) & 255) / 255 * Math.PI * 2;
-  const du = 8 + (seed & 7), dv = 13 + ((seed >>> 4) & 3), dt = 10 + ((seed >>> 18) & 7);
+  // Integer frequencies keep the loop continuous at the period boundary.
+  const profile = home.species && FISH[home.species];
+  const beats = profile?.beats ?? 0, roam = profile?.roam ?? 1;
+  const du = 8 + beats + (seed & 7), dv = 13 + beats + ((seed >>> 4) & 3), dt = 10 + beats + ((seed >>> 18) & 7);
   const u = w * du + start, v = w * dv + start * 1.7, t = w * dt - start;
   const along = .94 * Math.sin(u) + .28 * Math.sin(v);
   const across = .76 * Math.sin(t) + .20 * Math.cos(v);
   const s = Math.sin(home.facing), c = Math.cos(home.facing);
-  const dx = s * along + c * across, dz = c * along - s * across;
+  const chase = home.chase;
+  const burst = chase ? pursuit(chase, now) : 0;
+  const dx = roam * (s * along + c * across) * (1 - burst) + 1.45 * burst * (chase?.x ?? 0);
+  const dz = roam * (c * along - s * across) * (1 - burst) + 1.45 * burst * (chase?.z ?? 0);
   out.x = home.x + dx;
   out.z = home.z + dz;
   if (!water(out)) {
@@ -157,7 +224,8 @@ export function oceanShadowPose(home: FishShadow, now: number, water: (point: Ca
   }
   const forward = .94 * du * Math.cos(u) + .28 * dv * Math.cos(v);
   const sideways = .76 * dt * Math.cos(t) - .20 * dv * Math.sin(v);
-  out.facing = Math.atan2(s * forward + c * sideways, c * forward - s * sideways);
+  out.facing = Math.atan2((s * forward + c * sideways) * (1 - burst) + 16 * burst * (chase?.x ?? 0),
+    (c * forward - s * sideways) * (1 - burst) + 16 * burst * (chase?.z ?? 0));
   return out;
 }
 

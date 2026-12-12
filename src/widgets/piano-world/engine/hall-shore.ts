@@ -74,7 +74,7 @@ export function nearXylophoneWater(x: number, y: number, z: number) {
 export function fishingHabitat(stream: boolean, point: CastTarget) {
   if (stream) return "riffle";
   if (onFishingReef(point, 2)) return "reef";
-  return seaDistance(point.x, point.z) < 3.5 ? "sand" : "open";
+  return seaDistance(point.x, point.z) < 7.5 ? "sand" : "open";
 }
 
 export function isFishingWater(stream: boolean, target: CastTarget) {

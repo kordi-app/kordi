@@ -69,6 +69,7 @@ export interface WorldEvents {
 }
 
 export interface WorldPresence {
+  online?: boolean;
   remotes: RefObject<Map<string, RemotePlayer>>;
   others: { id: string; name: string }[];
   sendPosition: (

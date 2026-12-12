@@ -56,7 +56,8 @@ function session(site: FishingSite, index: number, practiced: boolean) {
   return basketValue(ledger);
 }
 
-it("keeps early cosmetics attainable and signature items beyond a single fishing session", () => {
+// Six sets of 96 full sessions share a worker with the rest of the suite on CI.
+it("keeps early cosmetics attainable and signature items beyond a single fishing session", { timeout: 30_000 }, () => {
   for (const site of ["stream", "north", "front"] as const) {
     for (const practiced of [false, true]) {
       const incomes = Array.from({ length: sessions }, (_, index) => session(site, index, practiced)).sort((a, b) => a - b);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isFishingWater } from "./engine/hall-shore";
 import { seaDistance } from "./engine/water";
-import { FISH } from "./lib/fishing-catalog";
+import { FISH, seasonalFishAt } from "./lib/fishing-catalog";
 import { planEncounter } from "./lib/fishing-encounter";
 import { oceanShadowPose, schoolNear, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_COOLDOWN_MS, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowCooldownOpacity, shadowForCast, shadowOpacity, shadowReleaseOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
 
@@ -52,13 +52,13 @@ describe("fishing habitats", () => {
     const at = Date.UTC(2026, 11, 8, 3);
     expect(shadowSpecies("front", fish, at)).toBe("pufferfish");
     expect(SHADOW_PROFILES.seahorse[0]).not.toBe(SHADOW_PROFILES.needlefish[0]);
-    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("rockfish");
+    expect(shadowSpecies("north", shadowAtCell(3, -21)!, at)).toBe("herring");
   });
 
   it("gives rare giants the same territory as HarborSchools and distinct large silhouettes", () => {
-    expect(shadowSpecies("front", { cellX: -1, cellZ: 13 }, 1796716800000)).toBe("mantaRay");
+    expect(shadowSpecies("front", { cellX: -1, cellZ: 13 }, 1797390000000)).toBe("mantaRay");
     expect(shadowSpecies("front", { cellX: 2, cellZ: 17 }, 1796781600000)).toBe("whaleShark");
-    expect(shadowSpecies("north", { cellX: 7, cellZ: -21 }, 1796749200000)).toBe("coelacanth");
+    expect(shadowSpecies("north", { cellX: 7, cellZ: -21 }, 1797292800000)).toBe("coelacanth");
     expect(SHADOW_PROFILES.mantaRay[1]).toBeGreaterThan(SHADOW_PROFILES.stingray[1]);
     expect(SHADOW_PROFILES.mantaRay[0]).not.toBe(SHADOW_PROFILES.flyingfish[0]);
     expect(SHADOW_PROFILES.whaleShark[1]).toBeGreaterThan(SHADOW_PROFILES.mantaRay[1]);
@@ -116,7 +116,7 @@ it("uses the splash for fright and keeps swimming until the feeding turn", () =>
 });
 
 it("keeps the surf empty and excludes a manta from a shallow cell even with paid bait", () => {
-  const at = 1796716800000;
+  const at = 1797390000000;
   const water = isFishingWater.bind(null, false);
   const home = shadowAtCell(-1, 13)!;
   expect(shadowSpecies("front", home, at)).toBe("mantaRay");
@@ -134,4 +134,32 @@ it("keeps the surf empty and excludes a manta from a shallow cell even with paid
   const surf = { x: 30, z: 50 };
   expect(water(surf)).toBe(true);
   expect(planEncounter("front", surf, at, "basic", true, {}, 0, false, water, () => .1).dry).toBe(true);
+});
+
+it.each([
+  ["front", 3, 13, 1796788800000, "blueTang", 13.6650142544, 54.4285771078],
+  ["stream", 10, -4, 1796709600000, "crayfish", 42.1954276021, -15.0351647674],
+] as const)("matches the server's %s school and splash position", (site, cx, cz, at, species, x, z) => {
+  const home = shadowAtCell(cx, cz)!;
+  const [fish] = schoolNear(site, home, .01, at, isFishingWater.bind(null, site === "stream"));
+  expect(fish.species).toBe(species);
+  const pose = oceanShadowPose(fish, at + 860, fish.water, { x: 0, z: 0, facing: 0 });
+  expect(pose.x).toBeCloseTo(x, 7);
+  expect(pose.z).toBeCloseTo(z, 7);
+  expect(oceanShadowPose(fish, at + 860 + 192000, fish.water, { ...pose })).toEqual(pose);
+});
+
+it("concentrates fish only in suitable habitat without overriding the day or shore limits", () => {
+  const day = Date.UTC(2026, 11, 8, 3), night = day + 3 * 3600000;
+  const rolls = Array.from({ length: 500 }, (_, index) => (index + .5) / 500);
+  const creek = (at: number, bed?: string) =>
+    rolls.filter(roll => seasonalFishAt("stream", roll, at, bed) === "crayfish").length;
+  expect(creek(day, "rocks")).toBe(0);
+  expect(creek(night, "rocks")).toBeGreaterThan(creek(night) * 2);
+  const north = (depth: number) => rolls.map(roll => seasonalFishAt("north", roll, day, "sand", depth));
+  const open = rolls.map(roll => seasonalFishAt("north", roll, day));
+  expect(north(3)).toEqual(open);
+  expect(north(4).filter(id => id === "cod").length).toBeGreaterThan(open.filter(id => id === "cod").length);
+  const reef = (bed?: string) => rolls.filter(roll => seasonalFishAt("front", roll, day, bed, 4) === "clownfish").length;
+  expect(reef("reef")).toBeGreaterThan(reef());
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { worldNow } from "../../world-clock";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -125,7 +126,7 @@ export function FallsSpray({ position, halfWidth }: { position: [number, number,
     m.uniforms.uTime.value = now;
     if (now - last.current < 0.25) return;
     last.current = now;
-    m.uniforms.uColor.value.copy(DAY).lerp(NIGHT, skyAt(Date.now()).night);
+    m.uniforms.uColor.value.copy(DAY).lerp(NIGHT, skyAt(worldNow()).night);
   });
   // the particles live in the shader, so the quad's own bounds say nothing: never culled (its Zone hides it far away)
   return <mesh ref={mesh} geometry={geometry} material={material} position={position} frustumCulled={false} renderOrder={2} />;

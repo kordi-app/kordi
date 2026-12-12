@@ -1,5 +1,6 @@
 "use client";
 
+import { worldNow } from "../../world-clock";
 import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -917,7 +918,7 @@ function ClearingAir() {
     // the sky changes slowly: ask it a few times a second
     if (now - st.checked > 0.25) {
       st.checked = now;
-      st.night = skyAt(Date.now()).night;
+      st.night = skyAt(worldNow()).night;
     }
     const { night, dummy, color } = st;
 

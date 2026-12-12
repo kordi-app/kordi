@@ -5,6 +5,7 @@ import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 
 import { useTranslations } from "next-intl";
 import { CATCH_SHOW_MS, IDLE_ROD, nibbleOffsets, type RodAction } from "@/entities/character";
 import { FishingFoodSelect } from "./food-select";
+import { weatherAt, worldNow, worldTime } from "../../world-clock";
 import { fishBehavior, isObservation } from "../../lib/fishing-encounter";
 import { BookOpen, Timer, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
@@ -86,7 +87,7 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
     void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
   }
   return { ...IDLE_ROD, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
-    encounter: cast.encounter ? { ...cast.encounter, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
+    encounter: cast.encounter ? { ...cast.encounter, motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
 
@@ -191,7 +192,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const roundRunning = remaining > 0;
   useEffect(() => {
     if (!site) return;
-    const timer = window.setInterval(() => setNow(Date.now()), roundRunning ? 1000 : 30_000);
+    const timer = window.setInterval(() => setNow(Date.now()), roundRunning ? 1000 : 5000);
     return () => window.clearInterval(timer);
   }, [roundRunning, site]);
   const drySettles = cast?.dry && cast.started != null ? (cast.encounter ? cast.end : cast.started + 1800) : 0;
@@ -409,7 +410,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       {guide && <FishGuide site={site} ledger={ledger} initialFish={recentCatch}
         onDonate={(fish) => void run({ type: "donateFish", item: fish })}
         onModel={(fish) => void run({ type: "makeFishModel", item: fish })}
-        busy={busy} now={now} />}
+        busy={busy} now={worldNow(now)} />}
     </div>
   );
   const rigControls = ledger && (
@@ -566,7 +567,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                   {localGuide}
                   {!guide && (
                     <>
-                      {caught && !line && !showingCatch ? <div className={journal.catchMount}><FishSpecimen fish={caught} /></div> : null}
+                      {caught && !line && !showingCatch ? <div className={journal.catchMount}><FishSpecimen fish={caught} record={ledger.records?.[caught]} /></div> : null}
                       <div className={journal.status} data-phase={caught && !line ? "caught" : phase} role="status">
                         <FloatStamp submerged={phase === "bite"} />
                         <strong>{fishingStatus()}</strong>
@@ -589,7 +590,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                       )}
                       {rigControls}
                       <div className={journal.details}>
-                        <span>{t(daytimeFishing(now) ? "periodDay" : "periodNight")}</span>
+                        <span>{worldTime(worldNow(now))} · {t(daytimeFishing(worldNow(now)) ? "periodDay" : "periodNight")} · {t(`weather.${weatherAt(worldNow(now))}`)}</span>
                         <span>{t("basket", { count: stock })}</span>
                         <span>{t(ledger.upgraded ? "brassRig" : "standardRig")}</span>
                       </div>

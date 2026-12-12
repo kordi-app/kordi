@@ -43,7 +43,7 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
           <p>{t("collectionDisplay")}</p>
         </div>
       )}
-      {known(selected) ? <div className={journal.catchMount}><FishSpecimen fish={selected} /></div> : (
+      {known(selected) ? <div className={journal.catchMount}><FishSpecimen fish={selected} record={ledger?.records?.[selected]} history /></div> : (
         <div className="grid h-24 place-items-center rounded-xl border border-dashed border-[#ada385] bg-[#efe7d2] text-sm text-[#4d5c4b]">{t("unseenFish")}</div>
       )}
       {known(selected) && (
@@ -59,6 +59,7 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
           {ledger && <span>{t("caughtTotal", { count: ledger.discovered[selected] ?? 0 })}</span>}
         </div>
       )}
+      {known(selected) && <p className="text-sm leading-relaxed text-[#40564b]">{t(`fieldNotes.${selected}`)}</p>}
       {ledger && known(selected) && (
         <div className="flex flex-wrap gap-2 text-xs">
           <button type="button" disabled={busy || count < 1 || ledger.donated.includes(selected)}

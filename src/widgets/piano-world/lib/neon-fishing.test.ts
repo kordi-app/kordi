@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { oceanShadowPose, shadowCell, shadowSpecies, shadowsNear } from "../fishing-water";
+import { oceanShadowPose, shadowCell, shadowSpecies, schoolNear } from "../fishing-water";
 import {
   applyFishing,
   emptyFishingLedger,
@@ -151,7 +151,7 @@ it("every more valuable fish has lower odds, and each pier's displayed odds matc
 
 it("keeps sale prices higher for rarer coexisting fish in the day and night pools", () => {
   for (const day of [Date.UTC(2026, 11, 8), Date.UTC(2026, 6, 8)]) {
-    for (const at of [day + 3 * 3_600_000, day + 15 * 3_600_000]) {
+    for (const at of [day + 3 * 3_600_000, day + 6 * 3_600_000]) {
       for (const site of ["front", "north", "stream"] as const) {
         const available = FISH_BY_SITE[site].filter((fish) => catchWeight(fish, at) > 0);
         for (const cheap of available) {
@@ -212,7 +212,7 @@ describe("habitat fishing and collecting", () => {
 
   it("lands the shadow seen at detection and marks it shy after reeling", () => {
     const at = Date.UTC(2026, 11, 8, 3);
-    const home = shadowsNear({ x: 51, z: 5 }, 4, localWater)[0];
+    const home = schoolNear("stream", { x: 51, z: 5 }, 4, at, localWater)[0];
     const pose = oceanShadowPose(home, at + 860, localWater, {x: 0, z: 0, facing: 0});
     const target = { x: pose.x + .2 * Math.sin(pose.facing), z: pose.z + .2 * Math.cos(pose.facing) };
     const action = { ...aimed, at, target };
@@ -240,7 +240,7 @@ describe("habitat fishing and collecting", () => {
 
   it("scores a three-minute round once and only pays once per island day", () => {
     let ledger = applyFishing(emptyFishingLedger(), { type: "startTourney", site: "stream", at: 0 }).ledger;
-    const targets = shadowsNear({ x: 49, z: 0 }, 12, localWater).slice(0, 3);
+    const targets = schoolNear("stream", { x: 49, z: 0 }, 12, 0, localWater).slice(0, 3);
     for (const [i, home] of targets.entries()) {
       const id = String(i), at = i * 6000;
       const pose = oceanShadowPose(home, at + 860, localWater, {x: 0, z: 0, facing: 0});

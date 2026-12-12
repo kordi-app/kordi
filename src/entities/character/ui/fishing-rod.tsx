@@ -133,7 +133,8 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       restZ = tz + 0.026;
     const observing = m.encounter?.outcome === "observe";
     const bobbing = p.biting && !observing ? -0.25 : -0.035 * p.nibble + (m.reduced ? 0 : 0.016 * Math.sin(now * 0.004));
-    const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress),
+    const drag = !m.reduced && m.encounter?.motion === "drag" ? p.nibble : 0;
+    const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress) + .13 * drag,
       fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);
     let fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress);
     if (!m.reduced) fy += 4 * p.progress * (1 - p.progress) * (p.pulling ? 0.47 : 0.59);
@@ -157,7 +158,7 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
         if (float.current.visible) float.current.position.z += placement.lineAdvance;
       }
     }
-    float.current.rotation.z = m.reduced ? 0 : Math.sin(now * (p.biting ? 0.018 : 0.005)) * (p.biting ? 0.21 : 0.035);
+    float.current.rotation.z = m.reduced ? 0 : -.42 * drag + Math.sin(now * (p.biting ? 0.018 : 0.005)) * (p.biting ? 0.21 : 0.035);
     const attr = thread.current.geometry.attributes.position;
     for (let i = 0; i < 25; i++) {
       const u = i / 24;
