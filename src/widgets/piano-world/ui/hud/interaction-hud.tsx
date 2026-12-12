@@ -1,6 +1,7 @@
 "use client";
 
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
+import { FishingRod } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
@@ -87,7 +88,7 @@ export function SpeechBubble({ text }: { text: string | null }) {
  * The bottom-centre action: a keycap (hidden on touch, where the pill itself
  * is the button) and what pressing it does.
  */
-function ActionPrompt({ onPress, children }: { onPress: () => void; children: ReactNode }) {
+function ActionPrompt({ onPress, children, fishing = false }: { onPress: () => void; children: ReactNode; fishing?: boolean }) {
   return (
     <button
       type="button"
@@ -97,6 +98,7 @@ function ActionPrompt({ onPress, children }: { onPress: () => void; children: Re
         HUD_CHIP,
         HUD_PRESSABLE,
         HUD_ENTER,
+        fishing && "pointer-coarse:hidden",
         "absolute bottom-6 pointer-coarse:bottom-[12.75rem] pointer-coarse:landscape:bottom-6 left-1/2 flex h-10 -translate-x-1/2 items-center gap-2 whitespace-nowrap pl-2.5 pr-4 text-sm font-semibold text-foreground pointer-coarse:h-11 pointer-coarse:pl-4",
       )}
     >
@@ -119,7 +121,18 @@ export function InteractPrompt({
   copy: PianoWorldCopy;
 }) {
   if (!nearby) return null;
-  return <ActionPrompt onPress={() => onInteract(nearby)}>{copy.interact[nearby]}</ActionPrompt>;
+  const fishing = nearby === "hallFishing" || nearby === "hallFrontFishing" || nearby === "hallStreamFishing";
+  return (
+    <>
+      <ActionPrompt fishing={fishing} onPress={() => onInteract(nearby)}>{copy.interact[nearby]}</ActionPrompt>
+      {fishing && (
+        <button type="button" {...secondaryTouchButton} aria-label={copy.interact[nearby]} onClick={() => onInteract(nearby)}
+          className={cn(HUD_FOCUS, "absolute bottom-[calc(1.75rem+env(safe-area-inset-bottom))] right-[calc(6rem+env(safe-area-inset-right))] hidden size-14 touch-manipulation select-none place-items-center rounded-full border border-white/80 bg-sky-800/95 text-white shadow-[inset_0_-2px_3px_#082f4955,0_2px_6px_#15162055] active:bg-sky-900 pointer-coarse:grid landscape:right-[calc(5.5rem+env(safe-area-inset-right))] landscape:size-12")}>
+          <FishingRod aria-hidden className="size-6" />
+        </button>
+      )}
+    </>
+  );
 }
 
 /** "E — Warp": shown at a warp stone. */

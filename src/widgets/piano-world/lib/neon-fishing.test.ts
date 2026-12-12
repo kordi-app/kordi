@@ -236,7 +236,7 @@ describe("habitat fishing and collecting", () => {
   it("lands the shadow seen at detection and marks it shy after reeling", () => {
     const at = Date.UTC(2026, 11, 8, 3);
     const home = schoolNear("stream", { x: 51, z: 5 }, 4, at, localWater)[0];
-    const pose = oceanShadowPose(home, at + 860, localWater, {x: 0, z: 0, facing: 0});
+    const pose = oceanShadowPose(home, at + 860, home.water, {x: 0, z: 0, facing: 0});
     const target = { x: pose.x + .2 * Math.sin(pose.facing), z: pose.z + .2 * Math.cos(pose.facing) };
     const action = { ...aimed, at, target };
     const base = applyFishing(emptyFishingLedger(), action, () => .6).ledger;
@@ -263,12 +263,13 @@ describe("habitat fishing and collecting", () => {
 
   it("scores a three-minute round once and only pays once per island day", () => {
     let ledger = applyFishing(emptyFishingLedger(), { type: "startTourney", site: "stream", at: 0 }).ledger;
-    const targets = schoolNear("stream", { x: 49, z: 0 }, 12, 0, localWater).slice(0, 3);
+    const creek = ({ x, z }: { x: number; z: number }) => x > 42 && x < 53 && Math.abs(z) > 2.15 && Math.abs(z) < 14;
+    const targets = schoolNear("stream", { x: 49, z: 0 }, 12, 0, creek).slice(0, 3);
     for (const [i, home] of targets.entries()) {
       const id = String(i), at = i * 6000;
-      const pose = oceanShadowPose(home, at + 860, localWater, {x: 0, z: 0, facing: 0});
+      const pose = oceanShadowPose(home, at + 860, home.water, {x: 0, z: 0, facing: 0});
       const target = { x: pose.x + .1 * Math.sin(pose.facing), z: pose.z + .1 * Math.cos(pose.facing) };
-      const waiting = applyFishing(ledger, { ...aimed, id, at, target }, () => .6).ledger;
+      const waiting = applyFishing(ledger, { ...aimed, id, at, target, localWater: creek }, () => .6).ledger;
       ledger = applyFishing(waiting, { type: "reel", site: "stream", id, at: waiting.cast!.bite }).ledger;
     }
     expect(ledger.tourney?.count).toBe(3);

@@ -1,6 +1,7 @@
 import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { openPier } from "./fishing-fixtures";
-import { jumpUntilUp, openWorld, seedGuest, waitForRegion, walkUntilMoved, where } from "./world";
+import { HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
+import { teleport, jumpUntilUp, openWorld, seedGuest, waitForRegion, walkUntilMoved, where } from "./world";
 
 test("Space jumps immediately after entering the world from the sidebar", async ({ page }) => {
   await page.goto("/piano");
@@ -138,6 +139,37 @@ test.describe("touch joystick", () => {
     await expect(menu).toHaveAttribute("aria-expanded", "false");
     await tapWithSecondThumb(cdp, stick, menu);
     await expect(dialog).toBeVisible();
+  });
+
+  test("the fishing rod appears beside jump and a light hold keeps a steady aim", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorld(page, "hall");
+    await teleport(page, { x: HALL_FRONT_PIER.x, y: .067, z: HALL_FRONT_PIER.z });
+    await walkUntilMoved(page, "ArrowDown", .7);
+    const rod = page.getByRole("button", { name: /피아노 앞바다 낚시/ });
+    const jump = page.getByRole("button", { name: "점프", exact: true });
+    await expect(rod).toBeVisible();
+    const a = await center(rod), b = await center(jump);
+    expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+    expect(b.x - a.x).toBeGreaterThan(60);
+    expect(b.x - a.x).toBeLessThan(90);
+    await rod.tap();
+    const stick = page.getByRole("group", { name: "낚싯대 조이스틱" });
+    await expect(stick).toBeVisible();
+    const cdp = await context.newCDPSession(page);
+    const rest = { id: 1, ...await center(stick) };
+    const landing = () => page.evaluate(() => window.__kordi!.fishingView!.landing!);
+    const start = await landing();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rest] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...rest, y: rest.y - 12 }] });
+    await page.waitForTimeout(1000);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const end = await landing();
+    const distance = Math.hypot(end.x - start.x, end.z - start.z);
+    expect(distance).toBeGreaterThan(.12);
+    expect(distance).toBeLessThan(1.2);
+    await page.waitForTimeout(250);
+    expect(await landing()).toEqual(end);
   });
 
   test("fishing tools preserve invalid aim until the stick moves back over water", async ({ page, context }) => {

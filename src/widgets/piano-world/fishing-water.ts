@@ -1,3 +1,4 @@
+import { touchesFishingRock } from "./engine/fishing-rocks";
 import type { CastTarget } from "./fishing-target";
 import { WORLD_DAY, worldDaylight } from "./world-clock";
 import { fishingHabitat } from "./engine/hall-shore";
@@ -127,8 +128,8 @@ export function shadowsNear(point: CastTarget, distance: number, water: (p: Cast
 type Water = (p: CastTarget) => boolean;
 
 /** Shore distance follows the sea shader's depth gradient. The creek has its own bed. */
-export function swimmingWater(water: Water, minShore: number): Water {
-  return minShore ? p => water(p) && seaDistance(p.x, p.z) >= minShore : water;
+export function swimmingWater(water: Water, minShore: number, radius: number): Water {
+  return p => water(p) && (!minShore || seaDistance(p.x, p.z) >= minShore) && !touchesFishingRock(p, radius);
 }
 
 /** Check adjacent territories independently of the camera's cache. Both sides use
@@ -144,7 +145,7 @@ function chaseFor(site: FishingSite, home: FishShadow, species: Fish, at: number
     const x = other.x - home.x, z = other.z - home.z, d = Math.hypot(x, z);
     if (d >= best) continue;
     const profile = FISH[shadowSpecies(site, other, at)];
-    if (profile.role !== (fleeing ? "hunter" : "school") || seaDistance(other.x, other.z) < profile.minShore) continue;
+    if (profile.role !== (fleeing ? "hunter" : "school") || seaDistance(other.x, other.z) < profile.minShore || touchesFishingRock(other, profile.rockRadius)) continue;
     if (![.25, .5, .75].every(t => water({ x: home.x + t*x, z: home.z + t*z }))) continue;
     const hunter = fleeing ? other : home;
     const sign = fleeing ? -1 : 1;
@@ -163,7 +164,7 @@ export function pursuit(chase: Chase, now: number) {
 export function schoolNear(site: FishingSite, point: CastTarget, distance: number, at: number, water: Water) {
   return shadowsNear(point, distance, water).flatMap(home => {
     const species = shadowSpecies(site, home, at);
-    const swim = swimmingWater(water, FISH[species].minShore);
+    const swim = swimmingWater(water, FISH[species].minShore, FISH[species].rockRadius);
     return swim(home) ? [{ ...home, species, water: swim, chase: chaseFor(site, home, species, at, water) }] : [];
   });
 }
@@ -208,10 +209,12 @@ export function oceanShadowPose(home: FishShadow & { species?: Fish }, now: numb
   const burst = chase ? pursuit(chase, now) : 0;
   const dx = roam * (s * along + c * across) * (1 - burst) + 1.45 * burst * (chase?.x ?? 0);
   const dz = roam * (c * along - s * across) * (1 - burst) + 1.45 * burst * (chase?.z ?? 0);
-  out.x = home.x + dx;
-  out.z = home.z + dz;
-  if (!water(out)) {
-    let lo = 0, hi = 1;
+  // Check the path as well as the destination so a lunge cannot cross a narrow rock.
+  for (let step = 1; step <= 4; step++) {
+    out.x = home.x + dx * step / 4;
+    out.z = home.z + dz * step / 4;
+    if (water(out)) continue;
+    let lo = (step - 1) / 4, hi = step / 4;
     for (let i = 0; i < 5; i++) {
       const part = (lo + hi) * .5;
       out.x = home.x + dx * part;
@@ -221,6 +224,7 @@ export function oceanShadowPose(home: FishShadow & { species?: Fish }, now: numb
     }
     out.x = home.x + dx * lo;
     out.z = home.z + dz * lo;
+    break;
   }
   const forward = .94 * du * Math.cos(u) + .28 * dv * Math.cos(v);
   const sideways = .76 * dt * Math.cos(t) - .20 * dv * Math.sin(v);

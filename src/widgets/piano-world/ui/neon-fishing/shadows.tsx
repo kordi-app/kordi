@@ -299,7 +299,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         tint: selected?.tint ?? 0, sand: !!selected && FISH[selected.species].role === "sand",
         castAt: state.castAt, biteAt: state.biteAt, endAt: state.endAt,
         x: state.lure.x, z: state.lure.z, tx: state.target.x, tz: state.target.z,
-        water: swimmingWater(creek ? creekWater : oceanWater, state.encounter?.minShore ?? 0),
+        water: swimmingWater(creek ? creekWater : oceanWater, state.encounter?.minShore ?? 0, selected ? FISH[selected.species].rockRadius : profile[1] * .65),
         encounter: state.encounter, key: state.lureKey, profile, swim: shadowSwimStyle(profile),
       };
       releaseAt.current = 0;

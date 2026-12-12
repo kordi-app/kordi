@@ -487,7 +487,8 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     if (x || z) setInvalidAim(false);
     for (const [key, [dx, dz]] of Object.entries(AIM_ARROWS)) {
       const arrow = key as AimArrow;
-      if (x * dx + z * dz > 0.12) api.pressArrow(arrow, setAimStatus);
+      const amount = x * dx + z * dz;
+      if (amount > .035) api.pressArrow(arrow, setAimStatus, amount);
       else api.releaseArrow(arrow);
     }
   }, [aim]);

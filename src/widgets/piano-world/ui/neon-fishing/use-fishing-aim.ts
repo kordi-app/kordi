@@ -40,7 +40,7 @@ export function useFishingAim(
     const hits: THREE.Intersection[] = [];
     let selection: { pointer: AimPointer } | { keyboard: CastTarget } | null = null;
     let held: AimFocus | null = null;
-    const arrows = new Map<AimArrow, { horizontal: number; radial: number; sampledAt: number; heldFor: number }>();
+    const arrows = new Map<AimArrow, { horizontal: number; radial: number; sampledAt: number; heldFor: number; stickAmount?: number }>();
     let reportAim: ((status: AimResult) => void) | undefined;
     let lastPick = -Infinity;
     let blockersAt = -Infinity;
@@ -214,8 +214,13 @@ export function useFishingAim(
         refresh();
       },
       leave: () => { if (selection && "pointer" in selection) { clear(); refresh(); } },
-      pressArrow: (arrow, onStatus) => {
-        if (held || arrows.has(arrow)) return;
+      pressArrow: (arrow, onStatus, stickAmount) => {
+        if (held) return;
+        const active = arrows.get(arrow);
+        if (active) {
+          active.stickAmount = stickAmount;
+          return;
+        }
         camera.updateMatrixWorld();
         const { pos, heading } = sim.current;
         const start = keyboardStart(canvas.getBoundingClientRect()) ?? {
@@ -226,9 +231,9 @@ export function useFishingAim(
         // Keep left/right consistent through the camera orbit until this key is released.
         const right = camera.matrixWorld.elements;
         const horizontal = dx * (Math.cos(angle) * right[0] - Math.sin(angle) * right[2] >= 0 ? 1 : -1);
-        arrows.set(arrow, { horizontal, radial: -dy, sampledAt: performance.now(), heldFor: 0 });
+        arrows.set(arrow, { horizontal, radial: -dy, sampledAt: performance.now(), heldFor: 0, stickAmount });
         reportAim = onStatus;
-        onStatus(adjust(start, horizontal * TAP_YAW, -dy * TAP_REACH));
+        onStatus(stickAmount == null ? adjust(start, horizontal * TAP_YAW, -dy * TAP_REACH) : adjust(start, 0, 0));
       },
       releaseArrow,
       target: (pointer) => {
@@ -261,6 +266,12 @@ export function useFishingAim(
         for (const key of arrows.values()) {
           const dt = Math.min(now - key.sampledAt, 100) / 1000;
           key.sampledAt = now;
+          // The pad already applies a radial dead zone. Preserve its analog travel without key repeat or acceleration.
+          if (key.stickAmount != null) {
+            yaw += key.horizontal * key.stickAmount * THREE.MathUtils.degToRad(42) * dt;
+            reach += key.radial * key.stickAmount * 2.4 * dt;
+            continue;
+          }
           // Sample the middle of the frame so the same hold feels similar at different frame rates.
           const speed = THREE.MathUtils.smoothstep(key.heldFor + dt / 2, 0, ACCELERATION_SECONDS);
           key.heldFor += dt;

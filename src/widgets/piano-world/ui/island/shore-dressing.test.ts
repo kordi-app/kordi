@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
-import { Box3, Mesh, Raycaster, Vector3 } from "three";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { type BufferGeometry, Box3, Mesh, Raycaster, Vector3 } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { expect, it } from "vitest";
 import { GRASS } from "../../engine/nature";
 import { HALL_FRONT_PIER } from "../../engine/hall-pier";
-import { SEA, STREAM_ROCKS } from "../../engine/water";
+import { SEA, STREAM_LEVEL, STREAM_ROCKS } from "../../engine/water";
 import { streamSection } from "../../engine/island";
 import { TRAVEL_STONE_PARTS } from "../travel-stone-assets";
 import { CREEK_BOULDER_PARTS, HALL_FALLS_PARTS, PIANO_SURFROCK_PARTS, type HallFallsMeshes } from "./hall-falls-assets";
@@ -144,4 +144,51 @@ it("gives every main creek boulder a unique profile and leaves the pier clear of
     expect(SEA.zMax + reef.fromShore).toBeGreaterThan(SEA.zMax);
     expect(profile.max.y * reef.scale).toBeGreaterThan(1.85);
   }
+});
+
+// Bake conservative horizontal spans at 5 cells per world unit from the actual world-space
+// triangles. Both simulations use these spans without loading GLBs or casting per-frame rays.
+function fishingRockRows(geometries: BufferGeometry[], level: number, maxZ: number) {
+  const rows = new Map<number, Set<number>>();
+  for (const geometry of geometries) {
+    const pos = geometry.getAttribute("position"), index = geometry.index;
+    for (let i = 0; i < (index?.count ?? pos.count); i += 3) {
+      const a = index?.getX(i) ?? i, b = index?.getX(i+1) ?? i+1, c = index?.getX(i+2) ?? i+2;
+      if (Math.max(pos.getY(a), pos.getY(b), pos.getY(c)) < level - .08) continue;
+      const x0 = Math.floor(Math.min(pos.getX(a), pos.getX(b), pos.getX(c)) * 5);
+      const x1 = Math.floor(Math.max(pos.getX(a), pos.getX(b), pos.getX(c)) * 5);
+      const z0 = Math.floor(Math.min(pos.getZ(a), pos.getZ(b), pos.getZ(c)) * 5);
+      const z1 = Math.floor(Math.max(pos.getZ(a), pos.getZ(b), pos.getZ(c)) * 5);
+      for (let z = z0; z <= z1; z++) {
+        if (Math.abs(z) > maxZ * 5) continue;
+        let row = rows.get(z);
+        if (!row) rows.set(z, row = new Set());
+        for (let x = x0; x <= x1; x++) row.add(x);
+      }
+    }
+  }
+  return [...rows].sort(([a], [b]) => a - b).map(([z, cells]) => {
+    const spans = [z];
+    for (const x of [...cells].sort((a,b) => a-b)) {
+      if (spans.length > 1 && spans.at(-1) === x) spans[spans.length-1]++;
+      else spans.push(x, x+1);
+    }
+    return spans;
+  });
+}
+
+it("keeps the shared fish collision map aligned with rendered shore and creek rocks", async () => {
+  const { scene } = await load("hall-falls.glb");
+  const models = Object.fromEntries(HALL_FALLS_PARTS.map(name => [name, (scene.getObjectByName(name) as Mesh).geometry])) as HallFallsMeshes;
+  const bands = buildIslandDressing(models);
+  const creek = buildStreamStones(models);
+  const rows = [...fishingRockRows(bands.filter(b => b.fishingObstacle).map(b => b.geometry), SEA.level, Infinity),
+    ...fishingRockRows([creek], STREAM_LEVEL, 21)];
+  const output = new URL("../../engine/fishing-rocks.json", import.meta.url);
+  if (process.env.BAKE_FISHING_ROCKS === "1") writeFileSync(output, "[\n" + rows.map(row => JSON.stringify(row)).join(",\n") + "\n]\n");
+  expect(JSON.parse(readFileSync(output, "utf8"))).toEqual(rows);
+  const server = (process.env.KORDI_SERVER_DIR ?? "../kordi-server") + "/src/main/resources/fishing-rocks.json";
+  if (existsSync(server)) expect(JSON.parse(readFileSync(server, "utf8"))).toEqual(rows);
+  for (const band of bands) band.geometry.dispose();
+  creek.dispose();
 });

@@ -1,3 +1,4 @@
+import { touchesFishingRock } from "./engine/fishing-rocks";
 import { describe, expect, it } from "vitest";
 import { isFishingWater } from "./engine/hall-shore";
 import { seaDistance } from "./engine/water";
@@ -137,7 +138,7 @@ it("keeps the surf empty and excludes a manta from a shallow cell even with paid
 });
 
 it.each([
-  ["front", 3, 13, 1796788800000, "blueTang", 13.6650142544, 54.4285771078],
+  ["front", 3, 14, 1796788800000, "butterflyfish", 13.6253494312, 57.1915679401],
   ["stream", 10, -4, 1796709600000, "crayfish", 42.1954276021, -15.0351647674],
 ] as const)("matches the server's %s school and splash position", (site, cx, cz, at, species, x, z) => {
   const home = shadowAtCell(cx, cz)!;
@@ -162,4 +163,27 @@ it("concentrates fish only in suitable habitat without overriding the day or sho
   expect(north(4).filter(id => id === "cod").length).toBeGreaterThan(open.filter(id => id === "cod").length);
   const reef = (bed?: string) => rolls.filter(roll => seasonalFishAt("front", roll, day, bed, 4) === "clownfish").length;
   expect(reef("reef")).toBeGreaterThan(reef());
+});
+
+it("excludes the reef cleft and keeps full silhouettes off rocks throughout a swim cycle", () => {
+  const at = 1796788800000;
+  const rock = shadowAtCell(3, 13)!;
+  expect(touchesFishingRock(rock, FISH.blueTang.rockRadius)).toBe(true);
+  expect(schoolNear("front", rock, .01, at, isFishingWater.bind(null, false))).toEqual([]);
+  expect(touchesFishingRock({ x: -7.3663, z: 55.6941 }, 0)).toBe(true);
+  expect(touchesFishingRock({ x: -2.5, z: 55.3 }, .5)).toBe(false);
+  for (const species of Object.keys(FISH) as (keyof typeof FISH)[]) {
+    expect(FISH[species].rockRadius).toBeGreaterThanOrEqual(.56 * 1.15 * SHADOW_PROFILES[species][1]);
+  }
+  for (const site of ["front", "north", "stream"] as const) {
+    const center = site === "front" ? { x: 0, z: 55 } : site === "north" ? { x: 16, z: -84 } : { x: 49, z: 0 };
+    const school = schoolNear(site, center, SHADOW_CACHE_RADIUS, at, isFishingWater.bind(null, site === "stream"));
+    expect(school.length).toBeGreaterThan(0);
+    for (const home of school) {
+      for (let t = 0; t < 192000; t += 800) {
+        const pose = oceanShadowPose(home, at + t, home.water, { x: 0, z: 0, facing: 0 });
+        expect(touchesFishingRock(pose, FISH[home.species].rockRadius)).toBe(false);
+      }
+    }
+  }
 });
