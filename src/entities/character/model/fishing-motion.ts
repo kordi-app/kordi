@@ -36,6 +36,8 @@ export interface CatchGrip {
   /** The head is already above the tail in the source mesh. */
   upright?: boolean;
   mouth: readonly [number, number, number];
+  /** Rest-pose surface points in fitted specimen coordinates, left then right. */
+  support?: readonly [readonly [number, number, number], readonly [number, number, number]];
   palmSpan: number;
   belly: number;
   /** Half extents including the animated fins and tail in either direction. */
@@ -65,14 +67,20 @@ export function catchPose(state: FishingMotion, now: number) {
   const release = smooth(elapsed, 3100, CATCH_SHOW_MS);
   const brace = state.reduced ? 0 : effort * smooth(elapsed, 210, 620) * (1 - smooth(elapsed, 780 + 220 * load, 1520 + 260 * load));
   const strain = state.reduced ? 0 : load * raise * (1 - pocket) * (.008 * Math.sin(elapsed * .026) + .005 * Math.sin(elapsed * .039));
-  const centerY = strain + 0.48 + (0.25 - 0.09 * effort) * raise - Math.max(0, grip.belly - 0.12) * 0.55 - 0.088 * brace;
+  // Brace with the torso. Subtracting fin height here as well as at the
+  // palms used to drag the hands below the feet during a heavy transfer.
+  const centerY = .56 + (.21 - .062 * effort) * raise + strain;
   return {
-    hands, pocket, brace, load, armWeight: hands * (1 - release),
+    hands, pocket, brace, load,
+    // The free mitten scoops first. Keep the other on the cork until the line goes slack.
+    leftWeight: smooth(hands, .21, .83) * (1 - release),
+    armWeight: smooth(hands, .49, .98) * (1 - release),
+    rodScale: 1 - smooth(hands, .48, .82) * (1 - release),
     framing: smooth(elapsed, 550 - 280 * load, 1230 - 260 * load) * (1 - smooth(elapsed, 2830, CATCH_SHOW_MS)),
     x: 0.02 - 0.36 * pocket,
     y: centerY * (1 - pocket) + 0.36 * pocket,
     z: CATCH_BODY_FRONT + grip.clearance[2] * (1 - pocket),
-    palmZ: CATCH_BODY_FRONT + (0.025 + Math.min(.24, grip.clearance[2] * .4)) * (1 - pocket),
+    support: grip.support,
     span: grip.palmSpan * (1 - pocket), belly: grip.belly * (1 - pocket), mouth: grip.mouth,
     clearance: grip.clearance, upright: grip.upright,
   };
@@ -94,11 +102,26 @@ export function placeCatch(show: NonNullable<ReturnType<typeof catchPose>>, bob:
     - (ax * pivot[0] + ay * pivot[1] + az * pivot[2]));
   const requestedZ = bob.z + (show.z - bob.z) * h;
   const z = Math.max(requestedZ, CATCH_BODY_FRONT + rear);
+  const x = bob.x + (show.x - bob.x) * h;
+  const y = bob.y - .102 + (show.y - bob.y + .102) * h;
+  // Use the same pivot and XYZ rotation as the rendered hook. Every point
+  // stays attached while the fish rolls, twists and moves into the bag.
+  function contact(point: readonly [number, number, number]) {
+    const px = point[0] + pivot[0];
+    const py = point[1] + pivot[1];
+    const pz = point[2] + pivot[2];
+    const lateral = px * Math.cos(roll) - py * Math.sin(roll);
+    return {
+      x: x + scale * (lateral * Math.cos(wriggle) + pz * Math.sin(wriggle)),
+      y: y + scale * (px * Math.sin(roll) + py * Math.cos(roll)),
+      z: z + scale * (pz * Math.cos(wriggle) - lateral * Math.sin(wriggle)),
+    };
+  }
   return {
-    x: bob.x + (show.x - bob.x) * h,
-    y: bob.y - 0.102 + (show.y - bob.y + 0.102) * h,
-    z, roll, scale, pivot,
-    lineAdvance: z - requestedZ,
+    x, y, z, roll, scale, pivot,
+    left: contact(show.support?.[0] ?? [-show.span, -show.belly, 0]),
+    right: contact(show.support?.[1] ?? [show.span, -show.belly, 0]),
+    lip: contact(show.mouth),
   };
 }
 export const IDLE_ROD: RodAction = { castAt: 0, biteAt: 0, endAt: 0, reelAt: 0, caught: false };

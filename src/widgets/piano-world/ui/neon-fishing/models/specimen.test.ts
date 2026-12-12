@@ -98,6 +98,26 @@ describe.each(SPECIES)("specimen %s", (fish) => {
     const point = new Vector3();
     const normal = new Vector3();
     const rotation = new Quaternion();
+    // Invert the rendered transform independently. Both palms must land on
+    // the specimen mesh, including oversized catches with asymmetric fins.
+    for (const fit of [{ grip, scale }, larger]) {
+      for (const elapsed of [1350, 1850]) {
+        const pose = catchPose({ ...state, catchGrip: fit.grip }, state.reelAt + elapsed)!;
+        const placed = placeCatch(pose, { x: .22, y: 1.4, z: .44 }, .024);
+        rotation.setFromEuler(new Euler(0, .024, placed.roll)).invert();
+        for (const palm of [placed.left, placed.right]) {
+          const local = new Vector3(palm.x - placed.x, palm.y - placed.y, palm.z - placed.z)
+            .divideScalar(placed.scale).applyQuaternion(rotation)
+            .sub(new Vector3(...placed.pivot)).divideScalar(fit.scale);
+          let nearest = Infinity;
+          for (let i = 0; i < position.count; i++) {
+            nearest = Math.min(nearest, point.fromBufferAttribute(position, i).distanceToSquared(local));
+          }
+          expect(nearest).toBeLessThan(1e-10);
+          if (fish === "hammerhead") expect(palm.y).toBeGreaterThan(elapsed === 1350 ? .25 : .33);
+        }
+      }
+    }
     for (const elapsed of [290, 680, 930, 1700, 2960, 3110]) {
       const pose = catchPose(state, state.reelAt + elapsed)!;
       for (const yaw of [-1, 1].map(sign => sign * (0.24 - 0.21 * pose.hands))) {

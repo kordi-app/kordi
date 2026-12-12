@@ -384,7 +384,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const bearing = aimed ? Math.atan2(aimed.x - s.pos.x, aimed.z - s.pos.z) : s.heading;
     if (tackle && !steering && !s.airborne) {
       const towardViewer = Math.atan2(camera.position.x - s.pos.x, camera.position.z - s.pos.z);
-      const facing = presentation ? lerpAngle(bearing, towardViewer, presentation.framing) : bearing;
+      const facing = presentation ? lerpAngle(bearing, towardViewer + .14 * presentation.load, presentation.framing) : bearing;
       turn.current = lerpAngle(turn.current ?? s.heading, facing, 1 - Math.exp(-dt * 12));
     } else {
       turn.current = null;
@@ -604,7 +604,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         const weight = presentation.framing * (tackle.reduced ? 0.48 : 1);
         wantCamera.x = THREE.MathUtils.lerp(wantCamera.x, s.pos.x - Math.sin(yaw) * distance, weight);
         wantCamera.z = THREE.MathUtils.lerp(wantCamera.z, s.pos.z - Math.cos(yaw) * distance, weight);
-        wantCamera.y = THREE.MathUtils.lerp(wantCamera.y, s.pos.y + 3.05 + presentation.load * .85, weight);
+        wantCamera.y = THREE.MathUtils.lerp(wantCamera.y, s.pos.y + 3.05 + presentation.load * 1.15, weight);
         look.x = THREE.MathUtils.lerp(look.x, s.pos.x, weight);
         look.z = THREE.MathUtils.lerp(look.z, s.pos.z, weight);
         look.y = THREE.MathUtils.lerp(look.y, s.pos.y + (portrait ? 0.62 : 1.08 - .26 * presentation.load), weight);

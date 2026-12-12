@@ -89,7 +89,34 @@ const rippleMat = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
 });
 
-export function FishingRod({ state, catchModel }: { state: RefObject<FishingMotion>; catchModel?: ReactNode }) {
+type Arm = RefObject<THREE.Mesh | null>;
+const down = new THREE.Vector3(0, -1, 0);
+const direction = new THREE.Vector3();
+const shoulder = new THREE.Vector3();
+
+export function poseFishingArm(arm: THREE.Mesh | null | undefined, side: -1 | 1, pose: ReturnType<typeof rodPose>,
+  turn: number, weight: number, contact?: {x: number; y: number; z: number}) {
+  if (!arm) return;
+  const right = side === 1;
+  direction.set(right ? -.29 : .77, right ? -.18 : -.26, right ? .94 : .59).normalize();
+  arm.position.set(right ? .259 : .085, .659 + .15 * pose.lift + (right ? 0 : -.067 + turn * .028),
+    .475 - .035 * pose.lift + (right ? .012 : -.031)).addScaledVector(direction, -.235);
+  arm.scale.y = 1;
+  if (contact && weight > 0) {
+    // Reach from inside the shoulder, keeping the rounded mitten tip at the belly.
+    shoulder.set(side * .345, .665, .265);
+    arm.position.lerp(shoulder, weight);
+    shoulder.set(contact.x, contact.y - .065, contact.z + .045).sub(arm.position);
+    const length = shoulder.length();
+    direction.lerp(shoulder.normalize(), weight).normalize();
+    arm.scale.y = THREE.MathUtils.lerp(1, length / .295, weight);
+  }
+  arm.quaternion.setFromUnitVectors(down, direction);
+}
+
+export function FishingRod({ state, catchModel, leftArm, rightArm }: {
+  state: RefObject<FishingMotion>; catchModel?: ReactNode; leftArm?: Arm; rightArm?: Arm;
+}) {
   const shaft = useRef<THREE.Group>(null),
     float = useRef<THREE.Mesh>(null),
     ring = useRef<THREE.Mesh>(null),
@@ -154,24 +181,31 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
     const fy = THREE.MathUtils.lerp(restY, m.waterY + 0.028 + bobbing, p.progress) + p.height;
     float.current.position.set(fx, fy, fz);
     // Stow the tackle while both mittens are occupied. It returns as the fish slips into the pocket.
-    const rodScale = 1 - (show?.armWeight ?? 0);
+    const rodScale = show?.rodScale ?? 1;
     shaft.current.scale.setScalar(rodScale);
     shaft.current.visible = rodScale > 0.01;
-    float.current.visible = thread.current.visible = !show || show.hands < 0.5 || show.pocket >= 1;
+    float.current.visible = thread.current.visible = !show || show.hands < .48 || (show.pocket >= 1 && rodScale > .99);
+    let placement: ReturnType<typeof placeCatch> | undefined;
     if (hook.current && specimenPivot.current) {
       hook.current.visible = Boolean(show && show.pocket < 1);
       if (show) {
         const h = show.hands;
         const wriggle = m.reduced ? 0 : Math.sin(p.reel * 13) * (0.24 - 0.21 * h);
-        const placement = placeCatch(show, float.current.position, wriggle);
+        placement = placeCatch(show, float.current.position, wriggle);
         hook.current.position.set(placement.x, placement.y, placement.z);
         hook.current.rotation.set(0, wriggle, placement.roll);
         hook.current.scale.setScalar(placement.scale);
         // The line meets the mouth on the way out of the water. The hands support the body.
         specimenPivot.current.position.set(...placement.pivot);
-        if (float.current.visible) float.current.position.z += placement.lineAdvance;
+        if (float.current.visible && show.hands < .48) {
+          const { lip } = placement;
+          float.current.position.set(lip.x, lip.y + .102, lip.z);
+        }
       }
     }
+    const turn = p.pulling && !m.reduced ? Math.sin(p.reel * 38) : 0;
+    poseFishingArm(leftArm?.current, -1, p, turn, show?.leftWeight ?? 0, placement?.left);
+    poseFishingArm(rightArm?.current, 1, p, turn, show?.armWeight ?? 0, placement?.right);
     float.current.rotation.x = p.tilt - Math.asin(swing.offset / .31) * (1 - p.progress);
     float.current.rotation.z = m.reduced ? 0 : -.42 * drag + Math.sin(now * (p.biting ? 0.018 : 0.005)) * (p.biting ? 0.21 : 0.035);
     const eye = float.current.rotation;
@@ -181,8 +215,8 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       const u = i / 24;
       attr.setXYZ(
         i,
-        THREE.MathUtils.lerp(tx, fx - .09 * Math.sin(eye.z), u),
-        THREE.MathUtils.lerp(ty, fy + eyeY * Math.cos(eye.x), u) - Math.sin(Math.PI * u) * (0.022 + 0.12 * p.progress),
+        THREE.MathUtils.lerp(tx, float.current.position.x - .09 * Math.sin(eye.z), u),
+        THREE.MathUtils.lerp(ty, float.current.position.y + eyeY * Math.cos(eye.x), u) - Math.sin(Math.PI * u) * (0.022 + 0.12 * p.progress),
         THREE.MathUtils.lerp(tz, float.current.position.z + eyeY * Math.sin(eye.x), u),
       );
     }

@@ -10,7 +10,7 @@ import { useWardrobeSculpt } from "./blender-wardrobe";
 import { Accessory, Hat } from "./character-parts";
 import { FACE_PAINT, FACE_STYLE } from "./kordi-face";
 import { MoonWhale } from "./moon-whale";
-import { catchPose, rodPose, type FishingMotion } from "../model/fishing-motion";
+import { catchPose, type FishingMotion } from "../model/fishing-motion";
 import { makeArm, makeBody, makeFoot } from "./kordi-geometry";
 
 import type { TailorLook } from "../model/tailor";
@@ -252,39 +252,15 @@ export const KordiModel = forwardRef<
     const blend = -Math.expm1(-28 * dt);
     weights.wave += (Number(m.emote === "wave") - weights.wave) * blend;
     weights.clap += (Number(m.emote === "clap") - weights.clap) * blend;
-    poseArm(leftArm.current, -1, leftArmX, -leftArmZ, 0, weights.clap, t);
-    poseArm(rightArm.current, 1, rightArmX, -rightArmZ, weights.wave, weights.clap, t);
-    if (fishing && leftArm.current && rightArm.current) {
-      const now = Date.now();
-      const { lift, pulling, reel } = rodPose(fishing.current, now, fishing.current.reduced);
-      const show = catchPose(fishing.current, now);
-      const gripY = 0.659 + 0.15 * lift,
-        gripZ = 0.475 - 0.035 * lift;
-      // The second hand turns the crank while the right mitten stays on the cork.
-      const turn = pulling && !fishing.current.reduced ? Math.sin(reel * 38) : 0;
-      for (const [arm, side] of [
-        [leftArm.current, -1],
-        [rightArm.current, 1],
-      ] as const) {
-        let palmX = side === 1 ? 0.259 : 0.085,
-          palmY = gripY + (side === 1 ? 0 : -0.067 + turn * 0.028),
-          palmZ = gripZ + (side === 1 ? 0.012 : -0.031);
-        armDirection.set(side === 1 ? -0.29 : 0.77, side === 1 ? -0.18 : -0.26, side === 1 ? 0.94 : 0.59).normalize();
-        if (show) {
-          const w = show.armWeight;
-          palmX = THREE.MathUtils.lerp(palmX, show.x + side * show.span, w);
-          palmY = THREE.MathUtils.lerp(palmY, show.y - show.belly - 0.025 + side * 0.045 * show.span, w);
-          palmZ = THREE.MathUtils.lerp(palmZ, show.palmZ, w);
-          arm.scale.y += w * Math.max(0, show.palmZ - .615) * 2;
-          armDirection.lerp(shoulder.set(-side * 0.42, -0.18, 0.89), w).normalize();
-        }
-        arm.position.set(palmX, palmY, palmZ).addScaledVector(armDirection, -0.235 * arm.scale.y);
-        arm.quaternion.setFromUnitVectors(DOWN, armDirection);
-      }
+    if (!fishing) {
+      poseArm(leftArm.current, -1, leftArmX, -leftArmZ, 0, weights.clap, t);
+      poseArm(rightArm.current, 1, rightArmX, -rightArmZ, weights.wave, weights.clap, t);
+    } else {
+      const show = catchPose(fishing.current, Date.now());
       // Brace the body under a heavy catch before lifting. The feet stay on the bank.
       if (show && !fishing.current.reduced) {
-        bodyY += 0.036 * show.framing - (0.084 + .065 * show.load) * show.brace;
-        catchLean = 0.17 * show.brace - (0.055 + .085 * show.load) * (fishing.current.catchGrip?.effort ?? 0) * show.framing;
+        bodyY += 0.036 * show.framing - (.068 + .032 * show.load) * show.brace;
+        catchLean = 0.105 * show.brace - (0.055 + .085 * show.load) * (fishing.current.catchGrip?.effort ?? 0) * show.framing;
       }
     }
     if (body.current) {
@@ -323,7 +299,7 @@ export const KordiModel = forwardRef<
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
 
-        {fishing && <Suspense fallback={null}><FishingRod state={fishing} catchModel={catchModel}/></Suspense>}
+        {fishing && <Suspense fallback={null}><FishingRod leftArm={leftArm} rightArm={rightArm} state={fishing} catchModel={catchModel}/></Suspense>}
         {tailoring?.garment && <Suspense fallback={null}><TailorGarment id={tailoring.garment} /></Suspense>}
         {tailoring?.headwear ? <Suspense fallback={null}><TailorHeadwear id={tailoring.headwear} /></Suspense> : appearance.hat ? <Hat motion={motion} hat={appearance.hat} /> : null}
         {(tailoring?.trinket || appearance.accessory) && (

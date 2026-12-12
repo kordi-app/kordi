@@ -71,15 +71,34 @@ export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen 
   };
 }
 
+// A fin or cephalofoil can be far below or behind the actual belly.
+// Pick a separate rear-facing contact on each side of the trunk once at mount.
+function palmContact(geometry: BufferGeometry, scale: number, x: number): [number, number, number] {
+  const points = geometry.getAttribute("position");
+  const offsets = geometry.morphAttributes.position ?? [];
+  let best = Infinity, index = 0;
+  for (let i = 0; i < points.count; i++) {
+    const dx = points.getX(i)*scale - x;
+    const y = points.getY(i)*scale, z = points.getZ(i)*scale;
+    // Prefer the lower curve of the belly over the moving tips of fins.
+    const motion = offsets.reduce((sum, delta) => sum + Math.abs(delta.getZ(i)) + Math.abs(delta.getY(i)), 0);
+    const score = 5*dx*dx + (y + .32)**2 + .42*(z + .08)**2 + motion*scale*.5;
+    if (score < best) { best = score; index = i; }
+  }
+  return [points.getX(index)*scale, points.getY(index)*scale, points.getZ(index)*scale];
+}
+
 export function sizeCatch(model: HeldSpecimen, fish: Fish, sample?: { mm: number; grams: number }) {
   const { mouth, clearance, upright } = model.grip;
   const scale = displayLength(sample?.mm ?? FISH[fish].cm * 10);
   const kg = (sample?.grams ?? FISH[fish].grams) / 1000;
   const scaled = ([x,y,z]: readonly number[]): [number, number, number] => [x*scale, y*scale, z*scale];
+  const palmSpan = MathUtils.clamp(clearance[0] * scale * .49, .09, .37);
+  const support = [palmContact(model.geometry, scale, -palmSpan), palmContact(model.geometry, scale, palmSpan)] as const;
   const grip = {
     upright, mouth: scaled(mouth), clearance: scaled(clearance),
     effort: Math.min(1, Math.sqrt(kg / 110)),
-    palmSpan: MathUtils.clamp(clearance[0] * scale * .49, .09, .43),
+    palmSpan, support,
     belly: Math.min(clearance[1] * scale * .62, .31),
   };
   return { grip, scale };
