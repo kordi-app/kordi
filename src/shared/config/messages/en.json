@@ -109,6 +109,7 @@
     "watchFloat": "Watch the float.",
     "emptyWater": "No fish approached. Try casting somewhere else.",
     "dryWater": "No bite yet. Press R to reel in, then cast in front of a fish shadow.",
+    "reeling": "Reeling in…",
     "lineRetracted": "Line reeled in. Try casting in front of a fish shadow.",
     "notebook": "WATERSIDE NOTES",
     "periodDay": "Day",

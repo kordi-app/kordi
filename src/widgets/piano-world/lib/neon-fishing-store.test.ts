@@ -170,3 +170,13 @@ it("does not open a browser ledger when a member wallet is unavailable", async (
   await expect(fishingTransaction(owner)).rejects.toMatchObject({ response: { status: 404 } });
   expect(open).not.toHaveBeenCalled();
 });
+
+it("sends a withdrawal without a client timestamp even when it will arrive inside the bite", async () => {
+  const transport = link({ up: 180, down: 120 });
+  const line = (await transport.cast()).ledger.cast!;
+  transport.advance(line.bite - Date.now() - 1);
+  await fishingTransaction(owner, { type: "retract", site: "north", id, at: Date.now() });
+  expect(api.post).toHaveBeenLastCalledWith("harbor/me", {
+    json: { type: "retract", id, site: "north" }, retry: 0,
+  });
+});

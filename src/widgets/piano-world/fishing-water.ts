@@ -187,7 +187,7 @@ export function shadowCooldownOpacity(until: number | undefined, now: number) {
 }
 
 export function shadowReleaseOpacity(caught: boolean, elapsed: number) {
-  return caught ? 1 - fadeProgress(elapsed / 240) : 1 - fadeProgress((elapsed - 120) / 1030);
+  return caught ? 0 : 1 - fadeProgress((elapsed - 120) / 1030);
 }
 
 export type ShadowPose = CastTarget & { facing: number };

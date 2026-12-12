@@ -1,5 +1,7 @@
 /** Times use the fishing ledger's wall clock. The presentation never changes the bite window. */
 export interface RodAction {
+  lineId?: string;
+  pendingReelAt?: number;
   castAt: number;
   biteAt: number;
   endAt: number;
@@ -95,7 +97,7 @@ export const IDLE_ROD: RodAction = { castAt: 0, biteAt: 0, endAt: 0, reelAt: 0, 
 
 export function rodLineActive(state: RodAction, now: number) {
   if (state.reelAt) return state.reelAt > 0 && now >= state.reelAt && now - state.reelAt < 940;
-  return state.castAt > 0 && (state.encounter?.outcome === "empty" || now <= state.endAt + 580);
+  return state.castAt > 0 && (state.pendingReelAt != null || state.encounter?.outcome === "empty" || now <= state.endAt + 580);
 }
 
 export function nibbleOffsets(waitMs: number): readonly number[] {
@@ -105,6 +107,7 @@ export function nibbleOffsets(waitMs: number): readonly number[] {
 }
 
 export function rodPose(state: FishingMotion, now: number, reduced = false) {
+  now = state.pendingReelAt ?? now;
   const t = (now - state.castAt) / 1000,
     reel = (now - state.reelAt) / 1000;
   const landed = Math.min(1, Math.max(0, (t - 0.27) / 0.59));

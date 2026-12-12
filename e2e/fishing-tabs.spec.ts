@@ -275,6 +275,63 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
   await expect.poll(inTank).toContain(`donated-${line.fish}`);
 });
 
+test("a waiting withdrawal cannot hook a fish and a slow catch never flashes an escape", async ({ page }) => {
+  await openWorld(page, "hall");
+  const pier = await openPier(page, false);
+  const status = pier.getByRole("status");
+  const start = Date.now();
+  const line: FishingCast = {
+    id: "withdraw", site: "front", fish: "clownfish", started: start,
+    bite: start + 4000, end: start + 5200, target: { x: -2, z: 54 }, lure: { x: -1, z: 54 }, shadow: "-1:13",
+    encounter: { version: 3, fish: "clownfish", outcome: "bite", food: "basic", notice: 300, arrival: 2800, taps: [] },
+  };
+  await page.clock.setFixedTime(start + 3500);
+  await seedGuestLine(page, line);
+  await expect(status).toContainText(/기다리세요/);
+  // Move the clock over the threshold during the input task, before React can paint a bite.
+  await page.evaluate(at => {
+    const now = Date.now;
+    try {
+      Date.now = () => at;
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "r", code: "KeyR", cancelable: true }));
+    } finally { Date.now = now; }
+  }, line.bite + 10);
+  await expect(status).toContainText(/줄을 걷었어요/);
+  await expect(page.locator("[data-fishing-catch]")).toHaveCount(0);
+
+  await page.clock.setFixedTime(line.end - 5);
+  await seedGuestLine(page, { ...line, id: "last-frame" });
+  await expect(status).toHaveAttribute("data-phase", "bite");
+  await expect.poll(() => page.evaluate(() => window.__kordi?.lureShadow)).toBe("active");
+  // Hold a separate write transaction until after the local deadline.
+  const unlock = await page.evaluateHandle(() => new Promise<() => void>(resolve => {
+    const open = indexedDB.open("kordi-neon-fishing-v1");
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction("ledgers", "readwrite");
+      const store = tx.objectStore("ledgers");
+      let held = true;
+      const keep = () => { if (held) store.get("guest").onsuccess = keep; };
+      keep();
+      resolve(() => { held = false; db.close(); });
+    };
+  }));
+  try {
+    await page.keyboard.press("r");
+    await expect(status).toHaveAttribute("data-phase", "reeling");
+    await page.clock.setFixedTime(line.end + 950);
+    await expect.poll(() => page.evaluate(() => window.__kordi?.lureShadow)).toBe("pending");
+    await expect(status).toHaveText("줄을 감고 있어요…");
+  } finally {
+    await unlock.evaluate(release => release());
+    await unlock.dispose();
+  }
+  await expect(status).toHaveAttribute("data-phase", "caught");
+  await expect(status).toContainText(/낚시 성공/);
+  await expect.poll(() => page.evaluate(() => window.__kordi?.lureShadow)).toBe("hidden");
+  await expect(page.locator("[data-fishing-catch]")).toBeVisible();
+});
+
 test("a whale shark observation gives a record card and shows its exchange value", async ({ page }) => {
   await openWorld(page, "hall");
   const pier = await openPier(page, false);

@@ -8,6 +8,7 @@ import { isFishingWater } from "../../engine/hall-shore";
 import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
 import { lerpAngle } from "../../engine/physics";
+import { debugSeam } from "../../lib/debug-seam";
 import { specimen } from "../../lib/fish-record";
 import { FISH, type Fish } from "../../lib/fishing-catalog";
 import { onFishingReef } from "../../engine/hall-reefs";
@@ -214,7 +215,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     x: Infinity, z: Infinity, school: -1, shadows: [],
   });
   const lastCue = useRef<LureCue | null>(null);
-  const seenCast = useRef(0);
+  const seenCast = useRef<string | number>(0);
   const releaseAt = useRef(0);
   const reduceMotion = useRef(false);
   useEffect(() => {
@@ -291,8 +292,9 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     shader.uniforms.uMotion.value = reduced ? 0 : 1;
     shader.uniforms.uStream.value = creek ? 1 : 0;
     const y = creek ? STREAM_LEVEL + .012 : SEA.level + .028;
-    if (state?.castAt && state.target && state.lure && seenCast.current !== state.castAt) {
-      seenCast.current = state.castAt;
+    const lineId = state?.lineId ?? state?.castAt;
+    if (state?.castAt && state.target && state.lure && seenCast.current !== lineId) {
+      seenCast.current = lineId!;
       const selected = shadows.find(fish => fish.key === state.lureKey);
       const profile = selected?.profile ?? state.lureProfile ?? [1, 1] as const;
       lastCue.current = {
@@ -305,13 +307,18 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       releaseAt.current = 0;
     }
     const cue = lastCue.current;
-    if (cue && !releaseAt.current) {
-      if (state?.reelAt) {
-        releaseAt.current = state.reelAt;
-        cue.caught = state.caught && cue.encounter?.outcome !== "observe";
-      }
-      else if (!state?.castAt) releaseAt.current = now;
-      else if (now >= cue.endAt) releaseAt.current = cue.endAt;
+    const sameLine = state && lineId === seenCast.current;
+    const pending = sameLine ? state.pendingReelAt : undefined;
+    // Local time can pass the estimated deadline while the receipt is in flight.
+    // A confirmed lift always supersedes a predicted escape, even on the final frame.
+    if (cue && sameLine && state.reelAt) {
+      releaseAt.current = state.reelAt;
+      cue.caught = state.caught && cue.encounter?.outcome !== "observe";
+    } else if (cue && pending != null) {
+      releaseAt.current = 0;
+    } else if (cue && !releaseAt.current) {
+      if (!sameLine) releaseAt.current = now;
+      else if (now > cue.endAt) releaseAt.current = cue.endAt;
     }
     const leave = releaseAt.current;
     const elapsed = leave ? Math.max(0, now - leave) : 0;
@@ -376,9 +383,11 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       }
     }
     const leavingOpacity = leave ? shadowReleaseOpacity(Boolean(cue?.caught), elapsed) : 1;
+    if (debugSeam) debugSeam.lureShadow = !cue || !leavingOpacity ? "hidden"
+      : pending != null ? "pending" : leave ? "leaving" : "active";
     if (cue && now >= approachAt && leavingOpacity > 0 && (!leave || leave >= approachAt)) {
       const baited = !cue.key && Math.hypot(cue.x - cue.tx, cue.z - cue.tz) < .01;
-      const time = leave || now;
+      const time = pending ?? (leave || now);
       const toward = cue.encounter
         ? THREE.MathUtils.clamp((time - approachAt) / Math.max(1, cue.encounter.arrival - cue.encounter.notice), 0, 1)
         : smooth(time, cue.castAt + 830, Math.max(cue.castAt + 1490, cue.biteAt - 970));

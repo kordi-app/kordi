@@ -112,7 +112,7 @@ export type FishingAction =
   | { type: "cast"; site: FishingSite; at: number; id: string; waitRoll: number; fishRoll: number; target?: CastTarget;
       live?: boolean; hunt?: boolean; useBait?: boolean; habitat?: FishingHabitat; localWater?: (point: CastTarget) => boolean }
   | { type: "search"; site: FishingSite; id: string; at: number; habitat: FishingHabitat; localWater: (point: CastTarget) => boolean }
-  | { type: "reel"; site: FishingSite; at: number; id: string }
+  | { type: "reel" | "retract"; site: FishingSite; at: number; id: string }
   | { type: "startTourney"; at: number; site: FishingSite }
   | { type: "claimTourney"; at: number }
   | { type: "donateFish" | "makeFishModel"; item: Fish }
@@ -194,6 +194,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
             encounter: { ...plan.encounter, notice: elapsed + plan.encounter.notice, arrival: elapsed + plan.encounter.arrival } };
       return result({ type: "cast" }, { ...ledger, cast });
     }
+    case "retract":
     case "reel": {
       const cast = ledger.cast;
       if (!cast || cast.id !== action.id || cast.site !== action.site) return result({ type: "stale" });
@@ -202,6 +203,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
       if (action.at < cast.bite) return result({ type: "early" }, next);
       if (cast.encounter?.outcome === "stolen") return result({ type: "stolen" }, next);
       if (action.at > cast.end) return result({ type: "late" }, next);
+      if (action.type === "retract") return result({ type: "retracted" }, next);
       const fish = cast.fish;
       if (!fish) return result({ type: "stale" }, next);
       const round = ledger.tourney;

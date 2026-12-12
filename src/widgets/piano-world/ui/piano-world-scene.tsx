@@ -485,7 +485,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       const now = Date.now();
       if (action.reelAt && action.reelAt !== last.reelAt) {
         sendFishingFx({ t: "fishFx", phase: "reel" });
-      } else if (!action.dry && action.castAt && action.endAt > now && action.biteAt !== last.biteAt) {
+      } else if (!action.pendingReelAt && !action.dry && action.castAt && action.endAt > now && action.biteAt !== last.biteAt) {
         const wait = Math.max(0, action.biteAt - now);
         sendFishingFx({ t: "fishFx", phase: "cast", wait, target: action.target, window: Math.max(100, action.endAt - now - wait) });
       } else if (!action.castAt && last.castAt) {
@@ -493,7 +493,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       }
       const castAt = action.reelAt && last.castAt ? last.castAt : action.castAt;
       // Judge the reel at its input time, then play the full lift when the ledger confirms the catch.
-      Object.assign(last, action, { castAt, reelAt: action.caught ? now : action.reelAt,
+      Object.assign(last, action, { castAt, lineId: action.lineId, pendingReelAt: action.pendingReelAt, reelAt: action.caught ? now : action.reelAt,
         encounter: action.encounter, lureKey: action.lureKey, target: action.target, dry: action.dry, lure: action.lure, lureProfile: action.lureProfile });
     },
     [sendFishingFx],

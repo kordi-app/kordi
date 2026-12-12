@@ -81,3 +81,10 @@ it("keeps an empty float in the water until the angler reels it in", () => {
   expect(rodPose({ ...empty, reelAt: 60000 }, 60400).pulling).toBe(true);
   expect(rodLineActive({ ...empty, reelAt: 60000 }, 61000)).toBe(false);
 });
+
+it("holds the line at the reel input until the catch is resolved", () => {
+  const pending = { ...cast, pendingReelAt: cast.endAt };
+  expect(rodLineActive(pending, cast.endAt + 2000)).toBe(true);
+  expect(rodPose(pending, cast.endAt + 2000)).toEqual(rodPose(cast, cast.endAt));
+  expect(rodPose({ ...pending, pendingReelAt: cast.biteAt - 1 }, cast.biteAt + 100)).toMatchObject({ biting: false });
+});

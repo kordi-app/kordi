@@ -86,7 +86,7 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
     // Warm this species while the float is out, including when a saved line is restored.
     void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
   }
-  return { ...IDLE_ROD, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
+  return { ...IDLE_ROD, lineId: cast.id, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
     encounter: cast.encounter ? { ...cast.encounter, school: cast.school, motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
@@ -121,6 +121,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const [recentCatch, setRecentCatch] = useState<Fish | undefined>();
   const [aimStatus, setAimStatus] = useState<AimResult | null>(null);
   const [failed, setFailed] = useState<boolean | "price">(false);
+  const [reeling, setReeling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [emptyLine, setEmptyLine] = useState<string | null>(null);
@@ -170,11 +171,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   // Previously saved one-shot misses remain retractable.
   const cast = line?.site === site ? line : null;
   const holdingEmpty = cast?.id === emptyLine;
-  const lineBlocksCast = holdingEmpty || castBlocksNewLine(line, now);
+  const lineBlocksCast = reeling || holdingEmpty || castBlocksNewLine(line, now);
   const otherShore = site && line && line.site !== site && lineBlocksCast ? line.site : null;
   const showReel = Boolean(cast && lineBlocksCast);
   const searching = cast?.encounter?.outcome === "searching" && lineBlocksCast;
-  const phase = !cast ? "ready" : searching ? "searching" : cast.encounter?.outcome === "stolen" && now >= cast.bite ? "stolen"
+  const phase = reeling ? "reeling" : !cast ? "ready" : searching ? "searching" : cast.encounter?.outcome === "stolen" && now >= cast.bite ? "stolen"
     : cast.encounter?.outcome === "empty" && now >= cast.end ? "emptyWater" : now > cast.end ? "late" : cast.dry ? "dry" : now < cast.bite ? "waiting" : "bite";
   const aimReady = Boolean(site && ledger && !failed && !busy && !lineBlocksCast);
   const canAim = aimReady && !guide && !(handheld && toolsOpen);
@@ -198,7 +199,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   }, [roundRunning, site]);
   const drySettles = cast?.dry && cast.started != null ? (cast.encounter ? cast.end : cast.started + 1800) : 0;
   const approachAt = cast?.encounter && cast.started != null ? cast.started + cast.encounter.notice : 0;
-  const boundary = !line || !lineBlocksCast ? null
+  const boundary = reeling || !line || !lineBlocksCast ? null
     : searching ? (line.recastAfter ?? line.end) + 1
     : now < drySettles ? drySettles
     : holdingEmpty ? null
@@ -224,14 +225,14 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   }, [phase, cast?.id]);
 
   useEffect(() => {
-    if (!cast || cast.dry || !cast.started) return;
+    if (reeling || !cast || cast.dry || !cast.started) return;
     const time = Date.now();
     const timers = (cast.encounter?.taps ?? nibbleOffsets(cast.bite - cast.started))
       .map(offset => cast.bite - offset - time)
       .filter(delay => delay > 0)
       .map(delay => window.setTimeout(() => playFishingBite(true), delay));
     return () => timers.forEach(timer => window.clearTimeout(timer));
-  }, [cast]);
+  }, [cast, reeling]);
 
   // Let the feed serialize scans with manual reels without disabling the reel button.
   useEffect(() => {
@@ -260,6 +261,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     const active = ++requests.current.revision;
     pending.current = true;
     setBusy(true);
+    const pulling = action?.type === "reel" || action?.type === "retract";
+    if (pulling && cast) {
+      setReeling(true);
+      onRod?.({ ...castRod(cast), pendingReelAt: action.at });
+    }
     let failedAction: boolean | "price" = false;
     try {
       const change = await fishingTransaction(owner, action);
@@ -271,7 +277,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
         onGuestFishing?.("cast", action.site);
         onRod?.(castRod(change.ledger.cast, action));
       } else if (
-        action?.type === "reel" &&
+        pulling &&
         cast &&
         !change.ledger.cast &&
         (change.receipt?.type === "caught" || change.receipt?.type === "early" || change.receipt?.type === "late" || change.receipt?.type === "stolen" || change.receipt?.type === "retracted")
@@ -296,9 +302,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       setNow(Date.now());
       setFailed(false);
     } catch (error) {
+      if (pulling && active === requests.current.revision && site) onRod?.(restoredRod(cast, site));
       failedAction = isHarborPriceConflict(error) ? "price" : true;
     } finally {
       pending.current = false;
+      setReeling(false);
       setBusy(false);
       const refresh = deferredRefresh.current;
       deferredRefresh.current = null;
@@ -311,12 +319,14 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   function fish(event: MouseEvent | null = null) {
     if (!site || guide || (handheld && toolsOpen) || suspended || !ledger || busy || failed) return;
     const at = Date.now();
-    const active = holdingEmpty || castBlocksNewLine(line, at);
+    const active = showReel || holdingEmpty || castBlocksNewLine(line, at);
     if (active && (event || !cast)) return;
     setInvalidAim(false);
     if (cast && active) {
       if (cast.target) aim?.current?.remember?.(cast.target);
-      void run({ type: "reel", site, id: cast.id, at });
+      // Only a visible bite can request a catch. A delayed withdrawal must stay a withdrawal.
+      const hook = phase === "bite" && at >= cast.bite && at <= cast.end;
+      void run({ type: hook ? "reel" : "retract", site, id: cast.id, at });
     }
     else {
       const point = aim?.current?.target(event);
@@ -408,7 +418,9 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const title = site ? siteTitle(site) : kind === "neonFishmonger" ? "market" : "tackle";
   const walletLimit = () => wallet.rich("limit", { money: () => <NoteAmount amount={1_000_000_000} /> });
   function fishingStatus() {
+    if (reeling) return t("reeling");
     if (invalidAim) return t("invalidAim");
+    if (caught && !line) return t(isObservation(caught) ? "recorded" : "caught", { fish: t(caught) });
     if (otherShore) return t("lineAtOtherPier", { pier: t(siteTitle(otherShore)) });
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
     if (phase === "stolen" || receipt?.type === "stolen") return t("stolen");
@@ -426,7 +438,6 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     if (phase === "bite") return t(cast?.encounter?.outcome === "observe" ? "recordNow" : "bite");
     if (phase === "late" || receipt?.type === "late") return t("late");
     if (receipt?.type === "early") return t("early");
-    if (caught) return t(isObservation(caught) ? "recorded" : "caught", { fish: t(caught) });
     return t(handheld ? "aimStickHint" : "ready");
   }
 
@@ -516,7 +527,8 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
               {shoreControls}
             </div>
           )}
-          {!toolsOpen && <p role="status" className="pointer-events-none rounded-lg bg-card/95 px-2 py-1 text-right text-xs text-foreground">
+          {!toolsOpen && <p role="status" data-phase={caught && !line ? "caught" : phase}
+            className={cn("pointer-events-none rounded-lg px-2 py-1 text-right text-xs", phase === "bite" ? "bg-amber-200 font-bold text-stone-950" : "bg-card/95 text-foreground")}>
             {failed ? t("error") : !ledger ? t("loading") : aimStatus === "invalid" && canAim ? t("aimInvalid") : fishingStatus()}
           </p>}
           <div className="flex flex-wrap justify-end gap-1.5">
