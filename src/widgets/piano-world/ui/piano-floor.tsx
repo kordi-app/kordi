@@ -4,15 +4,13 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type Re
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { CASE_H, PRESS_DEPTH, WHITE_L, keySpan, keysIn, type KeyDef, type KeyRange } from "../engine/layout";
+import { CASE_FRONT, CASE_H, PRESS_DEPTH, WHITE_L, keySpan, keysIn, type KeyDef, type KeyRange } from "../engine/layout";
 
 import type { RegionTheme } from "../engine/regions";
 import { RoomFloor, type RoomFloorStyle } from "./room-floor";
 
 /** the back edge of the keyboard case (the white keys end 0.6 in front of it) */
 const BACK = -0.15 - (WHITE_L + 0.9) / 2;
-/** the front face of the keyboard case */
-const FRONT = -0.15 + (WHITE_L + 0.9) / 2;
 /** Brass for the thin trims (nameboard inlay, front lip): reads on every case colour */
 const TRIM = "#c9a45c";
 /** The end blocks: same box as before, with softened edges (one shared shape for both). */
@@ -219,7 +217,7 @@ export const PianoFloor = memo(function PianoFloor({
         <boxGeometry args={[caseWidth - 0.6, 0.035, 0.004]} />
         <meshStandardMaterial color={TRIM} metalness={0.55} roughness={0.35} />
       </mesh>
-      <mesh position={[caseX, CASE_H / 2, FRONT + 0.002]}>
+      <mesh position={[caseX, CASE_H / 2, CASE_FRONT + 0.002]}>
         <boxGeometry args={[caseWidth - 0.12, 0.024, 0.004]} />
         <meshStandardMaterial color={TRIM} metalness={0.55} roughness={0.35} />
       </mesh>

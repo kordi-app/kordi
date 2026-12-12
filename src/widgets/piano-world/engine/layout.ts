@@ -27,6 +27,8 @@ export const BLACK_H = 0.55;
 
 /** Height of the keyboard case the keys sit on. */
 export const CASE_H = 0.15;
+/** Front face of the keyboard case, including its inset brass strip. */
+export const CASE_FRONT = -0.15 + (WHITE_L + 0.9) / 2;
 /** How far a key sinks while stood on. */
 export const PRESS_DEPTH = 0.08;
 
