@@ -77,13 +77,18 @@ export function useFishingAim(
       return !airborne && (stream || pos.y < 0.2);
     }
 
+    // A stationary angler has a fixed default. Scene blockers still refresh
+    // independently as the asynchronous island models become available.
+    let lastFacing: { x: number; y: number; z: number; heading: number; target: CastTarget | null } | undefined;
     function facing(): CastTarget | null {
       if (!standing()) return null;
-      const { pos, heading } = sim.current;
-      const aim = stream ? streamFishingDefault(pos.x, pos.y, pos.z, heading) : hallFishingDefault(pos.x, pos.z, heading);
-      if (!aim) return null;
-      const target = { x: aim.targetX, z: aim.targetZ };
-      return rockOver(target) ? null : target;
+      const { pos: { x, y, z }, heading } = sim.current;
+      if (!lastFacing || lastFacing.x !== x || lastFacing.y !== y || lastFacing.z !== z || lastFacing.heading !== heading) {
+        const aim = stream ? streamFishingDefault(x, y, z, heading) : hallFishingDefault(x, z, heading);
+        lastFacing = { x, y, z, heading, target: aim ? { x: aim.targetX, z: aim.targetZ } : null };
+      }
+      const { target } = lastFacing;
+      return target && !rockOver(target) ? target : null;
     }
 
     function valid(target: CastTarget | null) {

@@ -23,8 +23,8 @@ const boards = HALL_PIERS.flatMap(pier => {
   ];
 });
 
-export function onHallPierDeck(x: number, z: number) {
-  return boards.some(deck => Math.abs(x - deck.x) <= deck.w / 2 && Math.abs(z - deck.z) <= deck.d / 2);
+export function onHallPierDeck(x: number, z: number, margin = 0) {
+  return boards.some(deck => Math.abs(x - deck.x) <= deck.w / 2 + margin && Math.abs(z - deck.z) <= deck.d / 2 + margin);
 }
 
 export const HALL_PIER_SOLIDS: readonly Solid[] = [

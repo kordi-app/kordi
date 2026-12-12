@@ -19,6 +19,12 @@ const cores = PIANO_REEFS.map((reef) => ({
   ...reefPose(reef), coreX: reef.coreX, coreZ: reef.coreZ, cos: Math.cos(reef.yaw), sin: Math.sin(reef.yaw),
 }));
 
+/** A bounding circle is conservative even at the tips of the rotated reef. */
+export function nearFishingReef(point: CastTarget, radius: number) {
+  return cores.some(({ x, z, coreX, coreZ }) =>
+    (point.x - x) ** 2 + (point.z - z) ** 2 <= (Math.max(coreX, coreZ) + radius) ** 2);
+}
+
 /** Mirrors HallFishingWater on the API. Only the solid cores belong in the shared rule. */
 export function onFishingReef(point: CastTarget, margin = 0) {
   return cores.some(({ x, z, coreX, coreZ, cos, sin }) => {

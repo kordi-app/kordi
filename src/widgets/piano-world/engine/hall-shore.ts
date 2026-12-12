@@ -2,7 +2,7 @@ import type { CastTarget } from "../fishing-target";
 import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
 import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
 import { touchesFishingRock } from "./fishing-rocks";
-import { onFishingReef } from "./hall-reefs";
+import { nearFishingReef, onFishingReef } from "./hall-reefs";
 import { BRIDGE_DEPTH, streamSection } from "./island";
 import { seaDistance, SEA, STREAM_LEVEL, STREAM_ROCKS, waterLevelAt } from "./water";
 
@@ -93,8 +93,18 @@ export function fishingHabitat(stream: boolean, point: CastTarget) {
   return seaDistance(point.x, point.z) < 7.5 ? "sand" : "open";
 }
 
+const MIN_SEA_DEPTH = .55;
+
+/** A true result certifies every point in this disc, including the fish's rock clearance.
+ * Near an obstacle the renderer falls back to checking the actual path. */
+export function clearSeaDisc(home: CastTarget, radius: number, minShore: number, rockRadius: number) {
+  return seaDistance(home.x, home.z) > Math.max(MIN_SEA_DEPTH, minShore) + radius
+    && !onHallPierDeck(home.x, home.z, radius) && !nearFishingReef(home, radius)
+    && !touchesFishingRock(home, radius + rockRadius);
+}
+
 export function isFishingWater(stream: boolean, target: CastTarget) {
-  if (!stream) return seaDistance(target.x, target.z) >= 0.55 && !onHallPierDeck(target.x, target.z) && !onFishingReef(target);
+  if (!stream) return seaDistance(target.x, target.z) >= MIN_SEA_DEPTH && !onHallPierDeck(target.x, target.z) && !onFishingReef(target);
   if (Math.abs(target.z) < BRIDGE_DEPTH / 2 + 0.35 || Math.abs(target.z) > 19
       || waterLevelAt(target.x, target.z) !== STREAM_LEVEL) return false;
   const { x: center, halfWidth } = streamSection(target.z);

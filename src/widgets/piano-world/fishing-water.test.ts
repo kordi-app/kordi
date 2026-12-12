@@ -4,7 +4,7 @@ import { isFishingWater } from "./engine/hall-shore";
 import { seaDistance } from "./engine/water";
 import { FISH, seasonalFishAt } from "./lib/fishing-catalog";
 import { planEncounter } from "./lib/fishing-encounter";
-import { oceanShadowPose, schoolNear, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_COOLDOWN_MS, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowCooldownOpacity, shadowForCast, shadowOpacity, shadowReleaseOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
+import { oceanShadowPose, schoolNear, swimRange, visibleSchool, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_COOLDOWN_MS, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowCooldownOpacity, shadowForCast, shadowOpacity, shadowReleaseOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
 
 describe("fishing habitats", () => {
   it("finds the fish in front of a selected spot but does not reward an empty splash", () => {
@@ -187,4 +187,29 @@ it("excludes the reef cleft and keeps full silhouettes off rocks throughout a sw
       }
     }
   }
+});
+
+it("matches the full terrain checks inside and beyond each cached swimming area", () => {
+  const at = Date.UTC(2026, 11, 8, 3);
+  const sites = [["front", -2.5, 51.8], ["north", 16, -80], ["front", 14, 48], ["stream", 49, 0]] as const;
+  let checked = 0;
+  for (const [site, x, z] of sites) {
+    const exact = schoolNear(site, { x, z }, SHADOW_CACHE_RADIUS, at, p => isFishingWater(site === "stream", p));
+    const visible = visibleSchool(site, { x, z }, at);
+    expect(visible.map(f => f.key)).toEqual(exact.map(f => f.key));
+    for (const [i, fish] of visible.entries()) {
+      const range = swimRange(fish.species, fish.chase);
+      for (let j = 0; j < 32; j++) {
+        const angle = j * Math.PI / 16;
+        for (const distance of [range / 2, range, range + 1.5]) {
+          const p = { x: fish.x + Math.sin(angle) * distance, z: fish.z + Math.cos(angle) * distance };
+          if (fish.water(p) !== exact[i].water(p)) throw new Error(`Water mismatch at ${site} ${fish.key} ${p.x},${p.z}`);
+          checked++;
+        }
+        const pose = oceanShadowPose(fish, at + j * 6100, fish.water, { x: 0, z: 0, facing: 0 });
+        expect(Math.hypot(pose.x - fish.x, pose.z - fish.z)).toBeLessThanOrEqual(range);
+      }
+    }
+  }
+  expect(checked).toBeGreaterThan(3000);
 });

@@ -1,7 +1,7 @@
 import { touchesFishingRock } from "./engine/fishing-rocks";
 import type { CastTarget } from "./fishing-target";
 import { WORLD_DAY, worldDaylight } from "./world-clock";
-import { fishingHabitat } from "./engine/hall-shore";
+import { clearSeaDisc, fishingHabitat, isFishingWater } from "./engine/hall-shore";
 import { seaDistance, STREAM_ROCKS } from "./engine/water";
 import { FISH, fishPeriod, seasonalFishAt, type Fish, type FishingSite } from "./lib/fishing-catalog";
 
@@ -9,7 +9,12 @@ export type Chase = { x: number; z: number; phase: number; fleeing: boolean };
 export type FishShadow = CastTarget & { chase?: Chase; facing: number; size: number; cellX: number; cellZ: number; key: string };
 export const SHADOW_SPACING = 4;
 export const SHADOW_COOLDOWN_MS = 48_000;
+// The two perpendicular components are bounded by .94 + .28 and .76 + .20.
 const OCEAN_ROAM = 1.56;
+const LUNGE = 1.45;
+export function swimRange(species: Fish, chase?: Chase) {
+  return Math.max(OCEAN_ROAM * FISH[species].roam, chase ? LUNGE : 0);
+}
 const FADE_EDGE = 14;
 export const SHADOW_CACHE_UPDATE = 1.25;
 export const SHADOW_CACHE_RADIUS = Math.ceil(FADE_EDGE + SHADOW_CACHE_UPDATE + OCEAN_ROAM);
@@ -177,6 +182,23 @@ export function schoolNear(site: FishingSite, point: CastTarget, distance: numbe
   });
 }
 
+/** Only the rendered school has a fixed water predicate and enough frames to amortize this check. */
+export function visibleSchool(site: FishingSite, point: CastTarget, at: number) {
+  const creek = site === "stream";
+  const school = schoolNear(site, point, SHADOW_CACHE_RADIUS, at, p => isFishingWater(creek, p));
+  if (!creek) {
+    for (const fish of school) {
+      const { minShore, rockRadius } = FISH[fish.species];
+      const radius = swimRange(fish.species, fish.chase);
+      if (!clearSeaDisc(fish, radius, minShore, rockRadius)) continue;
+      const check = fish.water;
+      // Followers and startled fish can swim farther than the regular route.
+      fish.water = p => (p.x - fish.x) ** 2 + (p.z - fish.z) ** 2 <= radius * radius || check(p);
+    }
+  }
+  return school;
+}
+
 const fadeProgress = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
@@ -215,8 +237,8 @@ export function oceanShadowPose(home: FishShadow & { species?: Fish }, now: numb
   const s = Math.sin(home.facing), c = Math.cos(home.facing);
   const chase = home.chase;
   const burst = chase ? pursuit(chase, now) : 0;
-  const dx = roam * (s * along + c * across) * (1 - burst) + 1.45 * burst * (chase?.x ?? 0);
-  const dz = roam * (c * along - s * across) * (1 - burst) + 1.45 * burst * (chase?.z ?? 0);
+  const dx = roam * (s * along + c * across) * (1 - burst) + LUNGE * burst * (chase?.x ?? 0);
+  const dz = roam * (c * along - s * across) * (1 - burst) + LUNGE * burst * (chase?.z ?? 0);
   // Check the path as well as the destination so a lunge cannot cross a narrow rock.
   for (let step = 1; step <= 4; step++) {
     out.x = home.x + dx * step / 4;

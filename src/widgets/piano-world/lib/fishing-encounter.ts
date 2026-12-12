@@ -1,6 +1,6 @@
 import { feedingFactor } from "../world-clock";
 import type { CastTarget } from "../fishing-target";
-import { oceanShadowPose, schoolNear, schoolTime } from "../fishing-water";
+import { oceanShadowPose, schoolNear, schoolTime, swimRange } from "../fishing-water";
 import type { Fish, FishingSite } from "./fishing-catalog";
 import catalog from "./fishing-encounters.json";
 
@@ -66,13 +66,15 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
     const threshold = random(), startled = random() < profile.spook;
     const speed = profile.speed * (.9 + .2 * random());
     // The splash can scare fish immediately. A feeding turn takes longer for wary fish.
-    const pose = oceanShadowPose(home, at + SPLASH_MS, home.water, { x: 0, z: 0, facing: 0 });
-    if (!settled && startled && distance(pose, target) < .6) {
+    const pose = { x: 0, z: 0, facing: 0 };
+    if (!settled && startled && distance(oceanShadowPose(home, at + SPLASH_MS, home.water, pose), target) < .6) {
       frightened.push(home.key);
       continue;
     }
     if (!home.water(target)) continue;
     const reaction = Math.round(300 + 600 * profile.spook + 450 * random());
+    // Keep all random draws above this bound so seeded client/server encounters stay aligned.
+    if (distance(home, target) > radius + swimRange(fish, home.chase)) continue;
     for (let notice = SPLASH_MS + reaction; notice <= SEARCH_END && (!winner || notice <= winner.notice); notice += 300) {
       oceanShadowPose(home, at + notice - reaction, home.water, pose);
       const dx = target.x - pose.x, dz = target.z - pose.z, reach = Math.hypot(dx, dz);
