@@ -46,3 +46,25 @@ export const SEA_GRID_HEIGHT_GLSL = /* glsl */ `
       + seaHeight(q + vec2(stepSize), time) * (uv.x + uv.y - 1.0);
   }
 `;
+
+/** CPU counterpart of the water shader for the float and its surface rings. */
+function waveAt(x: number, z: number, time: number) {
+  const distance = Math.hypot(x - HALL_FRONT_PIER.x, z - HALL_FRONT_PIER.z);
+  const t = Math.max(0, Math.min(1, (distance - 16) / 20));
+  const near = .057 * Math.sin(x * .08 + z * .33 + time * .34)
+    + .019 * Math.sin(-x * .22 + z * .38 + time * .43);
+  const open = .12 * Math.sin(x * .18 + time * .9) + .10 * Math.sin(z * .23 - time * 1.1)
+    + .04 * Math.sin((x + z) * .4 + time * 1.7);
+  return near + (open - near) * t * t * (3 - 2 * t);
+}
+
+export function seaSurfaceAt(x: number, z: number, time: number) {
+  const { step, width, depth } = SEA_MESH;
+  const left = Math.floor((x + width / 2) / step) * step - width / 2;
+  const top = Math.floor((z + depth / 2) / step) * step - depth / 2;
+  const u = (x - left) / step, v = (z - top) / step;
+  const east = waveAt(left + step, top, time), south = waveAt(left, top + step, time);
+  return u + v <= 1
+    ? east * u + south * v + waveAt(left, top, time) * (1 - u - v)
+    : east * (1 - v) + south * (1 - u) + waveAt(left + step, top + step, time) * (u + v - 1);
+}

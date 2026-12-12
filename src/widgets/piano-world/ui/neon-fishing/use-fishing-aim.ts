@@ -1,7 +1,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { HALL_AIM_RANGE, HALL_CAST_LENGTH, hallFishingCastAt, hallFishingTargetAt, streamFishingDefault, streamFishingTargetAt } from "../../engine/hall-shore";
+import { HALL_AIM_RANGE, HALL_CAST_LENGTH, hallFishingDefault, hallFishingTargetAt, streamFishingDefault, streamFishingTargetAt } from "../../engine/hall-shore";
+import { touchesFishingRock } from "../../engine/fishing-rocks";
 import type { PlayerSim } from "../../engine/player";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
 import type { CastTarget } from "../../fishing-target";
@@ -79,14 +80,14 @@ export function useFishingAim(
     function facing(): CastTarget | null {
       if (!standing()) return null;
       const { pos, heading } = sim.current;
-      const aim = stream ? streamFishingDefault(pos.x, pos.y, pos.z, heading) : hallFishingCastAt(pos.x, pos.z, heading);
+      const aim = stream ? streamFishingDefault(pos.x, pos.y, pos.z, heading) : hallFishingDefault(pos.x, pos.z, heading);
       if (!aim) return null;
       const target = { x: aim.targetX, z: aim.targetZ };
       return rockOver(target) ? null : target;
     }
 
     function valid(target: CastTarget | null) {
-      if (!target || !standing()) return false;
+      if (!target || !standing() || (!stream && touchesFishingRock(target, .35))) return false;
       const { pos } = sim.current;
       return Boolean(stream ? streamFishingTargetAt(pos.x, pos.y, pos.z, target) : hallFishingTargetAt(pos.x, pos.z, target));
     }

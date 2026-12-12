@@ -88,3 +88,22 @@ it("holds the line at the reel input until the catch is resolved", () => {
   expect(rodPose(pending, cast.endAt + 2000)).toEqual(rodPose(cast, cast.endAt));
   expect(rodPose({ ...pending, pendingReelAt: cast.biteAt - 1 }, cast.biteAt + 100)).toMatchObject({ biting: false });
 });
+
+it("leaves a wake only after contact with the water", () => {
+  expect(rodPose(cast, 10859).splash).toBe(0);
+  expect(rodPose(cast, 10860).splash).toBe(1);
+  expect(rodPose(cast, 11080).splash).toBeCloseTo(.5);
+  expect(rodPose(cast, 10860, true).splash).toBe(0);
+  expect(rodPose({ ...cast, reelAt: 10400 }, 10410).splash).toBe(0);
+  expect(rodPose({ ...cast, reelAt: 12300, caught: true }, 12580).splash).toBeCloseTo(.5);
+});
+
+it("blends back to idle from a withdrawal or a missed bite", () => {
+  for (const reelAt of [10400, 12300]) {
+    const reel = { ...cast, reelAt };
+    expect(rodPose(reel, reelAt).pitch).toBeCloseTo(rodPose(cast, reelAt).pitch);
+    expect(rodPose(reel, reelAt + 939).pitch).toBeCloseTo(rodPose(reel, reelAt + 940).pitch);
+  }
+  expect(rodPose(cast, 14290).progress).toBeCloseTo(.5);
+  expect(rodPose(cast, 14580).progress).toBe(0);
+});

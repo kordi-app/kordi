@@ -20,3 +20,21 @@ export function feedingPose(motion: string | undefined, wait: number, contact: n
       return { side: 0, forward: 0, turn: 0 };
   }
 }
+
+function easeUnit(t: number) {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
+
+/** Turn into the escape before accelerating away from the hook. */
+export function escapeTurn(elapsedMs: number) {
+  return Math.PI * .77 * easeUnit(elapsedMs / 270);
+}
+
+/** Anticipate the bend while staying on the server's two safe route segments. */
+export function routeHeading(incoming: number, outgoing: number, progress: number, corner: number) {
+  const span = Math.min(.15, corner, 1 - corner);
+  if (span <= 0) return corner <= 0 ? outgoing : incoming;
+  const delta = outgoing - incoming;
+  return incoming + Math.atan2(Math.sin(delta), Math.cos(delta)) * easeUnit(.5 + (progress - corner) / (2 * span));
+}

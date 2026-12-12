@@ -133,19 +133,28 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
     : toss
       ? 0.86 * Math.sin(Math.PI * ease(t / 0.31))
       : 0;
-  let pitch = 0.41 + (state.aimPitch ?? 0);
-  if (cast)
-    pitch =
-      t < 0.27
-        ? 0.41 - 0.77 * ease(t / 0.27)
-        : t < 0.5
-          ? -0.36 + 1.46 * ease((t - 0.27) / 0.23)
-          : 1.1 - 0.35 * ease((t - 0.5) / 0.34);
-  if (biting && !pulling) pitch += 0.12 * Math.sin((now - state.biteAt) * 0.014);
-  if (pulling) pitch = 0.75 - 1.03 * Math.sin(Math.PI * ease(reel / 0.91));
+  const idle = 0.41 + (state.aimPitch ?? 0);
+  const castPitch = (age: number) => age < .27
+    ? idle - (idle + .36) * ease(age / .27)
+    : age < .5 ? -.36 + 1.46 * ease((age - .27) / .23)
+    : 1.1 - .35 * ease((age - .5) / .34);
+  const tug = (at: number) => state.encounter?.outcome !== "stolen" && !state.dry && state.biteAt > 0
+    && at >= state.biteAt && at <= state.endAt ? .12 * Math.sin((at - state.biteAt) * .014) : 0;
+  let pitch = cast ? castPitch(t) + tug(now) : idle;
+  if (pulling) {
+    // Start at the actual angle of the rod, even on a mid-cast withdrawal.
+    const start = castPitch((state.reelAt - state.castAt) / 1000) + tug(state.reelAt);
+    pitch = start + (idle - start) * ease(reel / .91)
+      - (state.caught ? .89 : .52) * Math.sin(Math.PI * ease(reel / .91));
+  }
   if (reduced) pitch = pulling ? 0.38 : cast ? 0.73 : 0.41 + (state.aimPitch ?? 0);
   const releaseAtReel = Math.min(1, Math.max(0, (state.reelAt - state.castAt - 270) / 590));
-  const progress = pulling ? releaseAtReel * (1 - ease(reel / 0.69)) : cast ? landed : 0;
-  const splash = pulling ? 0 : cast && !reduced ? Math.max(0, 1 - Math.abs(t - 0.92) / 0.28) : 0;
+  const expired = cast && state.encounter?.outcome !== "empty" ? ease((now - state.endAt) / 580) : 0;
+  pitch += (idle - pitch) * expired;
+  const progress = pulling ? releaseAtReel * (1 - ease(reel / 0.69)) : cast ? landed * (1 - expired) : 0;
+  // A wake expands from the contact point, even while the float travels back.
+  const impact = pulling ? reel : t - .86;
+  const wet = pulling ? releaseAtReel >= 1 : cast;
+  const splash = wet && !reduced && impact >= 0 ? Math.max(0, 1 - impact / (pulling ? .56 : .44)) : 0;
   return { nibble, pitch, lift: reduced ? 0 : lift, progress, biting, pulling, toss, cast, splash, reel };
 }

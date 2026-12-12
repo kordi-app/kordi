@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { hallFishingApproachAt, hallFishingTargetAt, isFishingWater, streamFishingDefault, streamFishingTargetAt } from "./hall-shore";
+import { touchesFishingRock } from "./fishing-rocks";
+import { hallFishingDefault, hallFishingApproachAt, hallFishingTargetAt, isFishingWater, streamFishingDefault, streamFishingTargetAt } from "./hall-shore";
 import { streamSection } from "./island";
 import { SEA, STREAM_ROCKS } from "./water";
 
 const streamPoint = (z: number) => ({ x: streamSection(z).x, z });
 
 describe("fishing targets", () => {
+  it("keeps the Piano Beach default off the submerged rock beneath the straight cast", () => {
+    expect(touchesFishingRock({ x: -2.5, z: 56.4 }, 0)).toBe(true);
+    const aim = hallFishingDefault(-2.5, 51.8, 0)!;
+    const target = { x: aim.targetX, z: aim.targetZ };
+    expect(touchesFishingRock(target, .65)).toBe(false);
+    expect(hallFishingTargetAt(-2.5, 51.8, target)).toEqual(aim);
+  });
+
   it("uses the angler's half of either side coast even when casting across the midpoint", () => {
     const mid = (SEA.zMin + SEA.zMax) / 2;
     for (const side of [-1, 1]) {

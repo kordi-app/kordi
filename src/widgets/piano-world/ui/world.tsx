@@ -16,6 +16,7 @@ import type { Terrain } from "../engine/terrain";
 import { interactablesIn, type InteractableId } from "../engine/interactables";
 import { decorColliders } from "../engine/decor";
 import { WorldWeather } from "./island/world-weather";
+import { seaSurfaceAt } from "./island/sea-surface";
 import { weatherAt, worldDaylight, worldNow } from "../world-clock";
 import { skyAt } from "../engine/day-night";
 import { islandHits } from "../engine/island";
@@ -530,7 +531,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     }
     if (tackle) {
       const forward = streamFishing ? streamFishingDefault(s.pos.x, s.pos.y, s.pos.z, s.heading) : hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
-      const waterY = streamFishing ? STREAM_LEVEL : SEA.level;
+      const wave = !streamFishing && line ? seaSurfaceAt(line.x, line.z, state.clock.elapsedTime) : 0;
+      const waterY = streamFishing ? STREAM_LEVEL : SEA.level + wave;
       tackle.waterY = (waterY - s.pos.y) / KORDI_SCALE;
       if (line) {
         // Reproject the fixed splash point into the *turning* avatar, not its walking direction.
@@ -563,13 +565,13 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         const waterFocus = portrait ? 0.58 : 0.43;
         const setback = (portrait ? 16.4 : 9.7) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
         const near = framing ? THREE.MathUtils.clamp(-range * 0.31, 0, 1.05) : 0;
-        const shoulder = framing || fishingReady ? (portrait ? 6.6 : 2.28) + near : 1.4;
+        const shoulder = framing || fishingReady ? (portrait ? 6.9 : streamFishing ? 2.28 : 4.45) + near : 1.4;
         look.set(
           s.pos.x + dx * waterFocus,
           s.pos.y + (portrait ? -0.32 : 0.72) - THREE.MathUtils.clamp(range * 0.075, -0.25, 0.27),
           s.pos.z + dz * waterFocus,
         );
-        wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + (portrait ? 8.4 : 5.1) + near * 0.55, look.z - fz * setback - fx * shoulder);
+        wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + (portrait ? 8.7 : streamFishing ? 5.1 : 6.25) + near * 0.55, look.z - fz * setback - fx * shoulder);
       }
       if (presentation && tackle.target) {
         // Stay on the bank and leave room for the whole character and the larger catches.

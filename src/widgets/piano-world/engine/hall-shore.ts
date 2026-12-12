@@ -1,6 +1,7 @@
 import type { CastTarget } from "../fishing-target";
 import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
 import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
+import { touchesFishingRock } from "./fishing-rocks";
 import { onFishingReef } from "./hall-reefs";
 import { BRIDGE_DEPTH, streamSection } from "./island";
 import { seaDistance, SEA, STREAM_LEVEL, STREAM_ROCKS, waterLevelAt } from "./water";
@@ -48,6 +49,21 @@ export function hallFishingCastAt(x: number, z: number, heading: number) {
     x: x + HALL_CAST_LENGTH * Math.sin(heading),
     z: z + HALL_CAST_LENGTH * Math.cos(heading),
   });
+}
+
+/** Only auto-aim can shift a landing point. Leave room for a fish beside submerged rocks. */
+export function hallFishingDefault(x: number, z: number, heading: number) {
+  const straight = hallFishingCastAt(x, z, heading);
+  if (!straight || !touchesFishingRock({ x: straight.targetX, z: straight.targetZ }, .65)) return straight;
+  for (const offset of [.5, 1, 1.5, 2, 2.5]) {
+    for (const [distance, angle] of [[HALL_CAST_LENGTH - offset, heading], [HALL_CAST_LENGTH + offset, heading],
+      [HALL_CAST_LENGTH, heading + offset / HALL_CAST_LENGTH], [HALL_CAST_LENGTH, heading - offset / HALL_CAST_LENGTH]]) {
+      const point = { x: x + Math.sin(angle) * distance, z: z + Math.cos(angle) * distance };
+      const aim = hallFishingTargetAt(x, z, point);
+      if (aim && !touchesFishingRock(point, .65)) return aim;
+    }
+  }
+  return null;
 }
 
 /** Facing an offshore rock is still facing the fishing ground, not the land. */

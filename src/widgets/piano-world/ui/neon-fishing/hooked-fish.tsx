@@ -10,6 +10,12 @@ import { prepareCaughtSpecimen } from "./models/caught-specimen";
 
 const skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.47, metalness: 0.06 });
 
+// Keep the painted markings readable under moonlight while retaining the sun's modelling.
+skin.onBeforeCompile = shader => {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>",
+    "#include <color_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.24;");
+};
+
 type CatchProps = { fish: Fish; tackleRef: RefObject<FishingMotion> };
 export default function HookedFish(props: CatchProps) {
   return isObservation(props.fish) ? <RecordCard {...props} /> : <Specimen {...props} />;

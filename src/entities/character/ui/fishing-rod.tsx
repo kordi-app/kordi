@@ -79,6 +79,7 @@ const foodMaterials = {
   plankton: new THREE.MeshBasicMaterial({ color: "#d7edbb" }),
 };
 const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56 });
+const floatSkin = new THREE.MeshBasicMaterial({ vertexColors: true });
 const rippleGeometry = new THREE.RingGeometry(0.79, 1, 36).rotateX(-Math.PI / 2);
 const rippleMat = new THREE.MeshBasicMaterial({
   color: "#dcf4e9",
@@ -91,7 +92,8 @@ const rippleMat = new THREE.MeshBasicMaterial({
 export function FishingRod({ state, catchModel }: { state: RefObject<FishingMotion>; catchModel?: ReactNode }) {
   const shaft = useRef<THREE.Group>(null),
     float = useRef<THREE.Mesh>(null),
-    ring = useRef<THREE.Mesh>(null);
+    ring = useRef<THREE.Mesh>(null),
+    wake = useRef<THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>>(null);
   const food = useRef<THREE.Group>(null);
   const thread = useRef<THREE.Line>(null);
   const hook = useRef<THREE.Group>(null);
@@ -132,7 +134,12 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
     const restY = ty - 0.31,
       restZ = tz + 0.026;
     const observing = m.encounter?.outcome === "observe";
-    const bobbing = p.biting && !observing ? -0.25 : -0.035 * p.nibble + (m.reduced ? 0 : 0.016 * Math.sin(now * 0.004));
+    const clock = m.pendingReelAt ?? now;
+    const biteAge = (clock - m.biteAt) / 1000;
+    const dip = p.biting && !observing ? (m.reduced ? 1 : THREE.MathUtils.smoothstep(biteAge, 0, .105))
+      : p.pulling && m.caught && !observing ? 1 - THREE.MathUtils.smoothstep(p.reel, 0, .16) : 0;
+    const settle = p.cast && !m.reduced ? -.062 * Math.sin((1 - p.splash) * 9) * p.splash ** 2 : 0;
+    const bobbing = settle - .25 * dip - .052 * p.nibble + (m.reduced ? 0 : .016 * Math.sin(clock * .004));
     const drag = !m.reduced && m.encounter?.motion === "drag" ? p.nibble : 0;
     const fx = THREE.MathUtils.lerp(tx, m.lateral ?? 0, p.progress) + .13 * drag,
       fz = THREE.MathUtils.lerp(restZ, m.distance, p.progress);
@@ -192,14 +199,17 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
         }
       }
     }
-    ring.current.visible = p.progress > 0.986;
+    if (wake.current) {
+      wake.current.visible = p.splash > 0;
+      wake.current.position.set(m.lateral ?? 0, m.waterY + .026, m.distance);
+      wake.current.scale.setScalar(.105 + (m.caught ? .66 : .43) * (1 - p.splash ** 2));
+      wake.current.material.opacity = .68 * p.splash;
+    }
+    ring.current.visible = p.cast && p.progress >= 1;
     ring.current.position.set(fx, m.waterY + 0.024, fz);
-    const size =
-      p.splash > 0.01
-        ? 0.15 + 0.37 * (1 - p.splash)
-        : p.biting
-          ? 0.2 + 0.065 * Math.sin(now * 0.013)
-          : 0.119 + 0.014 * Math.sin(now * 0.003);
+    const size = p.biting
+      ? 0.2 + 0.065 * Math.sin(now * 0.013)
+      : 0.119 + .06 * p.nibble + 0.014 * Math.sin(clock * 0.003);
     if (observing && m.encounter && !p.pulling && now >= m.castAt + m.encounter.arrival) {
       const progress = THREE.MathUtils.clamp((now - m.castAt - m.encounter.arrival) / Math.max(1, m.biteAt - m.castAt - m.encounter.arrival), 0, 1);
       ring.current.scale.setScalar(p.biting ? .18 : .55 - .37 * progress);
@@ -217,7 +227,10 @@ export function FishingRod({ state, catchModel }: { state: RefObject<FishingMoti
       <group ref={food} visible={false} name="fishing-food">
         {Array.from({ length: 7 }, (_, i) => <mesh key={i} geometry={foodGeometry} material={foodMaterials.basic} />)}
       </group>
-      <mesh name="fishing-float" ref={float} geometry={bob} material={skin} />
+      <mesh name="fishing-float" ref={float} geometry={bob} material={floatSkin} />
+      <mesh ref={wake} visible={false} geometry={rippleGeometry}>
+        <meshBasicMaterial color="#d9faff" transparent depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
       <mesh ref={ring} geometry={rippleGeometry} material={rippleMat} />
     </group>
   );
