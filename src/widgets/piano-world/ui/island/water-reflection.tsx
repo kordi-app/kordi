@@ -119,7 +119,9 @@ export function WaterReflection() {
   const last = useRef({ sea: -Infinity, inland: -Infinity });
   const targets = useMemo(() => {
     function makeTarget() {
-      const t = new THREE.WebGLRenderTarget(256, 160, { depthBuffer: true, stencilBuffer: false, samples: 2 });
+      // These reduced mirrors are blurred in the water shader. A multisample
+      // resolve into the sRGB target fails on WebGL via Metal.
+      const t = new THREE.WebGLRenderTarget(256, 160, { depthBuffer: true, stencilBuffer: false });
       t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
       t.texture.generateMipmaps = false;
       // Match the screen's tone-mapped color space without compiling a second set of materials.

@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { worldNow } from "../../world-clock";
 import { skyAt } from "../../engine/day-night";
 import { useBuilt } from "./shared";
 import { cascadeProfile } from "./cascade-shape";
@@ -10,10 +11,17 @@ import { passageWeight } from "./harp-camera";
 
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
+  uniform float uTime;
   #include <fog_pars_vertex>
   void main() {
     vUv = uv;
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    vec3 p = position;
+    #ifdef FLOW
+      float loose = smoothstep(0., .24, 1. - uv.y);
+      p.x += .041 * sin(uv.x*24. + uv.y*8. + uTime*2.6) * loose;
+      p.z += .07 * sin(uv.x*13. - uv.y*14. - uTime*3.7) * loose;
+    #endif
+    vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
   }
@@ -37,23 +45,49 @@ const FALL = /* glsl */ `
   #include <fog_pars_fragment>
   ${NOISE}
   void main() {
-    float x = vUv.x, t = 1.0 - vUv.y;
+    // The source stream shares a row of vertices with the lip. Blender maps the
+    // upstream reach to v > 1, and the four free-falling ribbons to u >= 2.
+    float upstream = max(vUv.y - 1.0, 0.0);
+    if (upstream > 0. && !gl_FrontFacing) discard;
+    float ribbon = step(1.5, vUv.x);
+    float x = vUv.x - 2.0 * ribbon;
+    float t = max(0.0, 1.0 - vUv.y);
     float time = uTime;
-    // Square-root travel coordinate makes streaks descend faster the farther they fall.
-    float travel = 4.0 * sqrt(t + 0.13);
-    float bend = 0.013 * sin(t * 12.0 + x * 21.0) + 0.009 * sin(t * 28.0 - time * 1.9);
-    float split = noise(vec2((x + bend) * 12.0, t * 2.8));
-    float folds = noise(vec2((x + bend) * 35.0, travel * 2.0 - time * 4.2));
-    float threads = noise(vec2((x + bend) * 105.0, travel * 5.1 - time * 11.0));
-    float lip = 1.0 - smoothstep(0.0, 0.14, t);
-    float foot = smoothstep(0.69, 0.98, t);
-    float white = clamp(smoothstep(0.22, 0.98, split * 0.49 + folds * 0.47 + threads * 0.27)
-                  + lip * 0.17 + foot * 0.29, 0.0, 1.0);
-    float edge = smoothstep(0.008, 0.094, 0.5 - abs(x - 0.5) + bend);
-    float alpha = edge * clamp(0.34 + split * 0.40 + white * 0.30, 0.0, 0.98) * (1.0 - 0.32 * smoothstep(0.94, 1.0, t));
-    // Open the centre of the curtain, retaining a fringe of water on the rocks.
-    alpha *= mix(1.0, 0.044, uPassage * (1.0 - smoothstep(.29, .5, abs(x-.5))));
-    gl_FragColor = vec4(mix(uWater, uFoam, white) * uLight, alpha);
+    float width = mix(1.0, .16, ribbon);
+    float rim = min(x, 1.0 - x);
+    float strand = x * width + ribbon * .37;
+    float bend = .009 * sin(11.0*t + strand*17.0 + time*.8)
+               + .006 * sin(23.0*t - time*2.6 + strand*36.0);
+    float s = strand + bend;
+    // Equal spacing in travel time stretches the streaks as the water accelerates.
+    float travel = 4.2 * (sqrt(t + .055) - sqrt(.055)) - upstream * 4.0;
+    float current = travel - time * 1.88;
+    float split = noise(vec2(s * 11.0, travel*.57));
+    float folds = noise(vec2(s * 39.0, current*1.94));
+    float silk = noise(vec2(s * 103.0, current*5.6));
+    float lip = 1.0 - smoothstep(.0,.105,t + upstream);
+    float foot = smoothstep(.72,.995,t);
+    float white = smoothstep(.37,.91,.36*split+.47*folds+.30*silk);
+    float bubbles = noise(vec2(s*94., current*26.));
+    white += .14 * smoothstep(.48,.91,bubbles) * (lip + foot + .22);
+    float sparkle = smoothstep(.74,.95,silk)*smoothstep(.48,.88,folds);
+    float aeration = clamp(white*.84 + lip*.36 + foot*.42 + ribbon*.26,0.,1.);
+    vec3 deep = uWater * mix(.64, 1.25, split);
+    vec3 tint = mix(deep,uFoam,aeration) + sparkle*.24;
+    float edge = smoothstep(.0, mix(.054,.31,ribbon),rim + bend / width - .012);
+    float alpha = edge * mix(.80+.19*white, .23+.66*white, ribbon);
+    if (upstream > 0.) {
+      float riffle = noise(vec2(x*15.0+split, upstream*51.+time*7.));
+      float lace = smoothstep(.62,.84,riffle*.64+folds*.36);
+      vec3 spring = mix(uWater*.63, vec3(.12,.66,.61), .18+.73*split);
+      tint = mix(tint,mix(spring,uFoam,lace*.73+.4*smoothstep(.38,.5,abs(x-.5))),
+                 smoothstep(0.,.13,upstream));
+      alpha = mix(alpha,.96,smoothstep(0.,.04,upstream));
+    }
+    alpha *= 1.0 - .35 * smoothstep(.95,1.,t);
+    // Open the sheet at the cave entrance, including the forward ribbons.
+    alpha *= 1. - uPassage * mix(.965*(1.-smoothstep(.28,.49,abs(x-.5))), .94, ribbon);
+    gl_FragColor = vec4(tint * uLight, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -73,7 +107,8 @@ const IMPACT = /* glsl */ `
     float crest = sin(radius * 34.0 - uTime * 6.7 + grain * 3.1 + sin(p.x * 13.0) * 0.72);
     float wash = (1.0 - smoothstep(0.04, 0.68, radius)) * smoothstep(0.13, 0.78, grain);
     float ripples = smoothstep(0.71, 0.98, crest) * smoothstep(0.15, 0.51, radius) * (1.0 - smoothstep(0.63, 0.99, radius));
-    float alpha = (wash * 0.72 + ripples * mix(0.10, 0.42, grain)) * (1.0 - smoothstep(0.89, 1.0, length(p)));
+    float churn = 1. - smoothstep(.0,.48,abs(p.y+.32)+.63*pow(abs(p.x),5.)+grain*.17);
+    float alpha = (churn * .91 + wash * 0.77 + ripples * mix(0.10, 0.42, grain)) * (1.0 - smoothstep(0.89, 1.0, length(p)));
     gl_FragColor = vec4(uFoam * uLight, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -106,10 +141,10 @@ export function Cascade({ x, front, top, level, width, sheet, foam, player }: {
   const material = useBuilt(() => {
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 }, uLight: { value: 1 },
-      uWater: { value: new THREE.Color("#4291a0") }, uFoam: { value: new THREE.Color("#e3f5ef") }, uPassage: { value: 0 },
+      uWater: { value: new THREE.Color("#288eae") }, uFoam: { value: new THREE.Color("#ecffff") }, uPassage: { value: 0 },
     }]);
     return new THREE.ShaderMaterial({
-      uniforms, vertexShader: VERTEX, fragmentShader: FALL,
+      uniforms, defines: { FLOW: 1 }, vertexShader: VERTEX, fragmentShader: FALL,
       transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
     });
   });
@@ -122,7 +157,7 @@ export function Cascade({ x, front, top, level, width, sheet, foam, player }: {
     });
   });
   useFrame(({ clock }) => {
-    const light = 1 - skyAt(Date.now()).night * 0.47;
+    const light = 1 - skyAt(worldNow()).night * 0.47;
     const fallUniforms = fallMesh.current?.material.uniforms;
     const foamUniforms = foamMesh.current?.material.uniforms;
     if (fallUniforms) {

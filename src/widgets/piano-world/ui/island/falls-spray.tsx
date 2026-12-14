@@ -38,7 +38,7 @@ const VERTEX = /* glsl */ `
       float t = fract(uTime * (0.3 + c * 0.2) + b);
       at = vec3((a * 2.0 - 1.0) * (uHalfWidth + 0.3) + sin(uTime * 0.7 + b * 40.0) * 0.25, 0.25 + t * (1.6 + c * 1.4), 0.2 + c * 1.1 + t * 0.7);
       size = 0.9 + t * 1.7 + c * 0.5;
-      vAlpha = 0.34 * smoothstep(0.0, 0.18, t) * (1.0 - t);
+      vAlpha = 0.24 * smoothstep(0.0, 0.18, t) * (1.0 - t);
       vSoft = 0.0;
     } else {
       // a droplet: thrown up and out from the landing line, falling back into the pool
@@ -69,7 +69,7 @@ const FRAGMENT = /* glsl */ `
   #include <fog_pars_fragment>
   void main() {
     float d = length(vUv - 0.5);
-    float alpha = smoothstep(0.5, vSoft, d) * vAlpha;
+    float alpha = (1.0 - smoothstep(vSoft, 0.5, d)) * vAlpha;
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(uColor, alpha);
     #include <tonemapping_fragment>

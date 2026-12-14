@@ -408,116 +408,294 @@ def piano_surfrocks():
         for edge in obj.data.edges:
             edge.use_edge_sharp=frozenset(edge.vertices) in breaks
 
-# Cliff coordinates are local to the centre of the cave mouth, front at Y=0.
-# Fractures run up the rock, bend, and stop at different heights on either bank.
-def rock_bank(rock, anchors, seed):
-    rng=Random(seed)
-    left,right=anchors[0],anchors[-1]
-    cool=rgb("575e58")
-    pale=rgb("a6a28f")
-    moss=rgb("68794b")
-    wet=rgb("333e3c")
-    shades=list(map(rgb,("535852","77796b","77766a","919083","a4a18b")))
-    stations=(0,.89,2.31,3.71,5.18,6.87,8.35,9.72,11.07,12.05)
 
-    def tint(c,d,k):
-        return tuple(i+(j-i)*k for i,j in zip(c,d))
+# Local +Y runs inland from the lip. One continuous skin follows the entire
+# walkable perimeter, including the return walls of the crystal passage.
+SLATE, SHALE, SUN, MOSS, GRASS, FERN = map(rgb, (
+    "364754", "68747a", "adab98", "497454", "96bc60", "6eab61"))
 
-    def terrain_color(x,z,y,stone):
-        light=.34+.13*sin(x*.57+z*.23)+.11*cos(z*1.05-x*.26)
-        color=tint(stone,pale,light)
-        spill=max(0,1-(abs(x)-2)/4.6)
-        streak=.5+.36*sin(x*3.5+z*.46)+.13*sin(x*6.1-z*.67)
-        soak=spill*streak*(.87-.037*z)+max(0,1-z/2.9)*.21
-        color=tint(color,wet,max(0,min(.82,soak)))
-        fleck=.54+.32*sin(x*1.37-z*.38)+.16*cos(x*2.8+z*1.6)
-        growth=max(0,(z-8.3)/3.9)*max(0,fleck+.28)*.48
-        return tint(color,moss,min(.77,growth))
+def mix(a, b, t):
+    return tuple(x+(y-x)*t for x,y in zip(a,b))
 
-    # Common boundaries between the ribs make a solid continuous surface.
-    ridges=[]
-    for j,x0 in enumerate(anchors):
-        at_edge=j==0 or j==len(anchors)-1
-        phase=rng.uniform(0,TAU)
-        trace=[]
-        for level,z0 in enumerate(stations):
-            x=x0 if at_edge else x0+.29*sin(z0*.57+phase)+.10*sin(z0*1.41+phase)
-            z=z0 if level in (0,len(stations)-1) else z0+.46*sin(phase+level*1.74)
-            y=.53+.18*cos(z*.69+phase)
-            trace.append((x,y,z))
-        ridges.append(trace)
-    for k,(left_rib,right_rib) in enumerate(zip(ridges,ridges[1:])):
-        skin=[]
-        # Broad slabs alternate with narrower cracks. A tilted shoulder separates their facets.
-        nose=rng.uniform(.28,.84); phase=rng.uniform(0,TAU)
-        stone=shades[k%len(shades)]
-        for row,(left_pt,right_pt) in enumerate(zip(left_rib,right_rib)):
-            x0,y0,z0=left_pt; x1,y1,z1=right_pt
+def value(c, t):
+    return tuple(x*t for x in c)
+
+def wall(rock):
+    outline = [(2,0),(19,0),(20,1),(20,7),(19,8),(6,8),(6,13),(5,14),
+               (-5,14),(-6,13),(-6,8),(-21,8),(-22,7),(-22,1),(-21,0),(-2,0)]
+    # A recessed seam at each bedding plane, with wider shoulders above it.
+    beds = [(-.42,.08,.53),(.36,.01,.64),(1.53,.16,.93),(1.77,.44,.54),
+            (1.98,.09,.75),(3.66,-.14,.96),(4.42,.38,1.06),(4.65,.62,.51),
+            (5.06,.21,.77),(6.8,.05,.99),(7.2,.46,.68),(7.42,.24,.8),
+            (9.16,-.21,1.05),(9.65,.23,.68),(10.64,.12,.97),(11.35,.33,.96),
+            (11.63,.33,.90),(11.93,.56,1),(12,1.36,.98),(11.67,1.8,.77)]
+    rng=Random(4421)
+    rings=[]
+    for edge, (a,b) in enumerate(zip(outline,outline[1:])):
+        vx,vy=b[0]-a[0],b[1]-a[1]
+        length=(vx*vx+vy*vy)**.5
+        n=max(1,round(length/.74))
+        for j in range(n+(edge==len(outline)-2)):
+            t=(j+(rng.uniform(-.28,.28) if 0<j<n else 0))/n
+            x,y=a[0]+t*vx,a[1]+t*vy
+            nx,ny=-vy/length,vx/length
+            if j==0 and edge>0:
+                px,py=a[0]-outline[edge-1][0],a[1]-outline[edge-1][1]
+                d=(px*px+py*py)**.5
+                nx-=py/d; ny+=px/d
+            if j in (0,n) and abs(x)==2:
+                nx=0
             ring=[]
-            for col,t in enumerate((0,.23,.58,.86,1)):
-                x=x0+(x1-x0)*t
-                h=z0+(z1-z0)*t
-                depth=y0+(y1-y0)*t
-                crest=sin(t*pi)**.65
-                if col in (1,2,3):
-                    h+=.29*sin(phase+t*4.3+row*1.19)*crest if row not in (0,len(stations)-1) else 0
-                    gouge=(.62+.32*sin(row*.93+phase)+.15*cos(row*1.8+t*3.7))
-                    depth-=crest*nose*gouge
-                    depth+=.15*sin(col*2.3+row*1.6+phase)
-                # Fold local shelves into the wall itself rather than pasting rocks onto it.
-                for cx, cz, span, lean in ((-6.8,2.65,2.2,.24),(-11.0,7.28,1.8,-.2),(5.9,6.24,1.42,-.31)):
-                    rise=h-cz-lean*(x-cx)
-                    depth-=.52*exp(-((x-cx)/span)**2-(rise/.85)**2)
-                base=tint(cool,stone,.45+.22*crest)
-                ring.append(rock.v((x,depth,h),terrain_color(x,h,depth,base)))
-            skin.append(ring)
-        for row,(lo,hi) in enumerate(zip(skin,skin[1:])):
-            for i in range(4):
-                if rng.random()<.55:
-                    rock.f.extend(((lo[i],lo[i+1],hi[i+1]),(lo[i],hi[i+1],hi[i])))
-                else:
-                    rock.f.extend(((lo[i],lo[i+1],hi[i]),(lo[i+1],hi[i+1],hi[i])))
-        front=skin[-1]
-        cap=[]
-        for depth in (1.44,3.19,5.31,8.24):
-            row=[]
-            for index in front:
-                x=rock.p[index][0]
-                z=12.05+.09*sin(x*.9+depth)*sin(min(1,depth))
-                col=tint(moss,rgb("8c985d"),.44+.32*sin(x*.89+depth))
-                row.append(rock.v((x,depth,z),col))
-            for i in range(len(row)-1):
-                rock.f.append((front[i],front[i+1],row[i+1],row[i]))
-            front=row
-    for edge,trace in enumerate((ridges[0],ridges[-1])):
-        for a,b in zip(trace,trace[1:]):
-            ids=[rock.v(v,terrain_color(v[0],v[2],v[1],cool)) for v in (a,b,(a[0],1.0,a[2]),(b[0],1.0,b[2]))]
-            rock.f.append((ids[0],ids[1],ids[3],ids[2]) if edge==0 else (ids[2],ids[3],ids[1],ids[0]))
-    rock.box(((left+right)/2,4.54,5.97),(right-left,7.43,11.94),cool)
-    for i,x in enumerate(anchors[1:-1]):
-        if (i+seed)%3==1: continue
-        palette=[cool,rgb("646c60"),rgb("747b69"),rgb("8a8e7a"),moss]
-        rock.block((x,.20+rng.uniform(-.21,.33),.30),(.54+rng.random()*.48,.54+rng.random()*.27,.50+rng.random()*.45),
-                   seed*13+i*29,palette,7)
+            phase=rng.uniform(0,TAU)
+            rib=.45*cos(x*1.13+y*.87)+.26*sin(y*2.2-x*1.93)
+            stone=mix(SHALE,SUN,.38+.23*sin(x*.91-y*.55)+.14*rng.random())
+            for row,(h,inset,brightness) in enumerate(beds):
+                crown=max(0,min(1,(h-8)/3.6))
+                low=max(0,min(1,(h-1.9)/2))
+                end=max(0,min(1,(abs(x)-2)/1.5+y/3))
+                # Follow the existing collision faces at shoulder height. Erosion
+                # and overhangs can extend further out above the player.
+                r=inset + (.21+.29*low)*rib+.14*sin(h*1.37+phase)
+                r+=.14*cos(x*.75-y*1.27+h*.63)
+                shift=.18*sin(phase+h*.67) if 0<j<n else 0
+                if row>=18:
+                    r=inset
+                    shift=0
+                r=max(-.24-.61*low,r)*(.28+.72*end)
+                xx=x+nx*r+vx/length*shift
+                yy=y+ny*r+vy/length*shift
+                xx=max(-22,min(20,xx))
+                tilt=.27*sin(x*.81+y*.56+h*.43)+.23*sin(x*.31-y*.93-h*.31)
+                summit=.54*sin(x*.68+y*.62)+.32*sin(y*1.42-x*.76)+.25*sin(phase)
+                z=h+tilt*(1-crown)+summit*crown*end if row!=19 else h
+                c=mix(stone,SLATE,.19+.3*exp(-((h-6)/3.8)**2)+.21*cos(x*.86-y*.33+h*.26))
+                wet=max(0,1-max(0,abs(x)-2)/3.6)*max(0,1-y/3)
+                c=mix(c,rgb("254352"),wet*.76)
+                if row>=16:
+                    c=mix(MOSS,GRASS,.35+.24*sin(x*1.57-y*.62)+.34*(row-16)/3)
+                elif row in (6,10,15):
+                    c=mix(c,MOSS,max(0,.15+.67*sin(x*.91+y*.71+row*.78)))
+                ring.append(rock.v((xx,yy,z),value(c,brightness*rng.uniform(.9,1.06))))
+            rings.append(ring)
+    for a,b in zip(rings,rings[1:]):
+        for i in range(len(a)-1):
+            rock.f.append((a[i],b[i],b[i+1],a[i+1]))
+    rock.f.append(tuple(a[-1] for a in rings))
+    # Join both open ends to the tunnel jambs.
+    for sign,ring in [(-1,rings[-1]),(1,rings[0])]:
+        for i in range(len(ring)-1):
+            a=rock.v((2*sign,2.3,rock.p[ring[i]][2]),SLATE)
+            b=rock.v((2*sign,2.3,rock.p[ring[i+1]][2]),SLATE)
+            face=(ring[i],ring[i+1],b,a)
+            rock.f.append(face if sign==1 else face[::-1])
+
+def shelf(mesh, x, y, z, rx, ry, height, seed, growth=.88):
+    # Fractured slabs with a separate dark undercut and a thin turf overhang.
+    rng=Random(seed)
+    tone=mix(SHALE,SUN,rng.uniform(.14,.62))
+    if abs(x)<5 and y<2: tone=mix(tone,SLATE,.46)
+    grass=mix(FERN,GRASS,rng.uniform(.05,1))
+    growth*=rng.uniform(.38,1) if seed%4==0 else 1
+    bands=[(-1,.67,SLATE),(-.66,.96,value(tone,.68)),(-.39,.84,value(tone,.93)),
+           (-.32,.98,value(tone,.68)),(-.13,1.03,tone),
+           (-.055,1,mix(tone,MOSS,growth)),(.035,.86,mix(tone,grass,growth))]
+    sides=7+seed%3
+    angles=[(k+rng.uniform(-.22,.22))*TAU/sides for k in range(sides)]
+    radii=[rng.uniform(.84,1.1) for _ in angles]
+    lean=rng.uniform(-.22,.22)
+    for i,(dz,r,col) in enumerate(bands):
+        row=[]
+        for a,radius in zip(angles,radii):
+            spread=r*radius*(1+.08*sin(3.1*a+i*1.6))
+            u=cos(a)*spread
+            v=sin(a)*spread
+            h=z+dz*height+(lean*u+.13*v)*min(height,1.45)+rng.uniform(-.065,.065)
+            row.append(mesh.v((x+rx*(u+dz*.19*sin(seed)),y+ry*v,h),value(col,rng.uniform(.73,1.16))))
+        if i:
+            for k in range(sides):
+                mesh.f.append((last[k-1],last[k],row[k],row[k-1]))
+        else:
+            mesh.f.append(tuple(reversed(row)))
+        last=row
+    mesh.f.append(tuple(row))
+
+def rosette(mesh,x,y,z,size,seed):
+    rng=Random(seed)
+    for i in range(9):
+        a=i*2.4+seed
+        h=rng.uniform(.38,.98)*size
+        d=size-h*.56
+        stem=Vector((x,y,z-.08*size))
+        tip=stem+Vector((cos(a)*d,sin(a)*d,h*.60))
+        mid=(stem+tip)*.5+Vector((0,0,size*.26))
+        side=Vector((-sin(a)*size*.122,cos(a)*size*.122,0))
+        green=mix(FERN,GRASS,rng.random())
+        verts=[mesh.v(stem,MOSS),mesh.v(mid+side,green),mesh.v(tip,value(green,1.24)),
+               mesh.v(mid-side,green),mesh.v(mid+Vector((0,0,.055*size)),value(green,.8))]
+        for j in range(4):
+            mesh.f.append((verts[j],verts[4],verts[(j+1)%4]))
+
+def ivy(mesh,x,y,z,length,seed,face):
+    rng=Random(seed)
+    for i in range(3):
+        drop=length*rng.uniform(.45,1)
+        start=x+(i-1)*.33
+        count=max(4,int(drop/.145))
+        for j in range(count):
+            t=j/count
+            r=(.18+.06*sin(j*1.56))*(1-.45*t)
+            side=(-1)**j
+            u=start+sin(6*t+i)*.15
+            v=y+face*(.05+.11*sin(t*4))
+            w=z+.1-t*drop
+            base=mix(MOSS,GRASS,.29+.29*sin(i*5+j*.75)+.31*t)
+            stem=[mesh.v((u+dx,v,w),MOSS) for dx in [-.015,.015]]
+            if j: mesh.f.append((*previous,stem[1],stem[0]) if face>0 else (*stem,previous[1],previous[0]))
+            previous=stem
+            a=mesh.v((u,v,w),value(base,.6))
+            b=mesh.v((u-r*.87+side*.096,v+face*.07,w-.10),base)
+            c=mesh.v((u+side*r*.72,v+face*.10,w-1.85*r),value(base,1.13))
+            d=mesh.v((u+r*.87+side*.096,v+face*.04,w-.09),base)
+            mesh.f.append((a,b,c,d) if face<0 else (d,c,b,a))
+
+def blossoms(mesh,x,y,z,seed):
+    rng=Random(seed)
+    color=rgb(("ffc66c","eea4af","b9a4fc","fff5c5")[seed%4])
+    for i in range(4):
+        r=rng.uniform(.08,.135)
+        u,v=x+rng.uniform(-.29,.29),y+rng.uniform(-.14,.14)
+        h=z+rng.uniform(.29,.73)
+        foot=mesh.v((u,v,z-.11),MOSS)
+        head=mesh.v((u,v,h),FERN)
+        center=mesh.v((u,v,h+.016),rgb("ffd262"))
+        for j in range(5):
+            a=TAU*j/5
+            p=mesh.v((u+cos(a)*r,v+sin(a)*r,h+.04),color)
+            q=mesh.v((u+cos(a+.7)*r,v+sin(a+.7)*r,h+.11),value(color,.86))
+            mesh.f.extend([(center,p,q),(center,q,p)])
+        mesh.f.append((foot,head,mesh.v((u+.025,v,h-.05),FERN)))
+
+def pine(mesh,x,y,z,size,seed):
+    rng=Random(seed)
+    lean=rng.uniform(-.15,.15)
+    bark=rgb("544434")
+    mesh.block((x,y,z+size*.36),(.052*size,.049*size,size*.69),seed,[bark],5)
+    for l in range(4):
+        h=.22+l*.17
+        w=.32-l*.052
+        indices=[]
+        for k in range(12):
+            a=k*TAU/12+l
+            r=w*(.74 if k%2 else 1.05)*rng.uniform(.86,1.1)
+            indices.append(mesh.v((x+size*(r*cos(a)+h*lean),y+size*r*sin(a),
+                z+size*(h+rng.uniform(-.03,.05)+.06*(k%2))),
+                mix(rgb("183f3a"),rgb("508765"),.25*l+rng.uniform(-.09,.14))))
+        apex=mesh.v((x+size*lean*(h+.29),y,z+size*(h+.33)),rgb("81ab65"))
+        for i in range(len(indices)):
+            mesh.f.append((indices[i-1],indices[i],apex))
+        mesh.f.append(tuple(reversed(indices)))
+
+
+def woodland(rock):
+    rng=Random(5446)
+    # Crown: stone spurs backing a meandering spring, grouped trees with clear sky between.
+    for i,(x,y,w,d,h) in enumerate([
+        (-18.4,4,3.3,3.5,12.8),(-14,3.7,4.4,3.3,12.4),(-10,4.4,3.7,3.7,13.3),
+        (-7,3.7,3.6,3.4,14.2),(-4.9,2.6,2.6,2.4,12.96),(-3.3,6,2.4,3.4,13.95),
+        (-3.7,9.4,2.5,3.2,13.15),(-1.4,11.1,3,2.2,14.7),(2.6,11,2.8,2.6,13.8),
+        (3.0,7.8,2.28,3.1,13.54),(4.66,3.25,2.6,3,13.16),(8.1,4.4,4,3.6,12.62),
+        (12.3,4,3.2,3.2,13.56),(16.2,3.8,3.6,3.5,12.51)]):
+        shelf(rock,x,y,h,w,d,h-10.4,i+735)
+        if i in (0,2,3,6,8,10,12,13):
+            pine(rock,x,y,h-.13,rng.uniform(2.3,4.6),i*9+476)
+            pine(rock,x+1.11,y-.40,h-.24,rng.uniform(1.38,2.61),i*29+931)
+    # Outcrops follow the bedding. Broad slabs support small offset crumbs.
+    for i,(x,y,z,w,height) in enumerate([
+        (-18,.14,8.31,2.7,3.1),(-15,.24,6.8,2.5,3.9),(-11,.2,10.6,2.9,2.2),
+        (-8,.09,4.06,2.87,4.35),(-6.5,.03,7.8,2.4,3.1),(-5,.05,10.14,2.2,4.4),
+        (-3.34,.32,12.85,1.5,2.5),(-3.31,.15,6.46,1.34,2.8),(-4,.32,2.45,1.77,3.45),
+        (3.38,.34,11.7,1.39,2.6),(4.51,.03,8.4,2.68,3.75),(3.73,.25,4.36,1.74,3.96),
+        (5.6,.53,2.14,2.44,3.2),(8.19,0,5.88,2.97,2.3),(10,.31,10.8,2.33,3.1),
+        (14,.25,3.11,3.2,4),(16,.19,9.09,3.8,2.9),
+        (-18,7.89,3.6,3.26,4),(-16,7.8,10.88,2.44,3.7),(-11,7.88,6.9,3.6,3.1),
+        (-8,7.8,10.03,2.7,3.6),(-7,7.7,2.11,2.3,3.1),
+        (-4.1,13.62,8.06,2.15,4.74),(-2.1,13.6,3.66,2.81,4.1),
+        (1,13.8,11.45,3.68,4.1),(2.67,13.66,5.51,2.25,4.3),(3.8,13.72,1.39,1.73,2.54),
+        (8.47,7.87,4.2,2.9,4.38),(10.45,7.96,8.45,3.84,2.75),
+        (15,7.62,2.45,3.12,3.68),(17,7.84,9.62,2.85,2.6)]):
+        face=1 if y>2 else -1
+        depth=(.65 if z<3 else rng.uniform(1.02,1.67))
+        seed=i*61+38
+        shelf(rock,x,y,z,w,depth,height,seed)
+        if height>2.7:
+            rock.block((x-w*.41,y+face*depth*.41,z-height*.47),
+                       (w*.56,depth*.62,height*.7),seed+37,[SLATE,SHALE,SHALE,mix(SHALE,SUN,.5),MOSS],7)
+        xx=x+w*(.35 if i%2 else -.43)
+        shelf(rock,xx,y+.17*face,z+.48,w*.49,depth*.71,1.3,seed+5,.46)
+        rosette(rock,x,y+.55*face*depth,z,1.24,seed)
+        rosette(rock,x-.52,y+.56*face*depth,z,.84,seed+60)
+        if i%3!=0: blossoms(rock,x+.31,y+.63*face*depth,z,seed)
+        if z>2 and i%4!=1:
+            ivy(rock,x,y+face*depth,z,rng.uniform(1.32,3.27),seed,face)
+    # Cap each side and the two rear corners with staggered ledges.
+    for k,(x,y,sign) in enumerate([(-22,4,-1),(20,4,1),(-6,10.7,-1),(6,10.7,1)]):
+        for i,z in enumerate([1.7,5.3,9,11.82]):
+            u=x-sign*(.97 if z<3 else .90)
+            v=y+.82*sin(i*4+k)
+            shelf(rock,u,v,z,.91,2.31,3.31,881+k*20+i)
+            rosette(rock,u+sign*.57,v,z,.88,900+k*20+i)
+    # Pebbles, ferns and wet shoulders around the pool. Keep the strings and secret path clear.
+    for i,(x,y,face) in enumerate([(-18,0,-1),(-9,0,-1),(-5.7,0,-1),(-3.95,0,-1),
+        (3.91,0,-1),(7.8,0,-1),(12.2,0,-1),(17.1,0,-1),(-14,8,1),(-9,8,1),
+        (-3.7,14,1),(.35,14,1),(2.2,14,1),(8,8,1),(14,8,1)]):
+        for j in range(5):
+            u=x+rng.uniform(-1.32,1.32)
+            v=y+face*rng.uniform(.3,1.38)
+            size=rng.uniform(.29,.88)
+            if y==0 and abs(u)<3.31: continue
+            rock.block((u,v,.02),(size,size*.68,size*.83),i*80+14+j,
+                       [SLATE,SLATE,SHALE,MOSS,FERN],6,[(-.52,.5),(.16,1),(.64,.61)])
+            rosette(rock,u+.24,v+face*.35,0,size*1.20,101+i*6+j)
+            if j==2: blossoms(rock,u+.24,v+face*.35,.08,243+i)
 
 def gorge():
     rock=Mesh()
-    colors=list(map(rgb,("4d5751","5d655a","73796c","858977","969986")))
-    rock_bank(rock,(-22,-18.92,-16.74,-12.5,-11.04,-8.07,-5.52,-4.11,-2),17)
-    rock_bank(rock,(2,3.68,5.68,9.27,10.53,13.45,17.85,20),81)
-    # Recessed arch, custom asymmetric voussoirs, and dark interior walls.
-    dark=rgb("312b3a")
-    rock.box((0,11.8,5.7),(11,1.55,11.4),dark)
-    rock.box((-3.9,7.95,4.98),(3.7,8.4,9.95),rgb("716f64"))
-    rock.box((3.9,7.95,4.98),(3.7,8.4,9.95),rgb("615e58"))
+    wall(rock)
+    woodland(rock)
+    colors=[SLATE,rgb("3b5359"),rgb("475f62"),rgb("5e7670"),MOSS]
+    # Carve the uphill shoulders back over the rear footpaths. This leaves
+    # clearance for the follow camera without flattening the profiles.
+    for i,(x,y,h) in enumerate(rock.p):
+        if y<=6 or h<=.3: continue
+        lift=min(1,(h-.3)/.85)
+        back=14-6*max(0,min(1,(abs(x)-5.3)/1.7))
+        y-=max(0,y-back+2)*.42*lift
+        # Set the inside corners farther back so the arms are clear when
+        # looking down between the passage and either bank.
+        bend=max(0,1-abs(abs(x)-6.15)/2.15)*lift
+        x-=(1 if x>0 else -1)*min(1,max(0,(y-7)/1.3))*bend*1.21
+        y-=min(1,max(0,(y-6)/2))*bend*.68
+        rock.p[i]=(x,y,h)
+    # Passage lining and throat sit behind the arch. No exposed rectangular rear shell.
+    for side in (-1,1):
+        rock.box((side*2.45,7.0,5.69),(.9,10.54,11.48),rgb("393952"))
+    rock.box((0,12.36,5.83),(5,.76,11.77),rgb("292744"))
     rock.box((0,5.99,.025),(4.1,12,.052),rgb("4a4560"))
-    rock.box((0,4.67,11.55),(4.14,7.09,.86),rgb("686e61"))
-    for i, x in enumerate((-1.54,-.56,.52,1.52)):
-        rock.block((x,.95,11.91),(.74,.49,.37),964+i*19,colors,7)
-    # Stone behind the cascade closes the high cleft, but leaves the walk-through arch open.
-    for j in range(5):
-        z=4.25+j*1.61
-        rock.block((.09*sin(j*2),1.22+.10*cos(j),z),(2.29,.76,1.31),184+j*21,colors,9)
+    rock.box((0,5.64,11.16),(4.6,9.12,1.1),SLATE)
+    rock.box((0,1.55,7.79),(4.4,1.7,8.44),rgb("193e4b"))
+    for i in range(8):
+        x=(-1 if i%2 else 1)*.98
+        rock.block((x,.72,4.19+i*1.04),(1.65,.67,1.73),136+i*41,colors,8)
+    # Source bed, exposed stones at the spring and off-centre banks.
+    for j in range(10):
+        t=j/9
+        center=.57*sin(5*t)
+        for sign in (-1,1):
+            x=center+sign*(2.68+.22*sin(j*2.6+sign))
+            shelf(rock,x,.42+j,12.76+.23*sin(j*1.4)+t*.76,.89,1.27,1.86,122+j*32+sign,.67)
+            if j%3==1: rosette(rock,x,j+.42,12.7+t*.76,.77,928+j+sign)
+    for x,y,size in ((-.96,3,.48),(1.92,5.1,.77),(-1.46,7.76,.94),(.52,8.34,1.33)):
+        rock.block((x,y,12.25),(size,size*.92,size*.75),171+int(y*73),colors)
     for i,a in enumerate((0,.19,.52,.88,1.22,1.71,2.03,2.48,2.80,3.10)):
         x=(2.13+.09*sin(i*2.5))*cos(a)
         z=1.19+(1.97+.15*sin(i*2.1))*sin(a)
@@ -541,6 +719,41 @@ def gorge():
             if i and j:
                 k=j*(nx+1)+i
                 fall.f.append((k-1,k,k-nx-1,k-nx-2))
+    # The first row of the curtain doubles as the downstream edge of the spring.
+    # Extended V coordinates keep the current continuous through the waterfall lip.
+    curtain = fall.f
+    fall.f=[]
+    last=list(range(nx+1))
+    for j in range(1,24):
+        row=[]
+        t=j/23
+        for i in range(nx+1):
+            u=i/nx
+            x=(u-.5)*wide*(.97+.09*sin(7*t))+.57*sin(5*t)
+            depth=9.7*t-.05-.055*sin(x*7.6)-.07*sin(x*2.2)
+            h=height+.16*(1-exp(-20*t))+.31*t+.019*sin(t*37+x*2)
+            row.append(fall.v((x,depth,h),1))
+            uv.append((u,-t))
+            if i: fall.f.append((last[i-1],last[i],row[i],row[i-1]))
+        last=row
+    # Draw the translucent source first so it cannot cover the downstream sheet.
+    fall.f.extend(curtain)
+    # Shallow side runnels pull away from the main sheet below the lip.
+    for k,(center,span,arc) in enumerate([(-.43,.12,.47),(.39,.08,.63),(-.21,.05,.29),(.51,.045,.39)]):
+        for j in range(ny+1):
+            t=j/ny
+            for i in range(4):
+                u=i/3
+                x=(center+(u-.5)*span*(1+t*.35))*wide
+                w=.97+.11*t+.025*sin(t*TAU)
+                outward=.05+.42*(1-exp(-17*t))+.58*t**3
+                offset=arc*(1-exp(-9*t))*(1-.38*t)+sin(x*7.6+t*4)*.055+sin(x*2.2-t*7.4)*.07
+                m=fall.v((x*w,-outward-offset,height*(1-t)),1)
+                uv.append((2+u,t))
+                if i and j: fall.f.append((m-1,m,m-4,m-5))
+    for quad in bpy.data.meshes["Ravine_Cliff"].polygons:
+        quad.use_smooth=True
+    bpy.data.meshes["Ravine_Cliff"].set_sharp_from_angle(angle=.56)
     fall.object("Cascade_Sheet","a9dfe4",uv,.67)
 
     pool=Mesh(); uv=[(.5,.5)]

@@ -140,6 +140,33 @@ function cliffFace(part: (typeof CLIFF_PARTS)[number]) {
   return geometry.translate((part.x0 + part.x1) / 2, CLIFF.top / 2, (CLIFF.front + CLIFF.back) / 2);
 }
 
+/** Fine sediment follows the rock in model space, even along the side returns.
+ * Keep foliage, flowers and the tops of the grassy shelves free of veins. */
+function cliffMaterial() {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93 });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = "varying vec3 bankPoint;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n bankPoint = position;");
+    shader.fragmentShader = "varying vec3 bankPoint;\n" + shader.fragmentShader.replace(
+      "#include <color_fragment>", /* glsl */ `
+        #include <color_fragment>
+        float run = bankPoint.x + .89*bankPoint.z;
+        float h = bankPoint.y + .23*sin(run*1.18) + .21*run + .045*sin(5.2*run+bankPoint.y);
+        float layer = sin(h*7.8) + .49*cos(h*18.6+run*.49);
+        float seam = layer + .33*sin(run);
+        float aa = min(.5, fwidth(seam));
+        float veins = (1. - smoothstep(.02, .105 + aa, abs(seam))) * .1 / (.1 + aa);
+        float chip = sin(h*33. + run*3.) * sin(run*15.3 + h*5.);
+        float slate = 1.-smoothstep(.018,.085,diffuseColor.g-diffuseColor.r);
+        float mineral = smoothstep(.0,.84,cos(h*1.91 + run*.56));
+        diffuseColor.rgb *= 1. + slate*(.068*layer + .039*chip + mineral*veins*.32);
+        diffuseColor.rgb += slate*mineral*veins*vec3(.016,.016,.013);
+      `);
+  };
+  material.customProgramCacheKey = () => "ravine-slate";
+  return material;
+}
+
 function cliffGeometry() {
   return mergeParts(CLIFF_PARTS.map(cliffFace));
 }
@@ -251,6 +278,7 @@ export function HarpFalls({ player }: { player?: THREE.Vector3 }) {
   const strings = useRef<(THREE.Mesh | null)[]>([]);
   const crystals = useRef<(THREE.Mesh | null)[]>([]);
   const cliff = useBuilt(cliffGeometry);
+  const strata = useBuilt(cliffMaterial);
   const dressing = useBuilt(cliffDressingGeometry);
   const harpWood = useBuilt(buildHarpWood);
   const harpBrass = useBuilt(buildHarpBrass);
@@ -319,9 +347,7 @@ export function HarpFalls({ player }: { player?: THREE.Vector3 }) {
   const caveWidth = CAVE.x1 - CAVE.x0;
   return (
     <group>
-      {models ? <mesh geometry={models.Ravine_Cliff} position={[POOL.x, 0, CLIFF.front]} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.94} />
-      </mesh> : <>
+      {models ? <mesh geometry={models.Ravine_Cliff} material={strata} position={[POOL.x, 0, CLIFF.front]} castShadow receiveShadow /> : <>
         <mesh geometry={cliff} castShadow receiveShadow>
           <meshStandardMaterial vertexColors roughness={0.95} />
         </mesh>

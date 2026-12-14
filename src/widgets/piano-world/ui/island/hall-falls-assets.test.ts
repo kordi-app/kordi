@@ -32,15 +32,26 @@ it("loads the Blender landscape kits with correct placement, detail levels and w
     .intersectObject(meshes.Ravine_Cliff, false)[0]?.point.z;
   expect(ray(0)).toBeLessThan(-9);
   expect(ray(3.1)).toBeGreaterThan(-2);
+  // All three rear sections must have a continuous, sculpted exterior.
+  for (const x of [-12, 0, 12]) {
+    const depths = [1, 2.5, 4, 6, 8, 9.5, 10.5].map(y =>
+      new Raycaster(new Vector3(x, y, -22), new Vector3(0, 0, 1))
+        .intersectObject(meshes.Ravine_Cliff, false)[0]?.point.z);
+    expect(depths.every(Number.isFinite)).toBe(true);
+    expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(.55);
+  }
   const pool = meshes.Ravine_Pool.geometry.attributes.position;
   for (let i = 0; i < pool.count; i++) {
     const x = pool.getX(i), z = pool.getZ(i), radius = Math.hypot(x, z);
     if (radius > 0.1) expect(radius).toBeCloseTo(poolRadius(POOL.r, Math.atan2(z, x)), 3);
   }
   const sheet = meshes.Cascade_Sheet.geometry;
-  const top = Array.from({ length: sheet.attributes.position.count }, (_, i) => i)
-    .find((i) => sheet.attributes.position.getY(i) > 12.25)!;
-  expect(sheet.attributes.uv.getY(top)).toBeCloseTo(1);
+  const vertices = Array.from({ length: sheet.attributes.position.count }, (_, i) => i);
+  const lip = vertices.filter(i => sheet.attributes.uv.getY(i) === 1 && sheet.attributes.uv.getX(i) <= 1);
+  expect(lip.length).toBeGreaterThan(16);
+  expect(lip.every(i => sheet.attributes.position.getY(i) > CLIFF.top + .25)).toBe(true);
+  expect(vertices.some(i => sheet.attributes.position.getZ(i) < -8 && sheet.attributes.uv.getY(i) > 1)).toBe(true);
+  expect(vertices.some(i => sheet.attributes.uv.getX(i) >= 2 && sheet.attributes.position.getZ(i) > 1.15)).toBe(true);
   const pipe = new Box3().setFromObject(meshes.Forest_Organ);
   expect(pipe.min.y).toBeCloseTo(-0.5);
   expect(pipe.max.y).toBeCloseTo(0.5);

@@ -24,7 +24,7 @@ import { islandHits } from "../engine/island";
 import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from "../audio/island-ambience";
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
 import { clearTowerCamera } from "./island/bell-tower";
-import { framePassage, passageWeight } from "./island/harp-camera";
+import { clearRavineCamera, frameFalls, framePassage, passageWeight } from "./island/harp-camera";
 import { useWorldMotion } from "./hooks/use-world-motion";
 import { quality } from "./quality";
 import { SKY_DRIFT, SKY_OPEN_SECONDS, openSky, skyNow, tickSky } from "../engine/sky-island";
@@ -574,6 +574,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
       wantCamera.y -= 4.5 * beach;
       clearTowerCamera(wantCamera, s.pos, cameraY);
+      frameFalls(wantCamera, look, s.pos);
       if (passage) framePassage(wantCamera, look, s.pos, passage);
       // Keep a little foreground water visible on the south-facing pier.
       if (s.pos.z > HALL_FRONT_PIER.approachZ) {
@@ -645,6 +646,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const cameraFollow = THREE.MathUtils.lerp(follow, 1 - Math.exp(-dt * 10), passage);
     camera.position.lerp(wantCamera, cameraFollow);
     lookTarget.current.lerp(look, cameraFollow);
+    if (island) clearRavineCamera(camera.position, lookTarget.current, s.pos, cameraY);
     camera.lookAt(lookTarget.current);
     // A drum launches the character well above the ground the camera still sees.
     weatherCenter.set(s.pos.x, lookTarget.current.y - .6, s.pos.z);

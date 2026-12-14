@@ -82,6 +82,18 @@ export function buildHarpBrass() {
   for (const { x } of HARP_STRINGS) {
     parts.push(new THREE.CylinderGeometry(0.042, 0.042, 0.37, 10).rotateX(Math.PI / 2).translate(x, neckHeight(x), 0));
     parts.push(new THREE.CylinderGeometry(0.049, 0.049, 0.035, 10).translate(x, 0.408, 0));
+    parts.push(new THREE.TorusGeometry(.065, .012, 4, 12).translate(x, neckHeight(x), .16));
+    parts.push(new THREE.OctahedronGeometry(.067).scale(1.45, 1, .39).translate(x, .187, .349));
+  }
+  // A brass sun at each end of the neck.
+  for (const [x, y, size, z] of [[PILLAR, neckHeight(PILLAR), .26, .175], [TREBLE, neckHeight(TREBLE), .14, .142]]) {
+    parts.push(new THREE.TorusGeometry(size, .032, 6, 28).translate(x, y, z));
+    parts.push(new THREE.SphereGeometry(size * .43, 10, 6).scale(1, 1, .54).translate(x, y, z));
+    for (let i = 0; i < 8; i++) {
+      const angle = Math.PI * i / 4;
+      parts.push(new THREE.OctahedronGeometry(size).scale(.17, .42, .08)
+        .translate(0, size * .84, 0).rotateZ(angle).translate(x, y, z));
+    }
   }
   return merge(parts);
 }
