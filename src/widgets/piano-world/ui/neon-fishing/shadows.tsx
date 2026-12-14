@@ -19,7 +19,8 @@ import { oceanShadowPose, SHADOW_CACHE_UPDATE, SHADOW_PROFILES, schoolRevision, 
 import { worldNow } from "../../world-clock";
 import { escapeOffset, escapeTurn, feedingPose, routeHeading } from "../../lib/feeding-motion";
 import { SPLASH_MS } from "../../lib/fishing-encounter";
-import type { FishingLedger, FishingSite } from "../../lib/neon-fishing";
+import type { FishingSite } from "../../lib/neon-fishing";
+import type { FishCollection } from "../../lib/world-harbor-view";
 import { createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-material";
 import { excludeFromWaterReflection } from "../island/water-reflection";
 
@@ -51,6 +52,7 @@ type LureCue = TurnState & { tile: number; phase: number; tint: number; sand: bo
 
 type RenderFish = FishShadow & TurnState & {
   species: Fish;
+  generation: number;
   tile: number;
   tint: number;
   hiding: boolean;
@@ -61,36 +63,38 @@ type RenderFish = FishShadow & TurnState & {
   profile: ShadowProfile;
   swim: number;
 };
-type SchoolCache = { x: number; z: number; site?: FishingSite; school: number; shadows: RenderFish[] };
+type SchoolCache = { x: number; z: number; site?: FishingSite; school: number; shadows: RenderFish[];
+  replacements?: FishCollection["replacements"] };
 
-function updateSchool(previous: SchoolCache, position: THREE.Vector3, site: FishingSite, school: number, now: number): SchoolCache {
+function updateSchool(previous: SchoolCache, position: THREE.Vector3, site: FishingSite, school: number, now: number,
+  replacements?: FishCollection["replacements"]): SchoolCache {
   const { x, z } = position;
-  if (previous.site === site && previous.school === school
+  if (previous.site === site && previous.school === school && previous.replacements === replacements
     && Math.hypot(x - previous.x, z - previous.z) <= SHADOW_CACHE_UPDATE) return previous;
 
   const priorByKey = previous.site === site ? new Map(previous.shadows.map(f => [f.key, f])) : null;
-  const shadows = visibleSchool(site, position, school, true).map(fish => {
+  const shadows = visibleSchool(site, position, school, true, replacements).map(fish => {
     const base = SHADOW_PROFILES[fish.species];
-    const sample = specimen(fish.species, fish.key, school);
+    const sample = specimen(fish.species, fish.key, school, fish.generation);
     const tint = sample.color === "pearl" ? 2 : sample.color === "gold" ? 1 : 0;
     const profile = shadowSize(fish.species, sample.mm);
     const hiding = FISH[fish.species].role === "shelter" && onFishingReef(fish, 2);
     const prior = priorByKey?.get(fish.key);
-    const same = prior?.species === fish.species;
+    const same = prior?.species === fish.species && prior.generation === fish.generation;
     const phase = fish.facing * 3.7 + fish.cellX * 5.13 + fish.cellZ * 2.77;
     const followers = same ? prior.followers : FISH[fish.species].role === "school" ? makeFollowers(phase) : undefined;
     return { ...fish, tile: tileOf.get(base)!, profile, tint, hiding, phase, followers, entered: same ? prior.entered : now,
       centre: same ? prior.centre : undefined, heading: same ? prior.heading : undefined, yawRate: same ? prior.yawRate : 0,
       tailBank: same ? prior.tailBank : 0, swim: shadowSwimStyle(profile) };
   });
-  return { x, z, site, school, shadows };
+  return { x, z, site, school, shadows, replacements };
 }
 
 export function FishingShadows({ position, stream, fishing, collection }: {
   position: THREE.Vector3;
   stream?: boolean;
   fishing?: RefObject<FishingMotion>;
-  collection?: Pick<FishingLedger, "shy" | "clockOffset">;
+  collection?: FishCollection;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const attach = useCallback((layer: THREE.InstancedMesh | null) => {
@@ -150,7 +154,8 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       layer.count = 0;
       return;
     }
-    cache.current = updateSchool(cache.current, position, site, school, now);
+    const residents = collection?.expired && now > collection.expired.end ? collection.expired : collection;
+    cache.current = updateSchool(cache.current, position, site, school, now, residents?.replacements);
     const { shadows } = cache.current;
     const { transform, marks, opacity, form, swimStyle, material: shader } = assets;
     const reduced = state?.reduced ?? reduceMotion.current;
@@ -226,7 +231,9 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       const matched = cue && (!leave || leave >= approachAt) && now >= approachAt && (cue.key ? cue.key === fish.key : Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01);
       const returning = matched ? (leave ? smooth(elapsed, 1200, 2400) : 0) : 1;
       const schoolAlpha = reduced ? 1 : smooth(now - fish.entered, 0, 550);
-      const alpha = shadowCooldownOpacity(collection?.shy[fish.key], now) * returning * schoolAlpha;
+      const visibility = shadowCooldownOpacity(residents?.shy[fish.key], now) * schoolAlpha;
+      if (visibility <= 0) continue;
+      const alpha = visibility * returning;
       const role = FISH[fish.species].role;
       // The rest of the shoal stays in the water when the lead fish takes the bait.
       if (alpha <= 0 && role !== "school") continue;
@@ -274,7 +281,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
           const rate = Math.sin(delta) / Math.max(.001,dt);
           member.bank += (Math.max(-1, Math.min(1, rate*.24)) - member.bank) * (1-Math.exp(-dt*11));
           place(member.x, member.z, member.heading, fish.profile, fish.swim,
-            schoolAlpha * .78, 0, -1, member.size, member.phase, fish.tile, member.bank, member);
+            visibility * .78, 0, -1, member.size, member.phase, fish.tile, member.bank, member);
         }
       }
     }

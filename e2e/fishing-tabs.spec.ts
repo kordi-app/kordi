@@ -5,7 +5,7 @@ import { WARP_STONES } from "../src/widgets/piano-world/engine/island";
 import { HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
 import { isFishingWater } from "../src/widgets/piano-world/engine/hall-shore";
 import { planEncounter, reelRange } from "../src/widgets/piano-world/lib/fishing-encounter";
-import { FISH_BY_SITE, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
+import { FISH_BY_SITE, type FishingCast, type FishingLedger } from "../src/widgets/piano-world/lib/neon-fishing";
 import { openWorld, teleport, waitForRegion, where } from "./world";
 
 async function hoverFishingPoint(page: Page, point: { x: number; y: number; z: number }) {
@@ -31,19 +31,23 @@ async function waitForCreekCamera(page: Page) {
 
 const landing = (page: Page) => page.evaluate(() => window.__kordi?.fishingView?.landing ?? null);
 
-function readGuestCast(page: Page) {
-  return page.evaluate(() => new Promise<FishingCast>((resolve, reject) => {
+function readGuestLedger(page: Page) {
+  return page.evaluate(() => new Promise<Pick<FishingLedger, "cast" | "replacements" | "basket">>((resolve, reject) => {
     const request = indexedDB.open("kordi-neon-fishing-v1");
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
       const tx = db.transaction("ledgers");
       const read = tx.objectStore("ledgers").get("guest");
-      read.onsuccess = () => resolve(read.result.cast);
+      read.onsuccess = () => resolve(read.result);
       read.onerror = () => reject(read.error);
       tx.oncomplete = () => db.close();
     };
   }));
+}
+
+async function readGuestCast(page: Page) {
+  return (await readGuestLedger(page)).cast!;
 }
 
 test("two guest tabs share one line across shores and only the successful reel earns a catch", async ({
@@ -276,7 +280,7 @@ test("the xylophone creek reels with R and shows a fresh-water catch in the scen
 });
 
 test("a waiting withdrawal cannot hook a fish and a slow catch never flashes an escape", async ({ page }) => {
-  const start = Date.now();
+  const start = Date.UTC(2026, 11, 8, 3, 10);
   await page.clock.setFixedTime(start);
   await openWorld(page, "hall");
   const pier = await openPier(page, false);
@@ -299,6 +303,9 @@ test("a waiting withdrawal cannot hook a fish and a slow catch never flashes an 
   }, line.bite + 10);
   await expect(status).toContainText(/줄을 걷었어요/);
   await expect(page.locator("[data-fishing-catch]")).toHaveCount(0);
+  const missed = await readGuestLedger(page);
+  expect(missed.replacements["-1:13"].generation).toBe(1);
+  expect(missed.basket.clownfish).toBe(0);
 
   await page.clock.setFixedTime(line.end - 5);
   await seedGuestLine(page, { ...line, id: "last-frame" });
@@ -331,6 +338,9 @@ test("a waiting withdrawal cannot hook a fish and a slow catch never flashes an 
   await expect(status).toContainText(/낚시 성공/);
   await expect.poll(() => page.evaluate(() => window.__kordi?.lureShadow)).toBe("hidden");
   await expect(page.locator("[data-fishing-catch]")).toBeVisible();
+  const caught = await readGuestLedger(page);
+  expect(caught.replacements).toEqual(missed.replacements);
+  expect(caught.basket.clownfish).toBe(1);
 });
 
 test("a whale shark observation shows the live specimen and retains its record exchange value", async ({ page }) => {

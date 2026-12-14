@@ -1,6 +1,7 @@
 "use client";
 
-import type { Fish, FishingLedger } from "../lib/neon-fishing";
+import type { Fish } from "../lib/neon-fishing";
+import type { FishCollection } from "../lib/world-harbor-view";
 
 import { lazy, memo, Suspense, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -99,7 +100,7 @@ interface WorldProps {
   fishingAim?: RefObject<FishingAim | null>;
   fishingReady?: boolean;
   fishing?: RefObject<FishingMotion>;
-  fishCollection?: Pick<FishingLedger, "donated" | "models" | "shy" | "clockOffset">;
+  fishCollection?: FishCollection;
   region: RegionDef;
   /** changes identity on every region entry; the player is placed here */
   arrival: Arrival;

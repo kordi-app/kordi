@@ -4,12 +4,13 @@ import { schoolHour, shadowCell } from "../fishing-water";
 export type Specimen = { mm: number; grams: number; color: "gold" | "pearl" | "normal"; at: number };
 export type FishRecord = { last: Specimen; longest: Specimen; heaviest: Specimen; rare?: Specimen | null };
 
-/** Same resident, same measurements across accounts. No client-supplied cast ID in the seed. */
-export function specimen(fish: Fish, key: string | null | undefined, at: number): Specimen {
+/** Keep the original measurements for untouched cells and saved lines. */
+export function specimen(fish: Fish, key: string | null | undefined, at: number, generation = 0): Specimen {
   const { cellX, cellZ } = shadowCell(key ?? "0:0");
   const identity = [fish, cellX, cellZ, schoolHour(cellX, cellZ, at)].join(":");
   let seed = 0;
   for (const ch of identity) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) | 0;
+  seed ^= Math.imul(generation, 0x6a09e667);
   seed = Math.imul(seed ^ (seed >>> 16), 0x7feb352d);
   seed = (seed ^ (seed >>> 15)) >>> 0;
   const scale = .7 + (seed & 1023) / 1705;

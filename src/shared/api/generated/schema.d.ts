@@ -1028,6 +1028,8 @@ export interface components {
             food: string;
             frightened: string[];
             /** Format: int32 */
+            generation: number;
+            /** Format: int32 */
             notice: number;
             outcome: string;
             taps: number[];
@@ -1103,6 +1105,9 @@ export interface components {
             recentCasts: string[];
             records: {
                 [key: string]: components["schemas"]["FishRecord"];
+            };
+            replacements: {
+                [key: string]: components["schemas"]["Replacement"];
             };
             shy: {
                 [key: string]: number;
@@ -1316,6 +1321,12 @@ export interface components {
             coins: number;
             fish: string;
             type: string;
+        };
+        Replacement: {
+            /** Format: int32 */
+            generation: number;
+            /** Format: int64 */
+            hour: number;
         };
         ReviewCardResponse: {
             /** Format: int32 */

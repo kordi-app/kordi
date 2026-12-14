@@ -11,6 +11,8 @@ export type Chase = Pursuer;
 export type FishShadow = CastTarget & { route?: SwimRoute; chase?: Chase; facing: number; size: number; cellX: number; cellZ: number; key: string };
 export const SHADOW_SPACING = 4;
 export const SHADOW_COOLDOWN_MS = 48_000;
+/** Only cells fished during their current school hour need an override. */
+export type Replacements = Readonly<Record<string, { hour: number; generation: number }>>;
 // The two perpendicular components are bounded by .94 + .28 and .76 + .20.
 const OCEAN_ROAM = 1.56;
 
@@ -44,12 +46,17 @@ export function schoolHour(x: number, z: number, at: number) {
   return Math.floor((at + slot * 5000) / 3_600_000);
 }
 
-/** An hourly school, not another dice roll on reel. Mirrors HarborSchools on the API. */
-export function shadowSpecies(site: FishingSite, shadow: Pick<FishShadow, "cellX" | "cellZ">, at: number): Fish {
+export function residentGeneration(home: FishShadow, at: number, replacements?: Replacements) {
+  const entry = replacements?.[home.key];
+  return entry && entry.hour === schoolHour(home.cellX, home.cellZ, at) ? entry.generation : 0;
+}
+
+/** A cell's first draw stays identical to the shared school. Later draws use the same weights. */
+export function shadowSpecies(site: FishingSite, shadow: Pick<FishShadow, "cellX" | "cellZ">, at: number, generation = 0): Fish {
   const hour = schoolHour(shadow.cellX, shadow.cellZ, at);
   const salt = site === "front" ? 0x27d4eb2d : site === "north" ? 0x165667b1 : 0x85ebca77;
   const roll = mixSeed(Math.imul(shadow.cellX, 0x632be5ab) ^ Math.imul(shadow.cellZ, 0x9e3779b1)
-    ^ Math.imul(hour, 0x94d049bb) ^ salt) / 0x1_0000_0000;
+    ^ Math.imul(hour, 0x94d049bb) ^ salt ^ Math.imul(generation, 0x7f4a7c15)) / 0x1_0000_0000;
   const home = shadowAtCell(shadow.cellX, shadow.cellZ);
   let habitat: string | undefined;
   if (home && site === "stream") {
@@ -179,7 +186,7 @@ export function swimmingWater(water: Water, minShore: number, radius: number): W
 
 /** Check adjacent territories independently of the camera's cache. Both sides use
  * the hunter's phase so the school fans out just after the lunge starts. */
-function chaseFor(site: FishingSite, home: FishShadow, species: Fish, at: number, water: Water) {
+function chaseFor(site: FishingSite, home: FishShadow, species: Fish, at: number, water: Water, replacements?: Replacements) {
   const role = FISH[species].role;
   if (site === "stream" || (role !== "school" && role !== "hunter")) return;
   const fleeing = role === "school";
@@ -189,7 +196,7 @@ function chaseFor(site: FishingSite, home: FishShadow, species: Fish, at: number
     if (!other || !water(other)) continue;
     const x = other.x - home.x, z = other.z - home.z, d = Math.hypot(x, z);
     if (d >= best) continue;
-    const id = shadowSpecies(site, other, at);
+    const id = shadowSpecies(site, other, at, residentGeneration(other, at, replacements));
     const profile = FISH[id];
     if (profile.role !== (fleeing ? "hunter" : "school") || seaDistance(other.x, other.z) < profile.minShore || touchesFishingRock(other, profile.rockRadius)) continue;
     if (![.25, .5, .75].every(t => water({ x: home.x + t*x, z: home.z + t*z }))) continue;
@@ -206,21 +213,24 @@ function routeSeed(home: FishShadow) {
 
 /** Leave unsuitable cells empty. Rerolling would change the hourly school. */
 export function schoolNear(site: FishingSite, point: CastTarget, distance: number, at: number, water: Water,
-  include?: (home: FishShadow, species: Fish) => boolean) {
+  include?: (home: FishShadow, species: Fish) => boolean, replacements?: Replacements) {
   return shadowsNear(point, distance, water).flatMap(home => {
-    const species = shadowSpecies(site, home, at);
+    const generation = residentGeneration(home, at, replacements);
+    const species = shadowSpecies(site, home, at, generation);
     if (include && !include(home, species)) return [];
     const swim = swimmingWater(water, FISH[species].minShore, FISH[species].rockRadius);
-    return swim(home) ? [{ ...home, species, route: swimRoute(home, species, routeSeed(home), swim), water: swim, chase: chaseFor(site, home, species, at, water) }] : [];
+    return swim(home) ? [{ ...home, species, generation, route: swimRoute(home, species, routeSeed(home), swim),
+      water: swim, chase: chaseFor(site, home, species, at, water, replacements) }] : [];
   });
 }
 
 /** Only the rendered school has a fixed water predicate and enough frames to amortize this check. */
-export function visibleSchool(site: FishingSite, point: CastTarget, at: number, cull = false) {
+export function visibleSchool(site: FishingSite, point: CastTarget, at: number, cull = false, replacements?: Replacements) {
   const creek = site === "stream";
   const school = schoolNear(site, point, SHADOW_CACHE_RADIUS, at, p => isFishingWater(creek, p),
     cull ? (home, fish) => Math.hypot(home.x-point.x, home.z-point.z) <=
-      FADE_EDGE + SHADOW_CACHE_UPDATE + routeRange(fish, true) + (FISH[fish].role === "school" ? 3.5 : 0) : undefined);
+      FADE_EDGE + SHADOW_CACHE_UPDATE + routeRange(fish, true) + (FISH[fish].role === "school" ? 3.5 : 0) : undefined,
+    replacements);
   if (!creek) {
     for (const fish of school) {
       const { minShore, rockRadius } = FISH[fish.species];
@@ -245,10 +255,8 @@ export function shadowOpacity(distance: number) {
 }
 
 export function shadowCooldownOpacity(until: number | undefined, now: number) {
-  if (until === undefined) return 1;
-  const remaining = until - now;
-  if (remaining <= 0) return fadeProgress(-remaining / 800);
-  return 1 - fadeProgress((SHADOW_COOLDOWN_MS - remaining) / 480);
+  // The lure handles the departing fish. The next resident only fades in after the rest.
+  return until === undefined ? 1 : fadeProgress((now - until) / 800);
 }
 
 export function shadowReleaseOpacity(caught: boolean, elapsed: number) {

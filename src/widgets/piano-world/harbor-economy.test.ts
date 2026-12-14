@@ -24,12 +24,12 @@ function session(site: FishingSite, index: number, practiced: boolean) {
   let seed = 43111 + index;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const start = Date.UTC(2026, 11, 1, index);
-  const homes = schoolNear(site, stand, 10, start, water);
   const end = start + sessionLength;
   let now = start;
   let ledger = emptyFishingLedger();
   while (now < end) {
     // Pick from the visible shadows with a legal landing marker, as in the browser playtest.
+    const homes = schoolNear(site, stand, 10, now, water, undefined, ledger.replacements);
     const targets = homes.flatMap(home => {
       if ((ledger.shy[home.key] ?? 0) > now) return [];
       const pose = oceanShadowPose(home, now, home.water, { x: 0, z: 0, facing: 0 });

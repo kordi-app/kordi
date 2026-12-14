@@ -31,13 +31,15 @@ describe("fishing habitats", () => {
     expect(shadowsNear({ x: 0, z: 55 }, SHADOW_CACHE_RADIUS, () => true).length).toBeGreaterThan(0);
   });
 
-  it("removes the lifted shadow immediately and fades only an escape or return", () => {
+  it("keeps the replacement hidden while the old fish escapes and fades it in after the cooldown", () => {
     const now = 30_000;
     const until = now + SHADOW_COOLDOWN_MS;
-    expect(shadowCooldownOpacity(until, now)).toBe(1);
-    expect(shadowCooldownOpacity(until, now + 240)).toBe(.5);
-    expect(shadowCooldownOpacity(until, now + 480)).toBe(0);
+    expect(shadowCooldownOpacity(undefined, now)).toBe(1);
+    expect(shadowCooldownOpacity(until, now)).toBe(0);
+    expect(shadowCooldownOpacity(until, now + 240)).toBe(0);
+    expect(shadowCooldownOpacity(until, until)).toBe(0);
     expect(shadowCooldownOpacity(until, until + 400)).toBe(.5);
+    expect(shadowCooldownOpacity(until, until + 800)).toBe(1);
     expect(shadowReleaseOpacity(true, 0)).toBe(0);
     expect(shadowReleaseOpacity(true, 120)).toBe(0);
     expect(shadowReleaseOpacity(false, 635)).toBe(.5);

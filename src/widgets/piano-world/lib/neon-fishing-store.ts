@@ -92,8 +92,8 @@ async function persist(owner: string, action?: FishingAction) {
 }
 
 /** Only free fishing progress crosses the guest storage boundary, including on legacy saves. */
-function guestProgress({ basket, cast, records, discovered, donated, models, shy, tourney, recentCasts, food, baitLosses }: FishingLedger) {
-  return { basket, cast, records, discovered, donated, models, shy, tourney, recentCasts, food, baitLosses };
+function guestProgress({ basket, cast, records, discovered, donated, models, shy, replacements, tourney, recentCasts, food, baitLosses }: FishingLedger) {
+  return { basket, cast, records, discovered, donated, models, shy, replacements, tourney, recentCasts, food, baitLosses };
 }
 
 function guestChange(ledger: FishingLedger, action: FishingAction): FishingChange {

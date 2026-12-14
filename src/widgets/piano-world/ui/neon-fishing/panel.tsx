@@ -87,7 +87,7 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
     // Warm this species while the float is out, including when a saved line is restored.
     void import("./models/caught-specimen").then(({ prepareCaughtSpecimen }) => prepareCaughtSpecimen(fish)).catch(() => {});
   }
-  return { ...IDLE_ROD, preparedFish: fish, sample: fish ? specimen(fish, cast.shadow, cast.school ?? cast.started ?? cast.bite) : undefined,
+  return { ...IDLE_ROD, preparedFish: fish, sample: fish ? specimen(fish, cast.shadow, cast.school ?? cast.started ?? cast.bite, cast.encounter?.generation) : undefined,
     lineId: cast.id, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
     encounter: cast.encounter ? { ...cast.encounter, school: cast.school, motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };

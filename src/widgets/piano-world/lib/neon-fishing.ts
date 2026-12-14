@@ -6,7 +6,7 @@ import type { CastTarget } from "../fishing-target";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, tailorSlot, tryTailorItem, type TailorItemId, type TailorLook, type TailorSlot } from "@/entities/character/catalog";
 
 import { FISH, SPECIES, fishReelWindow, fishingDay, fishAt, type Fish, type FishingSite } from "./fishing-catalog";
-import { SHADOW_COOLDOWN_MS } from "../fishing-water";
+import { SHADOW_COOLDOWN_MS, schoolHour, shadowCell, type Replacements } from "../fishing-water";
 
 export * from "./fishing-catalog";
 export const hasNoteWallet = (owner: string) => owner.startsWith("member:");
@@ -48,6 +48,7 @@ export interface FishingLedger {
   donated: Fish[];
   models: Fish[];
   shy: Record<string, number>;
+  replacements: Replacements;
   /** Account-clock correction for the rendered school, never used to award a catch. */
   clockOffset?: number;
   tourney: CatchRound | null;
@@ -68,6 +69,7 @@ export const emptyFishingLedger = (): FishingLedger => ({
   donated: [],
   models: [],
   shy: {},
+  replacements: {},
   tourney: null,
   wardrobe: { owned: [], look: { ...EMPTY_TAILOR_LOOK } },
   basket: Object.fromEntries(SPECIES.map((fish) => [fish, 0])) as Record<Fish, number>,
@@ -76,7 +78,7 @@ export const emptyFishingLedger = (): FishingLedger => ({
 });
 
 /** The first release stored only three basket keys and its casts all came from the northern pier. */
-type NewFields = "bait" | "discovered" | "donated" | "models" | "tourney" | "shy";
+type NewFields = "bait" | "discovered" | "donated" | "models" | "tourney" | "shy" | "replacements";
 type StoredLedger = Omit<FishingLedger, "basket" | "cast" | "wardrobe" | NewFields> & Partial<Pick<FishingLedger, NewFields>> & {
   wardrobe?: FishingLedger["wardrobe"];
   basket: Partial<Record<Fish, number>>;
@@ -128,10 +130,25 @@ export interface FishingChange {
   receipt: FishingReceipt | null;
 }
 
-function quietWater(shy: FishingLedger["shy"], at: number, shadow?: string | null) {
-  const active = Object.fromEntries(Object.entries(shy).filter(([, until]) => until > at));
-  if (shadow) active[shadow] = at + SHADOW_COOLDOWN_MS;
-  return active;
+/** Resolve the resident once, independently of the reward. A late recast still
+ * retires the fish, even when its cooldown has already elapsed. */
+export function finishShadow(ledger: FishingLedger, at: number) {
+  const { cast } = ledger;
+  const shy = Object.fromEntries(Object.entries(ledger.shy).filter(([, until]) => until > at));
+  if (!cast?.shadow) return { shy, replacements: ledger.replacements };
+  const synced = worldNow(at);
+  const key = cast.shadow;
+  if (at < cast.end + SHADOW_COOLDOWN_MS) shy[key] = at + SHADOW_COOLDOWN_MS;
+  const replacements = Object.fromEntries(Object.entries(ledger.replacements).filter(([id, entry]) => {
+    const { cellX, cellZ } = shadowCell(id);
+    return entry.hour === schoolHour(cellX, cellZ, synced);
+  }));
+  const { cellX, cellZ } = shadowCell(key);
+  const hour = schoolHour(cellX, cellZ, cast.school ?? synced);
+  if (hour === schoolHour(cellX, cellZ, synced)) {
+    replacements[key] = { hour, generation: (cast.encounter?.generation ?? 0) + 1 };
+  }
+  return { shy, replacements };
 }
 
 function settleBaitLoss(ledger: FishingLedger, at: number) {
@@ -157,7 +174,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
     case "cast": {
       if (ledger.recentCasts?.includes(action.id) || (ledger.cast && (ledger.cast.id === action.id || action.at <= ledger.cast.end))) return result({ type: "stale" });
       const baited = Boolean(action.hunt && action.useBait && ledger.bait);
-      const shy = quietWater(ledger.shy, action.at, ledger.cast?.shadow);
+      const { shy, replacements } = finishShadow(ledger, action.at);
       const baitLosses = settleBaitLoss(ledger, action.at);
       const { id, site, at: started, target } = action;
       let cast: FishingCast;
@@ -166,7 +183,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
       } else if (action.hunt && target && action.localWater) {
         const synced = worldNow(started);
         const plan = planEncounter(site, target, synced, ledger.food ?? "basic", baited, Object.fromEntries(Object.entries(shy).map(([key, until]) => [key, until + synced - started])), baitLosses[site] ?? 0,
-          ledger.upgraded, action.localWater, random, action.habitat);
+          ledger.upgraded, action.localWater, random, action.habitat, false, replacements);
         cast = { id, site, started, target, ...plan, bite: plan.bite + (started - synced), end: plan.end + (started - synced) };
       } else {
         const fish = fishAt(site, action.fishRoll);
@@ -174,7 +191,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
         cast = { id, site, started, target, fish, bite, end: bite + fishReelWindow(fish, ledger.upgraded) };
       }
       return result({ type: cast.dry && !action.live ? "dry" : "cast" }, {
-        ...ledger, cast, shy, baitLosses, recentCasts: [...(ledger.recentCasts ?? []).slice(-63), id], bait: ledger.bait - Number(baited),
+        ...ledger, cast, shy, replacements, baitLosses, recentCasts: [...(ledger.recentCasts ?? []).slice(-63), id], bait: ledger.bait - Number(baited),
       });
     }
     case "search": {
@@ -186,7 +203,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
       const synced = worldNow(at);
       const shy = Object.fromEntries(Object.entries(ledger.shy).map(([key, until]) => [key, until + synced - at]));
       const plan = planEncounter(site, line.target, synced - SPLASH_MS, food, baited, shy, ledger.baitLosses?.[site] ?? 0,
-        ledger.upgraded, action.localWater, random, action.habitat, line.bite !== line.started + SPLASH_MS);
+        ledger.upgraded, action.localWater, random, action.habitat, line.bite !== line.started + SPLASH_MS, ledger.replacements);
       const elapsed = at - SPLASH_MS - line.started;
       const cast = plan.dry
         ? waitingLine(id, site, line.target, line.started, food, baited, at + SEARCH_MS, plan.encounter.frightened)
@@ -198,7 +215,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
     case "reel": {
       const cast = ledger.cast;
       if (!cast || cast.id !== action.id || cast.site !== action.site) return result({ type: "stale" });
-      const next = { ...ledger, cast: null, baitLosses: settleBaitLoss(ledger, action.at), shy: quietWater(ledger.shy, action.at, cast.shadow) };
+      const next = { ...ledger, cast: null, baitLosses: settleBaitLoss(ledger, action.at), ...finishShadow(ledger, action.at) };
       if (cast.dry) return result({ type: "retracted" }, next);
       if (action.at < cast.bite) return result({ type: "early" }, next);
       if (cast.encounter?.outcome === "stolen") return result({ type: "stolen" }, next);
@@ -211,7 +228,7 @@ export function applyFishing(ledger: FishingLedger, action: FishingAction, rando
         && (cast.started ?? 0) >= round.end - TOURNEY_LENGTH;
       return result({ type: "caught", fish }, {
         ...next, records: { ...ledger.records, [fish]: updateRecord(ledger.records?.[fish],
-          specimen(fish, cast.shadow, cast.school ?? cast.started ?? action.at)) }, basket: { ...ledger.basket, [fish]: ledger.basket[fish] + 1 },
+          specimen(fish, cast.shadow, cast.school ?? cast.started ?? action.at, cast.encounter?.generation)) }, basket: { ...ledger.basket, [fish]: ledger.basket[fish] + 1 },
         discovered: { ...ledger.discovered, [fish]: (ledger.discovered[fish] ?? 0) + 1 },
         tourney: eligible ? { ...round, count: round.count + 1 } : round,
       });
