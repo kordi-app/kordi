@@ -8,6 +8,8 @@ import { CAVE, CLIFF, CRYSTALS, HARP, HARP_STRINGS, hash } from "../../engine/is
 import { POOL } from "../../engine/water";
 import { FallsSpray } from "./falls-spray";
 import { Cascade } from "./cascade";
+import { passageWeight } from "./harp-camera";
+import { CrystalPassage } from "./crystal-passage";
 import { cascadeProfile } from "./cascade-shape";
 import { useHallFallsMeshes } from "./hall-falls-assets";
 import { grassTuft } from "./ground-plants";
@@ -232,7 +234,7 @@ function shardMaterial() {
   return material;
 }
 
-export function HarpFalls() {
+export function HarpFalls({ player }: { player?: THREE.Vector3 }) {
   const models = useHallFallsMeshes();
   const poolGeometry = useMemo(() => {
     const geometry = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2);
@@ -292,6 +294,7 @@ export function HarpFalls() {
 
   useFrame(({ clock }) => {
     const now = clock.getElapsedTime();
+    const passage = player ? passageWeight(player) : 0;
     HARP_STRINGS.forEach((string, i) => {
       const mesh = strings.current[i];
       if (!mesh) return;
@@ -300,7 +303,9 @@ export function HarpFalls() {
       // An unplayed string has an infinite age. Skip the sine at rest so its
       // transform stays finite on the very first approach, before any pluck.
       mesh.position.x = string.x + (shimmer > 0 ? Math.sin(t * 60) * 0.04 * shimmer : 0);
-      (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.16 + shimmer * 2;
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      material.emissiveIntensity = 0.16 + shimmer * 2;
+      material.opacity = 1 - THREE.MathUtils.smoothstep(passage, 0, .8);
     });
     CRYSTALS.forEach((_, i) => {
       const mesh = crystals.current[i];
@@ -339,7 +344,8 @@ export function HarpFalls() {
           <meshStandardMaterial vertexColors roughness={0.95} flatShading />
         </mesh>
       </>}
-      <Cascade sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
+      <CrystalPassage />
+      <Cascade player={player} sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
       <mesh geometry={bankGrass} receiveShadow>
         <meshStandardMaterial color="#88a66d" vertexColors side={THREE.DoubleSide} roughness={0.89} />
       </mesh>
@@ -360,7 +366,7 @@ export function HarpFalls() {
             position={[string.x, HARP_STRING_BASE + harpStringLength(string.x) / 2, 0]}
           >
             <cylinderGeometry args={[0.038, 0.038, harpStringLength(string.x), 8]} />
-            <meshStandardMaterial color="#f7cf77" emissive="#ffb35c" emissiveIntensity={0.16} />
+            <meshStandardMaterial color="#f7cf77" emissive="#ffb35c" emissiveIntensity={0.16} transparent depthWrite={false} />
           </mesh>
         ))}
         <mesh geometry={harpWood} castShadow receiveShadow>

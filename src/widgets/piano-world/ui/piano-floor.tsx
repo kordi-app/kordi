@@ -65,6 +65,21 @@ function makeKeyGeometry(key: KeyDef) {
   return geometry;
 }
 
+// A broad cool glint and a thin warm one across the lacquer. Use the reflected
+// view direction so both roll over the bevel as the camera moves.
+const skyGlint: THREE.MeshPhysicalMaterial["onBeforeCompile"] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
+    vec3 ray = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+    float sky = max(ray.y, 0.);
+    float band = sky + .12 * ray.x;
+    float glint = 1. - smoothstep(.015,.13,abs(band - .51));
+    float trim = 1. - smoothstep(0.,.025,abs(band - .41));
+    float gloss = clamp((.61 - roughnessFactor) * 3., 0., 1.);
+    outgoingLight += gloss * sky * (vec3(.045,.079,.16) * (.48 + glint)
+                     + vec3(.12,.088,.056) * trim);
+    #include <opaque_fragment>`);
+};
+
 /**
  * One row of keys (all white or all black) as a single instanced mesh. Each
  * frame it springs the keys that are pressed (or still settling) and recolours
@@ -79,6 +94,7 @@ function KeyRow({
   roughness,
   clearcoat,
   shadows,
+  outdoors,
 }: {
   keys: readonly KeyDef[];
   pressed: RefObject<ReadonlySet<number>>;
@@ -88,6 +104,7 @@ function KeyRow({
   roughness: number;
   clearcoat: number;
   shadows: boolean;
+  outdoors: boolean;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const springs = useRef(keys.map(() => ({ y: 0, v: 0, down: false, painted: false })));
@@ -156,7 +173,8 @@ function KeyRow({
 
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, keys.length]} castShadow={shadows} receiveShadow>
-      <meshPhysicalMaterial roughness={roughness} clearcoat={clearcoat} clearcoatRoughness={0.3} />
+      <meshPhysicalMaterial roughness={roughness} clearcoat={clearcoat} clearcoatRoughness={0.3}
+        {...(outdoors && { onBeforeCompile: skyGlint })} />
     </instancedMesh>
   );
 }
@@ -242,6 +260,7 @@ export const PianoFloor = memo(function PianoFloor({
         glow={theme.pressedGlow}
         roughness={0.46}
         clearcoat={0.16}
+        outdoors={!ground && !theme.dark}
         shadows={false}
       />
       <KeyRow
@@ -253,6 +272,7 @@ export const PianoFloor = memo(function PianoFloor({
         glow={theme.pressedGlow}
         roughness={0.31}
         clearcoat={0.3}
+        outdoors={!ground && !theme.dark}
         shadows
       />
     </group>

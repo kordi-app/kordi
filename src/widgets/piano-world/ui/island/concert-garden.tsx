@@ -60,16 +60,35 @@ function paving() {
     for (let i=0; x<34; i++) {
       const seed = row*101+i;
       const w = 1.65+hash(seed,8)*1.2;
-      const tint = Math.floor(208+hash(seed,54)*22);
+      const tint = Math.floor(186+hash(seed,54)*24);
       const slab = ctx.createLinearGradient(x,y,x,y+1.5);
       slab.addColorStop(0,"#fff3d9");
-      slab.addColorStop(.055,`rgb(${tint+9},${tint+1},${tint-13})`);
-      slab.addColorStop(.93,`rgb(${tint+2},${tint-6},${tint-18})`);
-      slab.addColorStop(1,"#c1ac91");
+      slab.addColorStop(.055,`rgb(${tint+5},${tint+11},${tint+14})`);
+      slab.addColorStop(.93,`rgb(${tint-6},${tint-1},${tint+7})`);
+      slab.addColorStop(1,"#988d88");
       ctx.fillStyle = slab;
       ctx.beginPath();
       ctx.roundRect(x+.018,y+.017,w-.036,1.466,.06+hash(seed,15)*.05);
       ctx.fill();
+      // Pale, broken veins follow a different cut of marble on each slab.
+      ctx.save();
+      ctx.clip();
+      for (let k=0; k<2; k++) {
+        let v = y + hash(seed,67+k)*1.55;
+        ctx.beginPath();
+        ctx.moveTo(x,v);
+        for (let step=1; step<=18; step++) {
+          v += (hash(seed,90+k*20+step)-.55)*.21;
+          ctx.lineTo(x+w*step/18,v);
+        }
+        ctx.strokeStyle="#7a829923";
+        ctx.lineWidth=.067;
+        ctx.stroke();
+        ctx.strokeStyle="#fffaf491";
+        ctx.lineWidth=.028;
+        ctx.stroke();
+      }
+      ctx.restore();
       for(let j=0;j<12;j++){
         ctx.fillStyle = j%3 ? "#79563c19" : "#fff7e7a0";
         ctx.fillRect(x+.1+hash(seed,21+j)*(w-.22),y+.1+hash(seed,40+j)*1.25,.027+hash(j,72)*.06,.028);
@@ -95,11 +114,26 @@ function paving() {
       circle(i,y,.093,jade);
     }
   }
-  const shade=ctx.createLinearGradient(0,2.74,0,3.52);
-  shade.addColorStop(0,"#53372988");
-  shade.addColorStop(1,"#54312200");
+  for (const z of [-4.06, 3.8]) {
+    ctx.fillStyle="#546f7e";
+    ctx.fillRect(-28,z-.135,56,.27);
+    ctx.fillStyle=gold;
+    for (const edge of [-.15,.12]) ctx.fillRect(-28,z+edge,56,.03);
+    for (let i=-27; i<=27; i+=2) {
+      ctx.save();
+      ctx.translate(i,z);
+      ctx.rotate(Math.PI/4);
+      ctx.fillRect(-.17,-.17,.34,.34);
+      ctx.fillStyle=ivory;
+      ctx.fillRect(-.105,-.105,.21,.21);
+      ctx.restore();
+    }
+  }
+  const shade=ctx.createLinearGradient(0,2.65,0,3.82);
+  shade.addColorStop(0,"#312332ca");
+  shade.addColorStop(1,"#38233900");
   ctx.fillStyle=shade;
-  ctx.fillRect(-26.55,2.74,53.1,.78);
+  ctx.fillRect(-26.55,2.65,53.1,1.17);
   // A brass stave with enamel note heads crosses the plaza.
   for(let i=0;i<5;i++){
     ctx.fillStyle="#ac875d";
@@ -187,7 +221,7 @@ export function ConcertGarden() {
   useEffect(()=>()=>{ floor.dispose(); map.dispose(); },[floor,map]);
   return <>
     <mesh geometry={floor} rotation-x={-Math.PI/2} position-y={-.004} receiveShadow>
-      <meshStandardMaterial map={map} roughness={.84}/>
+      <meshStandardMaterial map={map} roughness={.53}/>
     </mesh>
     <CaseInscription/>
     <Carvings/>

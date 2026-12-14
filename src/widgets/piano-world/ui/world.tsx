@@ -23,6 +23,8 @@ import { islandHits } from "../engine/island";
 import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from "../audio/island-ambience";
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
 import { clearTowerCamera } from "./island/bell-tower";
+import { framePassage, passageWeight } from "./island/harp-camera";
+import { useWorldMotion } from "./hooks/use-world-motion";
 import { quality } from "./quality";
 import { SKY_DRIFT, SKY_OPEN_SECONDS, openSky, skyNow, tickSky } from "../engine/sky-island";
 import { TERRAINS } from "../engine/terrains";
@@ -86,6 +88,8 @@ const PET_ECHO_CHANCE = 0.3;
 
 const StepEffects = memo(WorldEffects);
 const Portal = memo(WorldPortal);
+const GROTTO_LIGHT = new THREE.Color("#a1e2ff");
+const LAMP_LIGHT = new THREE.Color("#ffe4cc");
 const HookedFish = lazy(() => import("./neon-fishing/hooked-fish"));
 
 interface WorldProps {
@@ -137,6 +141,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const crownLight = useRef<THREE.PointLight>(null);
   const moonFill = useRef<THREE.PointLight>(null);
   const fx = useRef<StepEffectsApi>(null);
+  const reducedMotion = useWorldMotion();
+  const glance = useRef(0);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   const sim = useRef(createPlayerSim(playerPos));
   const { update: updateAim, focus: aimFocus, landing: aimLanding } = useFishingAim(sim, fishingAim, streamFishing);
@@ -233,6 +239,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     for (const frame of regionFrames.current.frames) frame.enter?.(clock.getElapsedTime());
     camera.position.copy(s.pos).add(cameraOffset);
     lookTarget.current.set(s.pos.x, s.pos.y + 0.6, s.pos.z - 1.2);
+    if (island) framePassage(camera.position, lookTarget.current, s.pos, passageWeight(s.pos));
     enterBalls(frames.current.balls, region.id, spawns);
   }
 
@@ -320,14 +327,18 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     fall.island = terrain;
     fall.drift = island ? SKY_DRIFT : null;
     const landing = jumpAndFall(s, m, dt, ground, jump, fall);
+    const passage = island ? passageWeight(s.pos) : 0;
     if (contact.current) {
       const gap = Math.max(0, s.pos.y - ground.height);
       const pad = contact.current;
       pad.visible = gap < 2.2 && !s.drifting;
-      pad.position.set(s.pos.x, ground.height + .012, s.pos.z);
-      pad.material.uniforms.strength.value = (encore ? .59 : .38) * Math.max(0,1-gap/2.2);
+      pad.position.set(s.pos.x, ground.height + .012 + .064 * passage, s.pos.z);
+      pad.material.uniforms.strength.value = (course || island ? .59 : .38) * Math.max(0,1-gap/2.2);
     }
     if (landing && landing.impact > HARD_LANDING) fx.current?.dust(s.pos.x, s.pos.y, s.pos.z);
+    if (landing && region.id === "clouds" && ground.midi !== null && !reducedMotion.matches) {
+      fx.current?.ripple(s.pos.x, s.pos.y, s.pos.z, "#ffce79");
+    }
     // the region's own rules once you've moved (the island's secrets, the cave, the dream…)
     const inputs = reused.inputs;
     inputs.landing = landing;
@@ -427,12 +438,18 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // --- interactables in reach (the cat wanders, so its spot is live)
     let closest: InteractableId | null = null;
     let closestDistance = Infinity;
+    let glanceTarget = 0;
     for (const item of items) {
       const at = item.id === "cat" ? cat.current.pos : item;
       const distance = Math.hypot(s.pos.x - at.x, s.pos.z - at.z);
       if (distance < item.radius && distance < closestDistance) {
         closest = item.id;
         closestDistance = distance;
+        if (island && !steering && !s.airborne && !emote && !tackle && !reducedMotion.matches) {
+          const angle = Math.atan2(at.x - s.pos.x, at.z - s.pos.z) - bodyHeading;
+          // Look towards objects in front without changing travel or fishing aim.
+          glanceTarget = Math.cos(angle) > -.2 ? Math.sin(angle) * .37 : 0;
+        }
       }
     }
     if (!closest && island && !s.airborne && nearXylophoneWater(s.pos.x, s.pos.y, s.pos.z)) closest = "hallStreamFishing";
@@ -496,7 +513,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // --- place things
     if (kordi.current) {
       kordi.current.position.copy(s.pos);
-      kordi.current.rotation.y = bodyHeading;
+      glance.current = THREE.MathUtils.damp(glance.current, glanceTarget, glanceTarget ? 3 : 10, dt);
+      kordi.current.rotation.y = bodyHeading + glance.current;
     }
     lantern.current?.position.set(s.pos.x + 0.9, s.pos.y + 2.6, s.pos.z + 1.4);
     bubble.current?.position.set(s.pos.x, s.pos.y + EMOTE_BUBBLE_HEIGHT, s.pos.z);
@@ -542,7 +560,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // Soft reflected lamplight on the camera-facing side, fading out at sunrise.
     if (moonFill.current) {
       moonFill.current.position.set(s.pos.x + 1.45 * sin + .65 * cos, s.pos.y + 3.25, s.pos.z + 1.45 * cos - .65 * sin);
-      moonFill.current.intensity = 10 * nightGlow.current;
+      moonFill.current.color.copy(LAMP_LIGHT).lerp(GROTTO_LIGHT, passage);
+      moonFill.current.intensity = THREE.MathUtils.lerp(10 * nightGlow.current, 9, passage);
     }
     // Leave the next landing visible beyond the wings on portrait touch screens.
     const zoom = course && camera instanceof THREE.PerspectiveCamera && camera.aspect < .8
@@ -554,6 +573,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
       wantCamera.y -= 4.5 * beach;
       clearTowerCamera(wantCamera, s.pos, cameraY);
+      if (passage) framePassage(wantCamera, look, s.pos, passage);
       // Keep a little foreground water visible on the south-facing pier.
       if (s.pos.z > HALL_FRONT_PIER.approachZ) {
         const shoreView = THREE.MathUtils.smoothstep(s.pos.z, HALL_FRONT_PIER.approachZ, HALL_FRONT_PIER.z - 1);
@@ -621,8 +641,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         look.y = THREE.MathUtils.lerp(look.y, s.pos.y + (portrait ? 0.62 : 1.08 - .26 * presentation.load), weight);
       }
     }
-    camera.position.lerp(wantCamera, follow);
-    lookTarget.current.lerp(look, follow);
+    const cameraFollow = THREE.MathUtils.lerp(follow, 1 - Math.exp(-dt * 10), passage);
+    camera.position.lerp(wantCamera, cameraFollow);
+    lookTarget.current.lerp(look, cameraFollow);
     camera.lookAt(lookTarget.current);
     // A drum launches the character well above the ground the camera still sees.
     weatherCenter.set(s.pos.x, lookTarget.current.y - .6, s.pos.z);

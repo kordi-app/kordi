@@ -34,7 +34,9 @@ import { EncoreScene, MovingTrim, stepTint } from "./encore-scene";
 import { createKeySight, fadeOverheadKey, keyAtlas, mapKey } from "./encore-keys";
 import { CrownMesh } from "@/entities/character/three";
 import { useKeySprings } from "./hooks/use-key-springs";
+import { useWorldMotion } from "./hooks/use-world-motion";
 import { StormTemple } from "./storm-temple";
+import { AirMotes, SkyDais, SkyGardens } from "./course-scenery";
 
 const COLORS: Record<Platform["kind"], string> = {
   white: "#fbf8f2",
@@ -129,9 +131,10 @@ function Clouds({ clouds }: { clouds: readonly { x: number; y: number; z: number
 /** A slow-moving cloud deck below the playable keys. Noise is sampled in
  * the plane's coordinates, so the pattern stays in the world as you climb. */
 function CloudDeck() {
+  const reduced = useWorldMotion();
   const time = useRef({ value: 0 });
   const material = useMemo(() => {
-    const mist = new THREE.MeshStandardMaterial({ color: "#d1deef", roughness: 1 });
+    const mist = new THREE.MeshStandardMaterial({ roughness: 1 });
     mist.onBeforeCompile = (shader) => {
       shader.uniforms.uCloudTime = time.current;
       shader.vertexShader = `varying vec2 vCloudDeck;
@@ -156,17 +159,21 @@ ${shader.fragmentShader}`.replace(
         `#include <color_fragment>
         vec2 drift = vec2(vCloudDeck.x * 0.19 - uCloudTime * 0.026, vCloudDeck.y * 0.34);
         float puff = 0.66 * cloudNoise(drift) + 0.24 * cloudNoise(drift * 2.27 + vec2(9.4, 1.8));
-        float top = smoothstep(0.18, 0.79, puff);
-        diffuseColor.rgb *= mix(vec3(0.68, 0.77, 0.9), vec3(1.07, 1.04, 1.0), top);`,
+        puff += .10 * cloudNoise(drift * 5.1);
+        float top = smoothstep(.29, .7, puff);
+        float rim = smoothstep(.42, .52, puff) * (1.0 - top);
+        float shafts = max(0.,sin(dot(vCloudDeck, vec2(.95, .52)) + .55 * puff));
+        diffuseColor.rgb = mix(vec3(.20,.51,.91),vec3(1.04,1.03,.98),top)
+          + rim * vec3(.22,.18,.11) + pow(shafts, 6.) * vec3(.15,.12,.08);`,
       );
     };
     mist.customProgramCacheKey = () => "cloud-course-deck";
     return mist;
   }, []);
   useEffect(() => () => material.dispose(), [material]);
-  useFrame(({ clock }) => { time.current.value = clock.getElapsedTime(); });
+  useFrame(({ clock }) => { if (!reduced.matches) time.current.value = clock.getElapsedTime(); });
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} material={material} receiveShadow>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} material={material}>
       <planeGeometry args={[140, 80]} />
     </mesh>
   );
@@ -352,6 +359,7 @@ function Searchlight({ beam, course, pool }: { beam: Beam; course: CourseDef; po
 
 /** A low-contrast tide behind the searchlight pools, not a new light source. */
 function NightWater() {
+  const reduced = useWorldMotion();
   const time = useRef({ value: 0 });
   const material = useMemo(() => {
     const water = new THREE.MeshStandardMaterial({ color: "#0d1432", roughness: 0.89 });
@@ -367,17 +375,22 @@ ${shader.fragmentShader}`.replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
         vec2 p = vNightWater;
-        float wave = sin(p.y * 3.8 + sin(p.x * 0.62) * 0.85 + uNightTide * 0.55);
-        float broken = 0.6 + sin(p.x * 0.87 - p.y * 0.43 - uNightTide * 0.35) * 0.4;
-        float fade = exp(-abs(p.x - 9.0) * 0.07 - abs(p.y) * 0.024);
-        totalEmissiveRadiance += vec3(0.011, 0.018, 0.044) * smoothstep(0.55, 0.99, wave) * broken * fade;`,
+        float t = uNightTide * .64;
+        float ripple = sin(.8*p.x + 1.9*p.y - t) + .38*sin(2.4*p.x + t);
+        float wave = sin(p.y * 12. + ripple * 1.7 + t);
+        float broken = smoothstep(.18,.99,sin(1.58*p.x - p.y*3. + ripple));
+        float path = exp(-abs(p.x + 3.2 + ripple) * .39);
+        float sheen = smoothstep(.62,.99,wave) * broken;
+        totalEmissiveRadiance += vec3(.008,.019,.063) * (.78 + .32 * ripple)
+          + vec3(.024,.045,.12) * (path + sheen)
+          + vec3(.16,.28,.5) * path * sheen;`,
       );
     };
     water.customProgramCacheKey = () => "night-course-tide";
     return water;
   }, []);
   useEffect(() => () => material.dispose(), [material]);
-  useFrame(({ clock }) => { time.current.value = clock.getElapsedTime(); });
+  useFrame(({ clock }) => { if (!reduced.matches) time.current.value = clock.getElapsedTime(); });
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} material={material} receiveShadow>
       <planeGeometry args={[140, 80]} />
@@ -505,7 +518,12 @@ export const CourseScene = memo(function CourseScene({
         y: 2 + hash(i, 2) * 26,
         z: -8 - hash(i, 3) * 14,
         scale: 1.2 + hash(i, 4) * 2.2,
-      })),
+      })).concat(Array.from({ length: 16 }, (_, i) => ({
+        x: -15 + (i % 8) * 4.3,
+        y: -.48 + hash(i, 31) * .35,
+        z: i < 8 ? -7 - hash(i, 32) * 3 : 7.5 + hash(i, 32) * 2,
+        scale: 1.45 + hash(i, 33) * 1.23,
+      }))),
     [],
   );
   // round, soft-edged glow for where a searchlight meets the water
@@ -519,18 +537,18 @@ export const CourseScene = memo(function CourseScene({
     [course.id, night, platforms],
   );
   useEffect(() => () => outlines.forEach((g) => g.dispose()), [outlines]);
-  const atlas = useMemo(() => encore ? keyAtlas(course.id) : null, [encore, course.id]);
-  useEffect(() => () => atlas?.dispose(), [atlas]);
+  const atlas = useMemo(() => keyAtlas(course.id), [course.id]);
+  useEffect(() => () => atlas.dispose(), [atlas]);
   // the same boxes as before, with softened edges (same bounds: the top is exactly where you land)
   const shapes = useMemo(
     () =>
       platforms.map((p) => {
         const top = new RoundedBoxGeometry(p.width, PLATFORM_THICKNESS, p.depth, 2, 0.07);
         const base = new RoundedBoxGeometry(p.width + 0.16, CASE_THICKNESS, p.depth + 0.16, 2, 0.05);
-        if (atlas && p.kind !== "goal") mapKey(p, top, base);
+        if (p.kind !== "goal") mapKey(p, top, base);
         return { top, base };
       }),
-    [platforms, atlas],
+    [platforms],
   );
   useEffect(
     () => () =>
@@ -566,7 +584,7 @@ export const CourseScene = memo(function CourseScene({
   useFrame(({ camera }, rawDelta) => {
     const t = courseRuntime.time;
     const fade = 1 - Math.exp(-Math.min(rawDelta, 0.05) * FADE_RATE);
-    if (encore) sight.aim(player, camera.position);
+    if (!night) sight.aim(player, camera.position);
     platformGroups.current.forEach((group, i) => {
       if (!group) return;
       const p = platforms[i];
@@ -586,7 +604,8 @@ export const CourseScene = memo(function CourseScene({
         group.visible = y > -12; // gone once it's dropped well out of view
       }
       group.position.set(x, y, depthOffset(course,i,t));
-      if (encore) {
+      // Night keys and bell stones own their fade level and depth writes below.
+      if (!night && p.behavior !== "bell") {
         const covered = sight.blockedBy(p, group.position);
         const level = levels.current[i];
         if (covered || level < 1) {
@@ -683,6 +702,9 @@ export const CourseScene = memo(function CourseScene({
       ) : (
         <>
           <CloudDeck />
+          <SkyDais />
+          <SkyGardens />
+          <AirMotes />
           <Clouds clouds={clouds} />
         </>
       )}
@@ -698,7 +720,7 @@ export const CourseScene = memo(function CourseScene({
         const fading = (night && !alwaysLit(p)) || p.behavior === "bell";
         const lantern = night && !fading;
         const map = p.kind === "goal" ? null : atlas;
-        const caseColor = p.kind === "goal" ? "#7a5418" : night ? "#151933" : temple ? "#2a201c" : map ? "#ffffff" : "#526480";
+        const caseColor = p.kind === "goal" ? "#7a5418" : "#ffffff";
         return (
           <group
             key={i}

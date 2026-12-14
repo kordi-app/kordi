@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeParts, paint, useBuilt } from "./island/shared";
+import { AirMotes, TempleCourt } from "./course-scenery";
 import { dragonBody, dragonEyes, dragonJaw, dragonWing } from "./storm-dragon-geometry";
 import { FIRE_REACH, courseRuntime, fireX, type CourseDef } from "../engine/course";
 
@@ -191,7 +192,7 @@ function FloatingRuins() {
         const side = i % 2 === 0 ? -1 : 1;
         return {
           kind: i === 0 ? 1 : i === 1 ? 0 : i % 3,
-          x: side * (i < 2 ? 12.8 + i * 0.5 : 16 + hash(i, 1) * 26),
+          x: side * (i < 2 ? 18.5 + i * 0.5 : 16 + hash(i, 1) * 26),
           y: i < 2 ? 0.1 + i * 1.7 : 2 + hash(i, 2) * 34,
           z: i < 2 ? -9 - i * 3 : -10 - hash(i, 3) * 34,
           tilt: (hash(i, 4) - 0.5) * 0.9,
@@ -214,6 +215,12 @@ function FloatingRuins() {
   });
   return (
     <>
+      {/* The colonnade is beyond the rear play boundary, clear of every landing. */}
+      <mesh geometry={arch} material={material} position={[-11, 2.6, -7.6]} scale={1.6} rotation-y={.38} />
+      {[-14, -7.5, .8, 5, 10].map((x, i) => (
+        <mesh key={x} geometry={column} material={material} position={[x, 1.8, -6.4 - i % 2]}
+          scale={1.26 + .28 * (i % 3)} rotation-z={i % 2 ? .19 : -.1} />
+      ))}
       {pieces.map((p, i) => (
         <group
           key={i}
@@ -467,11 +474,8 @@ export function StormTemple({ course }: { course: CourseDef }) {
       <Vortex />
       <FloatingRuins />
       <Lightning flashRef={flashRef} />
-      {/* the temple floor you fall back to: broad enough that its far edge is lost in the ember haze */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[400, 48]} />
-        <meshStandardMaterial color="#3a2722" roughness={1} emissive="#3a1408" emissiveIntensity={0.3} />
-      </mesh>
+      <TempleCourt />
+      <AirMotes embers />
       <Dragon course={course} />
       <FireBreath course={course} />
     </>

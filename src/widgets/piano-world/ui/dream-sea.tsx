@@ -15,7 +15,8 @@ import {
 } from "../engine/dream-sea";
 import { hash } from "../engine/island";
 import { DreamIsles, TREE, TREE_ROOTS, dreamMotes } from "./dream-isles";
-import { useBuilt } from "./island/shared";
+import { mergeParts, paint, useBuilt } from "./island/shared";
+import { useWorldMotion } from "./hooks/use-world-motion";
 
 /**
  * The cat's dream: a sea of stars you walk on, islands holding dream things,
@@ -36,10 +37,12 @@ const DEEP = "#141a46";
 
 /** A soft tide on the star sea, without a reflection pass or extra lights. */
 function SeaSurface() {
+  const reduced = useWorldMotion();
   const time = useRef({ value: 0 });
   const material = useBuilt(() => {
     const water = new THREE.MeshStandardMaterial({
       color: DEEP, emissive: "#0d1240", emissiveIntensity: 0.6, roughness: 0.31, metalness: 0.23,
+      transparent: true, opacity: .78,
     });
     water.onBeforeCompile = (shader) => {
       shader.uniforms.uDreamTime = time.current;
@@ -57,18 +60,79 @@ ${shader.fragmentShader}`.replace(
         float crossWave = sin(p.x * 0.45 - p.y * 0.66 + uDreamTime * 0.34);
         float crest = smoothstep(0.33, 0.95, longWave * 0.63 + crossWave * 0.37);
         float broad = 0.5 + 0.5 * sin(p.x * 0.12 + p.y * 0.08);
-        totalEmissiveRadiance += vec3(0.013, 0.032, 0.072) * crest * (0.53 + broad * 0.47);`,
+        float tide = .36 * uDreamTime;
+        float ridge = sin(p.y * 8.7 + longWave * 2.4 + sin(p.x * 1.7 + tide) - tide);
+        float glints = smoothstep(.75,.99,ridge) * smoothstep(.1,.94,sin(p.x * 2.1 + p.y * 4.4 + tide));
+        float trail = exp(-abs(p.x - 2.5 + 1.5 * longWave + crossWave) * .44);
+        vec3 moonlight = mix(vec3(.04,.23,.4),vec3(.32,.16,.56),broad);
+        totalEmissiveRadiance += vec3(.014,.065,.124) * crest * (.38 + broad * .62)
+          + moonlight * (.11 + trail) * (.26 + glints);
+
+        // Tiny lights gather along currents, fading independently of the player's wake.
+        vec2 grid = (p + .14 * vec2(crossWave,longWave)) * 2.15;
+        vec2 cell = floor(grid);
+        float seed = fract(sin(dot(cell,vec2(41.73,27.31))) * 783.29);
+        vec2 offset = vec2(seed,fract(seed * 37.2)) * .6 + .2;
+        float d = length(fract(grid) - offset);
+        float spark = 1. - smoothstep(.015,.068,d);
+        float halo = 1. - smoothstep(.04,.32,d);
+        float flicker = .55 + .45 * sin(uDreamTime * 1.27 + 31. * seed);
+        totalEmissiveRadiance += vec3(.22,.96,1.) * (spark + .16 * halo)
+          * flicker * smoothstep(.48,.84,seed) * (.12 + crest * .88);`,
       );
     };
     water.customProgramCacheKey = () => "dream-sea-tide";
     return water;
   });
-  useFrame(({ clock }) => { time.current.value = clock.getElapsedTime(); });
+  useFrame(({ clock }) => { if (!reduced.matches) time.current.value = clock.getElapsedTime(); });
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, (DREAM_BOUNDS.zMin + DREAM_BOUNDS.zMax) / 2]} material={material} receiveShadow>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, (DREAM_BOUNDS.zMin + DREAM_BOUNDS.zMax) / 2]}
+      material={material} renderOrder={-1} receiveShadow>
       <circleGeometry args={[140, 64]} />
     </mesh>
   );
+}
+
+/** A silver shoal beneath the water. Each fish follows the tangent of its own ellipse. */
+function Shoals() {
+  const reduced = useWorldMotion();
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const pose = useRef(new THREE.Object3D());
+  const fish = useBuilt(() => {
+    const pieces = [
+      paint(new THREE.SphereGeometry(1, 12, 6).scale(.36, .1, .13), "#75edff"),
+      paint(new THREE.SphereGeometry(1, 8, 5).scale(.16, .035, .042).translate(.08, .085, 0), "#effdff"),
+    ];
+    for (const side of [-1, 1]) {
+      pieces.push(paint(new THREE.OctahedronGeometry(1).scale(.16, .027, .065)
+        .rotateY(-side * .67).translate(-.39, 0, side * .073), "#87aaff"));
+      pieces.push(paint(new THREE.OctahedronGeometry(1).scale(.12, .025, .06)
+        .rotateY(side * .73).translate(-.02, 0, side * .15), "#9588ff"));
+    }
+    return mergeParts(pieces);
+  });
+  useFrame(({ clock }) => {
+    const mesh = ref.current;
+    if (!mesh || (reduced.matches && mesh.instanceMatrix.version > 0)) return;
+    const t = clock.elapsedTime;
+    const obj = pose.current;
+    for (let i = 0; i < mesh.count; i++) {
+      const flock = Math.floor(i / 8);
+      const angle = t * (.14 + .03 * flock) + flock * 2.6 + (i % 8) * .14 + hash(i, 34) * .06;
+      const rx = 4.6 + hash(i, 2) * 2.8;
+      const rz = 3.1 + hash(i, 3) * 1.6;
+      obj.position.set(Math.cos(angle) * rx + (flock % 2 ? -1 : 1), -.48 - hash(i, 12) * .8,
+        14 - flock * 10 + Math.sin(angle) * rz);
+      obj.rotation.y = Math.atan2(-rz * Math.cos(angle), -rx * Math.sin(angle)) + .12 * Math.sin(t * 5 + i);
+      obj.scale.setScalar(.55 + hash(i, 6) * .82);
+      obj.updateMatrix();
+      mesh.setMatrixAt(i, obj.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[fish, undefined, 32]} frustumCulled={false}>
+    <meshBasicMaterial vertexColors />
+  </instancedMesh>;
 }
 
 /**
@@ -550,6 +614,7 @@ export function DreamSea({ player }: { player: THREE.Vector3 }) {
   return (
     <group>
       <SeaSurface />
+      <Shoals />
       <SeaStars />
       <Moons />
       <Wake player={player} />

@@ -66,9 +66,17 @@ export function keyAtlas(id: CourseId) {
   ctx.strokeStyle = "#854843";
   ctx.lineWidth = 5;
   ctx.stroke(new Path2D("M 168 0 L 194 41 L 178 69 L 208 88 L 197 127 M 178 69 L 154 65 L 128 92 M 194 41 L 211 45 L 233 19"));
-  ctx.fillStyle = id === "lagoon" ? "#185672" : id === "clockwork" ? "#5c3140" : "#393266";
+  const [lacquer, trim] = {
+    clouds: ["#426590", "#ffd985"],
+    night: ["#141933", "#7188bc"],
+    ruins: ["#492734", "#ffac51"],
+    lagoon: ["#185672", "#77eddc"],
+    clockwork: ["#5c3140", "#ffbc64"],
+    symphony: ["#393266", "#c1a7ff"],
+  }[id];
+  ctx.fillStyle = lacquer;
   ctx.fillRect(0, 128, 256, 32);
-  ctx.fillStyle = id === "lagoon" ? "#77eddc" : id === "clockwork" ? "#ffbc64" : "#c1a7ff";
+  ctx.fillStyle = trim;
   ctx.fillRect(0, 138, 256, 5);
   ctx.fillStyle = "#141934";
   ctx.fillRect(0, 152, 256, 8);

@@ -58,7 +58,7 @@ export interface PortalDef {
   /** Ground height the portal stands on (0 = floor) */
   y?: number;
   color: string;
-  /** Small and faint — a secret to stumble on, not a signposted exit */
+  /** Secret gate inside the crystal arch behind the harp waterfall. */
   hidden?: boolean;
   /** Where you appear coming back through it (default: beside it) */
   arrive?: Arrival;
@@ -273,7 +273,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     instrument: "cathedral-organ",
     feature: "echo",
     camera: DEFAULT_CAMERA,
-    portals: homePortal("#2f2b27"),
+    portals: homePortal("#af6f23"),
     theme: {
       background: "#e7e1d5",
       fog: [20, 48],

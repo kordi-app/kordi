@@ -154,14 +154,16 @@ const FRAGMENT = /* glsl */ `
       float rockPhase = surfPhase(p - vec2(relative.x * 0.6, (contact.a - 0.5) * 9.0), uTime);
       // Reach the seaward face first, sweep around the sides, then split into two short wakes.
       float impact = pow(max(0.0, cos(rockPhase - (1.0 - facingSea) * 0.78 - edge * 0.62)), 5.0);
-      float foamWidth = 0.25 + 0.44 * impact;
-      float collar = 1.0 - smoothstep(0.06, foamWidth, edge);
+      float foamWidth = 0.36 + 0.47 * impact + 0.12 * seams;
+      float collar = 1.0 - smoothstep(0.09, foamWidth, edge);
       float leeward = (1.0 - smoothstep(-2.0, 0.18, relative.y)) * smoothstep(0.22, 0.78, abs(relative.x));
       float spread = pow(max(0.0, cos(rockPhase - 0.97 - edge * 0.71)), 5.0);
       float leaflet = smoothstep(0.13, 0.48, edge) * (1.0 - smoothstep(0.73, 1.88, edge));
       float textureMask = mix(0.38, 1.0, smoothstep(0.24, 0.82, seams));
       float wrap = collar * (0.09 + impact * mix(0.43, 0.91, facingSea)) + leeward * leaflet * spread * 0.55;
-      foam = max(foam, wrap * textureMask * pulse);
+      float wash = smoothstep(.56, .97, cos(edge * 12.0 - rockPhase + seams * 2.5));
+      float froth = collar * .48 + wash * leaflet * .34;
+      foam = max(foam, (froth + wrap * pulse) * textureMask);
     }
     return foam;
   }

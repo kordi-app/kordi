@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { skyAt } from "../../engine/day-night";
 import { useBuilt } from "./shared";
 import { cascadeProfile } from "./cascade-shape";
+import { passageWeight } from "./harp-camera";
 
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -27,6 +28,7 @@ const NOISE = /* glsl */ `
   }
 `;
 const FALL = /* glsl */ `
+  uniform float uPassage;
   uniform float uTime;
   uniform float uLight;
   uniform vec3 uWater;
@@ -49,6 +51,8 @@ const FALL = /* glsl */ `
                   + lip * 0.17 + foot * 0.29, 0.0, 1.0);
     float edge = smoothstep(0.008, 0.094, 0.5 - abs(x - 0.5) + bend);
     float alpha = edge * clamp(0.34 + split * 0.40 + white * 0.30, 0.0, 0.98) * (1.0 - 0.32 * smoothstep(0.94, 1.0, t));
+    // Open the centre of the curtain, retaining a fringe of water on the rocks.
+    alpha *= mix(1.0, 0.044, uPassage * (1.0 - smoothstep(.29, .5, abs(x-.5))));
     gl_FragColor = vec4(mix(uWater, uFoam, white) * uLight, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -90,7 +94,8 @@ function waterfallGeometry(width: number, height: number) {
   return geometry;
 }
 
-export function Cascade({ x, front, top, level, width, sheet, foam }: {
+export function Cascade({ x, front, top, level, width, sheet, foam, player }: {
+  player?: THREE.Vector3;
   x: number; front: number; top: number; level: number; width: number;
   sheet?: THREE.BufferGeometry; foam?: THREE.BufferGeometry;
 }) {
@@ -101,7 +106,7 @@ export function Cascade({ x, front, top, level, width, sheet, foam }: {
   const material = useBuilt(() => {
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 }, uLight: { value: 1 },
-      uWater: { value: new THREE.Color("#4291a0") }, uFoam: { value: new THREE.Color("#e3f5ef") },
+      uWater: { value: new THREE.Color("#4291a0") }, uFoam: { value: new THREE.Color("#e3f5ef") }, uPassage: { value: 0 },
     }]);
     return new THREE.ShaderMaterial({
       uniforms, vertexShader: VERTEX, fragmentShader: FALL,
@@ -122,6 +127,7 @@ export function Cascade({ x, front, top, level, width, sheet, foam }: {
     const foamUniforms = foamMesh.current?.material.uniforms;
     if (fallUniforms) {
       fallUniforms.uTime.value = clock.elapsedTime;
+      fallUniforms.uPassage.value = player ? passageWeight(player) : 0;
       fallUniforms.uLight.value = light;
     }
     if (foamUniforms) {

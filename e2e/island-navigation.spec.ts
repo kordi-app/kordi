@@ -1,8 +1,43 @@
 import { expect, test } from "@playwright/test";
+import { CAVE_PORTAL, CLIFF } from "../src/widgets/piano-world/engine/island";
 import { BUSHES, ISLAND_TERRAIN } from "../src/widgets/piano-world/engine/nature";
 import { REGIONS } from "../src/widgets/piano-world/engine/regions";
 import { terrainBlocked } from "../src/widgets/piano-world/engine/terrain";
 import { collectErrors, openWorld, teleport, waitForRegion, where } from "./world";
+
+test("Kordi stays visible while walking behind the harp waterfall", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openWorld(page, "hall");
+  const start = { x: CAVE_PORTAL.x, y: 0, z: CLIFF.front + 5 };
+  await teleport(page, start);
+  await expect.poll(async () => (await where(page)).z).toBeCloseTo(start.z);
+  await page.keyboard.down("ArrowUp");
+  try {
+    await page.waitForFunction(z => window.__kordi!.pos.z < z, CAVE_PORTAL.z + 4);
+  } finally {
+    await page.keyboard.up("ArrowUp");
+  }
+  expect((await where(page)).region).toBe("hall");
+  await expect.poll(() => page.evaluate(() => window.__kordi?.markerVisible)).toBe(false);
+  await page.keyboard.down("ArrowUp");
+  try {
+    await waitForRegion(page, "clouds");
+  } finally {
+    await page.keyboard.up("ArrowUp");
+  }
+  const home = REGIONS.clouds.portals.find(portal => portal.to === "hall")!;
+  await teleport(page, { x: home.x + 1.6, y: 0, z: home.z });
+  await expect.poll(async () => (await where(page)).x).toBeCloseTo(home.x + 1.6);
+  await page.keyboard.down("ArrowLeft");
+  try {
+    await waitForRegion(page, "hall");
+  } finally {
+    await page.keyboard.up("ArrowLeft");
+  }
+  expect((await where(page)).z).toBeLessThan(CLIFF.front);
+  await expect.poll(() => page.evaluate(() => window.__kordi?.markerVisible)).toBe(false);
+  expect(errors).toEqual([]);
+});
 
 test("Kordi can walk through a low bush and enter a hall portal on foot", async ({ page }) => {
   const errors = collectErrors(page);

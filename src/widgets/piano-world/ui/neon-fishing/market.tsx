@@ -3,7 +3,7 @@
 import { lazy, Suspense } from "react";
 import * as THREE from "three";
 import { HALL_FRONT_PIER, HALL_PIER, type HallPier } from "../../engine/hall-pier";
-import { mergeParts, paint, useBuilt } from "../island/shared";
+import { hash, mergeParts, paint, useBuilt } from "../island/shared";
 
 const MarketFish = lazy(() => import("./market-fish"));
 
@@ -14,12 +14,64 @@ const wood = "#865a49",
   teal = "#397775",
   cream = "#f4dab1";
 
+// Four lengths of weathered timber. The white margin leaves the fittings untinted.
+function timber() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4; i++) {
+    ctx.save();
+    ctx.translate(0, 112 * i);
+    const bevel = ctx.createLinearGradient(0, 0, 0, 112);
+    bevel.addColorStop(0, "#ba9078");
+    bevel.addColorStop(.1, "#fffbea");
+    bevel.addColorStop(.92, "#f9ecdf");
+    bevel.addColorStop(1, "#b59987");
+    ctx.fillStyle = bevel;
+    ctx.fillRect(0, 0, 512, 112);
+    const knot = hash(i, 7) * 350 + 76;
+    for (let j = 0; j < 50; j++) {
+      const start = hash(j, 3 + i) * 720 - 260;
+      const y = hash(j, i + 4) * 104 + 4;
+      ctx.beginPath();
+      for (let x = start; x < start + 260; x += 4) {
+        const warp = 14 * Math.exp(-(((x - knot) / 39) ** 2 + ((y - 58) / 25) ** 2));
+        ctx.lineTo(x, y + Math.sign(y - 58) * warp + 2.3 * Math.sin(x / 44 + j * .08));
+      }
+      ctx.lineWidth = 1 + hash(j, 15) * 3;
+      ctx.strokeStyle = j % 3 ? "#965c393d" : "#ffffffaa";
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#995c3980";
+    ctx.beginPath();
+    ctx.ellipse(knot, 58, 14, 6, 0, 0, 2 * Math.PI);
+    ctx.fill();
+    for (const x of [12, 500]) {
+      ctx.fillStyle = "#65504a";
+      ctx.beginPath();
+      ctx.ellipse(x, 56, 3.5, 10, 0, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
 /** Each location is baked into one vertex-coloured mesh. */
 function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
   const parts: THREE.BufferGeometry[] = [];
   let ox = 0,
     oz = 0;
   function place(g: THREE.BufferGeometry, x: number, y: number, z: number, color: string) {
+    if (location === "pier") {
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, .5, .055);
+    }
     parts.push(paint(g.translate(ox + x, y, oz + z), color));
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
@@ -44,7 +96,19 @@ function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
     const front = pier === HALL_FRONT_PIER;
     const land = -Math.abs(pier.z - pier.approachZ);
     const { tip, platformStart } = pier;
-    const grain = front ? ["#b79262", "#c6a674", "#ac875b"] : ["#86604f", "#795745", "#926c54"];
+    const grain = front ? ["#c49a6e", "#cfa879", "#bc9369"] : ["#936854", "#886350", "#996f57"];
+    let plankIndex = 0;
+    function plank(x: number, z: number, width: number, length: number, color: string) {
+      const board = new THREE.BoxGeometry(width, .1, length);
+      const { position, uv } = board.attributes;
+      const n = plankIndex++;
+      for (let i = 0; i < position.count; i++) {
+        const along = position.getZ(i) / length;
+        const across = position.getX(i) / width;
+        uv.setXY(i, .5 + (n % 2 ? along : -along), 1 - (112 * (n % 4 + .5) + 108 * across) / 512);
+      }
+      parts.push(paint(board.translate(x, .017, z), color));
+    }
     for (const [start, end, width] of [[land, platformStart, pier.width], [platformStart, tip, pier.platformWidth]]) {
       const count = Math.ceil((end - start) / 0.31);
       const spacing = (end - start) / count;
@@ -55,11 +119,11 @@ function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
           let left = -width / 2;
           for (let joint = left + 2.6 + (i % 3) * 1.1; left < width / 2; joint += 5.1) {
             const right = Math.min(joint, width / 2);
-            box(x, 0.017, (left + right) / 2, spacing - 0.011, 0.1, right - left - 0.014, grain[(i + Math.floor(joint + width)) % 3]);
+            plank(x, (left + right) / 2, spacing - .011, right - left - .014, grain[(i + Math.floor(joint + width)) % 3]);
             left = right;
           }
         } else {
-          box(x, 0.017, 0, spacing - 0.011, 0.1, width, grain[i % 3]);
+          plank(x, 0, spacing - .011, width, grain[i % 3]);
         }
       }
       const posts = Math.ceil((end - start) / 2.7);
@@ -103,6 +167,24 @@ function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
           const arc = new THREE.TorusGeometry(0.29, 0.078, 8, 12, Math.PI / 4);
           arc.rotateZ(i * Math.PI / 4).rotateY(Math.PI / 2);
           place(arc, x + 0.085, 0.69, z, i % 2 ? "#fff1ca" : "#db6944");
+        }
+      }
+    }
+    // Coil the lines beside the rails, leaving the middle open for casting.
+    for (const side of [-1, 1]) {
+      const x = tip - .93, z = side * (pier.platformWidth / 2 - 1.25);
+      beam([x, .07, z], [x, .49, z], .14, .13, teal);
+      beam([x, .46, z], [x, .55, z], .18, .18, brass);
+      for (let i = 0; i < 5; i++) {
+        const line = new THREE.TorusGeometry(.19 + i * .085, .043, 6, 24).rotateX(Math.PI / 2);
+        place(line, x, .116 + .012 * Math.sin(i), z, i % 2 ? "#ffe8b0" : "#d99e63");
+      }
+      for (let j = 0; j < 3; j++) {
+        const cx = x - .44 + j * .34, cz = z - side * (.93 + .16 * Math.sin(j * 4));
+        for (let k = -3; k <= 3; k++) {
+          const a = k * .28 + j;
+          beam([cx, .09, cz], [cx + .22 * Math.cos(a), .12, cz + .22 * Math.sin(a)],
+            .018, .045, k % 2 ? "#ffb598" : "#fff2d6", 5);
         }
       }
     }
@@ -202,6 +284,7 @@ export function NeonFishingMarket() {
 /** Local +X follows the boardwalk from the beach out into the sea. */
 export function HallFishingPier({ pier }: { pier: HallPier }) {
   const geometry = useBuilt(() => buildMarket("pier", pier));
+  const map = useBuilt(timber);
   return (
     <mesh
       name="fishing-deck"
@@ -210,7 +293,7 @@ export function HallFishingPier({ pier }: { pier: HallPier }) {
       geometry={geometry}
       receiveShadow
     >
-      <meshStandardMaterial vertexColors roughness={0.79} metalness={0.06} />
+      <meshStandardMaterial map={map} vertexColors roughness={0.72} metalness={0.06} />
     </mesh>
   );
 }

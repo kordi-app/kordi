@@ -102,8 +102,8 @@ function makeGlowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-/** A feathered edge drawn into the opening, with no hard frame or floor ring. */
-function makeEdgeTexture() {
+/** A feathered edge with an inset crest for the destination, baked into the same plane. */
+function makeEdgeTexture(to: PortalDef["to"], hidden?: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
@@ -115,6 +115,29 @@ function makeEdgeTexture() {
   edge.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = edge;
   ctx.fillRect(0, 0, 128, 128);
+  if (!hidden) {
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = "round";
+    for (const angle of [0, Math.PI]) {
+      ctx.beginPath();
+      ctx.arc(64, 64, 57, angle - 1.22, angle + 1.22);
+      ctx.stroke();
+    }
+    const emblems: Partial<Record<PortalDef["to"], string>> = {
+      hall: "M52 15V5H76V15Z M58 5V11 M64 5V11 M70 5V11",
+      cathedral: "M49 15L60 9L64 2L68 9L79 15L64 12Z",
+      lounge: "M53 13Q63 18 74 13 M56 7H72Q69 17 56 12Z M62 4L61 2 M67 4L66 2",
+      neon: "M52 10H58L65 2L62 10H70L61 18L64 12H52",
+      clouds: "M51 13Q45 7 56 7Q64 -2 71 7Q82 6 77 13Z",
+      night: "M69 3C51 1 51 18 71 14Q57 11 69 3Z",
+      ruins: "M52 14L54 6L60 10L64 2L68 10L74 6L76 14Z",
+      lagoon: "M48 13Q56 2 64 10T80 7 M52 16Q56 11 64 14T76 13",
+      clockwork: "M54 10A10 7 0 1 0 74 10A10 7 0 1 0 54 10 M64 5V10L70 12",
+      symphony: "M53 14H58V6L74 3V12H69 M58 9L74 6",
+    };
+    if (emblems[to]) ctx.stroke(new Path2D(emblems[to]));
+  }
   return new THREE.CanvasTexture(canvas);
 }
 
@@ -134,8 +157,7 @@ const ORBIT_COUNT = 26;
 /**
  * A see-through vortex standing upright: stacked counter-rotating swirl
  * layers, a soft halo behind, motes orbiting around it in depth, sparks
- * rising inside, and light pooling on the floor. No hard outline — the edge
- * is just where the light fades.
+ * rising inside, and light pooling on the floor. The crest sits on the rim.
  */
 export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
   const gate = useRef<THREE.Group>(null);
@@ -147,14 +169,14 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
   const orbit = useRef<THREE.Points>(null);
   const scratch = useRef(new THREE.Vector3());
   // normal blending on light regions needs more opacity to read as light at all
-  const fade = (portal.hidden ? 0.45 : 1) * (glow ? 1 : 1.9);
+  const fade = (portal.hidden ? .8 : 1) * (glow ? 1 : 1.9);
 
   const assets = useMemo(() => {
     const swirl = makeSwirlTexture();
     // each layer needs its own texture so it can spin independently
     const swirls = LAYERS.map((_, i) => (i === 0 ? swirl : swirl.clone()));
     const glowTexture = makeGlowTexture();
-    const edgeTexture = makeEdgeTexture();
+    const edgeTexture = makeEdgeTexture(portal.to, portal.hidden);
 
     const positions = new Float32Array(SPARK_COUNT * 3);
     const speeds = new Float32Array(SPARK_COUNT);
@@ -172,7 +194,7 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
     const orbitPhase = Float32Array.from({ length: ORBIT_COUNT }, (_, i) => hash(i, 5) * Math.PI * 2);
 
     return { swirls, glowTexture, edgeTexture, sparkGeometry, speeds, orbitGeometry, orbitPhase };
-  }, []);
+  }, [portal.to, portal.hidden]);
 
   useEffect(
     () => () => {
@@ -255,18 +277,18 @@ export function Portal({ portal, glow }: { portal: PortalDef; glow: boolean }) {
   } as const;
 
   return (
-    <group position={[portal.x, portal.y ?? 0, portal.z]} scale={portal.hidden ? 0.55 : 1}>
+    <group position={[portal.x, portal.y ?? 0, portal.z]}>
       {/* light pooling on the floor */}
       <mesh ref={pool} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <planeGeometry args={[GATE_WIDTH * 1.8, GATE_WIDTH * 1.2]} />
         <meshBasicMaterial map={assets.glowTexture} {...material} opacity={0.5 * fade} />
       </mesh>
 
-      <group ref={gate} position={[0, GATE_CENTER_Y, 0]}>
-        {!portal.hidden && <mesh position={[0, 0, -0.24]}>
+      <group ref={gate} position={[0, portal.hidden ? 2.26 : GATE_CENTER_Y, 0]}>
+        <mesh position={[0, 0, -0.24]}>
           <planeGeometry args={[GATE_WIDTH * 1.12, GATE_HEIGHT * 1.12]} />
           <meshBasicMaterial map={assets.edgeTexture} {...material} opacity={0.46 * fade} />
-        </mesh>}
+        </mesh>
         {/* soft halo behind, so the light seems to spill outward */}
         <mesh ref={halo} position={[0, 0, -0.32]}>
           <planeGeometry args={[1, 1]} />

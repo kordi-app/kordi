@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
+import { useWorldMotion } from "../hooks/use-world-motion";
+import { weatherAt, worldNow } from "../../world-clock";
 import { useWorldModelUrl } from "../world-model-url";
 import { blocksFishingSight, FishingSightContext } from "../neon-fishing/fishing-sight";
 import { grassTuft, shrubSprigs } from "./ground-plants";
@@ -29,6 +31,7 @@ const FLOWERS = [...thin(WILD_FLOWERS), ...BED_FLOWERS.filter((_, i) => i % Math
 
 /** Shared uniforms (module-level so every nature material reads the same values). */
 const wind = { value: 0 };
+const windStrength = { value: 1 };
 
 /**
  * Height shading: `[y0, y1, low, high]` darkens the colour toward `low` at
@@ -41,6 +44,7 @@ function swaying(params: THREE.MeshStandardMaterialParameters, strength: number,
   const material = new THREE.MeshStandardMaterial(params);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = wind;
+    shader.uniforms.uWindStrength = windStrength;
     if (shade) {
       const [y0, y1, low, high] = shade.map((v) => v.toFixed(3));
       shader.vertexShader = `varying float vNatureShade;\n${shader.vertexShader}`.replace(
@@ -54,7 +58,7 @@ function swaying(params: THREE.MeshStandardMaterialParameters, strength: number,
         diffuseColor.rgb *= vNatureShade;`,
       );
     }
-    shader.vertexShader = `uniform float uWind;\n${shader.vertexShader}`.replace(
+    shader.vertexShader = `uniform float uWind, uWindStrength;\n${shader.vertexShader}`.replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -63,7 +67,7 @@ function swaying(params: THREE.MeshStandardMaterialParameters, strength: number,
         vec2 root = vec2(0.0);
       #endif
       float gust = sin(uWind * 1.6 + root.x * 0.31 + root.y * 0.23) * 0.6 + sin(uWind * 2.7 + root.x * 0.9) * 0.25;
-      float lean = max(position.y, 0.0) * ${strength.toFixed(3)};
+      float lean = max(position.y, 0.0) * ${strength.toFixed(3)} * uWindStrength;
       transformed.x += gust * lean;
       transformed.z += gust * lean * 0.45;`,
     );
@@ -559,8 +563,12 @@ function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
 }
 
 export const NatureScene = memo(function NatureScene({ inspect = false }: { inspect?: boolean }) {
-  useFrame(({ clock }) => {
+  const reduced = useWorldMotion();
+  useFrame(({ clock }, delta) => {
     wind.value = clock.getElapsedTime();
+    const weather = weatherAt(worldNow());
+    const strength = weather === "wind" ? 1.85 : weather === "rain" ? 1.28 : .86;
+    windStrength.value = reduced.matches ? 0 : THREE.MathUtils.damp(windStrength.value, strength, 2, delta);
   });
   return (
     <group>
