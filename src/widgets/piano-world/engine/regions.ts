@@ -193,12 +193,14 @@ function encoreRegion(id: "lagoon" | "clockwork" | "symphony", from: RegionId, t
   instrument: InstrumentId, background: string, accent: string): RegionDef {
   const course = COURSES[id];
   return {
-    id, instrument, feature: "course", camera: [0, 8, 12], course,
+    // Look over the taller crowns to show more of the first landing.
+    id, instrument, feature: "course", camera: [0, 9.5, 11], course,
     portals: [{ to: from, ...backPortal(course), color: "#ffcf80" }, goalPortal(course, to, accent)],
     theme: {
       background, fog: [20, 62], floor: background, keyboardCase: background,
       white: "#ebe6ff", whitePressed: accent, black: "#28213c", blackPressed: accent,
-      pressedGlow: accent, sky: accent, ground: background, ambient: 1.25, sun: 1.6,
+      pressedGlow: accent, sky: id === "lagoon" ? "#b3f5ff" : id === "clockwork" ? "#ffe2ba" : "#d4ccff",
+      ground: background, ambient: 1.5, sun: 1.6,
       sunColor: "#ffefdc", dark: true, accent,
     },
   };

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RewardId } from "@/entities/character";
 import { storageKey } from "@/shared/lib/storage";
+import type { CourseId } from "../../engine/course";
 import type { Arrival } from "../../engine/physics";
 import { REGIONS, arrivalPoint, isRegionId, type RegionDef, type RegionId } from "../../engine/regions";
 import { REWARD_OF } from "./use-course-run";
@@ -28,18 +29,32 @@ export function readRegionLink() {
   return { region, visit };
 }
 
+const stages: readonly CourseId[] = ["clouds", "night", "ruins", "lagoon", "clockwork", "symphony"];
+
+/** A clear opens the following stage. Explicit links may ask for an earlier one. */
+function unlockedCourse(cleared: (id: CourseId) => boolean, limit?: CourseId): CourseId {
+  for (let i = limit ? stages.indexOf(limit) : stages.length - 1; i > 0; i--) {
+    if (cleared(stages[i - 1])) return stages[i];
+  }
+  return "clouds";
+}
+
+export function portalEntry(from: RegionId, to: RegionId, rewards: readonly RewardId[]): RegionEntry {
+  // Only the waterfall entrance skips ahead. Save a start, not a summit return.
+  if (from === "hall" && to === "clouds") {
+    return { region: unlockedCourse((id) => rewards.includes(REWARD_OF[id])), from: null };
+  }
+  return { region: to, from };
+}
+
 /** Members' course clears live on their character; guests' clears live in this browser. */
 export function resolveRegionLink(link: ReturnType<typeof readRegionLink>, memberRewards: readonly RewardId[] | null): RegionEntry {
   if (link.visit) return link.visit;
-  const cleared = (course: keyof typeof REWARD_OF) => memberRewards === null
+  const cleared = (course: CourseId) => memberRewards === null
     ? hasCleared(course)
     : memberRewards.includes(REWARD_OF[course]);
-  let region = link.region;
-  if (region === "symphony" && !cleared("clockwork")) region = "clockwork";
-  if (region === "clockwork" && !cleared("lagoon")) region = "lagoon";
-  if (region === "lagoon" && !cleared("ruins")) region = "ruins";
-  if (region === "ruins" && !cleared("night")) region = "night";
-  if (region === "night" && !cleared("clouds")) region = "clouds";
+  const course = REGIONS[link.region].course;
+  let region = course ? unlockedCourse(cleared, course.id) : link.region;
   if (isSecretPlace(region) && !foundBefore(region)) region = "hall";
   return { region, from: null };
 }
@@ -75,10 +90,10 @@ export function useRegionTravel(initialEntry: RegionEntry) {
     }
   }, []);
 
-  const travel = useCallback((to: RegionId, onSwap: (next: RegionDef) => void) => {
+  const travel = useCallback((destination: RegionId, rewards: readonly RewardId[], onSwap: (next: RegionDef) => void) => {
     if (transitioning.current) return;
     transitioning.current = true;
-    const from = regionRef.current.id;
+    const { region: to, from } = portalEntry(regionRef.current.id, destination, rewards);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setFading(true);
     timer.current = setTimeout(

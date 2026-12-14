@@ -135,6 +135,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const maestro = appearance.hat === "maestro-crown" && !display.tailoring?.headwear;
   const flameCrown = appearance.hat === "flame-crown" && !display.tailoring?.headwear;
   const crownLight = useRef<THREE.PointLight>(null);
+  const moonFill = useRef<THREE.PointLight>(null);
   const fx = useRef<StepEffectsApi>(null);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   const sim = useRef(createPlayerSim(playerPos));
@@ -176,6 +177,11 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     [items, region],
   );
   const course = region.course ?? null;
+  const encore = region.id === "lagoon" || region.id === "clockwork" || region.id === "symphony";
+  const contactUniforms = useMemo(() => ({
+    strength: { value: 0 },
+    ink: { value: encore ? new THREE.Color("#090c23") : new THREE.Color(.11, .055, .06) },
+  }), [encore]);
   /** How strongly luminous gear and pets show here. The island follows the shared clock. */
   const nightGlow = useRef(0);
   const island = region.island === true;
@@ -319,7 +325,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       const pad = contact.current;
       pad.visible = gap < 2.2 && !s.drifting;
       pad.position.set(s.pos.x, ground.height + .012, s.pos.z);
-      pad.material.uniforms.strength.value = .38 * Math.max(0,1-gap/2.2);
+      pad.material.uniforms.strength.value = (encore ? .59 : .38) * Math.max(0,1-gap/2.2);
     }
     if (landing && landing.impact > HARD_LANDING) fx.current?.dust(s.pos.x, s.pos.y, s.pos.z);
     // the region's own rules once you've moved (the island's secrets, the cave, the dream…)
@@ -533,6 +539,11 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const { camera: wantCamera, look } = scratch.current;
     const yaw = touchCamera === "off" ? 0 : orbit.current;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    // Soft reflected lamplight on the camera-facing side, fading out at sunrise.
+    if (moonFill.current) {
+      moonFill.current.position.set(s.pos.x + 1.45 * sin + .65 * cos, s.pos.y + 3.25, s.pos.z + 1.45 * cos - .65 * sin);
+      moonFill.current.intensity = 10 * nightGlow.current;
+    }
     // Leave the next landing visible beyond the wings on portrait touch screens.
     const zoom = course && camera instanceof THREE.PerspectiveCamera && camera.aspect < .8
       ? Math.min(1.46, .8 / camera.aspect) : 1;
@@ -670,6 +681,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         shadow-radius={3}
       />
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
+      {island && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
 
       <CastPreviewContext.Provider value={castPreview}>
         <FishingSightContext.Provider value={fishingSight}>
@@ -744,14 +756,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       {/* scaled up so the character reads at a glance against the giant keys */}
       <mesh ref={contact} rotation-x={-Math.PI/2}>
         <planeGeometry args={[2.06,1.49]} />
-        <shaderMaterial transparent depthWrite={false} uniforms={{strength:{value:0}}}
+        <shaderMaterial transparent depthWrite={false} uniforms={contactUniforms}
           vertexShader={`varying vec2 at;
             void main() { at = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`}
-          fragmentShader={`uniform float strength; varying vec2 at;
+          fragmentShader={`uniform float strength; uniform vec3 ink; varying vec2 at;
             void main() {
               float d = dot(at,at);
               float alpha = pow(max(0.,1.-d),2.);
-              gl_FragColor = vec4(.11,.055,.06,alpha*strength);
+              gl_FragColor = vec4(ink,alpha*strength);
               #include <colorspace_fragment>
             }`} />
       </mesh>

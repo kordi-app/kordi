@@ -8,17 +8,17 @@
 
 | 비밀 | 어디서 | 여는 조건 | 보상 | 엔진 | 화면 | 서버 |
 |---|---|---|---|---|---|---|
-| 폭포 뒤 동굴 → 구름 건반 | 섬 북서쪽 하프 폭포 뒤 | 폭포 뒤 동굴 안쪽의 작은 포탈로 걸어 들어가기 | 점프 코스 입장 | `island.ts` `CAVE_PORTAL` | `island/` | - |
+| 폭포 뒤 동굴 → 점프 코스 | 섬 북서쪽 하프 폭포 뒤 | 폭포 뒤 동굴 안쪽의 작은 포탈로 걸어 들어가기 | 최고 해금 단계 입장 | `island.ts` `CAVE_PORTAL` | `island/` | - |
 | 점프 코스 6단계 | 구름 → 밤 → 신전 → 정원 → 대성당 → 오케스트라 | 각 코스 꼭대기의 포탈이 다음 코스로 | 왕관 / **우주의 왕관** / 불꽃 왕관 / 심해의 왕관 / 시간의 군주 / 천상의 지휘자 | `course.ts` | `course-scene.tsx`, `storm-temple.tsx` | `CourseTimer`, `CharacterCatalog.REWARD_HATS` |
 | 자정의 종 → 하늘섬 | 종탑 지붕의 종 | 밤에 종에 다가가기 | 별자리 완성 기록 | `sky-island.ts`, `island.ts` `BELL` | `island/sky-island.tsx` | `WorldLobby.ringBell` |
 | 고양이의 꿈 → 달고래의 바다 | 섬 남서쪽 풀밭 | 고양이를 3번 쓰다듬고 따라가, 고양이가 앉은 자리로 걸어 들어가기 | 아기 달고래 펫 | `cat-walk.ts`, `dream-sea.ts` | `dream-sea.tsx` | `WorldSocketHandler.adoptWhale` |
 | 환영 벽 → 별이 잠든 동굴 | 폭포 서쪽 절벽 | 절벽의 그 지점으로 걸어 들어가기 (왕관이 있어야 보임) | 황금 목걸이 | `cave.ts` | `cave.tsx` | `WorldSocketHandler.takeNecklace` |
 | 꿈꾸는 석상 → 오르골 속 | 섬 북동쪽 숲속 빈터 | 석상 앞 거울 돌에 **앉기 감정 표현**으로 2초 앉아 있기 | 태엽 브로치 (첫 완주) | `statue.ts`, `music-box.ts` | `island/dreaming-statue.tsx`, `music-box.tsx` | `WorldLobby`, `WorldProgress` |
 
-## 1. 폭포 뒤 동굴 → 구름 건반
+## 1. 폭포 뒤 동굴 → 점프 코스
 
 - 섬 북서쪽 하프 폭포(줄을 따라 걸으면 연주돼요) 뒤 절벽에 동굴 입구가 있어요(`CLIFF.caveX0`~`caveX1`).
-- 동굴 안에는 밟으면 울리는 수정 세 개가 있고, 가장 안쪽에 작고 희미한 포탈(`hidden`)이 있어요. 이 포탈이 구름 건반 코스로 가요.
+- 동굴 안에는 밟으면 울리는 수정 세 개가 있고, 가장 안쪽에 작고 희미한 포탈(`hidden`)이 있어요. 처음에는 구름 건반으로, 이후에는 지금까지 연 가장 높은 단계의 출발점으로 바로 가요.
 
 ## 2. 점프 코스 6단계와 왕관
 

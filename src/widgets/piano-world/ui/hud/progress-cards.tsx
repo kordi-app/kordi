@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
 import { JumpIcon } from "./jump-icon";
 import { midiToNoteName } from "@/shared/lib/music";
 import { cn } from "@/shared/lib/utils";
@@ -37,9 +36,7 @@ function ProgressCard({
   ratio,
   barClass,
   hint,
-  children,
 }: {
-  children?: ReactNode;
   title: ReactNode;
   value: ReactNode;
   ratio: number;
@@ -52,6 +49,7 @@ function ProgressCard({
     <div
       className={cn(
         HUD_CARD,
+        "pointer-coarse:portrait:max-md:top-[calc(4.25rem+env(safe-area-inset-top))]",
         "pointer-coarse:landscape:top-16 pointer-coarse:landscape:left-[calc(7.75rem+env(safe-area-inset-left))] pointer-coarse:landscape:translate-x-0",
         "pointer-events-none absolute left-4 top-[7.5rem] w-[min(20rem,calc(100%-2rem))] px-4 pb-3 pt-3.5 hud-compact:w-[min(15rem,calc(100%-2rem))] hud-compact:px-3 hud-compact:pb-2.5 hud-compact:pt-2.5 md:left-6 md:top-32 lg:left-1/2 lg:top-6 lg:-translate-x-1/2",
       )}
@@ -80,7 +78,6 @@ function ProgressCard({
         />
       </div>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground hud-compact:line-clamp-2">{hint}</p>
-      {children}
     </div>
   );
 }
@@ -114,12 +111,10 @@ export function MelodyCard({
   );
 }
 
-export function CourseCard({ run, copy, resume }: {
+export function CourseCard({ run, copy }: {
   run: CourseRun;
   copy: PianoWorldCopy;
-  resume: { stage: number; start: () => void } | null;
 }) {
-  const t = useTranslations("home.world");
   const justFinished = run.finished;
   // each course's own heading, hint and bar colour (the cloud course is the plain one).
   // The 500 steps: a 300 is too pale to tell from the track on cream.
@@ -139,14 +134,7 @@ export function CourseCard({ run, copy, resume }: {
       ratio={run.reached / COURSES[run.course].goalIndex}
       barClass={look.bar}
       hint={justFinished ? copy.regions[run.course] : look.hint}
-    >
-      {resume && (
-        <button type="button" onClick={resume.start}
-          className="pointer-events-auto mt-2 min-h-11 w-full rounded-xl bg-palette-purple-700 px-3 text-sm font-semibold text-white hover:bg-palette-purple-800 active:scale-[.98]">
-          {t("resumeCourse", { stage: resume.stage })}
-        </button>
-      )}
-    </ProgressCard>
+    />
   );
 }
 

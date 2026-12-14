@@ -282,7 +282,7 @@ export const CRYSTALS: readonly Crystal[] = [
 ];
 export const CRYSTAL_REACH = 1.1;
 
-/** The secret portal at the back of the cave (to the cloud course) */
+/** The secret portal at the back of the cave opens the highest unlocked course. */
 export const CAVE_PORTAL = { x: (CAVE.x0 + CAVE.x1) / 2, z: CAVE.back + 1.4 };
 
 // --- warp stones -----------------------------------------------------------

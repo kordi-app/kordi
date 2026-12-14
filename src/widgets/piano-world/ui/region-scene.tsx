@@ -68,7 +68,7 @@ export function RegionScene(props: RegionSceneProps) {
 function RegionGround({ region, player, pressed, rewards, caveLight, hasNecklace, remotes }: RegionSceneProps) {
   if (region.course) {
     const course = region.course;
-    return <CourseScene key={course.id} course={course} pressed={pressed} rewardOwned={rewards.includes(REWARD_OF[course.id])} />;
+    return <CourseScene key={course.id} course={course} player={player} pressed={pressed} rewardOwned={rewards.includes(REWARD_OF[course.id])} />;
   }
   switch (region.feature) {
     case "dream":

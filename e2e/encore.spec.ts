@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { COURSES } from "../src/widgets/piano-world/engine/course";
+import { CAVE_PORTAL } from "../src/widgets/piano-world/engine/island";
 import { collectErrors, jumpUntilUp, openWorld, seedGuest, teleport, waitForRegion, where } from "./world";
 
 for (const id of ["clouds", "night", "ruins"] as const) {
@@ -40,27 +41,30 @@ for (const id of ["lagoon", "clockwork", "symphony"] as const) {
   });
 }
 
-test("resume remembers the last challenge even with a later course unlocked", async ({ page }) => {
-  await seedGuest(page, { bests: { clouds: 1, night: 1, ruins: 1, lagoon: 1, clockwork: 1 } });
-  await openWorld(page, "lagoon");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("kordi:v1:world.last-course.guest"))).toBe('"lagoon"');
-  await openWorld(page, "clouds");
-  await page.getByRole("button", { name: "4단계부터 이어 하기" }).click();
-  await waitForRegion(page, "lagoon");
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
-  await page.reload();
-  await waitForRegion(page, "lagoon");
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
-});
+for (const target of ["clouds", "lagoon"] as const) {
+  test("the waterfall leads straight to " + target, async ({ page }) => {
+    if (target === "lagoon") {
+      await page.addInitScript(() => {
+        localStorage.setItem("kordi:v1:world.last-course.guest", '"night"');
+        for (const id of ["clouds", "night", "ruins"]) localStorage.setItem("kordi:v1:world.cleared." + id, "true");
+      });
+    }
+    await openWorld(page, "hall");
+    await teleport(page, { ...CAVE_PORTAL, y: 0 });
+    await waitForRegion(page, target);
+    await expect(page.getByRole("button", { name: /단계부터 이어 하기/ })).toHaveCount(0);
+    await page.reload();
+    await waitForRegion(page, target);
+    await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
+  });
+}
 
 test.describe("mobile encore", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-  test("touch resume starts the last unlocked stage with no stars or reward", async ({ page }) => {
+  test("the waterfall starts the last unlocked stage with no stars or reward", async ({ page }) => {
     await seedGuest(page, { bests: { clouds: 1, night: 1, ruins: 1, lagoon: 1, clockwork: 1 } });
-    await openWorld(page, "clouds");
-    const resume = page.getByRole("button", { name: "6단계부터 이어 하기" });
-    await expect(resume).toBeInViewport({ ratio: 1 });
-    await resume.tap();
+    await openWorld(page, "hall");
+    await teleport(page, { ...CAVE_PORTAL, y: 0 });
     await waitForRegion(page, "symphony");
     await expect(page.getByText("✦ 0/4")).toBeVisible();
     await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);

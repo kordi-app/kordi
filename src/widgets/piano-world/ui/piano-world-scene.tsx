@@ -25,7 +25,7 @@ import type { PianoWorldCopy } from "./copy";
 import { EMOTES } from "../engine/interactables";
 import { WARP_STONES, warpArrival, type WarpStoneId } from "../engine/island";
 import { REGIONS, type RegionDef, type RegionFeature, type RegionId } from "../engine/regions";
-import { useCourseResume, useCourseRun } from "./hooks/use-course-run";
+import { useCourseRun } from "./hooks/use-course-run";
 import { useEmote } from "./hooks/use-emote";
 import { useInteractions } from "./hooks/use-interactions";
 import { useMelodyGame } from "./hooks/use-melody-game";
@@ -276,8 +276,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
 
   const { handlePlatform: handleCoursePlatform, enter: enterCourse } = course;
   const rewards = isGuest ? course.localRewards : (character?.unlocked ?? NO_REWARDS);
-  // Backtracking lands on an earlier summit, not at the start of a new challenge.
-  const resume = useCourseResume(owner, arrival.y ? undefined : region.course?.id, rewards);
   const memberAppearance = character?.appearance;
   const inCave = region.feature === "cave";
   const [guestChoices, setGuestChoices] = useLocalStorage<Partial<Appearance> | null>("world.guest-outfit", null);
@@ -333,7 +331,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   );
   const handlePortal = useCallback(
     (to: RegionId, preserveBanner = false) =>
-      travel(to, (next) => {
+      travel(to, rewards, (next) => {
         leaveDream();
         leaveMusicBox();
         // you arrive on your feet (the statue takes you as you sit)
@@ -349,6 +347,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       }),
     [
       travel,
+      rewards,
       leaveDream,
       leaveMusicBox,
       cancelEmote,
@@ -594,9 +593,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
       {!isMobile && region.feature === "melody" && nearKeys ? (
         <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
       ) : null}
-      {region.feature === "course" ? <CourseCard run={course.run} copy={copy}
-        resume={resume && !course.run.reached && !fading && !panel && !inventoryOpen && !menuOpen
-          ? { stage: resume.stage, start: () => handlePortal(resume.id) } : null} /> : null}
+      {region.feature === "course" ? <CourseCard run={course.run} copy={copy} /> : null}
       {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
       <PlaceBanner banner={banner} />
       {!panel && <VenueGuide region={region.id} position={playerPos} />}

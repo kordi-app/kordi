@@ -31,6 +31,7 @@ import {
 } from "../engine/course";
 import { anchorStar, starPreview, starWindow } from "../engine/encore";
 import { EncoreScene, MovingTrim, stepTint } from "./encore-scene";
+import { createKeySight, fadeOverheadKey, keyAtlas, mapKey } from "./encore-keys";
 import { CrownMesh } from "@/entities/character/three";
 import { useKeySprings } from "./hooks/use-key-springs";
 import { StormTemple } from "./storm-temple";
@@ -482,10 +483,12 @@ function Lantern({ x, y, z }: { x: number; y: number; z: number }) {
  */
 export const CourseScene = memo(function CourseScene({
   course,
+  player,
   pressed,
   rewardOwned,
 }: {
   course: CourseDef;
+  player: THREE.Vector3;
   /** keys held down right now; read every frame */
   pressed: RefObject<ReadonlySet<number>>;
   /** you already have this course's crown: the treasure shows no crown */
@@ -516,14 +519,18 @@ export const CourseScene = memo(function CourseScene({
     [course.id, night, platforms],
   );
   useEffect(() => () => outlines.forEach((g) => g.dispose()), [outlines]);
+  const atlas = useMemo(() => encore ? keyAtlas(course.id) : null, [encore, course.id]);
+  useEffect(() => () => atlas?.dispose(), [atlas]);
   // the same boxes as before, with softened edges (same bounds: the top is exactly where you land)
   const shapes = useMemo(
     () =>
-      platforms.map((p) => ({
-        top: new RoundedBoxGeometry(p.width, PLATFORM_THICKNESS, p.depth, 2, 0.07),
-        base: new RoundedBoxGeometry(p.width + 0.16, CASE_THICKNESS, p.depth + 0.16, 2, 0.05),
-      })),
-    [platforms],
+      platforms.map((p) => {
+        const top = new RoundedBoxGeometry(p.width, PLATFORM_THICKNESS, p.depth, 2, 0.07);
+        const base = new RoundedBoxGeometry(p.width + 0.16, CASE_THICKNESS, p.depth + 0.16, 2, 0.05);
+        if (atlas && p.kind !== "goal") mapKey(p, top, base);
+        return { top, base };
+      }),
+    [platforms, atlas],
   );
   useEffect(
     () => () =>
@@ -540,23 +547,26 @@ export const CourseScene = memo(function CourseScene({
   /** each step's resting glow (lanterns, the goal), restored when it's let go */
   const restGlow = useMemo(
     () =>
-      platforms.map((p) => {
+      platforms.map((p, i) => {
         const lantern = night && alwaysLit(p);
+        const tint = stepTint(course, p, i);
+        if (tint) return { colour: new THREE.Color(tint), intensity: .15 };
         return {
           colour: new THREE.Color(lantern ? LANTERN_COLOR : p.kind === "goal" ? "#a06a00" : night ? BEAM_COLOR : "#000000"),
           intensity: lantern ? 0.35 : p.kind === "goal" ? 0.3 : 0,
         };
       }),
-    [platforms, night],
+    [platforms, night, course],
   );
-  /** smoothed 0–1 visibility per step on the night course */
-  /** (night steps start dark and fade in; bell stones start solid) */
-  const levels = useRef(platforms.map(() => (night ? 0 : 1)));
+  const sight = useMemo(() => createKeySight(), []);
+  /** Smoothed visibility. Only the night course starts dark. */
+  const levels = useRef<number[]>(platforms.map(() => (night ? 0 : 1)));
 
   // slide, wobble, drop and light platforms from the same runtime the physics reads
-  useFrame((_, rawDelta) => {
+  useFrame(({ camera }, rawDelta) => {
     const t = courseRuntime.time;
     const fade = 1 - Math.exp(-Math.min(rawDelta, 0.05) * FADE_RATE);
+    if (encore) sight.aim(player, camera.position);
     platformGroups.current.forEach((group, i) => {
       if (!group) return;
       const p = platforms[i];
@@ -576,6 +586,15 @@ export const CourseScene = memo(function CourseScene({
         group.visible = y > -12; // gone once it's dropped well out of view
       }
       group.position.set(x, y, depthOffset(course,i,t));
+      if (encore) {
+        const covered = sight.blockedBy(p, group.position);
+        const level = levels.current[i];
+        if (covered || level < 1) {
+          const next = THREE.MathUtils.lerp(level, covered ? .12 : 1, fade);
+          levels.current[i] = next > .995 ? 1 : next;
+          fadeOverheadKey(group, levels.current[i]);
+        }
+      }
 
       // stepped on: glow (lit steps at night keep their light-driven intensity below)
       const top = tops.current[i];
@@ -678,7 +697,8 @@ export const CourseScene = memo(function CourseScene({
         // on the night course, steps that come and go fade with the light (bell stones with the bell)
         const fading = (night && !alwaysLit(p)) || p.behavior === "bell";
         const lantern = night && !fading;
-        const caseColor = p.kind === "goal" ? "#7a5418" : night ? "#151933" : temple ? "#2a201c" : "#526480";
+        const map = p.kind === "goal" ? null : atlas;
+        const caseColor = p.kind === "goal" ? "#7a5418" : night ? "#151933" : temple ? "#2a201c" : map ? "#ffffff" : "#526480";
         return (
           <group
             key={i}
@@ -693,7 +713,8 @@ export const CourseScene = memo(function CourseScene({
               castShadow
               receiveShadow
             >
-              <meshStandardMaterial color={caseColor} roughness={0.5} transparent={fading} opacity={fading && night ? 0 : 1} />
+              <meshStandardMaterial color={caseColor} map={map} roughness={0.5} transparent={fading} opacity={fading && night ? 0 : 1}
+                emissiveMap={map} emissive={map ? "#ffffff" : "#000000"} emissiveIntensity={map ? .36 : 0} />
             </mesh>
             <mesh
               ref={(el) => {
@@ -707,6 +728,8 @@ export const CourseScene = memo(function CourseScene({
             >
               <meshStandardMaterial
                 color={stepTint(course,p,i) ?? (p.behavior ? BEHAVIOR_COLORS[p.behavior] : (temple ? STONE_COLORS : COLORS)[p.kind])}
+                map={map}
+                emissiveMap={map}
                 emissive={restGlow[i].colour}
                 emissiveIntensity={restGlow[i].intensity}
                 roughness={temple ? 0.82 : p.kind === "black" ? 0.33 : 0.46}

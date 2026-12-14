@@ -6,6 +6,9 @@ import * as THREE from "three";
 import { STAR_STEP, STAR_CYCLE } from "../engine/encore";
 import { clockAngle, gearPhase, courseRuntime, goalSpots, type CourseDef, type Platform } from "../engine/course";
 import { makeSceneMeshesHook } from "./scene-mesh-kit";
+import { floorMap } from "./encore-floor";
+import { reefGeometry, reefs } from "./encore-reef";
+import { useBuilt } from "./island/shared";
 
 const useKit = makeSceneMeshesHook("encore.glb", ["Jelly", "Whale", "Wheel", "Face", "Pendulum", "Inlay", "Shoal", "Podium"] as const);
 const enamel = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .42 });
@@ -112,8 +115,38 @@ export function stepTint(course: CourseDef, p: Platform, i: number) {
   if (course.id === "clockwork") return p.behavior === "slide" ? "#7ee7d6" : p.behavior === "bounce" ? "#ffa8dd" : "#ffce81";
 }
 
+function CoralGarden() {
+  const reef = useBuilt(() => reefGeometry(true));
+  const grass = useBuilt(() => reefGeometry(false));
+  const lacquer = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .53, emissive: "#12233c" }));
+  return reefs.map(([x, z, scale, angle], i) => (
+    <mesh key={x} position={[x, 0, z]} rotation-y={angle} scale={scale} geometry={i % 2 ? grass : reef} material={lacquer} />
+  ));
+}
+
+function BandedPlanet() {
+  const planet = useBuilt(() => {
+    const geometry = new THREE.SphereGeometry(1, 48, 56);
+    const pos = geometry.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const lavender = new THREE.Color("#8366de"), pink = new THREE.Color("#ffacca");
+    const color = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const h = pos.getY(i) + .028 * Math.sin(5 * pos.getX(i) + 3 * pos.getZ(i));
+      color.copy(lavender).lerp(pink, .4 + .28 * Math.sin(10 * h) + .14 * Math.sin(30 * h));
+      color.toArray(colors, 3 * i);
+    }
+    return geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  });
+  return <mesh geometry={planet} rotation-x={.25}>
+    <meshStandardMaterial vertexColors roughness={.8} emissive="#351850" />
+  </mesh>;
+}
+
 export function EncoreScene({ course }: { course: CourseDef }) {
   const kit = useKit();
+  const floor = useMemo(() => floorMap(course), [course]);
+  useEffect(() => () => floor.dispose(), [floor]);
   const { treasure } = goalSpots(course);
   const pendulum = useRef<THREE.Group>(null);
   const shoal = useRef<THREE.Mesh>(null);
@@ -144,8 +177,9 @@ export function EncoreScene({ course }: { course: CourseDef }) {
       }
     }
     float.current?.children.forEach((o,i) => {
-      o.position.set((i%2 ? 1 : -1)*(9+1.4*Math.sin(t*.23+i)), 4+i*7.5+.42*Math.sin(t*1.1+i), -12-i*.9);
-      o.scale.y = 1.7+.25*Math.cos(t*1.7+i);
+      if (i === 0) o.position.set(-9.85 + .38 * Math.sin(t * .23), 1.82 + .16 * Math.sin(t), -5.52);
+      else o.position.set((i%2 ? 1 : -1)*(9+1.4*Math.sin(t*.23+i)), 4+i*7.5+.42*Math.sin(t*1.1+i), -12-i*.9);
+      o.scale.y = o.scale.x * (i === 0 ? .8 : 1) * (1 + .14 * Math.cos(t*1.7+i));
       o.rotation.y = t*.2+i;
     });
     wheels.current?.children.forEach((o,i) => {
@@ -157,9 +191,10 @@ export function EncoreScene({ course }: { course: CourseDef }) {
       <mesh geometry={kit.Inlay} material={enamel} position={[treasure.x,treasure.y,treasure.z]} />
       <mesh geometry={kit.Podium} material={glow} position={[treasure.x,treasure.y+.28,0]} />
     </>}
-    <mesh rotation-x={-Math.PI/2} position-y={-.015}>
+    {/* The high disappearing keys would cast a second, misleading route onto the star chart. */}
+    <mesh rotation-x={-Math.PI/2} position-y={-.015} receiveShadow={sea || clock}>
       <circleGeometry args={[18,72]} />
-      <meshStandardMaterial color={sea ? "#124266" : clock ? "#40202e" : "#242050"} />
+      <meshStandardMaterial color="#b0b0b0" map={floor} roughness={.83} emissive="white" emissiveMap={floor} emissiveIntensity={.49} />
     </mesh>
     <mesh rotation-x={-Math.PI/2} position-y={-.012}>
       <ringGeometry args={[17.88,18,96]}/>
@@ -168,13 +203,15 @@ export function EncoreScene({ course }: { course: CourseDef }) {
     <points ref={sky} geometry={stars}><pointsMaterial size={sea ? .1 : .065} color={sea ? "#7fffff" : clock ? "#ffc368" : "#fffaff"} /></points>
     {sea ? <>
       <DistantLight sea />
+      <CoralGarden />
       {kit && <>
-        <group ref={float}>{[0,1,2,3].map(i=><mesh key={i} geometry={kit.Jelly} scale={1.68} material={glow} />)}</group>
+        <group ref={float}>{[0,1,2,3].map(i=><mesh key={i} geometry={kit.Jelly} scale={i === 0 ? .72 : 1.68} material={glow} />)}</group>
         <mesh ref={shoal} geometry={kit.Shoal} material={glow} />
         <mesh ref={whale} args={[kit.Whale, enamel]} scale={2.15} />
       </>}
     </> : clock ? <>
       {kit && <>
+        <mesh geometry={kit.Wheel} material={enamel} scale={[1.46,.16,1.46]} />
         {[6,16,26].map(y => <mesh key={y} position={[0,y,-9.4]} geometry={kit.Face} rotation-x={Math.PI/2} scale={4} material={glow} />)}
         <group ref={pendulum} position={[0,16,-8.9]}>
           <mesh geometry={kit.Pendulum} scale={5} material={enamel} />
@@ -186,16 +223,16 @@ export function EncoreScene({ course }: { course: CourseDef }) {
       </group>
       {[-13,-7,7,13].map(x => <group key={x} position={[x,15,-8]}>
         <mesh><cylinderGeometry args={[.44,.76,36,12]} /><meshStandardMaterial color="#482634" /></mesh>
-        {[0,9,-9].map(y=><mesh key={y} position-y={y}><cylinderGeometry args={[.85,.85,.4,12]} /><meshStandardMaterial color="#ffb244" /></mesh>)}
+        {[0,9,-9,-14.78].map(y=><mesh key={y} position-y={y}><cylinderGeometry args={[.85,.85,.4,12]} /><meshStandardMaterial color="#ffb244" /></mesh>)}
       </group>)}
     </> : <>
       <DistantLight sea={false} />
       <StarChart course={course} />
-      {[[9,-3,-13],[-10,10,-14],[12,22,-16]].map(([x,y,z],i) => (
-        <group key={x} position={[x,y,z]} rotation-z={i%2 ? -.4 : .36} scale={i===1 ? 3.1 : 2.35}>
-          <mesh><sphereGeometry args={[1,40,24]}/>
+      {[[9,-3,-13,2.35],[-10,10,-14,3.1],[12,22,-16,2.35],[-9.6,1.08,-5.95,.93]].map(([x,y,z,r],i) => (
+        <group key={x} position={[x,y,z]} rotation-z={i%2 ? -.4 : .36} scale={r}>
+          {i === 3 ? <BandedPlanet /> : <mesh><sphereGeometry args={[1,40,24]}/>
             <meshStandardMaterial color={["#9c6ac8","#346cbb","#cf627e"][i]} roughness={.66}/>
-          </mesh>
+          </mesh>}
           <group rotation-x={-1.32}>
             <mesh><ringGeometry args={[1.22,1.67,80]}/>
               <meshBasicMaterial color="#c995ff" transparent opacity={.29} side={THREE.DoubleSide} depthWrite={false}/>

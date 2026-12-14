@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { storageKey } from "@/shared/lib/storage";
-import { courseResume } from "./use-course-run";
-import { readRegionLink, resolveRegionLink } from "./use-region-travel";
+import { portalEntry, readRegionLink, resolveRegionLink } from "./use-region-travel";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,12 +16,21 @@ function openLink(region: string, saved?: unknown, guestCloudsBest?: number) {
 }
 
 describe("course links and reloading a portal arrival", () => {
-  it("resumes only unlocked course starts and respects a previous choice", () => {
-    expect(courseResume("symphony", [])).toBeNull();
-    expect(courseResume("symphony", ["crown"])).toEqual({ id: "night", stage: 2 });
-    expect(courseResume("night", ["crown", "star-crown"])).toEqual({ id: "night", stage: 2 });
-    expect(courseResume(null, ["crown", "star-crown"])).toEqual({ id: "ruins", stage: 3 });
-    expect(courseResume("unknown", ["chrono-crown"])).toEqual({ id: "symphony", stage: 6 });
+  it("takes the waterfall entrance straight to the highest unlocked start", () => {
+    expect(portalEntry("hall", "clouds", [])).toEqual({ region: "clouds", from: null });
+    expect(portalEntry("hall", "clouds", ["crown"]).region).toBe("night");
+    expect(portalEntry("hall", "clouds", ["crown", "star-crown"]).region).toBe("ruins");
+    expect(portalEntry("hall", "clouds", ["flame-crown"]).region).toBe("lagoon");
+    expect(portalEntry("hall", "clouds", ["tide-crown"]).region).toBe("clockwork");
+    const final = portalEntry("hall", "clouds", ["chrono-crown", "maestro-crown"]);
+    expect(final).toEqual({ region: "symphony", from: null });
+    expect(openLink(final.region, final).visit).toEqual(final);
+  });
+
+  it("leaves summit returns, direct links and the other cave alone", () => {
+    expect(portalEntry("night", "clouds", ["chrono-crown"])).toEqual({ region: "clouds", from: "night" });
+    expect(resolveRegionLink(openLink("clouds"), ["chrono-crown"]).region).toBe("clouds");
+    expect(portalEntry("hall", "cave", ["chrono-crown"])).toEqual({ region: "cave", from: "hall" });
   });
 
   it("restores the matched region and its portal source without a course record", () => {
