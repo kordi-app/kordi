@@ -8,7 +8,7 @@ import { CASE_FRONT, CASE_H, SPAWN } from "../../engine/layout";
 import { FLOWER_BEDS } from "../../engine/nature";
 import { makeSceneMeshesHook } from "../scene-mesh-kit";
 import { quality } from "../quality";
-import { roundedRect } from "./shared";
+import { PaintedMaterial, roundedRect, useBuilt } from "./shared";
 
 const useCarvings = makeSceneMeshesHook("concert-garden.glb", ["Lyre", "Parterre"] as const);
 
@@ -134,17 +134,6 @@ function paving() {
   shade.addColorStop(1,"#38233900");
   ctx.fillStyle=shade;
   ctx.fillRect(-26.55,2.65,53.1,1.17);
-  // A brass stave with enamel note heads crosses the plaza.
-  for(let i=0;i<5;i++){
-    ctx.fillStyle="#ac875d";
-    ctx.fillRect(-28,10.15+i*.42,56,.064);
-  }
-  for(let i=0;i<26;i++){
-    const x = i*2.12-26.5, y=10.18+((i*3)%5)*.42;
-    ctx.fillStyle="#89704d";
-    ctx.fillRect(x+.191,y-1,.051,1);
-    ctx.beginPath(); ctx.ellipse(x,y,.26,.18,-.46,0,Math.PI*2); ctx.fill();
-  }
   for(let i=0;i<460;i++) {
     const x = hash(i,51)*61-30.5;
     const y = i%2 ? -8+hash(i,57)**2*4 : 4.1+hash(i,56)*9;
@@ -216,12 +205,10 @@ function PetalDrift() {
 }
 
 export function ConcertGarden() {
-  const floor = useMemo(()=>roundedRect(-33.2,33.2,-8.2,14.2,5.4),[]);
-  const map = useMemo(() => paving(),[]);
-  useEffect(()=>()=>{ floor.dispose(); map.dispose(); },[floor,map]);
+  const floor = useBuilt(() => roundedRect(-33.2, 33.2, -8.2, 14.2, 5.4));
   return <>
     <mesh geometry={floor} rotation-x={-Math.PI/2} position-y={-.004} receiveShadow>
-      <meshStandardMaterial map={map} roughness={.53}/>
+      <PaintedMaterial paint={paving} roughness={.53} />
     </mesh>
     <CaseInscription/>
     <Carvings/>

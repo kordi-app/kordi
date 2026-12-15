@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { ISLAND_BOUNDS, STREAM, hash, streamBankX } from "../../engine/island";
 import { TREES, woodland } from "../../engine/nature";
 import { HALL_FRONT_PIER } from "../../engine/hall-pier";
-import { SEA, STREAM_LEVEL, STREAM_ROCKS } from "../../engine/water";
+import { SEA, STREAM_LEVEL, STREAM_ROCKS, seaDistance } from "../../engine/water";
 import { quality } from "../quality";
 import { CREEK_BOULDER_PARTS, CREEK_COBBLE_PARTS, useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
 import { atPianoShore, COAST_ROCKS, COAST_ROCK_STRIDE, PIANO_REEFS, reefPose, shoreRockModel, shoreRockPose, type CoastRock } from "./coast-rocks";
@@ -17,11 +17,12 @@ import { mergeParts, paint } from "./shared";
  * line), pebbles, shells and driftwood on the beach, rocks in the surf, and
  * mushrooms at the feet of the woodland trees.
  *
- * Everything is vertex-coloured and merged into a few meshes by longitude.
+ * Keep the two shores in separate cells so the camera can cull both from
+ * the plaza. A single north-south strip would span the entire island.
  * The front surf rocks are batched separately to keep their authored normals.
  */
 
-const BAND = 50;
+const CELL_SIZE = 40;
 /** The CPU renderer keeps every n-th piece */
 const STRIDE = quality.tier === "minimal" ? 3 : 1;
 
@@ -36,16 +37,7 @@ const PIANO_SURF_TONES = ["#d9d7d0", "#cfd4d0", "#d6d4ca"];
 const CAPS = ["#e0604f", "#d9a066", "#e8785c"];
 const STEM = "#f3ead8";
 
-type Parts = { x: number; geometry: THREE.BufferGeometry; smooth?: boolean; fishingObstacle?: boolean }[];
-
-/** Signed distance to a rounded rectangle centred on (0, cz): negative inside */
-function roundBox(x: number, z: number, halfX: number, z0: number, z1: number, r: number) {
-  const qx = Math.abs(x) - halfX + r;
-  const qz = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + r;
-  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r;
-}
-/** …to the beach's outer edge, where the sea begins (the same shape ground.tsx gives the water) */
-const toSea = (x: number, z: number) => roundBox(x, z, ISLAND_BOUNDS.x + 9, ISLAND_BOUNDS.zMin - 9, ISLAND_BOUNDS.zMax + 9, 22);
+type Parts = { x: number; z: number; geometry: THREE.BufferGeometry; smooth?: boolean; fishingObstacle?: boolean }[];
 
 /** Bake an authored part into the scenery batch without changing the cached geometry. */
 function bakePart(source: THREE.BufferGeometry, color: string, x: number, y: number, z: number,
@@ -149,7 +141,7 @@ function streamReeds(parts: Parts) {
         const x = cx + (hash(k, 318) - 0.5) * 0.5;
         const bz = z + (hash(k, 319) - 0.5) * 1.3;
         parts.push({
-          x,
+          x, z: bz,
           geometry: paint(
             new THREE.ConeGeometry(0.04, tall, 4)
               .translate(0, tall / 2, 0)
@@ -161,8 +153,8 @@ function streamReeds(parts: Parts) {
         });
         if (b < 2) {
           const stalk = tall + 0.25;
-          parts.push({ x, geometry: paint(new THREE.CylinderGeometry(0.014, 0.018, stalk, 4).translate(x + 0.12, stalk / 2, bz + 0.1), REEDS[0]) });
-          parts.push({ x, geometry: paint(new THREE.CylinderGeometry(0.05, 0.05, 0.26, 6).translate(x + 0.12, stalk - 0.08, bz + 0.1), CATTAIL) });
+          parts.push({ x, z: bz, geometry: paint(new THREE.CylinderGeometry(0.014, 0.018, stalk, 4).translate(x + 0.12, stalk / 2, bz + 0.1), REEDS[0]) });
+          parts.push({ x, z: bz, geometry: paint(new THREE.CylinderGeometry(0.05, 0.05, 0.26, 6).translate(x + 0.12, stalk - 0.08, bz + 0.1), CATTAIL) });
         }
       }
     }
@@ -184,13 +176,13 @@ function starfish(x: number, z: number, n: number) {
 function surfrock(parts: Parts, models: HallFallsMeshes | null, rock: CoastRock) {
   const { x, y, z, size, seed } = rock;
   if (!models) {
-    parts.push({ x, fishingObstacle: true, geometry: stone(x, y, z, size, seed, SEA_ROCKS) });
+    parts.push({ x, z, fishingObstacle: true, geometry: stone(x, y, z, size, seed, SEA_ROCKS) });
     return;
   }
   const smooth = atPianoShore(rock);
   const tones = smooth ? PIANO_SURF_TONES : SEA_ROCKS;
   const pose = shoreRockPose(rock);
-  parts.push({ x, smooth, fishingObstacle: true, geometry: bakePart(shoreRockModel(rock, models), tones[Math.floor(hash(seed, 305) * tones.length)],
+  parts.push({ x, z, smooth, fishingObstacle: true, geometry: bakePart(shoreRockModel(rock, models), tones[Math.floor(hash(seed, 305) * tones.length)],
     pose.x, pose.y, pose.z, pose.sx, pose.sy, pose.sz, pose.yaw) });
 }
 
@@ -201,34 +193,34 @@ function beach(parts: Parts, models: HallFallsMeshes | null) {
   for (let n = 0; n < 12000; n += STRIDE) {
     const x = (hash(n, 341) * 2 - 1) * spanX;
     const z = z0 + hash(n, 342) * (z1 - z0);
-    const sea = toSea(x, z);
+    const sea = seaDistance(x, z);
     const pick = hash(n, 343);
     if (sea > -7.2 && sea < -0.6) {
       // on the sand: mostly pebbles, gathering toward the tideline; now and then a shell, a starfish, a log
       if (hash(n, 344) > 0.35 + (sea + 7.2) * 0.09) continue;
-      if (pick < 0.74) parts.push({ x, geometry: stone(x, -0.02, z, 0.07 + hash(n, 345) ** 2 * 0.25, n, PEBBLES, models?.Coast_Pebble) });
+      if (pick < 0.74) parts.push({ x, z, geometry: stone(x, -0.02, z, 0.07 + hash(n, 345) ** 2 * 0.25, n, PEBBLES, models?.Coast_Pebble) });
       else if (pick < 0.93) {
         if (models) {
-          parts.push({ x, geometry: bakePart(models.Coast_Scallop, SHELLS[n % SHELLS.length], x, 0.014, z,
+          parts.push({ x, z, geometry: bakePart(models.Coast_Scallop, SHELLS[n % SHELLS.length], x, 0.014, z,
             0.116, 0.10, 0.11, hash(n, 346) * 6.28) });
           continue;
         }
         const shell = new THREE.SphereGeometry(0.1, 6, 4).scale(1.2, 0.45, 0.9).rotateY(hash(n, 346) * 6.28).translate(x, 0.01, z);
-        parts.push({ x, geometry: paint(shell, SHELLS[n % SHELLS.length]) });
-      } else if (pick < 0.97) parts.push({ x, geometry: models
+        parts.push({ x, z, geometry: paint(shell, SHELLS[n % SHELLS.length]) });
+      } else if (pick < 0.97) parts.push({ x, z, geometry: models
         ? bakePart(models.Coast_Star, "#ffd4b8", x, 0.016, z, 0.225, 0.20, 0.225, hash(n, 331) * 6.28)
         : starfish(x, z, n) });
       else {
         if (models) {
           const width = 0.74 + hash(n, 347) * 0.57;
-          parts.push({ x, geometry: bakePart(models.Coast_Driftwood, DRIFTWOOD, x, 0.026, z, width, 0.86, 0.94, hash(n, 348) * 6.28) });
+          parts.push({ x, z, geometry: bakePart(models.Coast_Driftwood, DRIFTWOOD, x, 0.026, z, width, 0.86, 0.94, hash(n, 348) * 6.28) });
           continue;
         }
         const log = new THREE.CylinderGeometry(0.1, 0.14, 1.4 + hash(n, 347) * 1.4, 6)
           .rotateZ(Math.PI / 2)
           .rotateY(hash(n, 348) * 6.28)
           .translate(x, 0.08, z);
-        parts.push({ x, geometry: paint(log, DRIFTWOOD) });
+        parts.push({ x, z, geometry: paint(log, DRIFTWOOD) });
       }
     }
   }
@@ -242,7 +234,7 @@ function beach(parts: Parts, models: HallFallsMeshes | null) {
 function pianoReefs(parts: Parts, models: HallFallsMeshes) {
   for (const reef of PIANO_REEFS) {
     const { x, y, z, sx, sy, sz, yaw } = reefPose(reef);
-    parts.push({ x, fishingObstacle: true, geometry: bakePart(models[reef.part], "#ffffff", x, y, z, sx, sy, sz, yaw) });
+    parts.push({ x, z, fishingObstacle: true, geometry: bakePart(models[reef.part], "#ffffff", x, y, z, sx, sy, sz, yaw) });
   }
 }
 
@@ -265,7 +257,7 @@ function frontTidePools(parts: Parts, models: HallFallsMeshes) {
       const source = large ? models.Coast_Surfrock : i % 5 === 0 ? models.Coast_Scallop : models.Coast_Pebble;
       const tone = large ? "#a5aaa8" : i % 5 === 0 ? "#fff1dc" : "#ddd1b8";
       const y = swell ? SEA.level + (large ? -0.03 : 0.025) : 0.006;
-      parts.push({ x, fishingObstacle: large && swell, geometry: bakePart(source, tone, x, y, z, scale * 1.17, scale, scale * 0.91, yaw) });
+      parts.push({ x, z, fishingObstacle: large && swell, geometry: bakePart(source, tone, x, y, z, scale * 1.17, scale, scale * 0.91, yaw) });
     }
   }
 }
@@ -282,9 +274,9 @@ function mushrooms(parts: Parts) {
       const x = tree.x + Math.cos(angle) * out;
       const z = tree.z + Math.sin(angle) * out;
       const s = 0.8 + hash(n, 356) * 0.9;
-      parts.push({ x, geometry: paint(new THREE.CylinderGeometry(0.035 * s, 0.05 * s, 0.16 * s, 5).translate(x, 0.08 * s, z), STEM) });
+      parts.push({ x, z, geometry: paint(new THREE.CylinderGeometry(0.035 * s, 0.05 * s, 0.16 * s, 5).translate(x, 0.08 * s, z), STEM) });
       parts.push({
-        x,
+        x, z,
         geometry: paint(new THREE.SphereGeometry(0.13 * s, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.8, 1).translate(x, 0.14 * s, z), cap),
       });
     }
@@ -304,7 +296,7 @@ export function buildIslandDressing(models: HallFallsMeshes | null) {
   for (const part of parts) {
     const smooth = part.smooth ?? false;
     const fishingObstacle = part.fishingObstacle ?? false;
-    const key = `${Math.floor(part.x / BAND)}:${smooth}:${fishingObstacle}`;
+    const key = `${Math.floor(part.x / CELL_SIZE)}:${Math.floor(part.z / CELL_SIZE)}:${smooth}:${fishingObstacle}`;
     const band = bands.get(key);
     if (band) band.list.push(part.geometry);
     else bands.set(key, { smooth, fishingObstacle, list: [part.geometry] });

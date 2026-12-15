@@ -7,6 +7,10 @@ import { collectErrors, openWorld, teleport, waitForRegion, where } from "./worl
 
 test("Kordi stays visible while walking behind the harp waterfall", async ({ page }) => {
   const errors = collectErrors(page);
+  let treeRequests = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/world/models/hall-trees.glb")) treeRequests++;
+  });
   await openWorld(page, "hall");
   const start = { x: CAVE_PORTAL.x, y: 0, z: CLIFF.front + 5 };
   await teleport(page, start);
@@ -36,6 +40,8 @@ test("Kordi stays visible while walking behind the harp waterfall", async ({ pag
   }
   expect((await where(page)).z).toBeLessThan(CLIFF.front);
   await expect.poll(() => page.evaluate(() => window.__kordi?.markerVisible)).toBe(false);
+  // Returning through the portal reuses the parsed trees from the first visit.
+  expect(treeRequests).toBe(1);
   expect(errors).toEqual([]);
 });
 

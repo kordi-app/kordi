@@ -6,7 +6,11 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { useWorldModelUrl } from "./world-model-url";
 
 /** Reuse immutable geometries between their consumers without suspending the world scene. */
-export function makeSceneMeshesHook<const Parts extends readonly string[]>(file: string, names: Parts) {
+export function makeSceneMeshesHook<const Parts extends readonly string[]>(
+  file: string,
+  names: Parts,
+  requiredAttributes: readonly string[] = [],
+) {
   type Kit = Record<Parts[number], BufferGeometry>;
   const loaded = new Map<string, Kit>();
   const pending = new Map<string, Promise<Kit>>();
@@ -20,6 +24,9 @@ export function makeSceneMeshesHook<const Parts extends readonly string[]>(file:
       const entries = names.map((name) => {
         const mesh = scene.getObjectByName(name);
         if (!(mesh instanceof Mesh)) throw new Error(`Missing model part ${name} in ${url}`);
+        for (const attribute of requiredAttributes) {
+          if (!mesh.geometry.hasAttribute(attribute)) throw new Error(`Missing ${attribute} on ${name} in ${url}`);
+        }
         return [name, mesh.geometry] as const;
       });
       const kit = Object.fromEntries(entries) as Kit;

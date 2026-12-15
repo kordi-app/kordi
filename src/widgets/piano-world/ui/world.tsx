@@ -52,14 +52,12 @@ import { debugSeam } from "../lib/debug-seam";
 import { catchPose, rodLineActive, type KordiMotion, type FishingMotion } from "@/entities/character";
 import { KordiModel } from "@/entities/character/three";
 import { Portal as WorldPortal } from "./portal";
-import { NeonWorldDressing } from "./neon-world-dressing";
 import { FishingShadows } from "./neon-fishing/shadows";
 import type { FishingAim } from "./neon-fishing/aim";
 import { useWorldOrbit } from "./hooks/use-touch-camera";
 import { useFishingAim } from "./neon-fishing/use-fishing-aim";
 import { CastPreviewContext } from "./neon-fishing/cast-preview";
 import { createFishingSight, FishingSightContext, updateFishingSight, visitorFocus } from "./neon-fishing/fishing-sight";
-import { RegionDecor } from "./region-decor";
 import { RemoteKordi } from "./remote-kordi";
 import { StepEffects as WorldEffects, type StepEffectsApi } from "./step-effects";
 import { TargetBeam } from "./target-beam";
@@ -96,6 +94,8 @@ const StepEffects = memo(WorldEffects);
 const Portal = memo(WorldPortal);
 const GROTTO_LIGHT = new THREE.Color("#a1e2ff");
 const LAMP_LIGHT = new THREE.Color("#ffe4cc");
+const RegionDecor = lazy(() => import("./region-decor").then(({ RegionDecor }) => ({ default: RegionDecor })));
+const NeonWorldDressing = lazy(() => import("./neon-world-dressing").then(({ NeonWorldDressing }) => ({ default: NeonWorldDressing })));
 const HookedFish = lazy(() => import("./neon-fishing/hooked-fish"));
 
 interface WorldProps {
@@ -124,7 +124,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing, orbitMode }: WorldProps) {
+export const World = memo(function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing, orbitMode }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -797,7 +797,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
           </FishingSightContext.Provider>
         </CastPreviewContext.Provider>
       </Foreground.Provider>
-      <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />
+      {region.id === "neon" || region.id === "cathedral" || region.id === "lounge" ? (
+        <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />
+      ) : null}
       {region.id === "neon" ? <NeonWorldDressing /> : null}
       {items.map((item) => {
         switch (item.id) {
@@ -878,4 +880,4 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       ))}
     </>
   );
-}
+});

@@ -4,7 +4,7 @@ import { fishingSite } from "../engine/neon-stops";
 import { fishingTransaction } from "../lib/neon-fishing-store";
 import type { Fish } from "../lib/neon-fishing";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATCH_SHOW_MS, IDLE_ROD, type FishingMotion, type RodAction } from "@/entities/character";
 import { Vector3 } from "three";
 import { useTranslations } from "next-intl";
@@ -12,7 +12,6 @@ import { CASE_H, SPAWN } from "../engine/layout";
 import type { NeonRelayEvent } from "../engine/neon-relay";
 import { KeepGuide } from "./citadel/keep-guide";
 import { NeonMap, NeonMapButton } from "./neon-district";
-import { NeonFishingPanel } from "./neon-fishing/panel";
 import type { FishingAim } from "./neon-fishing/aim";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
@@ -34,7 +33,6 @@ import { VenueGuide } from "./venue-guide";
 import { useWorldAudio } from "../audio/use-world-audio";
 import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit";
 import { AppearanceMirror } from "@/features/character-customize";
-import { LiveTailorShop } from "./tailor-shop";
 import { useWorldHarbor } from "./hooks/use-harbor-ledger";
 import { WorldInventory } from "./hud/world-inventory";
 import { useWorldControls } from "./hooks/use-world-controls";
@@ -60,6 +58,9 @@ import { FirstFrames } from "./first-frames";
 import { ChordCardPanel, WarpPanel, WishPanel } from "./interaction-panels";
 import { World, type WorldDisplay, type WorldEvents } from "./world";
 import { rememberGuestName } from "./hooks/guest-name";
+
+const NeonFishingPanel = lazy(() => import("./neon-fishing/panel").then(({ NeonFishingPanel }) => ({ default: NeonFishingPanel })));
+const LiveTailorShop = lazy(() => import("./tailor-shop").then(({ LiveTailorShop }) => ({ default: LiveTailorShop })));
 
 /** stable while a member's character loads, so the memoized display doesn't churn */
 const NO_REWARDS: readonly RewardId[] = [];
@@ -242,6 +243,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const { isMobile, openMobile } = useSidebar();
   const menuOpen = isMobile && openMobile;
   const fishingCopy = useTranslations("neonFishing");
+  const a11y = useTranslations("a11y");
   const fishing = useRef<FishingMotion>({ ...IDLE_ROD, distance: 2.88, waterY: -0.19, reduced: false });
   const [stowing, setStowing] = useState(false);
   function closePanel() {
@@ -290,6 +292,11 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const cosmicCrown = equippedHeadwear(isGuest ? wornGuestHat : memberAppearance?.hat, tailoring) === "star-crown";
 
   const online = presenceInfo.status === "online";
+  const { others } = presenceInfo;
+  const presence = useMemo(
+    () => ({ online, remotes, others, lift, sendPosition, takeBallNews, sendBall }),
+    [online, remotes, others, lift, sendPosition, takeBallNews, sendBall],
+  );
   /** Region events can use the same transition as physical portals. */
   const portalRef = useRef<(to: RegionId, preserveBanner?: boolean) => void>(() => {});
   const exitCave = useCallback(() => {
@@ -421,7 +428,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
     [
       handleStep,
       footstep,
-      handleRemoteStep,      handleCatStep,
+      handleRemoteStep,
+      handleCatStep,
       handleBallNote,
       handlePlatform,
       handlePortal,
@@ -572,7 +580,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
-            presence={{ online, remotes, others: presenceInfo.others, lift, sendPosition, takeBallNews, sendBall }}
+            presence={presence}
             display={display}
             events={events}
           />
@@ -628,9 +636,25 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
       ) : null}
       {panel?.kind === "salonMirror" && <AppearanceMirror tailoring={tailoring}
         guest={isGuest ? { appearance, save: equipGuest } : undefined} onClose={() => setPanel(null)} />}
-      {panel?.kind === "tailor" && <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />}
       {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
-      {panel?.kind === "neonMarket" && (!site || !stowing) ? <NeonFishingPanel handheld={isMobile} suspended={menuOpen} onGuestFishing={isGuest ? reportGuestAction : undefined} onAimReadyChange={atWater ? setFishingReady : undefined} aim={atWater ? aim : undefined} onRod={updateRod} kind={panel.stop} owner={owner} onClose={closePanel} /> : null}
+      <Suspense fallback={<WorldLoading drawing label={a11y("loading")} />}>
+        {panel?.kind === "tailor" && (
+          <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />
+        )}
+        {panel?.kind === "neonMarket" && (!site || !stowing) ? (
+          <NeonFishingPanel
+            handheld={isMobile}
+            suspended={menuOpen}
+            onGuestFishing={isGuest ? reportGuestAction : undefined}
+            onAimReadyChange={atWater ? setFishingReady : undefined}
+            aim={atWater ? aim : undefined}
+            onRod={updateRod}
+            kind={panel.stop}
+            owner={owner}
+            onClose={closePanel}
+          />
+        ) : null}
+      </Suspense>
       {panel?.kind === "chordCard" ? (
         <ChordCardPanel
           card={panel.card}

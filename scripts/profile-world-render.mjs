@@ -1,5 +1,7 @@
 /**
- * Count GPU work in a few fixed Grand Hall views.
+ * Time the first Grand Hall frame and count GPU work in a few fixed views.
+ * firstFrameMs runs from navigation to the animation frame following the
+ * first on-screen draw. Optional models can still be loading then.
  *
  * Start the app with NEXT_PUBLIC_DEBUG_SEAM=1, then run
  *   node scripts/profile-world-render.mjs http://localhost:3456 high
@@ -50,6 +52,9 @@ try {
       prototype[name] = function (...args) {
         const render = state(this);
         work[render.offscreen ? "offscreen" : "screen"]++;
+        if (!render.offscreen && work.screen === 1) {
+          requestAnimationFrame(() => { window.firstFrameMs = Math.round(performance.now()); });
+        }
         if (render.offscreen && render.width < 700 && render.height < 480) work.smallTarget++;
         if (args[0] === this.TRIANGLES) work.triangles += (args[vertices] / 3) * (instances < 0 ? 1 : args[instances]);
         return Reflect.apply(original, this, args);
@@ -86,7 +91,8 @@ try {
   const url = new URL("/ko", origin);
   url.search = new URLSearchParams({ region: "hall", quality });
   await page.goto(url.href);
-  await page.waitForFunction(() => window.__kordi?.region === "hall", null, { timeout: 120_000 });
+  await page.waitForFunction(() => window.__kordi?.region === "hall" && window.firstFrameMs, null, { timeout: 120_000 });
+  const firstFrameMs = await page.evaluate(() => window.firstFrameMs);
   const samples = {};
   for (const [name, x, z, y] of [["plaza", 0, 5, 0], ["aquarium", 11.8, 32.5, 0], ["shore", -2.5, 50.9, .067]]) {
     await page.evaluate((point) => { window.__kordi.teleport = point; }, { x, y, z });
@@ -94,7 +100,7 @@ try {
     await page.waitForTimeout(1500); // exclude the camera's settle and the first upload of meshes
     samples[name] = await page.evaluate(() => window.measureWorld(2700));
   }
-  console.log(JSON.stringify({ quality, samples }, null, 2));
+  console.log(JSON.stringify({ quality, firstFrameMs, samples }, null, 2));
 } finally {
   await browser.close();
 }

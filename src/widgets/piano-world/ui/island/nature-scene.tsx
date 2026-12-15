@@ -1,14 +1,13 @@
 "use client";
 
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
 import { useWorldMotion } from "../hooks/use-world-motion";
 import { weatherAt, worldNow } from "../../world-clock";
-import { useWorldModelUrl } from "../world-model-url";
+import { makeSceneMeshesHook } from "../scene-mesh-kit";
 import { blocksFishingSight, FishingSightContext } from "../neon-fishing/fishing-sight";
 import { grassTuft, shrubSprigs } from "./ground-plants";
 import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
@@ -322,38 +321,7 @@ const flowerPose: Poser = (_, i, out) => {
 const TREE_MESHES = [
   "Oak_Bark", "Oak_Canopy", "Oak_Canopy_Low", "Pine_Bark", "Pine_Canopy", "Pine_Canopy_Low",
 ] as const;
-type TreeMeshes = Record<(typeof TREE_MESHES)[number], THREE.BufferGeometry>;
-
-function useTreeMeshes() {
-  const url = useWorldModelUrl("hall-trees.glb");
-  const [models, setModels] = useState<TreeMeshes | null>(null);
-  useEffect(() => {
-    let released = false;
-    const dispose = new Set<THREE.BufferGeometry | THREE.Material>();
-    new GLTFLoader().load(url, ({ scene }) => {
-      scene.traverse((child) => {
-        if (!(child instanceof THREE.Mesh)) return;
-        dispose.add(child.geometry);
-        for (const material of Array.isArray(child.material) ? child.material : [child.material]) dispose.add(material);
-      });
-      const entries = TREE_MESHES.map((name) => {
-        const child = scene.getObjectByName(name);
-        return child instanceof THREE.Mesh && child.geometry.hasAttribute("color") ? [name, child.geometry] : null;
-      });
-      if (!released && entries.every((entry) => entry !== null)) {
-        setModels(Object.fromEntries(entries) as TreeMeshes);
-      } else {
-        for (const asset of dispose) asset.dispose();
-        dispose.clear();
-      }
-    }, undefined, () => { /* The original geometry stays visible if an asset fails to load. */ });
-    return () => {
-      released = true;
-      for (const asset of dispose) asset.dispose();
-    };
-  }, [url]);
-  return models;
-}
+const useTreeMeshes = makeSceneMeshesHook("hall-trees.glb", TREE_MESHES, ["color"]);
 
 function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
   items: readonly Tree[];
@@ -384,7 +352,6 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
     const at = new THREE.Vector3(), size = new THREE.Vector3();
     const p: Pose = { sink: 0, tiltX: 0, tiltZ: 0, sx: 1, sy: 1, sz: 1 };
     return spatialBatches(items, 28).map(({ key, items, indices }) => {
-      const bounds = new THREE.Box3();
       const cells = items.map((item, localIndex) => {
         const i = indices[localIndex];
         upright(item, i, p);
@@ -394,7 +361,6 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
         size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
         const matrix = new THREE.Matrix4().compose(at, q, size);
         const treeBounds = localBounds.clone().applyMatrix4(matrix).expandByScalar(0.28);
-        bounds.union(treeBounds);
         color(i, tone);
         const leaf = tone.clone();
         trunkColor(i, tone);
@@ -403,7 +369,8 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
       return {
         key,
         cells,
-        bounds: bounds.expandByScalar(.5).getBoundingSphere(new THREE.Sphere()),
+        nearBounds: new THREE.Box3(),
+        farBounds: new THREE.Box3(),
         meshes: Array.from({ length: 4 }, () => ({ current: null as THREE.InstancedMesh | null })),
       };
     });
@@ -413,10 +380,14 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
   const shortRange = !inspect && quality.tier === "minimal";
   const update = ({ x, z }: THREE.Vector3Like) => {
     const range = quality.tier === "high" ? 35 : 25;
-    for (const { cells, bounds, meshes } of batches) {
+    for (const { cells, nearBounds, farBounds, meshes } of batches) {
       const farA = meshes[0].current, farB = meshes[1].current;
       const nearA = meshes[2].current, nearB = meshes[3].current;
       if (!farA || !farB) continue;
+      // A far tree on the other side of a cell shouldn't keep the entire
+      // detailed batch in the camera, shadow map or reflection.
+      nearBounds.makeEmpty();
+      farBounds.makeEmpty();
       let nearCount = 0, farCount = 0;
       for (const item of cells) {
         if (item.hidden) continue;
@@ -424,6 +395,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
         if (shortRange && distance > 68 ** 2) continue; // beyond the minimal-tier Hall fog
         const near = nearA && nearB && distance < range ** 2;
         const trunk = near ? nearA! : farA, leaf = near ? nearB! : farB;
+        (near ? nearBounds : farBounds).union(item.bounds);
         const i = near ? nearCount++ : farCount++;
         trunk.setMatrixAt(i, item.matrix);
         leaf.setMatrixAt(i, item.matrix);
@@ -436,7 +408,10 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
         const mesh = ref.current;
         if (!mesh) continue;
         mesh.visible = mesh.count > 0;
-        mesh.boundingSphere = bounds; // valid for every potential LOD split in this cell
+        if (!mesh.visible) continue;
+        const bounds = mesh === nearA || mesh === nearB ? nearBounds : farBounds;
+        mesh.boundingSphere = bounds.getBoundingSphere(mesh.boundingSphere ?? new THREE.Sphere());
+        mesh.boundingSphere.radius += .5; // allow for the wind shader
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }

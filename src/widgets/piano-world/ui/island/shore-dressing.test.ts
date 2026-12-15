@@ -25,7 +25,12 @@ it("merges all authored creek and coast parts with the live scenery batches", as
   ])) as HallFallsMeshes;
   const coast = buildIslandDressing(models);
   const creek = buildStreamStones(models);
-  expect(coast.length).toBeGreaterThan(3);
+  // Batches that stretch between opposite beaches would be drawn even from the dry plaza.
+  expect(coast.some(({ geometry }) => geometry.boundingSphere!.center.z < 0)).toBe(true);
+  expect(coast.some(({ geometry }) => geometry.boundingSphere!.center.z > 0)).toBe(true);
+  for (const { geometry } of coast) {
+    expect(geometry.boundingSphere!.radius).toBeLessThan((SEA.zMax - SEA.zMin) / 2);
+  }
   // The detailed rocks keep their Blender normals in a dedicated front-shore batch.
   const smooth = coast.filter((band) => band.smooth);
   expect(smooth.length).toBeGreaterThan(0);

@@ -10,7 +10,7 @@ import { SEA, STREAM_LEVEL } from "../../engine/water";
 import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { SEA_MESH, SEA_SURFACE_GLSL } from "./sea-surface";
 import { PIANO_SURF_PHASE_GLSL } from "./piano-surf";
-import { SAND, roundedRect } from "./shared";
+import { PaintedMaterial, SAND, roundedRect } from "./shared";
 import { Water } from "./water";
 
 /**
@@ -28,6 +28,42 @@ const GRASS_RADIUS = 18;
  * tufts standing on it like dark weeds instead of belonging to a lawn.
  */
 const GRASS_BASE = "#a9cc7c";
+
+/**
+ * Sample the same two-unit grid, then soften the entire layer once. A canvas
+ * filter runs for every draw, so filtering individual cells stalls the GPU
+ * before it can draw the first frame. Fine details go on the full-size map.
+ */
+function paintGrassTint(ctx: CanvasRenderingContext2D) {
+  const step = 2;
+  const tint = document.createElement("canvas");
+  tint.width = Math.ceil((GROUND.x1 - GROUND.x0) / step);
+  tint.height = Math.ceil((GROUND.z1 - GROUND.z0) / step);
+  const layer = tint.getContext("2d")!;
+  for (let row = 0; row < tint.height; row++) {
+    const z = GROUND.z0 + row * step;
+    for (let col = 0; col < tint.width; col++) {
+      const x = GROUND.x0 + col * step;
+      const meadow = bloom(x, z);
+      if (meadow > 0.2) {
+        layer.globalAlpha = meadow * 0.6;
+        layer.fillStyle = "#cbe08c";
+        layer.fillRect(col, row, 1, 1);
+      }
+      const wood = woodland(x, z);
+      if (wood < 0.45) continue;
+      layer.globalAlpha = (wood - 0.45) * 0.55;
+      layer.fillStyle = "#6f9a52";
+      layer.fillRect(col, row, 1, 1);
+    }
+  }
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.filter = `blur(${1.5 * PX_PER_UNIT}px)`;
+  const cell = step * PX_PER_UNIT;
+  ctx.drawImage(tint, 0, 0, tint.width * cell, tint.height * cell);
+  ctx.restore();
+}
 
 function paintGround() {
   const width = (GROUND.x1 - GROUND.x0) * PX_PER_UNIT;
@@ -63,26 +99,7 @@ function paintGround() {
     const [x, z] = anywhere(i, 81);
     blob(x, z, 1 + hash(i, 83) * 6, patches[i % patches.length], 0.55);
   }
-  // lighter, yellower grass where the flowers bloom; deeper green in the woods
-  // (blurred, so each edge is a soft gradient rather than 2-unit steps)
-  ctx.save();
-  ctx.filter = `blur(${1.5 * U}px)`;
-  for (let z = GROUND.z0; z < GROUND.z1; z += 2) {
-    for (let x = GROUND.x0; x < GROUND.x1; x += 2) {
-      const meadow = bloom(x, z);
-      if (meadow > 0.2) {
-        ctx.globalAlpha = meadow * 0.6;
-        ctx.fillStyle = "#cbe08c";
-        ctx.fillRect(px(x), pz(z), 2 * U, 2 * U);
-      }
-      const wood = woodland(x, z);
-      if (wood < 0.45) continue;
-      ctx.globalAlpha = (wood - 0.45) * 0.55;
-      ctx.fillStyle = "#6f9a52";
-      ctx.fillRect(px(x), pz(z), 2 * U, 2 * U);
-    }
-  }
-  ctx.restore();
+  paintGrassTint(ctx);
   // fine flecks of lighter and darker blades, so the grass reads as grass up close
   const FLECKS = ["#8fb866", "#c3dc98", "#88b160", "#b5d388"];
   for (let i = 0; i < 16000; i++) {
@@ -427,7 +444,6 @@ export function Ground({ surfAtlas }: { surfAtlas?: THREE.DataTexture } = {}) {
       grass: roundedRect(GROUND.x0, GROUND.x1, GROUND.z0, GROUND.z1, GRASS_RADIUS),
       sea: new THREE.PlaneGeometry(SEA_MESH.width, SEA_MESH.depth, SEA_MESH.width / SEA_MESH.step, SEA_MESH.depth / SEA_MESH.step).rotateX(-Math.PI / 2),
       stream: streamSurface(),
-      painted: paintGround(),
       sand: beachMaterial(),
     };
   }, []);
@@ -440,7 +456,7 @@ export function Ground({ surfAtlas }: { surfAtlas?: THREE.DataTexture } = {}) {
       <Water kind="sea" geometry={assets.sea} shore={SEA_SHORE} position={[0, SEA.level, 0]} surfAtlas={surfAtlas} />
       <mesh position={[0, -0.02, 0]} geometry={assets.beach} material={assets.sand.material} receiveShadow />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} geometry={assets.grass} receiveShadow>
-        <meshStandardMaterial map={assets.painted} roughness={1} />
+        <PaintedMaterial paint={paintGround} roughness={1} />
       </mesh>
       {/* the stream, banks to the sea */}
       <Water kind="stream" geometry={assets.stream} shore={STREAM_SHORE} position={[0, STREAM_LEVEL, 0]} />

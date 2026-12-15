@@ -13,7 +13,6 @@ import { REWARD_OF } from "./hooks/use-course-run";
 import { PianoFloor } from "./piano-floor";
 
 const IslandScene = lazy(() => import("./island-scene").then(({ IslandScene }) => ({ default: IslandScene })));
-const IllusoryWall = lazy(() => import("./island/illusory-wall").then(({ IllusoryWall }) => ({ default: IllusoryWall })));
 const WaypointDecor = lazy(() => import("./waypoint-decor").then(({ WaypointDecor }) => ({ default: WaypointDecor })));
 const CaveScene = lazy(() => import("./cave").then(({ CaveScene }) => ({ default: CaveScene })));
 const CourseScene = lazy(() => import("./course-scene").then(({ CourseScene }) => ({ default: CourseScene })));
@@ -57,10 +56,9 @@ export function RegionScene(props: RegionSceneProps) {
       {region.id === "neon" ? <><NeonCity player={player} /><Suspense fallback={null}><NeonSalon /></Suspense></> : null}
       {hasLandmarks && <Suspense fallback={null}><WaypointDecor region={region} /></Suspense>}
       {region.island ? (
-        <>
-          <IslandScene player={player} awake={props.awake} warpAwakening={props.warpAwakening} skyFound={props.skyFound} dreamFound={props.dreamFound} fishCollection={props.fishCollection} inspect={props.inspect} />
-          <IllusoryWall player={player} crowned={props.cosmicCrown} />
-        </>
+        <IslandScene player={player} awake={props.awake} warpAwakening={props.warpAwakening}
+          skyFound={props.skyFound} dreamFound={props.dreamFound} crowned={props.cosmicCrown}
+          fishCollection={props.fishCollection} inspect={props.inspect} />
       ) : null}
     </>
   );

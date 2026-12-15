@@ -10,6 +10,7 @@ import { BellTower } from "./island/bell-tower";
 import { DrumValley } from "./island/drum-valley";
 import { Coast } from "./island/coast";
 import { HarpFalls } from "./island/harp-falls";
+import { IllusoryWall } from "./island/illusory-wall";
 import { IslandDressing } from "./island/island-dressing";
 import { IslandLife } from "./island/island-life";
 import { NatureScene } from "./island/nature-scene";
@@ -45,6 +46,7 @@ export const IslandScene = memo(function IslandScene({
   warpAwakening,
   skyFound,
   dreamFound,
+  crowned,
   fishCollection,
   inspect = false,
 }: {
@@ -54,6 +56,7 @@ export const IslandScene = memo(function IslandScene({
   warpAwakening?: WorldDisplay["warpAwakening"];
   skyFound: boolean;
   dreamFound: boolean;
+  crowned: boolean;
   fishCollection?: Pick<FishingLedger, "donated" | "models">;
   /** The model inspector shows distant assets without running the player simulation. */
   inspect?: boolean;
@@ -93,6 +96,7 @@ export const IslandScene = memo(function IslandScene({
       <Zone x={(CAVE.x0 + CAVE.x1) / 2} z={CLIFF.front} player={player} uncull={inspect}>
         <HarpFalls />
       </Zone>
+      <IllusoryWall player={player} crowned={crowned} />
       <Zone x={STATUE.x} z={STATUE.z} player={player} uncull={inspect}>
         <DreamingStatue />
       </Zone>

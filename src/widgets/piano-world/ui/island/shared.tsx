@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -22,6 +22,22 @@ export function hash(i: number, salt: number) {
 export function sinceHit(tag: string, now: number) {
   const at = islandHits.get(tag);
   return at === undefined ? Infinity : now - at;
+}
+
+/** Paint only committed surfaces. Suspense can retry a scene render several times before its first frame. */
+export function PaintedMaterial({ paint, roughness }: { paint: () => THREE.CanvasTexture; roughness: number }) {
+  const ref = useRef<THREE.MeshStandardMaterial>(null);
+  useLayoutEffect(() => {
+    const material = ref.current!;
+    const map = paint();
+    material.map = map;
+    material.needsUpdate = true;
+    return () => {
+      material.map = null;
+      map.dispose();
+    };
+  }, [paint]);
+  return <meshStandardMaterial ref={ref} roughness={roughness} />;
 }
 
 /** A flat rounded rectangle lying on the ground (x/z extents in world units). */
