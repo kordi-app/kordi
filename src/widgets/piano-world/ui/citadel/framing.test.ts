@@ -28,6 +28,7 @@ it("keeps the ship's rendered rigging out of the walking lane on both sides of t
 });
 
 const offset = new Vector3(...REGIONS.citadel.camera);
+const arm = Math.hypot(offset.z, offset.y - 1.55);
 function follow(
   player: Vector3,
   yaw: number,
@@ -38,24 +39,21 @@ function follow(
 ) {
   const eye = new Vector3(),
     look = new Vector3();
-  const near = followKeep(state, eye, look, player, floor, yaw, offset, dt, tilt);
+  followKeep(state, eye, look, player, floor, yaw, offset, dt, tilt);
   const direction = eye.clone().sub(look);
   const pitch = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
-  const boundary = eye.clone().lerp(look, Math.min(1, near / state.distance));
-  return { eye, boundary, look, pitch, near, distance: state.distance, clearance: state.clearance };
+  return { eye, look, pitch, distance: state.distance };
 }
 
 it("starts in a low, forward view and respects the requested orbit", () => {
   const { x, y, z } = KEEP.entry;
   for (const yaw of [0, Math.PI / 2, -Math.PI / 2]) {
     const player = new Vector3(x, y, z);
-    const { eye, look, pitch, near, distance } = follow(player, yaw);
-    expect(look.toArray()).toEqual([x, y + 1.55, z]);
-    expect(near).toBeCloseTo(0.1);
+    const { eye, look, pitch, distance } = follow(player, yaw);
+    expect(look.distanceTo(new Vector3(x, y + 1.55, z))).toBeLessThan(1e-6);
+    expect(distance).toBeCloseTo(arm);
     expect(Math.atan2(eye.x - x, eye.z - z)).toBeCloseTo(yaw);
     expect(pitch).toBeLessThan(Math.PI / 9);
-    expect(distance).toBeGreaterThan(3);
-    expect(distance).toBeLessThanOrEqual(Math.hypot(offset.z, offset.y - 1.55));
   }
 });
 
@@ -74,11 +72,11 @@ it("does not tip or swivel on the stairs, at either end of the mast or while fal
       [21, 6, -6],
     ]) {
       const p = new Vector3(x, y, z);
-      const { eye, look, pitch } = follow(p, 0, state, dt, floor);
+      const { eye, pitch } = follow(p, 0, state, dt, floor);
       expect(eye.x).toBeCloseTo(x);
       expect(eye.z).toBeGreaterThan(z);
       expect(pitch).toBeCloseTo(expected, 6);
-      expect(look.y).toBeLessThan(y + 2);
+      expect(state.height + 1.55).toBeLessThan(y + 2);
     }
   }
 });
@@ -100,19 +98,20 @@ it("damps touch rotation across the angle seam and settles while standing still"
   }
 });
 
-// The eye can see into the next room, but the entire visible segment must
-// stay clear of masonry, including lintels and corners beside openings.
+// Check all the way to the actual eye, including corners beside openings.
 function checkOrbit(player: Vector3) {
   if (terrainBlocked(TERRAINS.citadel, player.x, player.z, player.y)) return;
   const sample = new Vector3();
+  const pivot = player.clone().add(new Vector3(0, 1.55, 0));
   for (let i = 0; i < 16; i++) {
-    const { look, boundary, eye, pitch } = follow(player, (i * Math.PI) / 8);
-    expect(eye.distanceTo(look)).toBeCloseTo(Math.hypot(8, 2.4), 6);
+    const { eye, pitch, distance } = follow(player, (i * Math.PI) / 8);
+    expect(distance).toBeGreaterThan(0);
+    expect(distance).toBeLessThanOrEqual(arm);
     expect(pitch).toBeCloseTo(defaultPitch, 6);
     for (let j = 1; j <= 48; j++) {
-      sample.lerpVectors(look, boundary, j / 48);
+      sample.lerpVectors(pivot, eye, j / 48);
       if (terrainCameraBlocked(TERRAINS.citadel, sample.x, sample.y, sample.z, 0.08))
-        throw new Error(JSON.stringify({ player, sample, boundary, i }));
+        throw new Error(JSON.stringify({ player, sample, eye, i }));
     }
   }
 }
@@ -123,6 +122,22 @@ it("keeps walls solid at the back, sides and threshold of every gallery", () => 
     for (const side of [-2.1, 0, 2.1]) {
       for (const d of [-depth / 2 + 1.2, 0, depth / 2 - 0.64])
         checkOrbit(new Vector3(x + side, y, z + face * d));
+    }
+  }
+});
+
+it("stays inside the sail loft throughout a half-turn beside the rear desk", () => {
+  const player = new Vector3(-45.22, 20, 54.42);
+  for (const fps of [30, 60, 120]) {
+    const state = createKeepCamera();
+    for (let frame = 0; frame <= fps * 2; frame++) {
+      const yaw = Math.PI * Math.max(0, 1 - frame / fps);
+      const { eye, pitch } = follow(player, yaw, state, 1 / fps);
+      expect(eye.x).toBeGreaterThan(-45.74);
+      expect(eye.z).toBeLessThan(56.6);
+      expect(eye.y).toBeLessThan(25.63);
+      expect(terrainCameraBlocked(TERRAINS.citadel, eye.x, eye.y, eye.z, 0.1)).toBe(false);
+      expect(pitch).toBeCloseTo(defaultPitch, 6);
     }
   }
 });
@@ -143,10 +158,10 @@ it("leaves the camera unobstructed through arches and at the customs turning poi
     [-29, 32, -5, Math.PI / 2], [-29, 32, -5, 0], [-29, 32, -11, Math.PI],
     [-43, 20, 51, Math.PI / 2], [-56, 26, -18, Math.PI],
   ]) {
-    expect(follow(new Vector3(x, y, z), yaw).near).toBeCloseTo(0.1, 6);
+    expect(follow(new Vector3(x, y, z), yaw).distance).toBeCloseTo(arm, 6);
   }
   const centre = new Vector3(-32.15, 32, -7.25);
-  for (let i = 0; i < 16; i++) expect(follow(centre, i * Math.PI / 8).near).toBeCloseTo(0.1, 6);
+  for (let i = 0; i < 16; i++) expect(follow(centre, i * Math.PI / 8).distance).toBeCloseTo(arm, 6);
 });
 
 it("keeps the visible segment clear of the store, canopies, gallery floors and stairwells", () => {
@@ -170,12 +185,13 @@ it("keeps the visible segment clear of the store, canopies, gallery floors and s
   for (const [x, y, z] of samples) {
     const player = new Vector3(x, y, z);
     for (let i = 0; i < 12; i++) {
-      const { boundary, look } = follow(player, (i * Math.PI) / 6);
+      const { eye } = follow(player, (i * Math.PI) / 6);
+      const pivot = new Vector3(x, y + 1.55, z);
       const point = new Vector3();
       for (let j = 1; j <= 24; j++) {
-        point.lerpVectors(look, boundary, j / 24);
+        point.lerpVectors(pivot, eye, j / 24);
         if (terrainCameraBlocked(TERRAINS.citadel, point.x, point.y, point.z, 0.1)) {
-          throw new Error(JSON.stringify({ player, boundary, point, i }));
+          throw new Error(JSON.stringify({ player, eye, point, i }));
         }
       }
     }
@@ -213,30 +229,28 @@ it("keeps the subject in front of the eye and waits for a sustained opening at a
     const dt = 1 / fps;
     const p = new Vector3(0, 12, 51);
     const tick = () => follow(p, Math.PI, state, dt);
-    const far = tick().clearance;
+    const far = tick().distance;
     p.z = 45.43;
     const close = tick();
-    expect(close.clearance).toBeLessThan(0.4);
-    const arm = Math.hypot(offset.z, offset.y - 1.55);
-    expect(close.distance).toBeCloseTo(arm);
-    expect(close.eye.distanceTo(close.look)).toBeCloseTo(arm);
-    expect(close.boundary.z).toBeGreaterThan(45);
+    expect(close.distance).toBeLessThan(0.4);
+    expect(close.eye.z).toBeGreaterThan(45.1);
+    expect(close.eye.y).toBeGreaterThan(p.y + 2.5);
     expect(close.pitch).toBeCloseTo(defaultPitch);
     expect(p.toArray()).toEqual([0, 12, 45.43]);
 
     p.z = 51;
-    for (let i = 0; i < Math.floor(fps * 0.17); i++) expect(tick().clearance).toBeCloseTo(close.clearance, 6);
-    let previous = close.clearance;
+    for (let i = 0; i < Math.floor(fps * 0.17); i++) expect(tick().distance).toBeCloseTo(close.distance, 6);
+    let previous = close.distance;
     for (let i = 0; i < fps * 3; i++) {
-      const { clearance: distance, eye, look } = tick();
-      expect(eye.distanceTo(look)).toBeCloseTo(arm);
+      const { distance, eye, look } = tick();
+      expect(eye.distanceTo(look)).toBeCloseTo(distance);
       expect(distance).toBeGreaterThanOrEqual(previous);
       expect(distance).toBeLessThanOrEqual(far);
       expect(distance - previous).toBeLessThan((far * 3.4) / fps);
       previous = distance;
     }
     expect(previous).toBeCloseTo(far, 2);
-    expect(tick().distance).toBeCloseTo(arm);
+    expect(tick().distance).toBeCloseTo(far);
   }
 });
 

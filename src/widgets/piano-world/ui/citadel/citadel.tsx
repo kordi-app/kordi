@@ -2,7 +2,6 @@
 
 import type * as THREE from "three";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useForeground } from "../foreground";
 import { useFrame } from "@react-three/fiber";
 import { millrace } from "../../audio/millrace";
 import { worldNow } from "../../world-clock";
@@ -76,10 +75,9 @@ export default function Citadel({ player }: { player: THREE.Vector3 }) {
     vessel(b);
     return b.build(patina);
   });
-  const foreground = useForeground(built);
   useLayoutEffect(() => trackKeepScenery(player, built.group), [player, built]);
   return (
-    <group ref={foreground} name="Windanchor Keep">
+    <group name="Windanchor Keep">
       <Headlands texture={patina} />
       <primitive object={built.group} />
       <mesh position-y={-0.38} rotation-x={-Math.PI / 2}>

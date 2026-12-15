@@ -125,13 +125,13 @@ it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without 
         const eye = new Vector3(),
           target = new Vector3();
         const camera = createKeepCamera();
-        ray.near = followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
-        if (x === -32.15) expect(ray.near, "customs centre, heading " + i).toBeCloseTo(0.1, 6);
+        followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
+        if (x === -32.15) expect(camera.distance, "customs centre, heading " + i).toBeCloseTo(Math.hypot(8, 2.4), 6);
+        target.set(x, y + 1.55, z);
         ray.far = eye.distanceTo(target) - 0.04;
         ray.set(eye, target.sub(eye).normalize());
         const at = JSON.stringify({ x, y, z, i });
         expect(ray.far, at).toBeGreaterThan(0);
-        expect(ray.far + 0.04, at).toBeCloseTo(Math.hypot(offset.z, offset.y - 1.55));
         expect(ray.intersectObjects(meshes).length, at).toBe(0);
       }
     }
@@ -217,9 +217,9 @@ it("keeps the full camera distance across the bent gate stair, including both ha
           const x = -32 + (18 * Math.abs(i - frames)) / frames;
           const y = 12 + Math.max(0, Math.min(8, (-16 - x) / 2 + 0.125));
           p.set(x, y, z);
-          const near = followKeep(state, eye, look, p, y, 0, offset, 1 / fps);
-          if (Math.abs(eye.distanceTo(look) - arm) > 0.001 || near > 0.101) {
-            throw new Error(JSON.stringify({ fps, i, p, arm, eye, look, near, state }));
+          followKeep(state, eye, look, p, y, 0, offset, 1 / fps);
+          if (Math.abs(eye.distanceTo(look) - arm) > 0.001) {
+            throw new Error(JSON.stringify({ fps, i, p, arm, eye, look, state }));
           }
         }
       }

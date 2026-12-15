@@ -1,5 +1,5 @@
 import { MathUtils, type Vector3, type Vector3Like } from "three";
-import { terrainCameraClearance } from "../../engine/terrain";
+import { cameraHeadroom, terrainCameraBlocked, terrainCameraClearance } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
 import { keepScenery } from "./scenery";
 
@@ -7,7 +7,7 @@ export const defaultPitch = Math.atan(0.3);
 export const minPitch = -Math.PI / 6;
 export const maxPitch = Math.PI / 4;
 const focus = 1.55;
-const radius = 0.16;
+const radius = 0.2;
 const releaseDelay = 0.18;
 
 function clearDistance(
@@ -44,7 +44,26 @@ function clearDistance(
 }
 
 export function createKeepCamera() {
-  return { yaw: 0, height: 0, pitch: defaultPitch, distance: 0, clearance: 0, hold: 0, ready: false, x: 0, z: 0, ground: 0 };
+  return { yaw: 0, height: 0, pitch: defaultPitch, distance: 0, hold: 0, ready: false, x: 0, z: 0, ground: 0 };
+}
+
+// Check the whole raised sightline. A stair landing can cross its middle
+// even when the eye itself has plenty of space overhead.
+function shoulderLift(player: Vector3Like, pivotY: number, eye: Vector3, distance: number) {
+  let lift = Math.max(0, pivotY + 1.85 - eye.y) * (1 - MathUtils.smoothstep(distance, 0, 4.5));
+  if (!lift) return 0;
+  const scenery = keepScenery(player);
+  const steps = Math.ceil(distance / radius);
+  for (let i = steps; i > 0 && lift > 0; i--) {
+    const t = i / steps;
+    const x = MathUtils.lerp(player.x, eye.x, t);
+    const y = MathUtils.lerp(pivotY, eye.y, t);
+    const z = MathUtils.lerp(player.z, eye.z, t);
+    let rise = cameraHeadroom(TERRAINS.citadel, x, y, z, radius, lift * t);
+    if (scenery) rise = cameraHeadroom(scenery, x, y, z, radius, rise);
+    lift = rise / t;
+  }
+  return lift;
 }
 
 export function followKeep(
@@ -60,9 +79,9 @@ export function followKeep(
 ) {
   const ground = Math.min(floor, player.y + 0.3);
   // Preserve continuous mouse turns, including fast sweeps across +/- pi.
-  const turn = yaw - state.yaw;
+  const turn = Math.atan2(Math.sin(yaw - state.yaw), Math.cos(yaw - state.yaw));
   const blend = state.ready ? 1 - Math.exp(-dt * 16) : 1;
-  state.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+  state.yaw += turn * blend;
   state.pitch = MathUtils.lerp(state.pitch, MathUtils.clamp(pitch, minPitch, maxPitch), blend);
   state.height = state.ready
     ? Math.min(player.y + 0.38, ground + MathUtils.clamp((state.height - ground) * Math.exp(-dt * 12), -0.32, 0.32))
@@ -77,46 +96,60 @@ export function followKeep(
   const horizontal = Math.cos(elevation);
   const span = arm * horizontal;
   const reach = clearDistance(player, state.height, dx, dy, dz, span);
-  // Check a short distance ahead along the walk, including a descent off
-  // the deck. Ease towards a corner before it hits the near plane.
+  // Probe the approaching turn even when standing still against a wall.
+  // Begin retracting before the lens reaches the corner.
   const vx = player.x - state.x,
     vz = player.z - state.z,
     vy = ground - state.ground;
   const step = Math.hypot(vx, vy, vz);
+  const anticipation = MathUtils.clamp(turn * (1 - blend), -0.5, 0.5);
   let desired = reach;
-  if (state.ready && dt > 0 && step > 0.0001 && step < 1.8) {
-    const lead = Math.min(0.16 / dt, 1.15 / step);
+  if (state.ready && dt > 0 && step < 1.8 && (step > 0.0001 || Math.abs(anticipation) > 0.001)) {
+    const lead = step > 0 ? Math.min(0.16 / dt, 1.15 / step) : 0;
+    const ahead = state.yaw + anticipation;
     desired = Math.min(
       desired,
-      clearDistance(player, state.height + vy * lead, dx, dy, dz, span, player.x + vx * lead, player.z + vz * lead),
+      clearDistance(player, state.height + vy * lead, Math.sin(ahead), dy, Math.cos(ahead), span,
+        player.x + vx * lead, player.z + vz * lead),
     );
   }
   state.x = player.x;
   state.z = player.z;
   state.ground = ground;
-  // The orbit never follows a collision inward. Only limit the visible
-  // segment behind the player when there is a solid wall in the way.
+  // Move the eye itself before it crosses a wall. Never expose a cross
+  // section of the room by clipping away architecture behind the player.
   const limit = reach === span ? arm : reach / horizontal;
   const target = desired === span ? arm : desired / horizontal;
   if (!state.ready) {
-    state.clearance = limit;
+    state.distance = limit;
     state.hold = 0;
-  } else if (target < state.clearance) {
-    state.clearance = Math.min(limit, MathUtils.damp(state.clearance, target, 10, dt));
+  } else if (target < state.distance) {
+    state.distance = Math.min(limit, MathUtils.damp(state.distance, target, 10, dt));
     state.hold = releaseDelay;
   } else {
     state.hold = Math.max(0, state.hold - dt);
-    if (!state.hold) state.clearance = MathUtils.damp(state.clearance, target, 3.4, dt);
+    if (!state.hold) state.distance = MathUtils.damp(state.distance, target, 3.4, dt);
   }
   state.ready = true;
-  state.distance = arm;
-  look.set(player.x, state.height + focus, player.z);
-  eye.set(look.x + dx * span, look.y + dy * span, look.z + dz * span);
-  if (elevation !== state.pitch) {
-    const reach = arm * Math.cos(state.pitch);
-    look.set(eye.x - dx * reach, eye.y - arm * Math.sin(state.pitch), eye.z - dz * reach);
+  const back = state.distance * horizontal;
+  const pivotY = state.height + focus;
+  eye.set(player.x + dx * back, pivotY + dy * back, player.z + dz * back);
+  eye.y += shoulderLift(player, pivotY, eye, state.distance);
+  // Decorative trim may extend past the walking collider. Bring the lens
+  // just in front of the trim, even at the player's minimum wall distance.
+  const scenery = keepScenery(player);
+  if (scenery && back < 1 && terrainCameraBlocked(scenery, eye.x, eye.y, eye.z, 0.14)) {
+    for (let i = 1; i <= 16; i++) {
+      const x = eye.x - dx * i * 0.05, z = eye.z - dz * i * 0.05;
+      if (terrainCameraBlocked(TERRAINS.citadel, x, eye.y, z, 0.14)) break;
+      if (!terrainCameraBlocked(scenery, x, eye.y, z, 0.14)) {
+        eye.set(x, eye.y, z);
+        break;
+      }
+    }
   }
-  return Math.max(0.1, arm - state.clearance + 0.1);
+  const along = state.distance * Math.cos(state.pitch);
+  look.set(eye.x - dx * along, eye.y - state.distance * Math.sin(state.pitch), eye.z - dz * along);
 }
 
 // Fixed per viewport.

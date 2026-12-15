@@ -214,6 +214,17 @@ export function terrainCameraClearance(t: Terrain, x: number, y: number, z: numb
   return gap;
 }
 
+/** Space above a point on the camera arm before it meets a ceiling or lintel. */
+export function cameraHeadroom(t: Terrain, x: number, y: number, z: number, radius: number, rise: number) {
+  for (const i of nearby(t, x, z, radius)) {
+    const s = t.solids[i];
+    const gap = s.bottom - y;
+    if (gap <= 0 || gap >= rise + radius || absent(s) || !overlaps(s.foot, x, z, radius)) continue;
+    rise = Math.max(0, gap - radius);
+  }
+  return rise;
+}
+
 /** Rising from fromY to toY: the highest feet height before the head hits an underside, or null. */
 export function terrainCeiling(t: Terrain, x: number, z: number, fromY: number, toY: number) {
   let limit: number | null = null;

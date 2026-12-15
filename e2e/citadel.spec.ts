@@ -212,6 +212,48 @@ test("go around the outside of the watchroom and walk the eaves down to the well
   ]);
 });
 
+test("the sail loft camera stays inside the back wall beside the books", async ({ page }) => {
+  await startAt(page, -45.22, 20, 54.42);
+  await expect(page.getByText("돛 수선소", { exact: true })).toBeVisible();
+  const view = await page.evaluate(() => window.__kordi!.walkView!);
+  // This bay faces north. Its rear wall begins at z = 56.6.
+  expect(view.yaw).toBeCloseTo(0);
+  expect(54.42 + view.range).toBeLessThan(56.6);
+  expect(view.height).toBeGreaterThan(22.5);
+  expect(view.height).toBeLessThan(25.6);
+});
+
+test("jumping up the west bastion stairs follows the slope without landing jolts", async ({ page }) => {
+  await startAt(page, -42, 20, 29.5);
+  await page.keyboard.down("ArrowUp");
+  try {
+    await page.waitForFunction(() => window.__kordi!.pos.z <= 28.9);
+    await page.keyboard.down("Space");
+    const climb = await page.evaluate(() => new Promise<{ jump: number; rise: number; biggestStep: number }>((resolve) => {
+      const start = window.__kordi!.walkView!.height;
+      let previous = start, biggestStep = 0, jump = 0;
+      function sample() {
+        const { pos, walkView } = window.__kordi!;
+        const floor = 20.125 + (29 - pos.z) * 0.5;
+        jump = Math.max(jump, pos.y - floor);
+        const height = walkView!.height;
+        biggestStep = Math.max(biggestStep, Math.abs(height - previous));
+        previous = height;
+        if (pos.z > 24.5) requestAnimationFrame(sample);
+        else resolve({ jump, rise: height - start, biggestStep });
+      }
+      sample();
+    }));
+    expect(climb.jump).toBeGreaterThan(0.35);
+    expect(climb.rise).toBeGreaterThan(1.5);
+    // A 50 ms simulation step at walking speed climbs just over 0.1 units.
+    expect(climb.biggestStep).toBeLessThan(0.2);
+  } finally {
+    await page.keyboard.up("Space");
+    await page.keyboard.up("ArrowUp");
+  }
+});
+
 test("turn to face the wall-side camera, then walk in the new view direction", async ({ page }) => {
   const errors = collectErrors(page);
   await openWorld(page, "citadel");
@@ -228,17 +270,29 @@ test("turn to face the wall-side camera, then walk in the new view direction", a
   }
 
   await page.keyboard.down("w");
-  await page.waitForFunction(() => window.__kordi!.pos.z < 45.44);
-  await page.keyboard.up("w");
+  try {
+    // A blocked movement step is discarded. On a slow renderer the final
+    // gap can be a few centimetres wider than the collision radius.
+    await page.waitForFunction(async () => {
+      const z = window.__kordi!.pos.z;
+      if (z > 45.51) return false;
+      await new Promise(requestAnimationFrame);
+      return window.__kordi!.pos.z === z;
+    });
+  } finally {
+    await page.keyboard.up("w");
+  }
   const atWall = await where(page);
   await turn(-349);
   await turn(-349);
   await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI, 2);
   const close = await view();
-  expect(close.distance).toBeCloseTo(initial.distance, 5);
+  expect(close.distance).toBeLessThan(atWall.z - 45);
   expect(close.zoom).toBe(initial.zoom);
   expect(close.scale).toBe(initial.scale);
-  expect(close.playerDistance).toBeCloseTo(initial.playerDistance, 4);
+  expect(close.playerDistance).toBeLessThan(initial.playerDistance);
+  expect(close.playerDistance).toBeGreaterThan(2.5);
+  expect(await page.evaluate(() => window.__kordi!.walkView!.range)).toBeLessThan(atWall.z - 45);
   expect(await page.evaluate(() => window.__kordi!.walkView!.feet)).toBe(0);
   expect(close.pitch).toBeCloseTo(initial.pitch);
   expect((await where(page)).z).toBeCloseTo(atWall.z, 1);

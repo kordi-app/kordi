@@ -160,7 +160,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
-  const view = useRef({ skyAt: -Infinity, nearKeys: true, onKeyboard: false, moving: false });
+  const view = useRef({ skyAt: -Infinity, nearKeys: true, onKeyboard: false, onStairs: false, moving: false });
   /** where the sun light points (follows the sky on the island) */
   const sunAim = useRef(createSunAim());
   const weatherCenter = useMemo(() => new THREE.Vector3(), []);
@@ -203,11 +203,11 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   const renderer = useThree((state) => state.gl);
   const planes = useMemo(createForeground, []);
   useLayoutEffect(() => {
-    if (!island && !keep) return;
+    if (!island) return;
     const previous = renderer.localClippingEnabled;
     renderer.localClippingEnabled = true;
     return () => { renderer.localClippingEnabled = previous; };
-  }, [island, keep, renderer]);
+  }, [island, renderer]);
   const shadowDistance = keep ? KEEP_SHADOW_DISTANCE : SHADOW_DISTANCE;
   /** solid ground beyond the keys (the island's, the dream sea's, the cave's) */
   const terrain = region.terrain ? TERRAINS[region.terrain] : null;
@@ -246,6 +246,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     const ground = groundAt(region, arrival.x, arrival.z, arrival.y ?? 0);
     placePlayer(s, arrival.x, ground.height, arrival.z);
     view.current.onKeyboard = !course && ground.midi !== null;
+    view.current.onStairs = false;
     resetAmbience(ambience.current, s.pos.x, ambienceEvents);
     if (island) {
       // a shimmer where you land (portal arrivals and warps alike)
@@ -283,6 +284,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       debugSeam.teleport = null;
       placePlayer(s, x, y, z);
       view.current.onKeyboard = false;
+      view.current.onStairs = false;
       keepCamera.current.ready = hallCamera.current.ready = false;
       feet.current = createFootsteps();
     }
@@ -362,12 +364,13 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     // The piano belongs to the plaza floor. Remember the takeoff surface
     // through jumps, including the black keys that launch players in Neon.
     if (!s.airborne || landing) view.current.onKeyboard = !course && ground.midi !== null;
+    const stair = keep && ground.solid !== null ? terrain?.solids[ground.solid].stair : undefined;
+    if (!s.airborne || stair) view.current.onStairs = !!stair;
     const passage = island ? passageWeight(s.pos) : 0;
     if (contact.current) {
       const gap = Math.max(0, s.pos.y - ground.height);
       const pad = contact.current;
       pad.visible = gap < 2.2 && !s.drifting;
-      const stair = keep && ground.solid !== null ? terrain?.solids[ground.solid].stair : undefined;
       if (stair) {
         const pitch = Math.atan2(stair.rise, stair.run);
         pad.rotation.set(-Math.PI / 2 - stair.dz * pitch, 0, stair.dx * pitch, "ZXY");
@@ -683,7 +686,11 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     }
     let near = 0.1;
     if (keep) {
-      near = followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt, orbit.current.pitch);
+      // Follow the continuous stair grade through a jump and onto the upper
+      // landing. Keep the takeoff height when jumping out over a drop.
+      const uphill = s.jumped && view.current.onStairs && ground.height >= s.restY;
+      followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, uphill ? ground.height : cameraY,
+        yaw, cameraOffset, dt, orbit.current.pitch);
     } else if (island && !tackle) {
       near = followHall(hallCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt);
     } else {
@@ -698,7 +705,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
         camera.updateProjectionMatrix();
       }
     }
-    if (island || keep) updateForeground(planes, camera.position, lookTarget.current, s.pos.y, near);
+    if (island) updateForeground(planes, camera.position, lookTarget.current, s.pos.y, near);
     camera.lookAt(lookTarget.current);
     // A drum launches the character well above the ground the camera still sees.
     weatherCenter.set(s.pos.x, lookTarget.current.y - .6, s.pos.z);
