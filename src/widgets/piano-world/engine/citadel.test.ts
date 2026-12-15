@@ -20,9 +20,9 @@ it("lands at both thresholds and leaves headroom for the climb", () => {
   expect(chambers.length).toBe(8);
 });
 it("keeps all gallery entrances wide enough to enter and the floor solid behind them", () => {
-  for (const { x, y, z, face } of bays) {
+  for (const { x, y, z, face, depth } of bays) {
     for (const side of [-0.7, 0, 0.7]) {
-      for (let d = -1.75; d <= 3.75; d += 0.25) {
+      for (let d = -depth / 2 + 1.25; d <= depth / 2 + 0.75; d += 0.25) {
         const at = z + face * d;
         const label = JSON.stringify({ x: x + side, y, z: at });
         expect(terrainGround(map, x + side, at, y).height, label).toBeCloseTo(y);
@@ -31,6 +31,22 @@ it("keeps all gallery entrances wide enough to enter and the floor solid behind 
       }
     }
   }
+});
+
+it("walks the transverse aisles, the watchroom arcade and the east exit from customs", () => {
+  const check = (x: number, y: number, z: number) => {
+    const at = JSON.stringify({ x, y, z });
+    expect(terrainBlocked(map, x, z, y), at).toBe(false);
+    expect(groundAt(REGIONS.citadel, x, z, y).height, at).toBeCloseTo(y);
+  };
+  for (const { x, y, z, next } of bays) {
+    if (!next) continue;
+    for (const side of [-0.7, 0, 0.7]) {
+      for (let i = 0; i <= 60; i++) check(x + i / 10, y, z + side);
+    }
+  }
+  for (let z = -15; z >= -28; z -= 0.1) check(-56, 26, z);
+  for (let x = -29; x <= -20; x += 0.1) check(x, 32, -5);
 });
 
 it("walks all flights on a continuous grade without head or rail collisions", () => {

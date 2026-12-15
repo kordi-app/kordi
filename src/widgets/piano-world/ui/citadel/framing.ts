@@ -1,26 +1,7 @@
 import { MathUtils, type Vector3, type Vector3Like } from "three";
-import { bays, chambers } from "../../engine/citadel";
 import { terrainCameraClearance } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
 import { keepScenery } from "./scenery";
-
-const interiors = [
-  ...bays.map(({ x, y, z, face }) => ({
-    front: { face, x },
-    x1: x - 2.5,
-    x2: x + 2.5,
-    z1: z - 2.4,
-    z2: z + 2.4,
-    y,
-    ceiling: y + 4.5,
-  })),
-  ...chambers.map((room) => ({ ...room, front: null })),
-];
-
-function wallDistance(value: number, direction: number, min: number, max: number) {
-  if (Math.abs(direction) < 0.0001) return Infinity;
-  return ((direction > 0 ? max : min) - value) / direction;
-}
 
 export const defaultPitch = Math.atan(0.3);
 export const minPitch = -Math.PI / 6;
@@ -39,16 +20,8 @@ function clearDistance(
   x = player.x,
   z = player.z,
 ) {
-  // At an open doorway the camera can trail the player through the aperture.
-  // Ease it in on approach and keep it inside once past the threshold.
-  for (const room of interiors) {
-    if (height < room.y - 0.4 || height + 1.9 > room.ceiling) continue;
-    const outside = Math.max(room.x1 - x, x - room.x2, room.z1 - z, z - room.z2, 0);
-    if (outside > 3) continue;
-    const edge = Math.min(wallDistance(x, dx, room.x1, room.x2), wallDistance(z, dz, room.z1, room.z2));
-    const opening = !room.front || (room.front.face * dz > 0 && Math.abs(x + dx * edge - room.front.x) < 1.28);
-    limit = Math.min(limit, Math.max(opening ? 0.96 : 0.21, edge - 0.08) + 4 * outside);
-  }
+  // An open arch is continuous space, even across two adjoining rooms.
+  // The shared collision shell and the visible trim define the first obstruction.
   const scenery = keepScenery(player);
   // At full reach allow about 0.33 of lateral lead. A wider sweep reacts to
   // the opposite side of a passage before anything crosses the sightline.

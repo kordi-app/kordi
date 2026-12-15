@@ -5,6 +5,7 @@ import {
   parapets,
   pathLamps,
   bays,
+  galleryRise,
   freight,
   flights,
   masonry,
@@ -171,58 +172,66 @@ function interiors(b: Workshop) {
     if (style === "wood") b.box(x, top - h / 2, z, w, h, d, palette[style]);
     else b.stone(x, top - h / 2, z, w, h, d, palette[style]);
   }
-  bays.forEach(({ x, y, z, face: f, style }, i) => {
-    const front = z + f * 2.92;
+  bays.forEach(({ x, y, z, face: f, style, depth, deskZ, next }, i) => {
+    const front = z + f * (depth / 2 - 0.08);
+    const back = z - f * (depth / 2 - 0.43);
     const hue = [madder, slate, "#594331", green, charcoal][i % 5];
-    b.box(x, y + 0.023, z, 3.15, 0.038, 4.65, hue);
+    b.box(x, y + 0.023, z, 3.15, 0.038, depth - 1.35, hue);
     for (const s of [-1, 1]) {
-      b.box(x + s * 1.38, y + 0.05, z, 0.083, 0.032, 4.5, brass);
-      b.box(x + s * 1.56, y + 1.6, front, 0.25, 3.2, 0.3, limestone);
-      for (const m of [0.2, 2.96]) b.box(x + s * 1.56, y + m, front, 0.46, 0.4, 0.47, ivory);
+      b.box(x + s * 1.38, y + 0.05, z, 0.083, 0.032, depth - 1.5, brass);
+      b.box(x + s * 2.08, y + 1.6, front, 0.25, 3.2, 0.3, limestone);
+      for (const m of [0.2, 2.96]) b.box(x + s * 2.08, y + m, front, 0.46, 0.4, 0.47, ivory);
     }
-    arch(b, x, y + 2.66, front, 1.56, limestone, 0.32, 9);
-    b.stamp("roof", [x, y, z], [1, 1, 1], "#ffffff");
-    for (const s of [-1, 1]) b.box(x, y + 4.15, z + s * 3, 6, 0.21, 0.17, oak);
-    if (i % 2 === 0) ivy(b, x + 2.32, y + 4.61, front + 0.35 * f, i);
-    const back = z - 2.57 * f;
+    arch(b, x, y + 2.96, front, 2.08, limestone, 0.4, 13);
+    b.stamp("roof", [x, y + galleryRise, z], [1, 1, depth / 6], "#ffffff");
+    for (const s of [-1, 1]) b.box(x, y + 4.15 + galleryRise, z + s * depth / 2, 6, 0.21, 0.17, oak);
+    if (i % 2 === 0) ivy(b, x + 2.48, y + 4.61 + galleryRise, front + 0.35 * f, i);
+    if (next) {
+      // Tie beam and knee braces over the transverse aisle. The ends of the
+      // beam land on the same two piers that carry the collision shell.
+      for (const [end, inward] of [[front - f * 0.4, -f], [back + f * 0.37, f]]) {
+        b.box(x + 3, y + 4.55, end, 0.83, 0.43, 1.09, limestone);
+        b.beam([x + 3, y + 3.6, end], [x + 3, y + 4.96, end + inward * 1.55], 0.21, timber);
+      }
+    }
     b.box(x, y + 2, back, 1.41, 2.75, 0.18, charcoal);
     for (const s of [-1, 1])
       b.box(x + s * 0.3, y + 2, back + 0.11 * f, 0.49, 2.41, 0.055, i % 3 ? "#73857c" : "#e69f48");
     b.box(x, y + 2, back + 0.15 * f, 1.4, 0.12, 0.1, timber);
-    b.box(x - 1.54, y + 1.13, z - f * 1.54, 1.96, 0.16, 1.25, timber);
+    b.box(x - 1.54, y + 1.13, deskZ, 1.96, 0.16, 1.25, timber);
     if (style === "canal") {
-      for (let j = 0; j < 6; j++) b.box(x - 2.6 + j * 0.26, y + 2.1, front, 0.08, 4.2, 0.08, iron);
+      for (let j = 0; j < 6; j++) b.box(x - 2.88 + j * 0.145, y + 2.6, front, 0.08, 5.2, 0.08, iron);
     } else if (i % 3 === 0) {
       for (let j = 0; j < 4; j++)
         b.box(
           x - 2 + j * 0.25,
           y + 1.55,
-          z - f * 1.54,
+          deskZ,
           0.21,
           0.7 + rand(j) * 0.25,
           0.56,
           [slate, madder, oak, deep][j],
         );
     } else {
-      b.post(x - 1.54, y + 1.51, z - f * 1.54, 0.4, 0.73, copper, "band");
-      for (let j = 0; j < 3; j++) b.spray(x - 1.54, y + 1.88 + j * .16, z - f * 1.54,
+      b.post(x - 1.54, y + 1.51, deskZ, 0.4, 0.73, copper, "band");
+      for (let j = 0; j < 3; j++) b.spray(x - 1.54, y + 1.88 + j * .16, deskZ,
         .82 - j * .12, j === 2 ? "#a4a14a" : green, j * 2.4, .5);
     }
     // Salvaged chart drawers, bronze handles and braced wall panels.
     for (const h of [0.35, 0.8]) {
-      b.box(x - 1.54, y + h, z - f * 0.965, 1.63, 0.36, 0.06, timber);
-      b.box(x - 1.54, y + h, z - f * 0.91, 0.35, 0.09, 0.065, brass);
+      b.box(x - 1.54, y + h, deskZ + f * 0.575, 1.63, 0.36, 0.06, timber);
+      b.box(x - 1.54, y + h, deskZ + f * 0.63, 0.35, 0.09, 0.065, brass);
     }
     for (const s of [-1, 1]) {
-      b.box(x + s * 2.55, y + 2.2, z - 2.46 * f, 0.24, 4.4, 0.26, oak);
-      b.beam([x + s * 2.55, y + 2.95, z - f * 2.39], [x + s * 1.09, y + 4.42, z - f * 2.39], 0.16, timber);
+      b.box(x + s * 2.55, y + 2.8, back + 0.11 * f, 0.24, 5.6, 0.26, oak);
+      b.beam([x + s * 2.55, y + 3.95, back + f * 0.18], [x + s * 1.09, y + 5.42, back + f * 0.18], 0.16, timber);
     }
-    b.box(x, y + 4.35, z - f * 2.39, 5.44, 0.28, 0.27, timber);
+    b.box(x, y + 5.35, back + f * 0.18, 5.44, 0.28, 0.27, timber);
     if (i % 4 === 1 || style === "canal") {
-      for (const h of [0.19, 0.76, 1.22]) b.post(x + 2.05, y + h, z - f * 0.64, 0.51, 0.12, iron);
-      b.post(x + 2.05, y + 0.71, z - f * 0.64, 0.49, 1.24, oak, "band");
+      for (const h of [0.19, 0.76, 1.22]) b.post(x + 2.05, y + h, deskZ + f * 0.9, 0.51, 0.12, iron);
+      b.post(x + 2.05, y + 0.71, deskZ + f * 0.9, 0.49, 1.24, oak, "band");
     }
-    lamp(b, x + 2.28, y, front + 0.36 * f);
+    lamp(b, x + 2.53, y, front + 0.36 * f);
   });
 }
 
@@ -282,6 +291,7 @@ function casemates(b: Workshop) {
   // A compass rose on the summit and at the gate, visible from the high walks.
   for (const [x, y, z, r] of [
     [0, 12, 50, 2.98],
+    [-29, 32, -5, 2.35],
     [21, 60, -49, 3.68],
     [35.5, 28, -19, 3.55],
   ]) {
@@ -335,8 +345,50 @@ export function architecture(b: Workshop) {
   stairs(b);
   turrets.forEach((t, i) => tower(b, t, i));
   entrances(b);
+  passageInteriors(b);
   cathedral(b);
   lighthouse(b);
+}
+
+function passageInteriors(b: Workshop) {
+  // High transoms leave the long views through the three customs doors free.
+  for (const z of [-13, -7, -1.5]) {
+    b.box(-32.15, 39.9, z, 16.8, 0.46, 0.44, oak);
+    for (const side of [-1, 1]) {
+      const x = -32.15 + side * 8.15;
+      b.beam([x, 37.48, z], [x - side * 2.5, 39.98, z], 0.32, timber);
+      b.box(x, 37.45, z, 0.56, 0.48, 0.76, limestone);
+    }
+  }
+  // The runner turns east at the compass, continuing the paving onto the ship.
+  for (const side of [-1, 1]) {
+    b.box(-29 + side * 1.38, 32.014, -7.25, 0.088, 0.022, 16.8, brass);
+    b.box(-26.33, 32.014, -5 + side * 1.38, 5.25, 0.022, 0.088, brass);
+  }
+  // Deep-set lights on the blind ends of the passages. Keep the sill above
+  // the floor so these read as windows from either end, not extra doors.
+  for (const [x, y, z, facing, tint] of [
+    [-36.7, 32, -15.6, 1, verdigris], [-33.8, 32, -15.6, 1, madder],
+    [-59.8, 26, -10.91, -1, green], [28.3, 22, -5.09, 1, verdigris],
+    [32.7, 22, -5.09, 1, verdigris], [30.5, 22, 6.09, -1, madder],
+    [36, 0, 1.61, 1, slate], [40.3, 0, 1.61, 1, slate],
+    [36, 0, 23.39, -1, slate], [40.3, 0, 23.39, -1, slate],
+  ] as const) {
+    b.box(x, y + 2.55, z, 1.86, 2.52, 0.17, deep);
+    for (const side of [-1, 1]) {
+      b.box(x + side * 0.42, y + 2.6, z + facing * 0.09, 0.72, 2.18, 0.07, tint);
+      b.box(x + side * 0.94, y + 2.57, z, 0.16, 2.55, 0.31, limestone);
+    }
+    b.box(x, y + 1.32, z, 2.28, 0.19, 0.52, ivory);
+    b.box(x, y + 2.93, z + facing * 0.15, 1.84, 0.095, 0.08, brass);
+    b.box(x, y + 3.81, z, 2.24, 0.23, 0.44, limestone);
+  }
+  for (const z of [5, 12.5, 20]) {
+    b.box(38.05, 6.85, z, 11.8, 0.46, 0.48, oak);
+    b.stone(43.69, 3.31, z, 0.28, 6.64, 0.92, limestone);
+    b.beam([43.65, 4.7, z], [41.25, 6.95, z], 0.26, timber);
+    for (const y of [0.45, 4.55, 6.41]) b.box(43.65, y, z, 0.4, 0.19, 1.24, stone);
+  }
 }
 
 function entrances(b: Workshop) {
@@ -370,7 +422,8 @@ function entrances(b: Workshop) {
     }
   }
   // A different pitch, verge and timber lining on each of the roofed passages.
-  for (const { x1, x2, z1, z2, ceiling: top } of chambers) {
+  for (const { x1, x2, z1, z2, ceiling: top, roof } of chambers) {
+    if (roof === "flat") continue;
     const w = x2 - x1,
       d = z2 - z1;
     const mid = (x1 + x2) / 2,
@@ -423,8 +476,8 @@ function entrances(b: Workshop) {
   }
   for (let j = 0; j < 3; j++) {
     const x = -30 + j * 1.3;
-    b.box(x, 26, 37.53, 1.31, 6.5 - j * 0.68, 0.16, j === 1 ? madder : ivory, 0, 0.06);
-    b.box(x, 26, 25.6, 1.32, 5.5 - j * 0.83, 0.13, j === 1 ? madder : ivory);
+    b.box(x, 26, 37.63, 1.31, 6.5 - j * 0.68, 0.16, j === 1 ? madder : ivory, 0, 0.06);
+    b.box(x, 26, 25.1, 1.32, 5.5 - j * 0.83, 0.13, j === 1 ? madder : ivory);
   }
   for (let j = 0; j < 6; j++) b.post(-28, 21.3 + j * 0.24, 30, 1.1, 0.23, j % 2 ? ivory : oak);
   for (const [x, y, z] of pathLamps) lamp(b, x, y, z);

@@ -6,7 +6,7 @@ import { Raycaster, Vector3, Texture } from "three";
 import { Workshop } from "./workshop";
 import { architecture } from "./architecture";
 import { vessel, harbour } from "./harbour";
-import { flights, well } from "../../engine/citadel";
+import { bays, flights, well } from "../../engine/citadel";
 import { links, points } from "../../engine/citadel-paths.fixture";
 
 it("keeps trim, rigging and architecture out of the walking lanes", () => {
@@ -30,6 +30,15 @@ it("keeps trim, rigging and architecture out of the walking lanes", () => {
     ray.set(new Vector3(-11, 7.6, -16.4), new Vector3(0, 25.7, 2.78).normalize());
     ray.far = 26;
     expect(ray.intersectObjects(meshes).map((hit) => hit.point.toArray())).toEqual([]);
+    // Each transverse aisle must also be clear in the drawn model.
+    for (const bay of bays) {
+      if (!bay.next) continue;
+      for (const height of [1.5, 2.5]) {
+        ray.set(new Vector3(bay.x, bay.y + height, bay.z), new Vector3(1, 0, 0));
+        ray.far = 6;
+        expect(ray.intersectObjects(meshes).map((hit) => hit.point.toArray()), JSON.stringify(bay)).toEqual([]);
+      }
+    }
     for (const [key, via] of Object.entries(links)) {
       const path = [points[key[0]], ...via, points[key[1]]];
       for (let j = 1; j < path.length; j++) {
@@ -95,6 +104,8 @@ it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without 
   const release = trackKeepScenery(p, region.group);
   try {
     for (const [x, y, z] of [
+      [-32.15, 32, -7.25], [-29, 32, -5], [-26, 32, -8.57], [-29, 32, -14],
+      [-43, 20, 51], [-40, 20, 51], [-56, 26, -22.4], [30, 22, -1], [38, 0, 12],
       [25.05, 0, 21.08],
       [24, 0, 21],
       [45, 36.625, -26],
@@ -115,6 +126,7 @@ it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without 
           target = new Vector3();
         const camera = createKeepCamera();
         ray.near = followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
+        if (x === -32.15) expect(ray.near, "customs centre, heading " + i).toBeCloseTo(0.1, 6);
         ray.far = eye.distanceTo(target) - 0.04;
         ray.set(eye, target.sub(eye).normalize());
         const at = JSON.stringify({ x, y, z, i });

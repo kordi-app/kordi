@@ -108,7 +108,7 @@ export const pathLamps = [
   [-38.5, 20, 34.2],
   [-51, 26, 9],
   [-46.6, 26, -17.6],
-  [-31.8, 32, -6],
+  [-40.1, 32, -9.5],
   [5.8, 12, 23],
   [0.64, 12, 25.7],
   [9, 45, -31.5],
@@ -137,45 +137,62 @@ for (const [x, y, z] of dockLamps) {
   citadelSolids.push({ foot: { shape: "circle", x, z, r: 0.16 }, bottom: y, top: y + 2.69 });
 }
 
-// Bays face the path. Their backs, party walls, lintels and roofs are solid too.
+// Keep the original thresholds on the quays. Extend the rooms behind them
+// and carry the roof on piers so adjacent bays share a walkable aisle.
 export interface Bay {
   x: number;
-  z: number;
   y: number;
+  z: number;
   face: number;
   style: Style;
+  depth: number;
+  deskZ: number;
+  next: boolean;
 }
 export const bays: Bay[] = [];
-function gallery(x: number, z: number, y: number, count: number, face: number, style: Style) {
+export const galleryRise = 1.2;
+function gallery(x: number, entranceZ: number, y: number, count: number, face: number, style: Style, depth = 12) {
+  const half = depth / 2;
+  const z = entranceZ - face * half;
+  const rear = z - face * half;
+  const height = 4.7 + galleryRise;
   for (let i = 0; i < count; i++) {
     const cx = x + i * 6;
-    deck(cx - 3, cx + 3, z - 3, z + 3, y, style);
-    bays.push({ x: cx, z, y, face, style });
-    wall(cx, z - face * 2.8, 6, 0.4, y, 4.7, style);
-    if (i === 0) wall(cx - 2.87, z, 0.26, 5.6, y, 4.7, style);
-    wall(cx + 2.87, z, 0.26, 5.6, y, 4.7, style);
-    for (const s of [-1, 1]) wall(cx + s * 2.18, z + face * 2.64, 1.5, 0.38, y, 4.7, style);
-    wall(cx, z + face * 2.64, 3, 0.38, y + 3.45, 1.25, style);
-    wall(cx, z, 6, 6, y + 4.68, 0.25, "roof");
+    const next = i < count - 1;
+    const deskZ = rear + face * (depth === 6 ? 1.06 : 1.46);
+    deck(cx - 3, cx + 3, z - half, z + half, y, style);
+    bays.push({ x: cx, z, y, face, style, depth, deskZ, next });
+    wall(cx, rear + face * 0.2, 6, 0.4, y, height, style);
+    if (i === 0) wall(cx - 2.87, z, 0.26, depth - 0.4, y, height, style);
+    if (next) {
+      for (const end of [entranceZ - face * 0.48, rear + face * 0.8])
+        wall(cx + 3, end, 0.64, 0.96, y, height, style);
+      wall(cx + 3, z, 0.42, depth, y + 4.85, height - 4.85, "wood");
+    } else {
+      wall(cx + 2.87, z, 0.26, depth - 0.4, y, height, style);
+    }
+    for (const side of [-1, 1]) wall(cx + side * 2.5, entranceZ - face * 0.36, 1, 0.38, y, height, style);
+    wall(cx, entranceZ - face * 0.36, 4, 0.38, y + 4.85, height - 4.85, style);
+    wall(cx, z, 6, depth, y + 4.68 + galleryRise, 0.25, "roof");
+    const stretch = depth / 6;
     for (const side of [-1, 1])
       for (let tile = 0; tile < 5; tile++) {
-        const ridge = y + 5.88 - 0.28 * tile;
+        const ridge = y + galleryRise + 5.88 - 0.28 * tile;
         const slab = solid({
           x: cx,
-          z: z + side * (0.4 + tile * 0.68),
+          z: z + side * (0.4 + tile * 0.68) * stretch,
           w: 6,
-          d: 0.72,
+          d: 0.72 * stretch,
           top: ridge,
           h: 0.24,
           style: "roof",
         });
-        slab.stair = { dx: 0, dz: -side, rise: 0.28, run: 0.68 };
+        slab.stair = { dx: 0, dz: -side, rise: 0.28, run: 0.68 * stretch };
       }
-    wall(cx - 1.54, z - face * 1.54, 1.8, 1.1, y, 1.1, "wood");
+    wall(cx - 1.54, deskZ, 1.8, 1.1, y, 1.1, "wood");
   }
 }
-// A chamber owns both the openings in its collision shell and the limits of
-// the interior camera. Apertures are measured on the world axis along a wall.
+// Apertures are measured on the world axis along a wall.
 type Side = "north" | "south" | "east" | "west";
 type Opening = [centre: number, width: number, sill?: number, height?: number];
 export interface Chamber {
@@ -185,6 +202,7 @@ export interface Chamber {
   z2: number;
   y: number;
   ceiling: number;
+  roof: "pitched" | "flat";
 }
 export const chambers: Chamber[] = [];
 export const portals: { x: number; y: number; z: number; w: number; h: number; acrossZ: boolean }[] = [];
@@ -197,8 +215,9 @@ function chamber(
   ceiling: number,
   doors: Partial<Record<Side, Opening[]>>,
   style: Style = "tower",
+  roof: Chamber["roof"] = "pitched",
 ) {
-  chambers.push({ x1, x2, z1, z2, y, ceiling });
+  chambers.push({ x1, x2, z1, z2, y, ceiling, roof });
   wall((x1 + x2) / 2, (z1 + z2) / 2, x2 - x1 + 1, z2 - z1 + 1, ceiling, 0.55, style);
   for (const side of ["north", "south", "east", "west"] as const) {
     const acrossZ = side === "east" || side === "west";
@@ -256,11 +275,11 @@ steps(-16, 41, 12, -1, 0, 8, 4.6);
 deck(-46, -32, 29, 45, 20);
 deck(-32, -24, 24, 38, 20);
 deck(-46, -32, 24, 29, 20);
-chamber(-38, -25, 25, 37, 20, 30, { south: [[-33, 5]], west: [[31, 5]], north: [[-30, 4, 23, 5]] }, "wood");
+chamber(-39.1, -24.5, 24.5, 37.1, 20, 30, { south: [[-33, 6, 20, 6.5]], west: [[31, 5.6, 20, 6]], north: [[-30, 4, 23, 5]] }, "wood");
 wall(-28.2, 30, 2.5, 5.5, 20, 1.2, "wood");
 steps(-42, 29, 20, 0, -1, 6, 4.5);
 deck(-52, -36, 6, 17, 26);
-tower(-41, 2, -5, 4.8, 42, 9);
+tower(-41.6, 3, -5, 4.8, 42, 9);
 tower(-48, 29, -4, 3, 34, 8);
 wall(-45, 6, 4, 2.5, 26, 6);
 deck(-52, -46, -3, 6, 26, "roof");
@@ -268,13 +287,23 @@ deck(-66.5, -52, -2.5, 2.5, 26, "wood");
 deck(-66.5, -61.5, -5, -2.5, 26, "wood");
 deck(-66.5, -52, -10, -5, 26, "wood");
 wall(-58, -3.75, 7, 2.5, -6, 39);
-deck(-60, -43, -23, -10, 26);
-chamber(-59, -47, -21, -11, 26, 34, { south: [[-55, 4]], east: [[-15, 4.6]] });
+deck(-63, -43, -23, -10, 26);
+chamber(-62.5, -46.5, -22, -10.5, 26, 35, {
+  north: [[-56, 5.2, 26, 6], [-50, 5, 26, 6]],
+  south: [[-55, 5.6, 26, 6]],
+  east: [[-15, 5.2, 26, 6]],
+});
 tower(-61, -26, -4, 3.4, 42, 7);
 steps(-43, -19, 26, 1, 0, 6, 4.5);
 deck(-31, -23, -23, -16, 32);
-deck(-36, -23, -16, 3, 32, "roof");
-chamber(-35, -24, -15, -7.8, 32, 39, { north: [[-29, 4.3]], south: [[-29, 4.1, 32, 4.2]] });
+// A turning hall where the stairs, the ship and the descending eaves meet.
+// The east arch preserves the turn onto the ship at z = -5.
+deck(-41.5, -23, -16, 3, 32, "roof");
+chamber(-40.8, -23.5, -16, 1.5, 32, 41, {
+  north: [[-29, 5.6, 32, 6.4]],
+  south: [[-29, 6.2, 32, 6.6]],
+  east: [[-5, 6, 32, 6.4]],
+});
 tower(-36, -24, -5, 2.7, 45, 9);
 deck(-23, -17, -12, -3, 32, "wood");
 
@@ -311,24 +340,24 @@ deck(27, 32, 31, 35, 3);
 steps(21, 33, 0, 1, 0, 3, 4);
 deck(17, 21, 18, 35, 0, "canal");
 deck(21, 31, 18, 24, 0, "canal");
-deck(31, 38, 1, 24, 0, "canal");
+deck(31, 44.5, 1, 24, 0, "canal");
 chamber(
   32.1,
-  37.8,
+  44,
   1.2,
   23.8,
   0,
-  6.1,
+  8,
   {
     west: [
-      [4, 4.4],
-      [21, 4.6],
+      [4, 5, 0, 6],
+      [21, 5.2, 0, 6],
     ],
   },
   "canal",
 );
 steps(33, 4, 0, -1, 0, 6, 4.4);
-deck(9, 19, -7, 1, 6, "canal");
+deck(7, 19, -7, 1, 6, "canal");
 deck(16, 21, 1, 7, 6, "canal");
 deck(19, 25, -13, 1, 6, "canal");
 deck(7, 19, -13, -7, 6, "canal");
@@ -336,14 +365,14 @@ deck(-11, 14, -17, -13, 6, "canal");
 deck(-13, -11, -17, -13, 6, "canal");
 deck(-11, 6, -13, -10, 6, "canal");
 chamber(
-  8.1,
-  24,
-  -12.5,
+  7.5,
+  24.5,
+  -12.6,
   -0.1,
   6,
   13,
   {
-    north: [[10.7, 4]],
+    north: [[10.7, 5, 6, 5.7]],
     south: [
       [13, 4.3],
       [19, 5.4],
@@ -408,7 +437,12 @@ deck(42, 59, 5.5, 15, 22);
 deck(38, 42, -4, 10, 22, "wood");
 deck(13, 38, -4, 2.5, 22);
 deck(14, 20, -13, -4, 22, "wood");
-chamber(25, 36, -3.9, 2.4, 22, 26.8, { west: [[-1, 4.2, 22, 4]], east: [[-1, 4.2, 22, 4]] });
+// The cathedral floor above is the ceiling. A pitched roof would protrude into the nave.
+deck(23, 38, -6, -4, 22);
+deck(23, 38, 2.5, 7, 22);
+chamber(23.5, 37.5, -5.5, 6.5, 22, 27.4, {
+  west: [[-1, 5.6, 22, 4.8]], east: [[-1, 5.6, 22, 4.8]],
+}, "tower", "flat");
 deck(32, 42, 10, 14, 22, "roof");
 steps(24, 12, 18, 1, 0, 4, 4);
 deck(20, 24, 9, 18, 18, "roof");
@@ -422,8 +456,10 @@ deck(-3, 0, -37.5, -32, 45);
 deck(9, 15, -41, -32, 45);
 wall(9.85, -33.4, 1.7, 0.65, 45, 1.35);
 steps(15, -38, 45, 1, 0, 5, 4.1);
-deck(25, 36, -44, -34, 50);
-chamber(26, 35.5, -43, -34.5, 50, 59, { west: [[-38, 4.5]], east: [[-38, 4.5]] });
+deck(25, 36, -46, -34, 50);
+chamber(25.5, 35.5, -45.5, -34.5, 50, 59, {
+  west: [[-38, 6, 50, 6.5]], east: [[-38, 6, 50, 6.5]],
+}, "tower", "flat");
 wall(31, -41.5, 2.1, 1.6, 50, 4, "iron");
 steps(36, -38, 50, 1, 0, 5, 4);
 deck(46, 52, -54, -34, 55);
@@ -463,7 +499,7 @@ export const supports = [
   [48, 10, -6, 9, 21.4, 8],
   [56, 2, -6, 3.2, 25.4, 3],
   [50, -1, -6, 1.8, 29.4, 1.7],
-  [40, 6, -6, 3, 21.4, 4],
+  [40, 6, 8, 3, 21.4, 4],
   [18, -6, 13, 2.5, 21.4, 3],
   [16, -16, -6, 3, 21.4, 3],
   [13, -30, -6, 3, 18.4, 3],
@@ -518,12 +554,12 @@ for (const [x, z, y] of planters) {
 }
 
 // Reuse the furnished bays along the quays, cloisters and terraces.
-gallery(-43, 48, 20, 2, -1, "wood");
-gallery(-56, -26, 26, 3, 1, "tower");
-gallery(-9, 4, 12, 3, 1, "court");
-gallery(20, 15, 0, 2, 1, "canal");
-gallery(0, -20, 6, 1, 1, "canal");
-gallery(45, 18, 22, 3, -1, "wood");
-gallery(-8, -57, 60, 4, 1, "tower");
-gallery(-29, -29, 52, 2, -1, "garden");
-gallery(-22, -48, 12, 2, 1, "wood");
+gallery(-43, 45, 20, 2, -1, "wood");
+gallery(-56, -23, 26, 3, 1, "tower");
+gallery(-9, 7, 12, 3, 1, "court");
+gallery(20, 18, 0, 2, 1, "canal", 9);
+gallery(0, -17, 6, 1, 1, "canal", 11);
+gallery(45, 15, 22, 3, -1, "wood");
+gallery(-8, -54, 60, 4, 1, "tower", 6); // north boundary at z = -60
+gallery(-29, -32, 52, 2, -1, "garden");
+gallery(-22, -45, 12, 2, 1, "wood");

@@ -89,6 +89,18 @@ test("circle the waterwheel and come back through the jail window", async ({ pag
   ]);
 });
 
+test("enter the northern gallery from the watchroom and walk through all three bays", async ({ page }) => {
+  const errors = collectErrors(page);
+  await startAt(page, -56, 26, -15);
+  await follow(page, [
+    [-56, -29, 26],
+    [-44, -29, 26],
+    [-50, -29, 26],
+    [-50, -15, 26],
+  ]);
+  expect(errors).toEqual([]);
+});
+
 test("cross the broken ship and enter through the cathedral window", async ({ page }) => {
   await startAt(page, -29, 32, -5);
   await follow(page, [

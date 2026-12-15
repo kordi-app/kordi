@@ -100,65 +100,53 @@ it("damps touch rotation across the angle seam and settles while standing still"
   }
 });
 
-it("keeps the visible segment inside the furnished bays across the doorway, corners and the full orbit", () => {
-  for (const bay of bays) {
-    for (const [side, depth] of [
-      [0, 0],
-      [0, 2.36],
-      [-2.1, 1],
-      [2.1, 1],
-      [0, -1.8],
-      [2.1, -1.4],
-    ]) {
-      const p = new Vector3(bay.x + side, bay.y, bay.z + bay.face * depth);
-      // The adjoining towers and the summit planter occupy some corners.
-      const occupied = terrainBlocked(TERRAINS.citadel, p.x, p.z, p.y);
-      if (side === 0 && depth >= 0) expect(occupied).toBe(false);
-      if (occupied) continue;
-      for (let i = 0; i < 16; i++) {
-        const { boundary, clearance, pitch } = follow(p, (i * Math.PI) / 8);
-        const at = JSON.stringify({ p, boundary, i });
-        expect(Math.abs(boundary.x - bay.x), at).toBeLessThan(2.6);
-        const front = (boundary.z - bay.z) * bay.face;
-        expect(front, at).toBeGreaterThan(-2.55);
-        if (front > 2.45) {
-          expect(Math.abs(boundary.x - bay.x), at).toBeLessThan(1.5);
-          expect(clearance, at).toBeLessThanOrEqual(1.8);
-        }
-        expect(boundary.y - bay.y, at).toBeLessThan(4.6);
-        expect(boundary.y - bay.y, at).toBeGreaterThan(0.1);
-        expect(pitch, at).toBeLessThan(Math.PI / 9);
-        const zoom = keepZoom(390 / 844);
-        expect(zoom, at).toBeLessThan(0.65);
-      }
+// The eye can see into the next room, but the entire visible segment must
+// stay clear of masonry, including lintels and corners beside openings.
+function checkOrbit(player: Vector3) {
+  if (terrainBlocked(TERRAINS.citadel, player.x, player.z, player.y)) return;
+  const sample = new Vector3();
+  for (let i = 0; i < 16; i++) {
+    const { look, boundary, eye, pitch } = follow(player, (i * Math.PI) / 8);
+    expect(eye.distanceTo(look)).toBeCloseTo(Math.hypot(8, 2.4), 6);
+    expect(pitch).toBeCloseTo(defaultPitch, 6);
+    for (let j = 1; j <= 48; j++) {
+      sample.lerpVectors(look, boundary, j / 48);
+      if (terrainCameraBlocked(TERRAINS.citadel, sample.x, sample.y, sample.z, 0.08))
+        throw new Error(JSON.stringify({ player, sample, boundary, i }));
+    }
+  }
+}
+
+it("keeps walls solid at the back, sides and threshold of every gallery", () => {
+  expect(keepZoom(390 / 844)).toBeLessThan(0.65);
+  for (const { x, y, z, face, depth } of bays) {
+    for (const side of [-2.1, 0, 2.1]) {
+      for (const d of [-depth / 2 + 1.2, 0, depth / 2 - 0.64])
+        checkOrbit(new Vector3(x + side, y, z + face * d));
     }
   }
 });
 
-it("starts the visible segment inside each chamber, including both nave floors", () => {
-  for (const room of chambers) {
-    const { x1, x2, z1, z2, y, ceiling } = room;
-    const sample = [
-      [(x1 + x2) / 2, y, (z1 + z2) / 2],
-      [x1 + 1, y, z2 - 1],
-      [x2 - 1, y, z1 + 1],
-    ];
-    if (y === 28) sample.push([26, 28, -9], [39, 38, -23], [39, 38, -3], [45, 33, -19]);
-    for (const [x, height, z] of sample) {
-      if (terrainBlocked(TERRAINS.citadel, x, z, height)) continue;
-      const p = new Vector3(x, height, z);
-      for (let i = 0; i < 16; i++) {
-        const { boundary } = follow(p, (i * Math.PI) / 8);
-        const at = JSON.stringify({ p, boundary, i });
-        expect(boundary.x, at).toBeGreaterThan(x1);
-        expect(boundary.x, at).toBeLessThan(x2);
-        expect(boundary.z, at).toBeGreaterThan(z1);
-        expect(boundary.z, at).toBeLessThan(z2);
-        expect(boundary.y, at).toBeLessThan(ceiling);
-        expect(boundary.y, at).toBeGreaterThan(height + 0.1);
-      }
+it("checks all chamber corners and both floors of the nave through a full turn", () => {
+  for (const { x1, x2, z1, z2, y } of chambers) {
+    checkOrbit(new Vector3((x1 + x2) / 2, y, (z1 + z2) / 2));
+    for (const x of [x1 + 1, x2 - 1]) {
+      for (const z of [z1 + 1, z2 - 1]) checkOrbit(new Vector3(x, y, z));
     }
   }
+  for (const [x, y, z] of [[26, 28, -9], [39, 38, -23], [39, 38, -3], [45, 33, -19]])
+    checkOrbit(new Vector3(x, y, z));
+});
+
+it("leaves the camera unobstructed through arches and at the customs turning point", () => {
+  for (const [x, y, z, yaw] of [
+    [-29, 32, -5, Math.PI / 2], [-29, 32, -5, 0], [-29, 32, -11, Math.PI],
+    [-43, 20, 51, Math.PI / 2], [-56, 26, -18, Math.PI],
+  ]) {
+    expect(follow(new Vector3(x, y, z), yaw).near).toBeCloseTo(0.1, 6);
+  }
+  const centre = new Vector3(-32.15, 32, -7.25);
+  for (let i = 0; i < 16; i++) expect(follow(centre, i * Math.PI / 8).near).toBeCloseTo(0.1, 6);
 });
 
 it("keeps the visible segment clear of the store, canopies, gallery floors and stairwells", () => {
