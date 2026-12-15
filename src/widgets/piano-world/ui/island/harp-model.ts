@@ -22,6 +22,62 @@ export function harpStringLength(x: number) {
   return neckHeight(x) - HARP_STRING_BASE - PEG_OFFSET;
 }
 
+const STRING_TAGS = HARP_STRINGS.map((_, i) => `harp:${i}`);
+
+/** The cylinder matrices never move. Only upload the offset and glow of a
+ * plucked string, including one final update when it comes to rest. */
+function updatePlucks(plucks: THREE.InstancedBufferAttribute, hits: ReadonlyMap<string, number>, now: number) {
+  let changed = false;
+  for (let i = 0; i < STRING_TAGS.length; i++) {
+    const hit = hits.get(STRING_TAGS[i]);
+    const t = hit === undefined ? Infinity : now - hit;
+    if (t >= 0 && t < 1.5) {
+      const shimmer = Math.exp(-t * 2.5);
+      plucks.setXY(i, Math.sin(t * 60) * .04 * shimmer, shimmer);
+    } else if (plucks.getY(i)) {
+      plucks.setXY(i, 0, 0);
+    } else continue;
+    changed = true;
+  }
+  if (changed) plucks.needsUpdate = true;
+}
+
+export function buildHarpStrings() {
+  const geometry = new THREE.CylinderGeometry(.038, .038, 1, 8);
+  const plucks = new THREE.InstancedBufferAttribute(new Float32Array(HARP_STRINGS.length * 2), 2);
+  geometry.setAttribute("aPluck", plucks.setUsage(THREE.DynamicDrawUsage));
+  const material = new THREE.MeshStandardMaterial({
+    color: "#f7cf77", emissive: "#ffb35c", transparent: true, depthWrite: false,
+  });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = "attribute vec2 aPluck;\nvarying float vGlow;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n transformed.x += aPluck.x; vGlow = .16 + 2. * aPluck.y;");
+    shader.fragmentShader = "varying float vGlow;\n" + shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance *= vGlow;");
+  };
+  const mesh = new THREE.InstancedMesh(geometry, material, HARP_STRINGS.length);
+  const matrix = new THREE.Matrix4();
+  HARP_STRINGS.forEach(({ x }, i) => {
+    const height = harpStringLength(x);
+    mesh.setMatrixAt(i, matrix.makeScale(1, height, 1).setPosition(x, HARP_STRING_BASE + height / 2, 0));
+  });
+  mesh.computeBoundingSphere();
+  mesh.boundingSphere!.radius += .04;
+  return {
+    mesh, plucks,
+    update(hits: ReadonlyMap<string, number>, now: number, passage: number) {
+      material.opacity = 1 - THREE.MathUtils.smoothstep(passage, 0, .8);
+      mesh.visible = material.opacity > 0;
+      if (mesh.visible) updatePlucks(plucks, hits, now);
+    },
+    dispose() {
+      mesh.dispose();
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
 function sweep(path: THREE.Curve<THREE.Vector3>, radius: number, steps: number, depth = 1) {
   return new THREE.TubeGeometry(path, steps, radius, 10, false).scale(1, 1, depth);
 }

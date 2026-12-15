@@ -6,7 +6,8 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { useHallFallsMeshes } from "./hall-falls-assets";
 import { PIPES, hash } from "../../engine/island";
-import { mergeParts, paint, sinceHit, useBuilt } from "./shared";
+import { spatialBatches } from "../../engine/spatial-batches";
+import { mergeParts, paint, sinceHit } from "./shared";
 
 const PIPE_COLOR = new THREE.Color("#c9b98f");
 const PIPE_GLOW = new THREE.Color("#fff1c4");
@@ -60,11 +61,29 @@ function pipeGeometry() {
 /** A rolled lip at the top and a moulded collar at the foot (unit radius, flat). */
 const ringGeometry = () => new THREE.TorusGeometry(1, 0.08, 6, 20).rotateX(Math.PI / 2);
 
+// Keep the engine index stable for pitch, seeded orientation and glow.
+const PIPE_CELLS = spatialBatches(PIPES, 32);
+const PIPE_TAGS = PIPES.map((_, index) => `pipe:${index}`);
+
 export function PipeForest() {
   const models = useHallFallsMeshes();
-  const mouth = useBuilt(mouthGeometry);
-  const ring = useBuilt(ringGeometry);
-  const body = useBuilt(pipeGeometry);
+  const shape = useMemo(() => models
+    ? { body: models.Forest_Organ, mouth: models.Forest_Organ_Mouth, ring: null }
+    : { body: pipeGeometry(), mouth: mouthGeometry(), ring: ringGeometry() }, [models]);
+  useLayoutEffect(() => {
+    if (!models) return () => Object.values(shape).forEach(g => g?.dispose());
+  }, [models, shape]);
+
+  return PIPE_CELLS.map(cell => <PipeStand key={cell.key} cell={cell} {...shape} />);
+}
+
+function PipeStand({ cell, body, mouth, ring }: {
+  cell: typeof PIPE_CELLS[number];
+  body: THREE.BufferGeometry;
+  mouth: THREE.BufferGeometry;
+  ring: THREE.BufferGeometry | null;
+}) {
+  const count = cell.items.length;
   const pipes = useRef<THREE.InstancedMesh>(null);
   const mouths = useRef<THREE.InstancedMesh>(null);
   const rings = useRef<THREE.InstancedMesh>(null);
@@ -75,11 +94,12 @@ export function PipeForest() {
     const q = new THREE.Quaternion();
     const p = new THREE.Vector3();
     const s = new THREE.Vector3();
-    PIPES.forEach((pipe, i) => {
+    cell.items.forEach((pipe, i) => {
+      const index = cell.indices[i];
       pipes.current?.setMatrixAt(i, matrix.compose(p.set(pipe.x, pipe.height / 2, pipe.z), q.identity(), s.set(pipe.r, pipe.height, pipe.r)));
-      pipes.current?.setColorAt(i, BASE_COLORS[i]);
+      pipes.current?.setColorAt(i, BASE_COLORS[index]);
       // the mouth faces roughly toward the path, with a little scatter
-      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (hash(i, 44) - 0.5) * 1.2);
+      q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, (hash(index, 44) - 0.5) * 1.2);
       mouths.current?.setMatrixAt(i, matrix.compose(p.set(pipe.x, MOUTH_Y, pipe.z), q, s.set(pipe.r, Math.max(0.8, pipe.r * 1.6), pipe.r)));
       q.identity();
       rings.current?.setMatrixAt(i * 2, matrix.compose(p.set(pipe.x, pipe.height - 0.16, pipe.z), q, s.set(pipe.r * 1.02, 0.7, pipe.r * 1.02)));
@@ -89,39 +109,42 @@ export function PipeForest() {
       if (!mesh) continue;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
+      // The pipe height scales only Y. Scaling a unit sphere by it would
+      // also exaggerate the radius in X/Z, keeping hidden stands visible.
+      mesh.computeBoundingBox();
+      mesh.boundingSphere = mesh.boundingBox!.getBoundingSphere(new THREE.Sphere());
     }
-  }, [scratch, models]);
+  }, [scratch, cell, body, mouth, ring]);
 
   /** pipes still glowing from a hum (only these are recoloured each frame) */
-  const glowing = useRef(new Set<number>());
+  const glowing = useRef(new Uint8Array(count));
   useFrame(({ clock }) => {
     const mesh = pipes.current;
     if (!mesh) return;
-    const now = clock.getElapsedTime();
+    const now = clock.elapsedTime;
     let changed = false;
-    PIPES.forEach((_, i) => {
-      const t = sinceHit(`pipe:${i}`, now);
+    for (let i = 0; i < count; i++) {
+      const index = cell.indices[i];
+      const t = sinceHit(PIPE_TAGS[index], now);
       const lit = t < GLOW_SECONDS;
-      if (!lit && !glowing.current.has(i)) return; // resting and already painted
-      if (lit) glowing.current.add(i);
-      else glowing.current.delete(i);
-      scratch.color.copy(BASE_COLORS[i]).lerp(PIPE_GLOW, lit ? Math.exp(-t * 1.8) : 0);
+      if (!lit && !glowing.current[i]) continue;
+      glowing.current[i] = lit ? 1 : 0;
+      scratch.color.copy(BASE_COLORS[index]).lerp(PIPE_GLOW, lit ? Math.exp(-t * 1.8) : 0);
       mesh.setColorAt(i, scratch.color);
       changed = true;
-    });
+    }
     if (changed && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
 
   return (
     <group>
-      <instancedMesh ref={pipes} args={[models?.Forest_Organ ?? body, undefined, PIPES.length]} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors metalness={0.37} roughness={models ? 0.61 : 0.39} />
+      <instancedMesh ref={pipes} args={[body, undefined, count]} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors metalness={0.37} roughness={ring ? 0.39 : 0.61} />
       </instancedMesh>
-      <instancedMesh ref={mouths} args={[models?.Forest_Organ_Mouth ?? mouth, undefined, PIPES.length]}>
+      <instancedMesh ref={mouths} args={[mouth, undefined, count]}>
         <meshStandardMaterial vertexColors metalness={0.35} roughness={0.45} />
       </instancedMesh>
-      {!models && <instancedMesh ref={rings} args={[ring, undefined, PIPES.length * 2]} castShadow>
+      {ring && <instancedMesh ref={rings} args={[ring, undefined, count * 2]} castShadow>
         <meshStandardMaterial color="#b89a5c" metalness={0.5} roughness={0.35} />
       </instancedMesh>}
     </group>

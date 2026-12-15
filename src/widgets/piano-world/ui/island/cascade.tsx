@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { worldNow } from "../../world-clock";
@@ -134,10 +134,14 @@ export function Cascade({ x, front, top, level, width, sheet, foam, player }: {
   x: number; front: number; top: number; level: number; width: number;
   sheet?: THREE.BufferGeometry; foam?: THREE.BufferGeometry;
 }) {
-  const geometry = useBuilt(() => waterfallGeometry(width, top + 0.34 - level));
-  const foamGeometry = useBuilt(() => new THREE.PlaneGeometry(width * 1.13, 2.4).rotateX(-Math.PI / 2));
-  const fallMesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
-  const foamMesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
+  const geometry = useMemo(() => sheet ?? waterfallGeometry(width, top + .34 - level), [sheet, width, top, level]);
+  const foamGeometry = useMemo(() => foam ?? new THREE.PlaneGeometry(width * 1.13, 2.4).rotateX(-Math.PI / 2), [foam, width]);
+  useEffect(() => {
+    if (!sheet) return () => geometry.dispose();
+  }, [sheet, geometry]);
+  useEffect(() => {
+    if (!foam) return () => foamGeometry.dispose();
+  }, [foam, foamGeometry]);
   const material = useBuilt(() => {
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 }, uLight: { value: 1 },
@@ -156,24 +160,25 @@ export function Cascade({ x, front, top, level, width, sheet, foam, player }: {
       uniforms, vertexShader: VERTEX, fragmentShader: IMPACT, transparent: true, depthWrite: false, fog: true,
     });
   });
+  const fallMesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
+  const foamMesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
+  const lastLight = useRef(-Infinity);
   useFrame(({ clock }) => {
-    const light = 1 - skyAt(worldNow()).night * 0.47;
-    const fallUniforms = fallMesh.current?.material.uniforms;
-    const foamUniforms = foamMesh.current?.material.uniforms;
-    if (fallUniforms) {
-      fallUniforms.uTime.value = clock.elapsedTime;
-      fallUniforms.uPassage.value = player ? passageWeight(player) : 0;
-      fallUniforms.uLight.value = light;
-    }
-    if (foamUniforms) {
-      foamUniforms.uTime.value = clock.elapsedTime;
-      foamUniforms.uLight.value = light;
+    const fall = fallMesh.current?.material.uniforms;
+    const foam = foamMesh.current?.material.uniforms;
+    if (!fall || !foam) return;
+    const now = clock.elapsedTime;
+    fall.uTime.value = foam.uTime.value = now;
+    fall.uPassage.value = player ? passageWeight(player) : 0;
+    if (now - lastLight.current >= .25) {
+      lastLight.current = now;
+      fall.uLight.value = foam.uLight.value = 1 - skyAt(worldNow()).night * .47;
     }
   });
 
   return <group>
-    <mesh ref={fallMesh} geometry={sheet ?? geometry} material={material} position={[x, level - 0.015, front]} renderOrder={1} />
-    <mesh ref={foamMesh} geometry={foam ?? foamGeometry} material={impact}
+    <mesh ref={fallMesh} geometry={geometry} material={material} position={[x, level - 0.015, front]} renderOrder={1} />
+    <mesh ref={foamMesh} geometry={foamGeometry} material={impact}
       position={[x, level + 0.018, front + cascadeProfile(1).forward + 0.43]} renderOrder={1.5} />
   </group>;
 }

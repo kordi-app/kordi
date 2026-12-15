@@ -7,7 +7,10 @@ from math import cos, sin, pi, exp
 from pathlib import Path
 from random import Random
 from os import environ
+import json
+import struct
 import bpy
+import numpy as np
 from mathutils import Vector
 from mathutils.noise import noise
 
@@ -703,7 +706,10 @@ def gorge():
     for s in [-1,1]:
         for j in range(3):
             rock.block((s*(2.18+.085*j),-.025,j*.52+.23),(.46,.48,.49),300+j+12*s,colors,7)
-    rock.object("Ravine_Cliff")
+    cliff = rock.object("Ravine_Cliff")
+    for face in cliff.data.polygons:
+        face.use_smooth=True
+    cliff.data.set_sharp_from_angle(angle=.56)
 
     fall,uv = Mesh(),[]
     wide,height=4.52,12.31
@@ -751,10 +757,11 @@ def gorge():
                 m=fall.v((x*w,-outward-offset,height*(1-t)),1)
                 uv.append((2+u,t))
                 if i and j: fall.f.append((m-1,m,m-4,m-5))
-    for quad in bpy.data.meshes["Ravine_Cliff"].polygons:
-        quad.use_smooth=True
-    bpy.data.meshes["Ravine_Cliff"].set_sharp_from_angle(angle=.56)
-    fall.object("Cascade_Sheet","a9dfe4",uv,.67)
+    # The flow shader only reads position and UV. Smooth normals let adjacent
+    # quads share their vertices while keeping the lip and ribbon UVs intact.
+    sheet = fall.object("Cascade_Sheet","a9dfe4",uv,.67)
+    for face in sheet.data.polygons:
+        face.use_smooth=True
 
     pool=Mesh(); uv=[(.5,.5)]
     pool.v((0,0,0),1)
@@ -812,11 +819,59 @@ def organ():
         mouth.block((side*.32,-1.0,.075),(.052,.052,.065),201+side,[rgb("8b835d")],6)
     mouth.object("Forest_Organ_Mouth")
 
+def pack_cliff(path):
+    """Pack the cliff's normals and colours for direct GPU upload.
+
+    Blender writes separate, tightly packed views. Keep its float positions,
+    topology and the other meshes intact, including the kit's mergeable rocks.
+    """
+    glb = path.read_bytes()
+    json_size, = struct.unpack_from("<I", glb, 12)
+    doc = json.loads(glb[20:20+json_size])
+    data = memoryview(glb)[28+json_size:]
+    cliff = next(m for m in doc["meshes"] if m["name"] == "Ravine_Cliff")
+    attrs = cliff["primitives"][0]["attributes"]
+    normals = doc["accessors"][attrs["NORMAL"]]
+    colors = doc["accessors"][attrs["COLOR_0"]]
+    assert normals["componentType"] == 5126 and colors["componentType"] == 5123
+    assert colors["normalized"] and colors["count"] == normals["count"]
+
+    packed = bytearray()
+    for index, view in enumerate(doc["bufferViews"]):
+        start = view.get("byteOffset", 0)
+        block = data[start:start+view["byteLength"]]
+        if index == normals["bufferView"]:
+            # Signed normalized XYZ, padded to glTF's four-byte vertex alignment.
+            xyz = np.frombuffer(block, dtype="<f4").reshape(normals["count"], 3)
+            normal = np.zeros((len(xyz), 4), dtype=np.int8)
+            normal[:, :3] = np.rint(xyz * 127)
+            block = normal.tobytes()
+            view["byteStride"] = 4
+            normals.update(componentType=5120, normalized=True)
+        elif index == colors["bufferView"]:
+            rgba = np.frombuffer(block, dtype="<u2")
+            block = np.rint(rgba / 257).astype(np.uint8).tobytes()
+            colors["componentType"] = 5121
+        view.update(byteOffset=len(packed), byteLength=len(block))
+        packed.extend(block)
+        packed.extend(bytes(-len(packed) % 4))
+
+    for key in ("extensionsUsed", "extensionsRequired"):
+        doc.setdefault(key, []).append("KHR_mesh_quantization")
+    doc["buffers"][0]["byteLength"] = len(packed)
+    header = json.dumps(doc, separators=(",", ":")).encode()
+    header += b" " * (-len(header) % 4)
+    total = 28 + len(header) + len(packed)
+    path.write_bytes(struct.pack("<4sIII4s", b"glTF", 2, total, len(header), b"JSON")
+                     + header + struct.pack("<I4s", len(packed), b"BIN\0") + packed)
+
 if __name__ == '__main__':
     plants();stones();gorge();organ();stream_and_coast();creek_character_stones();piano_reefs();piano_surfrocks()
     bpy.context.preferences.filepaths.save_version=0
-    bpy.ops.export_scene.gltf(filepath=str(ROOT/"public/world/models/hall-falls.glb"),export_format="GLB",
+    target = ROOT/"public/world/models/hall-falls.glb"
+    bpy.ops.export_scene.gltf(filepath=str(target),export_format="GLB",
         export_materials="NONE",export_vertex_color="ACTIVE",export_all_vertex_colors=False)
+    pack_cliff(target)
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"art/piano-world/hall-falls.blend"),compress=True)
 
     if preview:=environ.get("KORDI_FALLS_PREVIEW"):

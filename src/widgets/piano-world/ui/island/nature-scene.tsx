@@ -26,6 +26,8 @@ import { BED_FLOWERS, BLOSSOMS, BUSHES, GRASS as ALL_GRASS, WILD_FLOWERS, ROCKS,
 const thin = <T,>(items: readonly T[]) => items.filter((_, i) => i % quality.undergrowthStride === 0);
 const GRASS = thin(ALL_GRASS);
 const GRASS_CELLS = spatialBatches(GRASS, 24);
+// A single island-wide shrub batch intersects every shadow and reflection camera.
+const BUSH_CELLS = spatialBatches(BUSHES, 48);
 // the plaza's beds are planted to look full: a bed thinned like the meadow would be bare soil
 const FLOWERS = [...thin(WILD_FLOWERS), ...BED_FLOWERS.filter((_, i) => i % Math.min(2, quality.undergrowthStride) === 0)];
 
@@ -512,26 +514,34 @@ function Undergrowth() {
   return <UndergrowthBatch key={models ? "blender" : "fallback"} models={models} />;
 }
 
-function GrassBatch({ cell, geometry, material }: {
-  cell: typeof GRASS_CELLS[number];
+function PlantBatch({ cell, geometry, material, bush = false }: {
+  cell: typeof GRASS_CELLS[number] | typeof BUSH_CELLS[number];
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
+  bush?: boolean;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
-  useInstances(mesh, cell.items, grassColor, grassPose, cell.indices);
-  return <instancedMesh ref={mesh} args={[geometry, material, cell.items.length]} receiveShadow />;
+  useInstances(mesh, cell.items, bush ? bushColor : grassColor, bush ? bushPose : grassPose, cell.indices);
+  return <instancedMesh ref={mesh} args={[geometry, material, cell.items.length]} castShadow={bush} receiveShadow />;
 }
 
 function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
-  const bushes = useRef<THREE.InstancedMesh>(null);
   const rocks = useRef<THREE.InstancedMesh>(null);
   const stems = useRef<THREE.InstancedMesh>(null);
   const petals = useRef<THREE.InstancedMesh>(null);
+  const plants = useMemo(() => {
+    const high = quality.tier === "high";
+    return models ? {
+      bush: high ? models.Bramble : models.Bramble_Low,
+      rock: models.Slate_Boulder,
+      tuft: high ? models.Meadow_Grass : models.Meadow_Grass_Low,
+    } : { bush: shrubSprigs(high), rock: weatheredStone(3), tuft: grassTuft(high) };
+  }, [models]);
+  useEffect(() => {
+    if (!models) return () => Object.values(plants).forEach((g) => g.dispose());
+  }, [models, plants]);
   const assets = useMemo(
     () => ({
-      bush: shrubSprigs(quality.tier === "high"),
-      rock: weatheredStone(3),
-      tuft: grassTuft(quality.tier === "high"),
       stem: new THREE.CylinderGeometry(0.018, 0.022, 0.55, 4).translate(0, 0.275, 0),
       bloom: new THREE.IcosahedronGeometry(0.11, 0).scale(1, 0.6, 1).translate(0, 0.57, 0),
       bushMaterial: swaying({ roughness: 0.87, vertexColors: true, side: THREE.DoubleSide }, 0.03, [0, 1, 0.74, 1.08]),
@@ -545,16 +555,17 @@ function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
     [],
   );
   useEffect(() => () => Object.values(assets).forEach((a) => a.dispose()), [assets]);
-  useInstances(bushes, BUSHES, bushColor, bushPose);
   useInstances(rocks, ROCKS, rockColor, rockPose);
   useInstances(stems, FLOWERS, undefined, flowerPose);
   useInstances(petals, FLOWERS, petalColor, flowerPose);
   return (
     <group name={models ? "Blender meadow and shrubs" : "Fallback meadow and shrubs"}>
-      <instancedMesh ref={bushes} args={[models?.[quality.tier === "high" ? "Bramble" : "Bramble_Low"] ?? assets.bush, assets.bushMaterial, BUSHES.length]} castShadow receiveShadow />
-      <instancedMesh name="nature-rocks" ref={rocks} args={[models?.Slate_Boulder ?? assets.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
-      {GRASS_CELLS.map((cell) => <GrassBatch key={cell.key} cell={cell}
-        geometry={models?.[quality.tier === "high" ? "Meadow_Grass" : "Meadow_Grass_Low"] ?? assets.tuft}
+      {BUSH_CELLS.map((cell) => <PlantBatch key={cell.key} cell={cell} bush
+        geometry={plants.bush}
+        material={assets.bushMaterial} />)}
+      <instancedMesh name="nature-rocks" ref={rocks} args={[plants.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
+      {GRASS_CELLS.map((cell) => <PlantBatch key={cell.key} cell={cell}
+        geometry={plants.tuft}
         material={assets.grassMaterial} />)}
       <instancedMesh ref={stems} args={[assets.stem, assets.stemMaterial, FLOWERS.length]} />
       <instancedMesh ref={petals} args={[assets.bloom, assets.petalMaterial, FLOWERS.length]} />

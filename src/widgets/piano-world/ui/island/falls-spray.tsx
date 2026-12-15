@@ -94,6 +94,9 @@ function sprayGeometry() {
   }
   geometry.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 4));
   geometry.instanceCount = count;
+  // Include the full arcs and the edges of the billboarded mist, not just
+  // the unit quad at the origin. Both the main and mirror cameras can cull it.
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.6, 1.8), 5.5);
   return geometry;
 }
 
@@ -117,17 +120,16 @@ export function FallsSpray({ position, halfWidth }: { position: [number, number,
         depthWrite: false,
       }),
   );
-  const mesh = useRef<THREE.Mesh>(null);
+  const mesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
   const last = useRef(-Infinity);
   useFrame(({ clock }) => {
-    const m = mesh.current?.material as THREE.ShaderMaterial | undefined;
-    if (!m) return;
-    const now = clock.getElapsedTime();
-    m.uniforms.uTime.value = now;
+    const uniforms = mesh.current?.material.uniforms;
+    if (!uniforms) return;
+    const now = clock.elapsedTime;
+    uniforms.uTime.value = now;
     if (now - last.current < 0.25) return;
     last.current = now;
-    m.uniforms.uColor.value.copy(DAY).lerp(NIGHT, skyAt(worldNow()).night);
+    uniforms.uColor.value.copy(DAY).lerp(NIGHT, skyAt(worldNow()).night);
   });
-  // the particles live in the shader, so the quad's own bounds say nothing: never culled (its Zone hides it far away)
-  return <mesh ref={mesh} geometry={geometry} material={material} position={position} frustumCulled={false} renderOrder={2} />;
+  return <mesh ref={mesh} geometry={geometry} material={material} position={position} renderOrder={2} />;
 }

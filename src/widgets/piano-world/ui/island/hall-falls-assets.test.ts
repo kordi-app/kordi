@@ -23,6 +23,19 @@ it("loads the Blender landscape kits with correct placement, detail levels and w
   expect(meshes.Meadow_Grass.geometry.attributes.position.count)
     .toBeGreaterThan(meshes.Meadow_Grass_Low.geometry.attributes.position.count);
   const cliff = new Box3().setFromObject(meshes.Ravine_Cliff);
+  // Keep the packed attributes directly usable by Three, including the
+  // signed components of the rock normals and the padding after each XYZ.
+  const { normal, color } = meshes.Ravine_Cliff.geometry.attributes;
+  expect(normal.array).toBeInstanceOf(Int8Array);
+  expect(color.array).toBeInstanceOf(Uint8Array);
+  expect(normal.normalized && color.normalized).toBe(true);
+  let maxError = 0;
+  const direction = new Vector3();
+  for (let i = 0; i < normal.count; i++) {
+    const length = direction.fromBufferAttribute(normal, i).length();
+    maxError = Math.max(maxError, Math.abs(length - 1));
+  }
+  expect(maxError).toBeLessThan(.008);
   expect(cliff.min.x + POOL.x).toBeCloseTo(CLIFF.x0, 0);
   expect(cliff.max.x + POOL.x).toBeCloseTo(CLIFF.x1, 0);
   expect(cliff.max.y).toBeGreaterThan(CLIFF.top);
@@ -46,6 +59,8 @@ it("loads the Blender landscape kits with correct placement, detail levels and w
     if (radius > 0.1) expect(radius).toBeCloseTo(poolRadius(POOL.r, Math.atan2(z, x)), 3);
   }
   const sheet = meshes.Cascade_Sheet.geometry;
+  // Adjacent quads share their vertices even where the flow folds over the lip.
+  expect(sheet.index!.count / sheet.attributes.position.count).toBeGreaterThan(4);
   const vertices = Array.from({ length: sheet.attributes.position.count }, (_, i) => i);
   const lip = vertices.filter(i => sheet.attributes.uv.getY(i) === 1 && sheet.attributes.uv.getX(i) <= 1);
   expect(lip.length).toBeGreaterThan(16);
