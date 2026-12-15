@@ -25,7 +25,7 @@ export interface Solid {
   oneWay?: boolean;
   /** underside height (head bonks / walking beneath) */
   bottom: number;
-  /** An opaque post can pass in front of the player, but cannot contain the camera. */
+  /** A narrow post or rail should only affect the camera on contact. */
   cameraContactOnly?: boolean;
   /** sounded when you step onto it */
   sound?: { voice: TerrainVoice; midi: number };
@@ -190,7 +190,7 @@ export function terrainCameraBlocked(
 
 /** Horizontal clearance with less influence from the floor and overhead trim.
  * The camera can start easing in before a corner reaches the sightline. */
-export function terrainCameraClearance(t: Terrain, x: number, y: number, z: number, search: number, dx: number, dz: number) {
+export function terrainCameraClearance(t: Terrain, x: number, y: number, z: number, search: number, dx: number, dz: number, radius: number) {
   let gap = search;
   for (const i of nearby(t, x, z, search)) {
     const s = t.solids[i];
@@ -206,7 +206,10 @@ export function terrainCameraClearance(t: Terrain, x: number, y: number, z: numb
     const behind = (x - f.x) * dx + (z - f.z) * dz - (f.shape === "circle"
       ? f.r
       : (Math.abs(dx) * f.w + Math.abs(dz) * f.d) / 2);
-    gap = Math.min(gap, Math.max(horizontal, vertical, 3 * vertical - 0.4, 1.4 * behind - 0.08));
+    const clearance = Math.max(horizontal, vertical, 3 * vertical - 0.4, 1.4 * behind - 0.08);
+    // A nearby higher tread's railing is outside the camera's path.
+    // Keep the physical sweep but skip anticipation for these thin solids.
+    if (!s.cameraContactOnly || clearance < radius) gap = Math.min(gap, clearance);
   }
   return gap;
 }

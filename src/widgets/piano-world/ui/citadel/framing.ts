@@ -47,20 +47,20 @@ function clearDistance(
     if (outside > 3) continue;
     const edge = Math.min(wallDistance(x, dx, room.x1, room.x2), wallDistance(z, dz, room.z1, room.z2));
     const opening = !room.front || (room.front.face * dz > 0 && Math.abs(x + dx * edge - room.front.x) < 1.28);
-    limit = Math.min(limit, Math.max(opening ? 0.96 : 0.21, edge - 0.08) + 2.5 * outside);
+    limit = Math.min(limit, Math.max(opening ? 0.96 : 0.21, edge - 0.08) + 4 * outside);
   }
   const scenery = keepScenery(player);
-  // A wider probe anticipates a passing column. Bound the rate of approach
-  // by the sideways clearance rather than waiting for the centre ray to hit.
-  const taper = 6.6;
+  // At full reach allow about 0.33 of lateral lead. A wider sweep reacts to
+  // the opposite side of a passage before anything crosses the sightline.
+  const taper = 24;
   for (let d = radius; d <= limit + radius; d += radius) {
     const at = Math.min(d, limit);
     const px = x + dx * at,
       py = height + focus + dy * at,
       pz = z + dz * at;
     const search = radius + (limit - at) / taper;
-    let gap = terrainCameraClearance(TERRAINS.citadel, px, py, pz, search, dx, dz);
-    if (scenery && gap > 0 && at > 0.4) gap = terrainCameraClearance(scenery, px, py, pz, gap, dx, dz);
+    let gap = terrainCameraClearance(TERRAINS.citadel, px, py, pz, search, dx, dz, radius);
+    if (scenery && gap > 0 && at > 0.4) gap = terrainCameraClearance(scenery, px, py, pz, gap, dx, dz, radius);
     if (gap < search) {
       if (gap <= radius) return Math.max(0.05, at - radius + gap);
       limit = Math.min(limit, at + (gap - radius) * taper);
@@ -71,7 +71,7 @@ function clearDistance(
 }
 
 export function createKeepCamera() {
-  return { yaw: 0, height: 0, pitch: defaultPitch, distance: 0, hold: 0, ready: false, x: 0, z: 0, ground: 0 };
+  return { yaw: 0, height: 0, pitch: defaultPitch, distance: 0, localScale: 1, hold: 0, ready: false, x: 0, z: 0, ground: 0 };
 }
 
 export function followKeep(
@@ -138,9 +138,11 @@ export function followKeep(
   look.set(player.x, state.height + focus, player.z);
   const distance = state.distance * horizontal;
   eye.set(look.x + dx * distance, look.y + dy * distance, look.z + dz * distance);
-  // Under a body width of clearance the camera would intersect the head.
-  // Reserve depth for the local portrait, retaining scale and field of view.
-  return Math.max(0, 1.78 - state.distance);
+  // Match the free view's projection even when the eye has to stop at a wall.
+  // Keep a little depth in front of the near plane at very tight corners.
+  const depth = Math.max(0.3, state.distance);
+  state.localScale = depth / arm;
+  return depth - state.distance;
 }
 
 // Fixed per viewport. Collision changes only the length of the arm.

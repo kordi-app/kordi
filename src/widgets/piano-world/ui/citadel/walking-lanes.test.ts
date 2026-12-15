@@ -113,12 +113,15 @@ it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without 
         const yaw = (i * Math.PI) / 8;
         const eye = new Vector3(),
           target = new Vector3();
-        const inset = followKeep(createKeepCamera(), eye, target, p, y, yaw, offset, 1 / 60);
+        const camera = createKeepCamera();
+        const inset = followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
         ray.far = eye.distanceTo(target) - 0.04;
         ray.set(eye, target.sub(eye).normalize());
         const at = JSON.stringify({ x, y, z, i });
         expect(ray.far, at).toBeGreaterThan(0);
-        expect(ray.far + 0.04 + inset, at).toBeGreaterThanOrEqual(1.78 - 1e-6);
+        const depth = ray.far + 0.04 + inset;
+        expect(depth, at).toBeGreaterThan(0.1);
+        expect(depth / camera.localScale, at).toBeCloseTo(Math.hypot(offset.z, offset.y - 1.55));
         expect(ray.intersectObjects(meshes).length, at).toBe(0);
       }
     }
@@ -172,6 +175,42 @@ it("holds the view steady past the lights after dropping from the broken deck", 
           step(6);
           expect(eye.clone().sub(p).distanceTo(stableEye)).toBeLessThan(0.01);
           expect(camera.pitch).toBe(stablePitch);
+        }
+      }
+    }
+  } finally {
+    release();
+    built.dispose();
+    texture.dispose();
+  }
+});
+
+it("keeps the full camera distance across the bent gate stair, including both handrails", () => {
+  const workshop = new Workshop();
+  architecture(workshop);
+  harbour(workshop);
+  const texture = new Texture();
+  const built = workshop.build(texture);
+  const p = new Vector3();
+  const release = trackKeepScenery(p, built.group);
+  const eye = new Vector3(), look = new Vector3();
+  const offset = new Vector3(...REGIONS.citadel.camera);
+  const arm = Math.hypot(offset.z, offset.y - 1.55);
+  try {
+    expect(arm).toBeGreaterThan(8);
+    for (const fps of [30, 60, 120]) {
+      for (const z of [39.2, 41, 42.8]) {
+        const state = createKeepCamera();
+        const frames = Math.ceil((18 * fps) / 4.2);
+        for (let i = 0; i <= 2 * frames; i++) {
+          // Approach from the turn, climb west from x=-16, then come back down.
+          const x = -32 + (18 * Math.abs(i - frames)) / frames;
+          const y = 12 + Math.max(0, Math.min(8, (-16 - x) / 2 + 0.125));
+          p.set(x, y, z);
+          const inset = followKeep(state, eye, look, p, y, 0, offset, 1 / fps);
+          if (Math.abs(eye.distanceTo(look) - arm) > 0.001 || inset !== 0 || state.localScale !== 1) {
+            throw new Error(JSON.stringify({ fps, i, p, arm, eye, look, inset, state }));
+          }
         }
       }
     }

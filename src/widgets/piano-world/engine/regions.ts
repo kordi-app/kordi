@@ -487,7 +487,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: "citadel", feature: "citadel", instrument: "synth-pad",
     bounds: { x: WORLD_CONTRACT.citadel.bounds.maxAbsX, zMin: -60, zMax: 60 },
     terrain: "citadel", floor: -20, entry: WORLD_CONTRACT.citadel.entry,
-    camera: [0, 3.125, 5.25],
+    camera: [0, 3.95, 8],
     portals: [{ to: "hall", x: 0, y: 12, z: 55, color: "#ffd788", invisible: true, arrive: WORLD_CONTRACT.citadel.entry }],
     theme: {
       background: KEEP_DAY.background, fog: [31, 139], floor: "#66675d", keyboardCase: "#363933",

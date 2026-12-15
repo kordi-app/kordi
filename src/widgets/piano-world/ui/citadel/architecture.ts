@@ -242,7 +242,11 @@ function stairs(b: Workshop) {
       treads.slice(0, railCount).forEach(({ x, z, top }, i) => {
         if (i % 4 === 0 || i === railCount - 1) b.box(x + a, top + 0.28, z + c, 0.18, 1.25, 0.18, timber);
       });
-      lamp(b, start.x + a, start.top, start.z + c);
+      // Mount a lantern on the end post below the sightline across the steps.
+      const x = start.x + a,
+        z = start.z + c;
+      b.box(x, start.top + 0.4, z, 0.26, 0.36, 0.26, "#ffdd8b", 0, 0, "glow");
+      for (const h of [0.18, 0.62]) b.box(x, start.top + h, z, 0.32, 0.08, 0.32, brass);
     }
   }
 }

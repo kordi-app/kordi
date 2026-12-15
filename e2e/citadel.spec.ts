@@ -225,7 +225,9 @@ test("turn to face the wall-side camera, then walk in the new view direction", a
   const close = await view();
   expect(close.distance).toBeLessThan(0.45);
   expect(close.zoom).toBe(initial.zoom);
-  expect(close.scale).toBe(initial.scale);
+  // Use the rendered feet and model scale, including any local near-plane correction.
+  expect(close.playerDistance).toBeGreaterThan(0);
+  expect(close.scale / close.playerDistance).toBeCloseTo(initial.scale / initial.playerDistance, 4);
   expect(close.pitch).toBeCloseTo(initial.pitch);
   expect((await where(page)).z).toBeCloseTo(atWall.z, 1);
 

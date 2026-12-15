@@ -82,7 +82,7 @@ function steps(x: number, z: number, y: number, dx: number, dz: number, rise: nu
         top: t.top + 0.91,
         h: 1.15,
       };
-      solid(rail);
+      solid(rail).cameraContactOnly = true;
     }
   }
   flights.push({ treads, railCount, dx, dz });
@@ -484,7 +484,8 @@ tower(53, -30, -6, 3, 58, 11);
 tower(51, -7, -6, 2.4, 55, 9);
 tower(24, -22, -6, 2.4, 53, 9);
 tower(2, -45, -6, 2.5, 61, 8);
-tower(-20, 47, -6, 3.2, 24, 7);
+// Leave room behind the west stair for the low, south-facing camera.
+tower(-27, 56, -6, 3.2, 24, 7);
 tower(37, 28, -6, 3.3, 26, 5);
 export const parapets = [
   [16, -53.8, 7, 0.46, 60],

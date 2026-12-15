@@ -703,10 +703,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       else hallCamera.current.distance = Infinity;
     }
     if (kordi.current) {
-      const localScale = island && !tackle ? hallCamera.current.localScale : 1;
+      const localScale = keep ? keepCamera.current.localScale : island && !tackle ? hallCamera.current.localScale : 1;
       const scale = KORDI_SCALE * localScale;
       if (kordi.current.scale.x !== scale) kordi.current.scale.setScalar(scale);
-      if (localScale < 1) kordi.current.position.lerp(hallCamera.current.chest, 1 - localScale);
+      if (localScale < 1) {
+        // Scale about the view target so screen position and apparent size stay fixed.
+        const pivot = keep ? lookTarget.current : hallCamera.current.chest;
+        kordi.current.position.lerp(pivot, 1 - localScale);
+      }
     }
     if (inset && kordi.current) {
       // Only the local render group. Physics, contacts and presence use s.pos.
@@ -735,6 +739,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       debugSeam.keepView = keep ? {
         yaw: keepCamera.current.yaw, pitch: keepCamera.current.pitch, distance: keepCamera.current.distance,
         zoom: camera.zoom, scale: kordi.current?.scale.x ?? 0,
+        playerDistance: kordi.current?.position.distanceTo(camera.position) ?? 0,
       } : undefined;
       debugSeam.crownFire = flames instanceof THREE.InstancedMesh && flames.geometry.hasAttribute("color")
         ? { count: flames.count, x: flames.instanceMatrix.array[12], light: crownLight.current?.intensity ?? 0 } : undefined;

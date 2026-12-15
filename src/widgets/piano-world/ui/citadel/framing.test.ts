@@ -228,7 +228,8 @@ it("keeps the subject in front of the eye and waits for a sustained opening at a
     p.z = 45.43;
     const close = tick();
     expect(close.distance).toBeLessThan(0.4);
-    expect(close.distance + close.inset).toBeCloseTo(1.78);
+    expect(close.distance + close.inset).toBeGreaterThan(0.1);
+    expect((close.distance + close.inset) / state.localScale).toBeCloseTo(Math.hypot(offset.z, offset.y - 1.55));
     expect(close.eye.z).toBeGreaterThan(45);
     expect(close.pitch).toBeCloseTo(defaultPitch);
     expect(p.toArray()).toEqual([0, 12, 45.43]);
@@ -237,10 +238,11 @@ it("keeps the subject in front of the eye and waits for a sustained opening at a
     for (let i = 0; i < Math.floor(fps * 0.17); i++) expect(tick().distance).toBeCloseTo(close.distance, 6);
     let previous = close.distance;
     for (let i = 0; i < fps * 3; i++) {
-      const { distance } = tick();
+      const { distance, inset } = tick();
+      expect((distance + inset) / state.localScale).toBeCloseTo(Math.hypot(offset.z, offset.y - 1.55));
       expect(distance).toBeGreaterThanOrEqual(previous);
       expect(distance).toBeLessThanOrEqual(far);
-      expect(distance - previous).toBeLessThan(18 / fps);
+      expect(distance - previous).toBeLessThan((far * 3.4) / fps);
       previous = distance;
     }
     expect(previous).toBeCloseTo(far, 2);
