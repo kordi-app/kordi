@@ -18,6 +18,9 @@
   letter-spacing: .06em;
 }
 .region svg { color: var(--palette-yellow-200); flex: none; }
+@media (hover: hover) and (pointer: fine) {
+  [data-hud-motion="moving"] .region span { pointer-events: auto; }
+}
 .region::before, .note::before, .emotes::before, .status::before, .action::before {
   content: "";
   position: absolute;

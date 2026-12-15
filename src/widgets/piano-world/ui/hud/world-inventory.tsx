@@ -16,7 +16,6 @@ import menu from "./world-menu.module.css";
 
 type Props = {
   owner: string;
-  moving: boolean;
   open: InventoryWindow | null;
   onOpenChange: (view: InventoryWindow | null, keyboardTrigger?: HTMLElement | null) => void;
   returnFocus: RefObject<HTMLElement | null>;
@@ -78,7 +77,7 @@ export function WorldInventory(props: Props) {
     if (wasOpen.current && !props.open) props.returnFocus.current?.focus({ preventScroll: true });
     wasOpen.current = props.open;
   }, [props.open, props.returnFocus]);
-  return <div className={dock.bar} data-inventory-shortcuts={props.moving && !props.open ? "moving" : "idle"}>
+  return <div className={dock.bar} data-inventory-shortcuts="">
     {WORLD_SHORTCUTS.map(({ kind, key }) => <InventoryDialog key={kind} kind={kind} shortcut={key} {...props} />)}
   </div>;
 }

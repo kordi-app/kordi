@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import { DEFAULT_APPEARANCE, type Appearance } from "@/entities/character";
 import { WorldInventory } from "./world-inventory";
+import { WorldShortcuts } from "./world-shortcuts";
 
 type Props = React.ComponentProps<typeof WorldInventory>;
 
@@ -18,7 +19,7 @@ function InventoryDemo(props: Props) {
 const meta = {
   title: "Piano world/HUD/Inventory",
   component: WorldInventory,
-  args: { owner: "guest", moving: false, open: "inventory", disabled: false, closeLabel: "Close", returnFocus: { current: null }, onOpenChange: fn() },
+  args: { owner: "guest", open: "inventory", disabled: false, closeLabel: "Close", returnFocus: { current: null }, onOpenChange: fn() },
   render: args => <InventoryDemo {...args} />,
 } satisfies Meta<typeof WorldInventory>;
 export default meta;
@@ -65,5 +66,6 @@ export const Shortcuts: StoryObj<typeof meta> = {
 };
 
 export const Walking: StoryObj<typeof meta> = {
-  args: { open: null, moving: true },
+  args: { open: null },
+  render: args => <WorldShortcuts moving><InventoryDemo {...args} /></WorldShortcuts>,
 };

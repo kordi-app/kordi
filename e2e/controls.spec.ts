@@ -42,29 +42,40 @@ test("Space still jumps after clicking an on-screen button", async ({ page }) =>
   await jumpUntilUp(page);
 });
 
-test("walking dims the shortcut bar until hover or rest, with a reduced motion opt-out", async ({ page }) => {
+test("walking dims the region, emotes and shortcuts together until hover, focus or rest", async ({ page }) => {
   await seedGuest(page, { dreamFound: true });
   await openWorld(page, "whale");
-  const bar = page.locator("[data-inventory-shortcuts]");
+  const group = page.locator("[data-hud-motion]");
+  const bar = group.locator("[data-inventory-shortcuts]");
+  const emotes = group.locator(":scope > div").filter({ has: page.getByRole("button", { name: "박수", exact: true }) });
+  const label = group.locator(":scope > div").filter({ hasText: "달고래의 바다" });
   const guide = bar.getByRole("button", { name: "도감" });
-  await expect(bar).toHaveCSS("opacity", "1");
+  const opacity = (value: string) => Promise.all([bar, emotes, label].map(el => expect(el).toHaveCSS("opacity", value)));
+  await opacity("1");
   await page.keyboard.down("ArrowRight");
   try {
-    await expect(bar).toHaveCSS("opacity", "0.32");
+    await opacity("0.2");
+    await expect(page.getByRole("progressbar")).toHaveCSS("opacity", "1");
     await guide.hover();
-    await expect(bar).toHaveCSS("opacity", "1");
+    await opacity("1");
+    await label.getByText("달고래의 바다", { exact: true }).hover();
+    await opacity("1");
     await page.mouse.move(0, 0);
-    await expect(bar).toHaveCSS("opacity", "0.32");
+    await opacity("0.2");
+    await emotes.getByRole("button", { name: "박수", exact: true }).focus();
+    await opacity("1");
+    await page.getByRole("region", { name: "달고래의 바다", exact: true }).focus();
+    await opacity("0.2");
   } finally {
     await page.keyboard.up("ArrowRight");
   }
-  await expect(bar).toHaveCSS("opacity", "1");
+  await opacity("1");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.keyboard.down("ArrowLeft");
   try {
-    await expect(bar).toHaveAttribute("data-inventory-shortcuts", "moving");
+    await expect(group).toHaveAttribute("data-hud-motion", "moving");
     await expect(bar).toHaveCSS("transition-duration", "0s");
-    await expect(bar).toHaveCSS("opacity", "1");
+    await opacity("1");
   } finally {
     await page.keyboard.up("ArrowLeft");
   }
@@ -178,7 +189,9 @@ test.describe("touch joystick", () => {
     const tap = { id: 2, ...await center(bar.getByRole("button", { name: "도감" })) };
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [held] });
-    await expect(bar).toHaveCSS("opacity", "0.32");
+    await expect(bar).toHaveCSS("opacity", "0.2");
+    await expect(page.getByRole("group", { name: "이동 조이스틱" })).toHaveCSS("opacity", "1");
+    await expect(page.getByRole("button", { name: "점프", exact: true })).toHaveCSS("opacity", "1");
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [held, tap] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [tap] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

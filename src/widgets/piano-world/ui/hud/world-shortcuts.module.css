@@ -1,3 +1,6 @@
+/* Fade each corner independently of the canvas. No full-screen hit area or layer. */
+.group { display: contents; }
+
 .bar {
   position: absolute;
   --edge: calc(1.5rem + env(safe-area-inset-right));
@@ -64,18 +67,18 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .button::after { transition: opacity 120ms ease-out; }
-  .bar { transition: opacity 180ms ease-out; }
+  .group > * { transition: opacity 180ms ease-out; }
   /* Let a short step or a double-tap pass without flickering. */
-  .bar[data-inventory-shortcuts="moving"] {
-    opacity: .32;
+  .group[data-hud-motion="moving"] > * {
+    opacity: .2;
     transition: opacity 480ms ease-in-out 240ms;
   }
-  .bar:is(:focus-within, :has(:active)) {
+  .group:is(:focus-within, :has(:active)) > * {
     opacity: 1;
     transition: none;
   }
   @media (hover: hover) {
-    .bar:hover { opacity: 1; transition: opacity 80ms ease-out; }
+    .group:hover > * { opacity: 1; transition: opacity 80ms ease-out; }
   }
 }
 @media (max-width: 68rem), (pointer: coarse) {

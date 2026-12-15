@@ -35,6 +35,7 @@ import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit"
 import { AppearanceMirror } from "@/features/character-customize";
 import { useWorldHarbor } from "./hooks/use-harbor-ledger";
 import { WorldInventory } from "./hud/world-inventory";
+import { WorldShortcuts } from "./hud/world-shortcuts";
 import { useWorldControls } from "./hooks/use-world-controls";
 import type { CaveReplyMessage, CourseRecordMessage, MusicBoxReplyMessage } from "../net/protocol";
 import { useWorldPresence } from "../net/use-world-presence";
@@ -604,9 +605,18 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
         )}
       />
 
-      {region.id === "citadel" && <KeepGuide position={playerPos} />}
-      {!isMobile && <RegionLabel region={region} copy={copy} />}
-      {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
+      <WorldShortcuts moving={moving && !inventoryOpen && !panel}>
+        {region.id === "citadel" && <KeepGuide position={playerPos} />}
+        {!isMobile && <RegionLabel region={region} copy={copy} />}
+        {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
+        {!atWater && <>
+          <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
+          <WorldInventory owner={owner}
+            open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
+            guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
+          />
+        </>}
+      </WorldShortcuts>
       {!isMobile && region.feature === "melody" && nearKeys ? (
         <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
       ) : null}
@@ -615,13 +625,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
       <PlaceBanner banner={banner} />
       {!panel && <VenueGuide region={region.id} position={playerPos} />}
       <NoteDisplay store={audio.noteStore} />
-      {!atWater && <>
-        <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
-        <WorldInventory owner={owner} moving={moving}
-          open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
-          guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
-        />
-      </>}
       {!isMobile && <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />}
 
       <SpeechBubble text={interactions.speech} />
