@@ -1,3 +1,5 @@
+import { KEEP_DAY } from "./day-night";
+import { WORLD_CONTRACT } from "./world-contract";
 import type { Arrival } from "./physics";
 import { SALON_DOOR, SALON_ROOM } from "./neon-salon";
 import { NEON_BOUNDS } from "./neon-city";
@@ -20,7 +22,7 @@ import type { TerrainId } from "./terrains";
  * optionally, decor), not a scene change.
  */
 
-export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon"] as const;
+export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon", "citadel"] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
 export function isRegionId(value: unknown): value is RegionId {
@@ -94,7 +96,7 @@ export const isDrawn = (portal: PortalDef) => !portal.arriveOnly && !portal.invi
  * - cave: the cave of sleeping stars — pitch dark unless you wear the cosmic crown (cave.ts)
  * - musicbox: inside the music box — a steel comb to walk on and a tune to step back together (music-box.ts)
  */
-export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon";
+export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon" | "citadel";
 
 export interface RegionDef {
   id: RegionId;
@@ -133,6 +135,7 @@ export interface RegionDef {
 const PORTAL_Z = WHITE_L / 2 + 5.5;
 
 const HALL_PORTALS: PortalDef[] = [
+  { to: "citadel", x: 0, z: -42.7, color: "#f6bf69", invisible: true, arrive: { x: 0, z: -38.5 } },
   { to: "neon", x: -22, z: PORTAL_Z, color: "#ff4fd8" },
   { to: "cathedral", x: 13, z: PORTAL_Z, color: "#c9a25a" },
   { to: "lounge", x: 28, z: PORTAL_Z, color: "#e58a3a" },
@@ -478,6 +481,18 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       dark: true,
       accent: "#ffd27a",
       petGlow: 1,
+    },
+  },
+  citadel: {
+    id: "citadel", feature: "citadel", instrument: "synth-pad",
+    bounds: { x: WORLD_CONTRACT.citadel.bounds.maxAbsX, zMin: -60, zMax: 60 },
+    terrain: "citadel", floor: -20, entry: WORLD_CONTRACT.citadel.entry,
+    camera: [0, 10, 15],
+    portals: [{ to: "hall", x: 0, y: 12, z: 55, color: "#ffd788", invisible: true, arrive: WORLD_CONTRACT.citadel.entry }],
+    theme: {
+      background: KEEP_DAY.background, fog: [31, 139], floor: "#66675d", keyboardCase: "#363933",
+      white: "#dfd6b9", whitePressed: "#e6bd76", black: "#232724", blackPressed: "#505c57", pressedGlow: null,
+      sky: KEEP_DAY.sky, ground: KEEP_DAY.ground, ambient: 1.48, sun: 2.45, sunColor: KEEP_DAY.sun, dark: false, accent: "#e9b55e",
     },
   },
   salon: {

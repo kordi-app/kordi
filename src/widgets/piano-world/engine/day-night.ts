@@ -50,6 +50,12 @@ const DAWN = { background: "#fbe1d9", sun: "#ffc4a6", sky: "#f2d4de", ground: "#
 const DUSK = { background: "#ffd9b8", sun: "#ffb27a", sky: "#ffd0a8", ground: "#c9a890", reflection: "#f2b48a" };
 const NIGHT = { background: "#0d1330", sun: "#b6c4ff", sky: "#3a4a8a", ground: "#18203a", reflection: "#1c2a55" };
 
+// Diffuse salt haze above the keep, with low raking light on the windward stone.
+export const KEEP_DAY = { background: "#a0aeac", sun: "#ffeaca", sky: "#bbcfe2", ground: "#86918e", reflection: "#576862" };
+const KEEP_DAWN = { background: "#b7aa8c", sun: "#ffca84", sky: "#d0c6b5", ground: "#94816b", reflection: "#8f8165" };
+const KEEP_DUSK = { background: "#c3a064", sun: "#ffb04d", sky: "#d3b996", ground: "#a6855e", reflection: "#886343" };
+const KEEP_NIGHT = { background: "#34474f", sun: "#a3c3d6", sky: "#8199ac", ground: "#667578", reflection: "#29393c" };
+
 /** The shadow light counts as the sun above this elevation (see skyAt: elevation = sin(2π·phase) + 0.25). */
 const DAY_ELEVATION = 0.05;
 /** Cycle phases where that happens: from DAY_START, for DAY_LENGTH of the cycle. */
@@ -80,7 +86,7 @@ function lightDirection(phase: number, elevation: number): [number, number, numb
 }
 
 /** The sky at a given wall-clock time (ms since epoch). */
-export function skyAt(nowMs: number): Sky {
+export function skyAt(nowMs: number, location: "island" | "citadel" = "island"): Sky {
   const phase = (((localDayFraction(nowMs) - PHASE_ZERO_HOUR / 24) % 1) + 1) % 1;
   // a longer day than night: the sun spends ~60% of the cycle above the horizon
   const elevation = Math.sin(phase * Math.PI * 2) + 0.25;
@@ -92,8 +98,21 @@ export function skyAt(nowMs: number): Sky {
   const morning = smooth(-0.2, 0.2, Math.cos(phase * Math.PI * 2));
   const golden = dusk * (1 - night);
 
+  const keep = location === "citadel";
+  const [daySky, duskSky, dawnSky, nightSky] = keep
+    ? [KEEP_DAY, KEEP_DUSK, KEEP_DAWN, KEEP_NIGHT]
+    : [DAY, DUSK, DAWN, NIGHT];
   const tint = (key: keyof typeof DAY) =>
-    mix(mix(DAY[key], mix(DUSK[key], DAWN[key], morning), golden), NIGHT[key], night);
+    mix(mix(daySky[key], mix(duskSky[key], dawnSky[key], morning), golden), nightSky[key], night);
+  const lightDir = lightDirection(phase, elevation);
+  if (keep) {
+    // Tilt the arc across the ramparts. Keep the shadow camera's input normalized.
+    const [x, y, z] = lightDir;
+    const length = Math.hypot(x, y * 0.51, z);
+    lightDir[0] = (0.8 * x + 0.6 * z) / length;
+    lightDir[1] = (0.51 * y) / length;
+    lightDir[2] = (0.8 * z - 0.6 * x) / length;
+  }
   return {
     night,
     elevation,
@@ -101,11 +120,11 @@ export function skyAt(nowMs: number): Sky {
     background: tint("background"),
     sunColor: tint("sun"),
     // the low sun is a little softer; the sky fill eases off with it
-    sunIntensity: 2.2 - night * 1.35 - golden * 0.2,
+    sunIntensity: keep ? 2.45 - night * 1.29 : 2.2 - night * 1.35 - golden * 0.2,
     hemiSky: tint("sky"),
     hemiGround: tint("ground"),
-    ambient: 1.9 - night * 1.1 - golden * 0.1,
+    ambient: keep ? 1.48 - night * 0.12 : 1.9 - night * 1.1 - golden * 0.1,
     reflection: tint("reflection"),
-    lightDir: lightDirection(phase, elevation),
+    lightDir,
   };
 }

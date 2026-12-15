@@ -185,20 +185,27 @@ function towerBodyGeometries() {
     // a stone ring round the clock
     local.trim.push(new THREE.RingGeometry(1.4, 1.62, 40).translate(0, CLOCK_Y, 0.005));
     if (f === 0) {
-      // the door: planks, iron straps and studs, a ring pull
-      const doorParts = { opening: [] as THREE.BufferGeometry[], trim: local.trim };
-      archWindow(doorParts, [0, 0.9, 0.42], 1.6, 2.9, false);
-      // the doorway stands proud of the wall as a shallow stone portal
-      local.trim.push(new THREE.BoxGeometry(2.3, 2.85, 0.38).translate(0, 0.9 + 2.85 / 2, 0.19));
-      doorParts.opening.forEach((g) => door.push(paint(g, DOOR_WOOD)));
-      for (const px of [-0.4, 0, 0.4]) door.push(paint(new THREE.BoxGeometry(0.03, 1.9, 0.02).translate(px, 0.9 + 0.95, 0.43), "#3e2817"));
-      for (const sy of [0.45, 1.6]) door.push(paint(new THREE.BoxGeometry(1.5, 0.09, 0.03).translate(0, 0.9 + sy, 0.44), IRON));
-      for (const sy of [0.45, 1.6]) {
-        for (const sx of [-0.55, -0.2, 0.2, 0.55]) door.push(paint(new THREE.SphereGeometry(0.045, 6, 4).translate(sx, 0.9 + sy, 0.465), IRON));
+      // A recessed passage. Both leaves stand open against the inner jambs.
+      const surround = { opening: [] as THREE.BufferGeometry[], trim: local.trim };
+      archWindow(surround, [0, 0, .16], 3, 4.85, false);
+      for (const geometry of surround.opening) geometry.dispose();
+      const block = (x: number,y: number,z: number,w: number,h: number,d: number,color: string) =>
+        door.push(paint(new THREE.BoxGeometry(w,h,d).translate(x,y,z), color));
+      block(0, 2.2, -1.92, 3.05, 4.4, .08, "#201d31");
+      block(0, .015, -.15, 3.05, .05, 3.5, "#bda88a");
+      for (const side of [-1,1]) {
+        for (let i = 0; i < 7; i++) block(side*1.48,1.34,-.2-i*.24,.11,2.68,.22,DOOR_WOOD);
+        for (const y of [.43,2.17]) block(side*1.404,y,-.91,.08,.15,1.68,IRON);
+        for (let i=0; i<6; i++) block(side*1.74,.22+i*.43,.13,.46,.4,.46,TRIM);
+        block(side*2.36,2.24,.43,.36,.62,.35,"#ffcb74");
+        for(const y of [1.9,2.59]) block(side*2.36,y,.43,.53,.1,.52,IRON);
       }
-      door.push(paint(new THREE.TorusGeometry(0.12, 0.025, 6, 16).translate(0.42, 0.9 + 1.1, 0.48), IRON));
-      // a worn step up onto the plinth
-      door.push(paint(new THREE.BoxGeometry(2.2, 0.48, 0.5).translate(0, 0.24, 0.62), "#b9ab90"));
+      for(let i=0;i<13;i++) {
+        const angle = (i+.5)*Math.PI/13;
+        door.push(paint(new THREE.BoxGeometry(.39,i===6?.73:.46,.45).rotateZ(angle-Math.PI/2)
+          .translate(1.74*Math.cos(angle),2.6+1.74*Math.sin(angle),.14),i===6?GOLD:TRIM));
+      }
+      for (let i=0;i<3;i++) block(0,.05,.45+i*.52,2.55,.04,.07,GOLD);
     } else {
       archWindow(local, [0, 2.2, 0], 0.5, 1.4);
     }
@@ -457,15 +464,34 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
     <group>
       <group position={[TOWER.x, 0, TOWER.z]}>
         <group ref={body}>
-          {/* plinth */}
-          <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-            <boxGeometry args={[size + 0.8, 0.9, size + 0.8]} />
-            <meshStandardMaterial color={STONE_DARK} roughness={0.95} />
-          </mesh>
-          {/* the shaft */}
-          <mesh position={[0, roofY / 2, 0]} castShadow receiveShadow>
-            <boxGeometry args={[size - 0.1, roofY, size - 0.1]} />
+          {/* A real recess in both plinth and tower shaft. */}
+          <mesh position={[0, (roofY + 4.5) / 2, 0]} castShadow receiveShadow>
+            <boxGeometry args={[size - 0.1, roofY - 4.5, size - 0.1]} />
             <meshStandardMaterial map={stone} roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 2.25, -1]} castShadow receiveShadow>
+            <boxGeometry args={[7.9, 4.5, 5.9]} />
+            <meshStandardMaterial map={stone} roughness={0.9} />
+          </mesh>
+          {[-1, 1].map(side => (
+            <group key={side}>
+              <mesh position={[side*2.725, 2.25, 2.95]} castShadow receiveShadow>
+                <boxGeometry args={[2.45, 4.5, 2]} />
+                <meshStandardMaterial map={stone} roughness={.9} />
+              </mesh>
+              <mesh position={[side*3, .45, 0]} castShadow receiveShadow>
+                <boxGeometry args={[2.8,.9,8.8]} />
+                <meshStandardMaterial color={STONE_DARK} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, .45, -1.3]}>
+            <boxGeometry args={[3.2,.9,6.2]} />
+            <meshStandardMaterial color={STONE_DARK} />
+          </mesh>
+          <mesh position={[0, 3.55, 3.93]}>
+            <boxGeometry args={[3,1.9,.1]} />
+            <meshStandardMaterial color="#201d31" />
           </mesh>
           {/* quoins, cornices, corbels, roof deck and window surrounds */}
           <mesh geometry={parts.trim} castShadow receiveShadow>

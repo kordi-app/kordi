@@ -83,6 +83,7 @@ export interface WelcomeMessage {
   sky?: number;
   /** the channel's balls as last kicked or left, `age` ms ago (never-kicked ones are at their spawns) */
   lift?: LiftTrip;
+  ways?: string[];
   balls?: (BallState & { age: number })[];
   /** the server's protocol version (absent before versions: 1) */
   v?: number;
@@ -181,6 +182,7 @@ export interface BallMessage extends BallState {
 export type ServerMessage =
   | (FishingFx & { id:string; resumed?: boolean })
   | { t: "clock"; serverTime: number }
+  | { t: "openWay"; way: string }
   | { t: "lift"; lift: LiftTrip }
   | WelcomeMessage
   | JoinMessage
@@ -252,6 +254,7 @@ export type ClientMessage =
   | MoveMessage
   | AuthMessage
   | RingMessage
+  | { t: "openWay"; way: string }
   | { t: "lift"; startedAt: number; callTop?: boolean }
   | KickMessage
   | WhaleMessage

@@ -1,3 +1,4 @@
+import { citadelSolids } from "./citadel";
 import { CAVE_TERRAIN } from "./cave";
 import { DREAM_TERRAIN } from "./dream-sea";
 import { MUSICBOX_TERRAIN } from "./music-box";
@@ -30,6 +31,7 @@ export const TERRAINS = {
   ]),
   dream: DREAM_TERRAIN,
   cave: CAVE_TERRAIN,
+  citadel: buildTerrain(citadelSolids),
   musicbox: MUSICBOX_TERRAIN,
 } as const satisfies Record<string, Terrain>;
 

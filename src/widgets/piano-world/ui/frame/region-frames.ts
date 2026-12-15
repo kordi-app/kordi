@@ -3,6 +3,7 @@ import type { Landing } from "../../engine/player";
 import type { RegionDef, RegionFeature } from "../../engine/regions";
 import type { FrameContext } from "./context";
 import { enterCathedral, stepCathedralFrame } from "./cathedral-frame";
+import { citadelFrame } from "./citadel-frame";
 import { createCaveFrame, enterCave, stepCaveFrame } from "./cave-frame";
 import { createCourseFrame, stepCourseAfter, stepCourseBefore } from "./course-frame";
 import { enterDream, stepDreamFrame } from "./dream-frame";
@@ -96,6 +97,7 @@ const FEATURE_FRAMES: Partial<Record<RegionFeature, (region: RegionDef, shared: 
       },
     ];
   },
+  citadel: () => [citadelFrame()],
   musicbox: () => [{ enter: resetMusicBoxFrame, after: stepMusicBoxFrame }],
 };
 

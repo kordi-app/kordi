@@ -14,7 +14,7 @@ describe("regions are described by data", () => {
   it.each(REGION_IDS)("%s: a direct link puts you on solid ground", (id) => {
     const region = REGIONS[id];
     const at = arrivalPoint(id, null);
-    const ground = groundAt(region, at.x, at.z, 0);
+    const ground = groundAt(region, at.x, at.z, at.y ?? 0);
     expect(ground.height).toBeGreaterThanOrEqual(0);
   });
 });

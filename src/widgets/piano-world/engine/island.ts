@@ -138,8 +138,8 @@ export const TOWER = { x: 0, z: -46, half: 4, top: 15.4 };
 /** Stairs wind round the tower on a square path this far out from its centre */
 const STAIR_PATH = TOWER.half + 0.8;
 export const STAIR_SIZE = 1.6;
-/** Two laps round the tower, arriving mid-way along the left side (between the belfry columns) */
-const STAIR_COUNT = 47;
+/** Start at the east corner, clearing the front arch before crossing it overhead. */
+const STAIR_COUNT = 65;
 const STAIR_RISE = TOWER.top / STAIR_COUNT;
 export const STAIR_THICKNESS = 0.3;
 /** The first few steps are open, so you can walk on from the ground */
@@ -172,7 +172,7 @@ function onSquare(t: number) {
 }
 
 export const STAIRS: readonly Stair[] = Array.from({ length: STAIR_COUNT }, (_, k) => {
-  const p = onSquare(k * STAIR_SIZE);
+  const p = onSquare((k + 6) * STAIR_SIZE);
   const outward: Stair["outward"] = [];
   if (Math.abs(Math.abs(p.x) - STAIR_PATH) < 1e-6) outward.push({ x: Math.sign(p.x), z: 0 });
   if (Math.abs(Math.abs(p.z) - STAIR_PATH) < 1e-6) outward.push({ x: 0, z: Math.sign(p.z) });
@@ -195,13 +195,14 @@ export const STAIR_RAILS: readonly { stair: Stair; x: number; z: number; w: numb
 
 /** Belfry columns on the roof (relative to the tower centre) */
 export const BELFRY = { inset: 3.2, height: 4.4, spire: 5.5 };
-/** Battlements round the roof edge, with a gap where the stairs arrive (the left side) */
+/** Battlements round the roof edge, with a gap for the landing and star stair on the west */
 export const MERLONS: readonly { x: number; z: number }[] = (() => {
   const edge = TOWER.half - 0.35;
   const along = [-3.4, -1.7, 0, 1.7, 3.4];
   const out: { x: number; z: number }[] = [];
   for (const e of along) {
-    out.push({ x: e, z: edge }, { x: e, z: -edge }, { x: edge, z: e });
+    out.push({ x: e, z: edge });
+    out.push({ x: e, z: -edge }, { x: edge, z: e });
     if (e < -1 || e > 3) out.push({ x: -edge, z: e }); // the stair landing comes in between
   }
   return out.map((m) => ({ x: TOWER.x + m.x, z: TOWER.z + m.z }));
@@ -394,7 +395,11 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
     }),
   ),
   // the tower itself, its stairs, and the bell on the roof
-  { foot: { shape: "box", x: TOWER.x, z: TOWER.z, w: TOWER.half * 2, d: TOWER.half * 2 }, top: TOWER.top, bottom: -1 },
+  { foot: { shape: "box", x: TOWER.x, z: TOWER.z, w: 8, d: 8 }, top: TOWER.top, bottom: 4.5 },
+  { foot: { shape: "box", x: 0, z: -47, w: 8, d: 6 }, top: 4.5, bottom: -1 },
+  ...[-1, 1].map((side): Solid => ({
+    foot: { shape: "box", x: side * 2.75, z: -43, w: 2.5, d: 2.2 }, top: 4.5, bottom: -1,
+  })),
   ...STAIRS.map(
     (stair): Solid => ({
       foot: { shape: "box", x: stair.x, z: stair.z, w: STAIR_SIZE, d: STAIR_SIZE },

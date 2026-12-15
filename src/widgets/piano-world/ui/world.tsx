@@ -25,6 +25,7 @@ import { islandHits } from "../engine/island";
 import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from "../audio/island-ambience";
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
 import { clearTowerCamera } from "./island/bell-tower";
+import { cargo } from "../engine/citadel";
 import { clearRavineCamera, frameFalls, framePassage, passageWeight } from "./island/harp-camera";
 import { useWorldMotion } from "./hooks/use-world-motion";
 import { quality } from "./quality";
@@ -236,6 +237,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     }
     portalArmed.current = false;
     if (regionFrames.current.region !== region) {
+      view.current.skyAt = -Infinity;
       regionFrames.current = { region, frames: framesFor(region, { caveLight }) };
     }
     for (const frame of regionFrames.current.frames) frame.enter?.(clock.getElapsedTime());
@@ -527,21 +529,22 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     bubble.current?.position.set(s.pos.x, s.pos.y + EMOTE_BUBBLE_HEIGHT, s.pos.z);
     // The keyboard is 52 keys wide: the sun travels with Kordi so nearby shadows stay crisp.
     // On the island the sky (and the sun's angle) follows the wall clock, shared by everyone.
-    if (island && now - view.current.skyAt > SKY_INTERVAL) {
+    const outdoors = island || region.id === "citadel";
+    if (outdoors && now - view.current.skyAt > SKY_INTERVAL) {
       view.current.skyAt = now;
       const instant = worldNow();
-      const sky = skyAt(instant);
+      const sky = skyAt(instant, island ? "island" : "citadel");
       const weather = weatherAt(instant);
       if (weather === "rain" || weather === "fog") sky.sunIntensity *= .68;
       if (scene.fog instanceof THREE.Fog) {
-        const [near, far] = quality.tier === "minimal" ? [26, 62] : region.theme.fog;
-        scene.fog.near = weather === "fog" ? 10 : near;
-        scene.fog.far = weather === "fog" ? 39 : far;
+        const [near, far] = island && quality.tier === "minimal" ? [26, 62] : region.theme.fog;
+        scene.fog.near = island && weather === "fog" ? 10 : near;
+        scene.fog.far = island && weather === "fog" ? 39 : far;
       }
       nightGlow.current = sky.night;
       applySky(scene, light.current, hemi.current, sky);
       sunAim.current.dir.set(...sky.lightDir);
-    } else if (!island) {
+    } else if (!outdoors) {
       sunAim.current.dir.set(0.55, 0.84, 0.36).normalize();
       nightGlow.current = region.theme.petGlow ?? (region.theme.dark ? 0.6 : 0);
     }
@@ -568,7 +571,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     if (moonFill.current) {
       moonFill.current.position.set(s.pos.x + 1.45 * sin + .65 * cos, s.pos.y + 3.25, s.pos.z + 1.45 * cos - .65 * sin);
       moonFill.current.color.copy(LAMP_LIGHT).lerp(GROTTO_LIGHT, passage);
-      moonFill.current.intensity = THREE.MathUtils.lerp(10 * nightGlow.current, 9, passage);
+      moonFill.current.intensity = region.id === "citadel"
+        ? Math.max(12 * nightGlow.current, 8 * (1 - THREE.MathUtils.smoothstep(s.pos.y, 4, 12)))
+        : THREE.MathUtils.lerp(10 * nightGlow.current, 9, passage);
     }
     // Leave the next landing visible beyond the wings on portrait touch screens.
     const zoom = course && camera instanceof THREE.PerspectiveCamera && camera.aspect < .8
@@ -576,6 +581,13 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     wantCamera.set(s.pos.x + (cameraOffset.z * sin + cameraOffset.x * cos) * zoom, cameraY + cameraOffset.y * zoom,
       s.pos.z + (cameraOffset.z * cos - cameraOffset.x * sin) * zoom);
     look.set(s.pos.x - 1.2 * sin, cameraY + 0.6, s.pos.z - 1.2 * cos);
+    if (region.id === "citadel") {
+      const reveal = THREE.MathUtils.smoothstep(s.pos.z, 38, 50) * (1 - THREE.MathUtils.smoothstep(Math.abs(s.pos.x), 3, 17));
+      const portrait = camera instanceof THREE.PerspectiveCamera && camera.aspect < .8;
+      wantCamera.y += (portrait ? 5 : 1.5) * reveal;
+      look.y += (portrait ? 8 : 6.8) * reveal;
+      wantCamera.z += (portrait ? 22 : 12) * reveal;
+    }
     if (island) {
       const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
       wantCamera.y -= 4.5 * beach;
@@ -712,7 +724,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         shadow-radius={3}
       />
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
-      {island && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
+      {(island || region.id === "citadel") && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
 
       <CastPreviewContext.Provider value={castPreview}>
         <FishingSightContext.Provider value={fishingSight}>
@@ -810,7 +822,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       ) : null}
       <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat, display.tailoring)} /> : null}</group>
       {others.map((other) => (
-        <RemoteKordi key={other.id} id={other.id} name={other.name} remotes={remotes} course={course !== null} keys={region.keys} glow={nightGlow} />
+        <RemoteKordi key={other.id} id={other.id} name={other.name} remotes={remotes} course={course !== null} car={region.id === "citadel" ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
       ))}
     </>
   );

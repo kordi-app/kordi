@@ -115,6 +115,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   const remotes = useRef(new Map<string, RemotePlayer>());
   /** ball news not yet taken by the scene (see takeBallNews) */
   const lift = useRef<LiftChannel | null>(null);
+  const hallChannel = useRef<number | null>(null);
   const ballNews = useRef<BallNews[]>([]);
   const [info, setInfo] = useState<PresenceInfo>({
     status: "connecting",
@@ -151,8 +152,10 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     let live: WebSocket | null = null;
 
     const connect = () => {
+      const preferred = (region === "citadel" || region === "hall") && hallChannel.current
+        ? "&channel=" + hallChannel.current : "";
       const socket = new WebSocket(
-        `${WORLD_SOCKET_URL}?region=${encodeURIComponent(region)}&name=${encodeURIComponent(name)}&v=${PROTOCOL_VERSION}`,
+        `${WORLD_SOCKET_URL}?region=${encodeURIComponent(region)}&name=${encodeURIComponent(name)}&v=${PROTOCOL_VERSION}${preferred}`,
       );
       serverVersion.current = 0;
       live = socket;
@@ -198,7 +201,12 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
               regionCounts: message.regions ?? {},
             });
             syncOthers();
+            if (region === "hall" || region === "citadel") hallChannel.current = message.ch;
             lift.current = message.lift ? {
+              ways: message.ways && new Set(message.ways),
+              openWay(way) {
+                if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "openWay", way }));
+              },
               trip: message.lift,
               request(startedAt, callTop) {
                 if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "lift", startedAt, callTop }));
@@ -278,6 +286,9 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             break;
           case "cave":
             reportCaveReply(message);
+            break;
+          case "openWay":
+            lift.current?.ways?.add(message.way);
             break;
           case "lift": {
             const previous = lift.current?.trip;

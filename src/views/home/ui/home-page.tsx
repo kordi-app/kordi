@@ -112,6 +112,7 @@ export async function HomePage() {
               cave: t("regions.cave"),
               musicbox: t("regions.musicbox"),
               salon: t("regions.salon"),
+              citadel: t("regions.citadel"),
             },
             regionArrive: {
               hall: t("regionArrive.hall"),
@@ -125,6 +126,7 @@ export async function HomePage() {
               symphony: t("regionArrive.symphony"),
               ruins: t("regionArrive.ruins"),
               whale: t("regionArrive.whale"),
+              citadel: t("regionArrive.citadel"),
             },
             soundOff: t("soundOff"),
             soundLoading: t("soundLoading"),

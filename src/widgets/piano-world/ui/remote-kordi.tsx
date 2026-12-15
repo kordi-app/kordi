@@ -38,6 +38,7 @@ export function RemoteKordi({
   remotes,
   course,
   keys,
+  car = fallsLift,
   glow = 0,
 }: {
   id: string;
@@ -48,6 +49,7 @@ export function RemoteKordi({
   /** the region's stretch of keyboard */
   keys?: KeyRange;
   /** how dark it is here (a pet glows at night), kept current by the scene */
+  car?: typeof fallsLift;
   glow?: number | RefObject<number>;
 }) {
   const group = useRef<THREE.Group>(null);
@@ -99,8 +101,8 @@ export function RemoteKordi({
       targetY = key ? CASE_H + key.height - PRESS_DEPTH : 0;
     }
     const beforeY = pos.current.y;
-    const riding = pose.ride === fallsLift.trip.startedAt;
-    pos.current.y = riding ? fallsLift.y : pose.y ?? THREE.MathUtils.lerp(beforeY, targetY, 1 - Math.exp(-dt * 18));
+    const riding = pose.ride === car.trip.startedAt;
+    pos.current.y = riding ? car.y : pose.y ?? THREE.MathUtils.lerp(beforeY, targetY, 1 - Math.exp(-dt * 18));
 
     if (active && cast) {
       const point = cast.cue.target;

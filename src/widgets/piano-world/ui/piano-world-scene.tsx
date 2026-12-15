@@ -11,6 +11,7 @@ import { Vector3 } from "three";
 import { useTranslations } from "next-intl";
 import { CASE_H, SPAWN } from "../engine/layout";
 import type { NeonRelayEvent } from "../engine/neon-relay";
+import { KeepGuide } from "./citadel/keep-guide";
 import { NeonMap, NeonMapButton } from "./neon-district";
 import { NeonFishingPanel } from "./neon-fishing/panel";
 import type { FishingAim } from "./neon-fishing/aim";
@@ -589,6 +590,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
         )}
       />
 
+      {region.id === "citadel" && <KeepGuide position={playerPos} />}
       {!isMobile && <RegionLabel region={region} copy={copy} />}
       {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
       {!isMobile && region.feature === "melody" && nearKeys ? (
