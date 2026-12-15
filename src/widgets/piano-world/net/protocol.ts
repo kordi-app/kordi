@@ -1,3 +1,4 @@
+import type { LiftTrip } from "../engine/falls-lift";
 import type { Appearance, RodAction, TailorLook } from "@/entities/character";
 import type { CourseId } from "../engine/course-contract";
 import type { EmoteId } from "../engine/interactables";
@@ -31,6 +32,7 @@ export interface RemotePlayer {
   id: string;
   name: string;
   x: number;
+  ride?: number;
   /** height above the floor; absent from servers that predate it */
   y?: number;
   z: number;
@@ -80,6 +82,7 @@ export interface WelcomeMessage {
   /** ms the star steps stay open in this channel (0: shut; absent on older servers) */
   sky?: number;
   /** the channel's balls as last kicked or left, `age` ms ago (never-kicked ones are at their spawns) */
+  lift?: LiftTrip;
   balls?: (BallState & { age: number })[];
   /** the server's protocol version (absent before versions: 1) */
   v?: number;
@@ -178,6 +181,7 @@ export interface BallMessage extends BallState {
 export type ServerMessage =
   | (FishingFx & { id:string; resumed?: boolean })
   | { t: "clock"; serverTime: number }
+  | { t: "lift"; lift: LiftTrip }
   | WelcomeMessage
   | JoinMessage
   | LeaveMessage
@@ -194,8 +198,9 @@ export type ServerMessage =
 
 // ── client → server ──────────────────────────────────────────────────────────
 
-/** My position (WorldMove). Carries no "t": anything that isn't "auth", "bell", "ball", "whale", "cave" or "ping" is a move. */
+/** My position (WorldMove). Carries no "t": all other actions have a type. */
 export interface MoveMessage {
+  ride?: number;
   x: number;
   y: number;
   z: number;
@@ -247,6 +252,7 @@ export type ClientMessage =
   | MoveMessage
   | AuthMessage
   | RingMessage
+  | { t: "lift"; startedAt: number; callTop?: boolean }
   | KickMessage
   | WhaleMessage
   | CaveMessage

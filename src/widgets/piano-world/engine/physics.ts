@@ -142,8 +142,7 @@ export function groundAt(region: RegionDef, x: number, z: number, y: number): Gr
   const keyHeight = key ? CASE_H + key.height - PRESS_DEPTH : 0;
   // terrain over the keys (the island's bridges, stairs, rocks…) wins where it's higher
   if (hit && hit.index !== null && hit.height > keyHeight) {
-    const piano = terrain?.solids[hit.index].piano;
-    return { height: hit.height, midi: piano?.midi ?? null, black: piano?.black ?? false, platform: null, solid: hit.index };
+    return { height: hit.height, midi: null, black: false, platform: null, solid: hit.index };
   }
   return {
     height: keyHeight,

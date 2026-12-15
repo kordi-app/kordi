@@ -1,6 +1,6 @@
 import { MathUtils, type Vector3, type Vector3Like } from "three";
 import { CAVE, CAVE_PORTAL, CLIFF } from "../../engine/island";
-import { GATE } from "../../engine/summit";
+import { FOREST_STEPS } from "../../engine/summit";
 import { CROSSING_Z, LOOKOUT } from "../../engine/falls-trail";
 
 /** The rear of the passage sticks out six metres beyond the rest of the ridge.
@@ -29,11 +29,12 @@ export function frameFalls(eye: Vector3, look: Vector3, player: Vector3Like) {
   // Let the view open over the spring, and give the little balcony a view
   // of the harp. Leave a player's hand-rotated camera free.
   const forward = MathUtils.smoothstep(eye.z - player.z, 10, 13);
-  // Show the outcrop far below the locked gate when the player looks over it.
-  if (player.y > 10 && player.x < -84 && player.z > GATE.z - 4 && player.z < GATE.z + 10) {
-    const overlook = forward * (1 - MathUtils.smoothstep(Math.abs(player.x - GATE.x), 1, 5))
-      * MathUtils.smoothstep(player.z - GATE.z, -3, -.7)
-      * (1 - MathUtils.smoothstep(player.z - GATE.z, 1, 9));
+  // Keep the turn visible below the first flight of stairs.
+  const descent = FOREST_STEPS[0];
+  if (player.y > 10 && player.x < -84 && player.z > descent.z - 4 && player.z < descent.z + 10) {
+    const overlook = forward * (1 - MathUtils.smoothstep(Math.abs(player.x - descent.x), 1, 5))
+      * MathUtils.smoothstep(player.z - descent.z, -3, -.7)
+      * (1 - MathUtils.smoothstep(player.z - descent.z, 1, 9));
     eye.y += 9 * overlook;
     eye.z += 3 * overlook;
     look.z += 6.5 * overlook;

@@ -112,8 +112,8 @@ export function HarpFalls({ player }: { player?: THREE.Vector3 }) {
   const caveWidth = CAVE.x1 - CAVE.x0;
   return (
     <group>
-      <RavineCliff models={models} />
-      <FallsTrail />
+      <RavineCliff models={models} player={player} />
+      <FallsTrail player={player} />
       <CrystalPassage />
       <Cascade player={player} sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
       <mesh geometry={bankGrass} receiveShadow>

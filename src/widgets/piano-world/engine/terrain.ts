@@ -19,12 +19,14 @@ export interface Solid {
   foot: Footprint;
   /** top surface height */
   top: number;
+  /** A walkable tread blends the rise between consecutive tread centres. */
+  stair?: { dx: number; dz: number; rise: number; run: number; offset?: number };
+  /** Permit a descending platform to dock over a waiting player. */
+  oneWay?: boolean;
   /** underside height (head bonks / walking beneath) */
   bottom: number;
   /** sounded when you step onto it */
   sound?: { voice: TerrainVoice; midi: number };
-  /** A playable key that uses the shared local and remote piano channel. */
-  piano?: { midi: number; black: boolean };
   /** landing launches you back up at JUMP_SPEED × bounce */
   bounce?: number;
   /** renderer animation key (e.g. "drum:3"), echoed back in hit events */
@@ -135,6 +137,13 @@ function nearby(t: Terrain, x: number, z: number, r: number): readonly number[] 
   return nearbyScratch;
 }
 
+function surface(s: Solid, x: number, z: number) {
+  if (!s.stair) return s.top;
+  const { dx, dz, rise, run, offset = 0 } = s.stair;
+  const along = (x - s.foot.x) * dx + (z - s.foot.z) * dz + offset;
+  return s.top + rise * Math.min(0, Math.max(-1, along / run));
+}
+
 /** The highest top you could stand on at (x, z) from height y, or null for the base floor. */
 export function terrainGround(t: Terrain, x: number, z: number, y: number): { height: number; index: number | null } {
   let height = -Infinity;
@@ -142,21 +151,24 @@ export function terrainGround(t: Terrain, x: number, z: number, y: number): { he
   for (const i of nearby(t, x, z, t.footRadius)) {
     const s = t.solids[i];
     if (absent(s)) continue;
-    if (s.top > y + t.stepUp || s.top < height || !overlaps(s.foot, x, z, t.footRadius)) continue;
-    if (s.top === height && index !== null && !t.preferGround?.(s, t.solids[index], x)) continue;
-    height = s.top;
+    if (!overlaps(s.foot, x, z, t.footRadius)) continue;
+    const top = surface(s, x, z);
+    if (top > y + (s.oneWay ? 0.01 : t.stepUp) || top < height) continue;
+    if (top === height && index !== null && !t.preferGround?.(s, t.solids[index], x)) continue;
+    height = top;
     index = i;
   }
   return { height, index };
 }
 
-const blocks = (s: Solid, y: number, stepUp: number) => !absent(s) && s.top > y + stepUp && y + BODY_HEIGHT > s.bottom;
+const blocks = (s: Solid, x: number, z: number, y: number, stepUp: number) =>
+  !absent(s) && !s.oneWay && y + BODY_HEIGHT > s.bottom && surface(s, x, z) > y + stepUp;
 
 /** Would a body at (x, y, z) be inside something it can't step onto? */
 export function terrainBlocked(t: Terrain, x: number, z: number, y: number) {
   for (const i of nearby(t, x, z, BODY_RADIUS)) {
     const s = t.solids[i];
-    if (blocks(s, y, t.stepUp) && overlaps(s.foot, x, z, BODY_RADIUS + sidePadding(s.foot))) return true;
+    if (blocks(s, x, z, y, t.stepUp) && overlaps(s.foot, x, z, BODY_RADIUS + sidePadding(s.foot))) return true;
   }
   return false;
 }
@@ -166,7 +178,7 @@ export function terrainCeiling(t: Terrain, x: number, z: number, fromY: number, 
   let limit: number | null = null;
   for (const i of nearby(t, x, z, BODY_RADIUS)) {
     const s = t.solids[i];
-    if (absent(s) || !overlaps(s.foot, x, z, BODY_RADIUS * 0.8 + sidePadding(s.foot))) continue;
+    if (s.oneWay || absent(s) || !overlaps(s.foot, x, z, BODY_RADIUS * 0.8 + sidePadding(s.foot))) continue;
     const headroom = s.bottom - BODY_HEIGHT;
     if (headroom >= fromY - 1e-3 && headroom < toY && (limit === null || headroom < limit)) limit = headroom;
   }
@@ -184,7 +196,7 @@ export function terrainDepenetrate(t: Terrain, x: number, z: number, y: number) 
     let moved = false;
     for (const i of nearby(t, x, z, BODY_RADIUS)) {
       const s = t.solids[i];
-      if (!blocks(s, y, t.stepUp)) continue;
+      if (!blocks(s, x, z, y, t.stepUp)) continue;
       const f = s.foot;
       const dx = x - f.x;
       const dz = z - f.z;

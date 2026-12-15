@@ -4,12 +4,11 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { KordiModel, type KordiMotion } from "@/entities/character/three";
-import { CASE_H, KEYS, SPAWN, keyAt } from "../engine/layout";
+import { KEYS, SPAWN, keyAt } from "../engine/layout";
 import type { InteractableDef } from "../engine/interactables";
-import { CAT_HOME, CAT_WALK_SPEED, catPlan } from "../engine/cat-walk";
+import { CAT_HOME, CAT_STRIDE, CAT_STROLL_SPEED, CAT_WALK_SPEED, catFloor, catPlan, steerCat } from "../engine/cat-walk";
 import type { CatPose } from "./piano-cat-model";
 import { PianoCatAsset, type CatPreviewMotion } from "./piano-cat-asset";
-import { CAT_STRIDE } from "./piano-cat-shape";
 
 const INK = "#221d19";
 
@@ -316,8 +315,8 @@ export function PianoCat({
   const group = useRef<THREE.Group>(null);
   const pose = useRef<CatPose>({ phase: 0, walking: 0, sitting: false, petting: false });
   const state = useRef({
-    position: new THREE.Vector3(SPAWN.x, 0, 1.2),
-    target: new THREE.Vector3(SPAWN.x, 0, 1.2),
+    position: new THREE.Vector3(CAT_HOME.x, 0, CAT_HOME.z),
+    target: new THREE.Vector3(CAT_HOME.x, 0, CAT_HOME.z),
     toTarget: new THREE.Vector3(),
     wait: 1,
     heading: 0,
@@ -339,7 +338,7 @@ export function PianoCat({
       rig.sitting = motion === "sit";
       rig.petting = motion === "pet";
       rig.walking = THREE.MathUtils.damp(rig.walking, motion === "walk" ? 1 : 0, 12, dt);
-      if (motion === "walk") rig.phase = (rig.phase + 1.3 * dt / CAT_STRIDE) % 1;
+      if (motion === "walk") rig.phase = (rig.phase + CAT_STROLL_SPEED * dt / CAT_STRIDE) % 1;
       return;
     }
 
@@ -364,14 +363,18 @@ export function PianoCat({
       if (distance < 0.1 && !s.outing) {
         s.wait -= dt;
         if (s.wait <= 0) {
-          s.target.set(range.min + Math.random() * (range.max - range.min), 0, 0.4 + Math.random() * 1.8);
+          s.target.set(range.min + Math.random() * (range.max - range.min), 0, 1.15 + Math.random() * 0.86);
           s.wait = 1 + Math.random() * 2.5;
         }
       } else if (distance > 1e-5) {
-        toTarget.divideScalar(distance);
-        traveled = Math.min((s.outing ? CAT_WALK_SPEED * 1.2 : 1.3) * dt, distance);
-        p.addScaledVector(toTarget, traveled);
-        s.heading = Math.atan2(toTarget.x, toTarget.z);
+        const desired = Math.atan2(toTarget.x, toTarget.z);
+        s.heading = steerCat(s.heading, desired, dt);
+        const aligned = THREE.MathUtils.smoothstep(Math.cos(desired - s.heading), 0.73, 1);
+        const speed = s.outing ? CAT_WALK_SPEED * 1.12 : CAT_STROLL_SPEED;
+        const brake = !s.outing || plan.kind === "home" || plan.sitting;
+        const pace = brake ? Math.min(speed, 4.5 * distance) : speed;
+        traveled = Math.min(pace * aligned * dt, distance);
+        p.addScaledVector(toTarget, traveled / distance);
       }
     }
 
@@ -385,17 +388,16 @@ export function PianoCat({
       s.key = midi;
       onKey(midi);
     }
-    p.y = key ? CASE_H + key.height : 0;
+    p.y = catFloor(p.z);
     onPosition(p);
 
     if (group.current) {
       group.current.position.copy(p);
-      const angle = s.heading - group.current.rotation.y;
-      group.current.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-16 * dt));
+      group.current.rotation.y = s.heading;
     }
   }, -1);
 
-  return <group ref={group} position={inspect ? [0, 0, 0] : [SPAWN.x, 0, 1.2]}>
+  return <group ref={group} position={inspect ? [0, 0, 0] : [CAT_HOME.x, 0, CAT_HOME.z]}>
     <PianoCatAsset pose={pose} />
   </group>;
 }

@@ -4,11 +4,13 @@ import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from 
 import { useFrame, useLoader } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { CAT_STRIDE } from "../engine/cat-walk";
 import { ALLEY_GATE, ALLEY_KEYS, ALLEY_ROOF, ALLEY_STAIRS, ALLEY_X, alleyCatPose, alleyRun } from "../engine/neon-alley";
 import { PianoCatAsset } from "./piano-cat-asset";
 import type { CatPose } from "./piano-cat-model";
 import { useWorldModelUrl } from "./world-model-url";
 
+const CAT_SCALE = 1.08;
 const PAPER = "#ffc081";
 const FRAME = "#4d4767";
 const BRICK = "#3d304a";
@@ -84,12 +86,14 @@ export function NeonAlley({ previewOpen }: { previewOpen?: boolean }) {
         catPose.current.sitting = active;
       } else {
         const sample = alleyCatPose();
-        cat.current.position.set(sample.x, sample.y + 0.03, sample.z);
+        cat.current.position.set(sample.x, sample.y + Math.abs(sample.pitch) * 0.14, sample.z);
+        cat.current.rotation.order = "YXZ";
+        cat.current.rotation.x = sample.pitch;
         const yaw = sample.yaw - cat.current.rotation.y;
         cat.current.rotation.y += reduced || !active ? yaw : Math.atan2(Math.sin(yaw), Math.cos(yaw)) * (1 - Math.exp(-9 * dt));
         catPose.current.walking = Number(alleyRun.catMoving);
         catPose.current.sitting = alleyRun.catLeg === 3;
-        catPose.current.phase += alleyRun.catMoving ? Math.min(dt, 0.05) * 4.35 : 0;
+        catPose.current.phase = (alleyRun.catDistance / (CAT_STRIDE * CAT_SCALE)) % 1;
       }
     }
     pads.current.forEach((pad, i) => {
@@ -173,6 +177,6 @@ export function NeonAlley({ previewOpen }: { previewOpen?: boolean }) {
         <mesh><cylinderGeometry args={[0.082, 0.07, 0.15, 18]} /><meshStandardMaterial color="#ffc591" /></mesh>
       </group>
     </group>
-    <group ref={cat} visible={false} scale={1.08}><PianoCatAsset pose={catPose} /></group>
+    <group ref={cat} visible={false} scale={CAT_SCALE}><PianoCatAsset pose={catPose} /></group>
   </group>;
 }

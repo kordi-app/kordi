@@ -7,7 +7,7 @@ import { createCaveFrame, enterCave, stepCaveFrame } from "./cave-frame";
 import { createCourseFrame, stepCourseAfter, stepCourseBefore } from "./course-frame";
 import { enterDream, stepDreamFrame } from "./dream-frame";
 import { createDriftFrame, stepDriftFrame } from "./drift-frame";
-import { createIslandFrame, enterIsland, stepIslandFrame } from "./island-frame";
+import { advanceIslandLift, createIslandFrame, enterIsland, stepIslandFrame } from "./island-frame";
 import { enterNeonAlley } from "../../engine/neon-alley";
 import { stepNeonAlleyFrame } from "./neon-alley-frame";
 import { enterNeonRelay } from "../../engine/neon-relay";
@@ -60,7 +60,8 @@ function islandFrames(): RegionFrame[] {
     { after: (ctx, { landing, steering }) => stepDriftFrame(ctx, drift, landing, steering) },
     {
       enter: () => enterIsland(island),
-      after: (ctx, { landing, sitting, skyClock, midi }) => stepIslandFrame(ctx, island, { landing, sitting, skyClock, midi }),
+      before: (ctx) => advanceIslandLift(ctx, island),
+      after: (ctx, { landing, sitting, skyClock }) => stepIslandFrame(ctx, island, { landing, sitting, skyClock }),
     },
   ];
 }

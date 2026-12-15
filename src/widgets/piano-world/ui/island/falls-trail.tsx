@@ -3,18 +3,21 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { CHIMES, fallsLift, FLIGHTS, LIFT, SUMMIT } from "../../engine/falls-trail";
+import { clearFallsView } from "./falls-visibility";
+import { fallsLift, liftPads } from "../../engine/falls-lift";
+import { CHIMES, FLIGHTS, LIFT, SUMMIT } from "../../engine/falls-trail";
 import { Summit } from "./summit";
 import { useWorldMotion } from "../hooks/use-world-motion";
 import { sinceHit, useBuilt } from "./shared";
-import { liftRing, liftSparkles, springBridge, trailFlight, trailLandings } from "./trail-mesh";
+import { liftButton, liftRing, liftSparkles, springBridge, trailFlight, trailLandings } from "./trail-mesh";
 
 const KEY_COLORS = ["#76aea3", "#85beb5", "#88c6cc", "#ded4ac", "#f7d493", "#ded4ac", "#88c6cc", "#76aea3"].map(
   (c) => new THREE.Color(c),
 );
 const LIGHT = new THREE.Color("#fff5bc");
 
-function ChimeKeys() {
+function ChimeKeys({ player }: { player?: THREE.Vector3 }) {
+  const material = useBuilt(() => clearFallsView(new THREE.MeshStandardMaterial({ roughness: 0.43 }), player));
   const keys = useRef<THREE.InstancedMesh>(null);
   const flashes = useRef(0);
   const tint = useRef(new THREE.Color());
@@ -42,46 +45,65 @@ function ChimeKeys() {
     flashes.current = active;
   });
   return (
-    <instancedMesh args={[undefined, undefined, CHIMES.length]} ref={keys} receiveShadow>
+    <instancedMesh args={[undefined, material, CHIMES.length]} ref={keys} receiveShadow>
       <boxGeometry />
-      <meshStandardMaterial roughness={0.43} />
     </instancedMesh>
   );
 }
 
-function WindLift() {
+function FloorSwitch({ upper }: { upper: boolean }) {
+  const plate = useBuilt(() => liftButton(upper));
+  const button = useRef<THREE.Group>(null);
+  const rim = useRef<THREE.MeshBasicMaterial>(null);
+  const r = upper ? LIFT.padRadius : LIFT.radius;
+  const rest = upper ? SUMMIT + LIFT.press : LIFT.low;
+  useFrame(() => {
+    if (!button.current || !rim.current) return;
+    const depth = upper ? liftPads.upper : liftPads.lower;
+    button.current.position.y = rest - LIFT.press * depth;
+    button.current.visible = upper || fallsLift.y > LIFT.low + .04;
+    rim.current.color.set(depth > .45 ? "#9effdf" : "#ffd578");
+  });
+  return (
+    <group ref={button} position={[0, rest, upper ? LIFT.upperPadZ - LIFT.z : 0]}>
+      <mesh geometry={plate} receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.58} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={.008}>
+        <ringGeometry args={[r * .87, r * .96, 48]} />
+        <meshBasicMaterial ref={rim} color="#ffd578" />
+      </mesh>
+    </group>
+  );
+}
+
+function WindLift({ player }: { player?: THREE.Vector3 }) {
+  const surface = useBuilt(() => clearFallsView(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .47 }), player));
   const disk = useBuilt(liftRing);
   const sparks = useBuilt(liftSparkles);
   const halo = useBuilt(() => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
   const platform = useRef<THREE.Group>(null);
   const dust = useRef<THREE.Mesh>(null);
-  const lower = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>>(null);
-  const upper = useRef<THREE.Mesh>(null);
+  const upper = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>>(null);
   const reduced = useWorldMotion();
   useFrame(({ clock }) => {
-    if (!platform.current || !dust.current || !lower.current || !upper.current) return;
+    if (!platform.current || !dust.current || !upper.current) return;
     const t = clock.elapsedTime;
     platform.current.position.y = fallsLift.y;
-    platform.current.visible = fallsLift.y > LIFT.low + 0.01;
-    dust.current.visible = fallsLift.unlocked;
+    dust.current.visible = liftPads.unlocked;
     dust.current.rotation.y = reduced.matches ? 0 : t * 0.34;
-    const charge = fallsLift.hold / LIFT.wait;
-    const pulse = reduced.matches ? 0 : Math.max(0, 1 - (t - fallsLift.pulse) / 0.85);
-    const glow = lower.current.material;
-    glow.color.set(!fallsLift.unlocked ? "#dab573" : charge || fallsLift.direction ? "#fff1a0" : "#91fff1");
-    glow.opacity = !fallsLift.unlocked ? 0.32 : reduced.matches || charge ? 1 : 0.84 + 0.15 * Math.sin(t * 3);
+    const charge = liftPads.hold / LIFT.wait;
+    const pulse = reduced.matches ? 0 : Math.max(0, 1 - (t - liftPads.pulse) / 0.85);
+    const glow = upper.current.material;
+    glow.color.set(!liftPads.unlocked ? "#dab573" : charge || fallsLift.direction ? "#fff1a0" : "#91fff1");
+    glow.opacity = !liftPads.unlocked ? 0.32 : reduced.matches || charge ? 1 : 0.84 + 0.15 * Math.sin(t * 3);
     const scale = 1 + (reduced.matches ? 0 : 0.34 * charge + 0.35 * pulse);
-    lower.current.scale.setScalar(scale);
     upper.current.scale.setScalar(scale);
   });
   return (
     <group position={[LIFT.x, 0, LIFT.z]}>
-      <mesh geometry={disk} position-y={LIFT.low} receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.64} />
-      </mesh>
-      <mesh ref={lower} material={halo} rotation-x={-Math.PI / 2} position-y={LIFT.low + 0.028}>
-        <ringGeometry args={[0.96, 1.06, 48]} />
-      </mesh>
+      <FloorSwitch upper={false} />
+      <FloorSwitch upper />
       <mesh ref={dust} visible={false} geometry={sparks}>
         <meshBasicMaterial vertexColors />
       </mesh>
@@ -89,9 +111,7 @@ function WindLift() {
         <mesh ref={upper} material={halo} rotation-x={-Math.PI / 2} position-y={0.028}>
           <ringGeometry args={[0.96, 1.06, 48]} />
         </mesh>
-        <mesh geometry={disk} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={0.47} />
-        </mesh>
+        <mesh geometry={disk} material={surface} receiveShadow />
         <mesh rotation-x={-Math.PI / 2} position-y={-0.145}>
           <torusGeometry args={[LIFT.radius - 0.035, 0.06, 6, 36]} />
           <meshBasicMaterial color="#fff2ac" />
@@ -101,20 +121,20 @@ function WindLift() {
   );
 }
 
-export function FallsTrail() {
+export function FallsTrail({ player }: { player?: THREE.Vector3 }) {
   const parts = useBuilt(() => {
     const geometry = [...FLIGHTS.map((_, i) => trailFlight(i)), trailLandings(), springBridge()];
     return { geometry, dispose: () => geometry.forEach((part) => part.dispose()) };
   });
-  const material = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }));
+  const material = useBuilt(() => clearFallsView(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }), player));
   return (
     <group name="Harp falls trail">
       {parts.geometry.map((geometry, i) => (
         <mesh key={i} geometry={geometry} material={material} castShadow receiveShadow />
       ))}
-      <ChimeKeys />
-      <WindLift />
-      <Summit />
+      <ChimeKeys player={player} />
+      <WindLift player={player} />
+      <Summit player={player} />
     </group>
   );
 }

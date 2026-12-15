@@ -13,13 +13,18 @@ export type CatPreviewMotion = "idle" | "walk" | "sit" | "pet";
 
 function RiggedTabby({ url, pose }: { url: string; pose: RefObject<CatPose> }) {
   const gltf = useLoader(GLTFLoader, url);
-  const { model, clips } = useMemo(() => {
+  const { model, clips, setBlink } = useMemo(() => {
     const model = clone(gltf.scene);
+    const lids: { values: number[]; index: number }[] = [];
     model.traverse((object) => {
       const mesh = object as Mesh;
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        const blink = mesh.morphTargetDictionary?.Blink;
+        if (blink !== undefined && mesh.morphTargetInfluences) {
+          lids.push({ values: mesh.morphTargetInfluences, index: blink });
+        }
       }
     });
     const clips = CLIPS.map((name) => {
@@ -27,7 +32,10 @@ function RiggedTabby({ url, pose }: { url: string; pose: RefObject<CatPose> }) {
       if (!clip) throw new Error(`Missing tabby animation: ${name}`);
       return clip;
     });
-    return { model, clips };
+    const setBlink = (amount: number) => {
+      for (const lid of lids) lid.values[lid.index] = amount;
+    };
+    return { model, clips, setBlink };
   }, [gltf]);
   const runtime = useRef<{ mixer: AnimationMixer; actions: AnimationAction[] } | null>(null);
   const blend = useRef({ sit: 0, pet: 0, sitTime: 0, petTime: 0 });
@@ -66,6 +74,9 @@ function RiggedTabby({ url, pose }: { url: string; pose: RefObject<CatPose> }) {
     sit.setEffectiveWeight(b.sit * (1 - b.pet));
     pet.setEffectiveWeight(b.pet);
     mixer.update(0);
+
+    const blink = 1 - MathUtils.smoothstep(Math.abs(clock.elapsedTime % 5.7 - 4.6), 0.025, 0.16);
+    setBlink(Math.max(blink, MathUtils.smoothstep(b.pet, 0.2, 0.98)));
   });
 
   return <primitive object={model} dispose={null} />;

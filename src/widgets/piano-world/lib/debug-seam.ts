@@ -10,6 +10,7 @@ export interface KordiDebugSeam {
   airborne: boolean;
   /** Whether the local player is hidden enough for the island position marker. */
   markerVisible?: boolean;
+  lift?: { y: number; startedAt: number; shared: boolean; nextAt: number; lower: number; upper: number };
   projectFishingPoint?: (point: { x: number; y: number; z: number }) => { x: number; y: number };
   aquarium?: (site?: "north" | "front" | "stream") => string[];
   crownFire?: { count: number; x: number; light: number };

@@ -46,3 +46,15 @@ test("walk up the falls, play eight chimes and reopen the shortcut from below", 
   expect((await where(page)).region).toBe("hall");
   expect(errors).toEqual([]);
 });
+
+test("falls behind the crossing and into the shallow pond keep the player visible", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openWorld(page, "hall");
+  for (const [x, z, floor] of [[-62, -55, 12.48], [-59, -54.8, 13.99], [-76, -50, 14.78]]) {
+    await teleport(page, { x, z, y: 17 });
+    await expect.poll(async () => (await where(page)).y).toBeCloseTo(floor);
+    await page.waitForTimeout(1200); // let the camera settle and the GPU occlusion query finish
+    await expect.poll(() => page.evaluate(() => window.__kordi!.markerVisible)).toBe(false);
+  }
+  expect(errors).toEqual([]);
+});

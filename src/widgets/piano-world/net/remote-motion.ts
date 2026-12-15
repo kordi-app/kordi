@@ -1,7 +1,7 @@
 import { lerpAngle } from "../engine/physics";
 import type { RemotePlayer } from "./protocol";
 
-type Pose = Pick<RemotePlayer, "x" | "y" | "z" | "h">;
+type Pose = Pick<RemotePlayer, "x" | "y" | "z" | "h" | "ride">;
 type Sample = Pose & { time: number };
 
 const TICK = 100;
@@ -18,7 +18,7 @@ export class RemoteMotion {
     const queue = this.samples;
     const last = queue[queue.length - 1];
     this.reset = false;
-    if (!last || last.x !== target.x || last.y !== target.y || last.z !== target.z || last.h !== target.h) {
+    if (!last || last.x !== target.x || last.y !== target.y || last.z !== target.z || last.h !== target.h || last.ride !== target.ride) {
       const { x, y, z, h } = target;
       const gap = last ? now - last.time : 0;
       let time = now;
@@ -39,7 +39,7 @@ export class RemoteMotion {
         const expected = Math.max(1, Math.round(gap / TICK)) * TICK;
         time = last.time + expected + (gap - expected) * .25;
       }
-      queue.push({ x, y, z, h, time });
+      queue.push({ x, y, z, h, time, ride: target.ride });
     }
     const at = now - DELAY;
     while (queue.length > 1 && queue[1].time <= at) queue.shift();
@@ -49,6 +49,9 @@ export class RemoteMotion {
     this.pose.x = a.x + (b.x - a.x) * t;
     this.pose.z = a.z + (b.z - a.z) * t;
     this.pose.y = a.y === undefined || b.y === undefined ? b.y : a.y + (b.y - a.y) * t;
+    // Board immediately and release at the next sample, when the reported
+    // height takes over. The deck itself is ahead of the motion buffer.
+    this.pose.ride = b.ride ?? a.ride;
     this.pose.h = lerpAngle(a.h, b.h, t);
     return this.pose;
   }

@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { ISLAND_BOUNDS, ISLAND_SOLIDS } from "./island";
 import { NATURE_SOLIDS } from "./nature";
-import { CAT_HOME, CAT_SIT_SECONDS, CAT_WALK_SECONDS, SECRET_SPOT, catPlan } from "./cat-walk";
+import { CAT_HOME, CAT_SIT_SECONDS, CAT_WALK_SECONDS, SECRET_SPOT, catFloor, catPlan, steerCat } from "./cat-walk";
 import { PORTAL_RADIUS, REGIONS, arrivalPoint } from "./regions";
 
 describe("the cat's secret spot", () => {
+  it("turns by the short arc and crosses the lip without popping off the keyboard", () => {
+    expect(steerCat(Math.PI - .05, -Math.PI + .05, 1 / 60)).toBeGreaterThan(Math.PI - .05);
+    expect(steerCat(0, Math.PI, 1 / 60)).toBeLessThanOrEqual(.1);
+    expect(catFloor(1.2)).toBeCloseTo(.45);
+    for (let z = 2; z < 3.4; z += .025) {
+      expect(catFloor(z) - catFloor(z + .025)).toBeGreaterThanOrEqual(0);
+      expect(catFloor(z) - catFloor(z + .025)).toBeLessThan(.02);
+    }
+    expect(catFloor(3.4)).toBe(0);
+  });
+
   it("is open meadow: nothing solid on or right beside it", () => {
     for (const solid of [...ISLAND_SOLIDS, ...NATURE_SOLIDS]) {
       const f = solid.foot;

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { GATE, GROTTO, SCORE } from "../src/widgets/piano-world/engine/summit";
+import { LANDING, TERRACES } from "../src/widgets/piano-world/engine/summit";
 import { SPRING } from "../src/widgets/piano-world/engine/summit-water";
-import { LOOKOUT, SUMMIT } from "../src/widgets/piano-world/engine/falls-trail";
+import { SUMMIT } from "../src/widgets/piano-world/engine/falls-trail";
 import { collectErrors, openWorld, teleport, where } from "./world";
 
 async function walk(page: Page, axis: "x" | "z", target: number) {
@@ -19,31 +19,28 @@ async function walk(page: Page, axis: "x" | "z", target: number) {
   }
 }
 
-test("find the score, play the summit piano and descend to the pipe forest", async ({ page }) => {
+test("walk straight from the summit pond to the pipe forest and back", async ({ page }) => {
   const errors = collectErrors(page);
   await openWorld(page, "hall");
-  await teleport(page, { x: LOOKOUT.x, y: LOOKOUT.top, z: LOOKOUT.z });
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("kordi:v1:world.falls-score"))).toBe("true");
   await teleport(page, { x: -70, y: SUMMIT, z: -46.25 });
   await expect.poll(async () => (await where(page)).x).toBeCloseTo(-70);
   await walk(page, "x", -80);
   await expect(page.getByRole("button", { name: "폭포 정상에서 낚시" })).toBeVisible();
-  await walk(page, "x", GATE.x);
-  await walk(page, "z", -45.4);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(SUMMIT + 0.13, 1);
   await page.evaluate(() => (window.__kordi!.steps.length = 0));
-  await walk(page, "x", GATE.x + 2);
-  await walk(page, "x", GATE.x);
-  await expect.poll(() => page.evaluate(() => window.__kordi!.steps.map((s) => s.midi))).toEqual(SCORE.slice(1));
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("kordi:v1:world.falls-passage"))).toBe("true");
-  await walk(page, "z", GROTTO.z);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(GROTTO.top, 1);
-  await walk(page, "x", GROTTO.x);
-  await expect.poll(() => page.evaluate(() => window.__kordi!.voices.some((v) => v.id === "harp" && v.midi === 76))).toBe(true);
-  await walk(page, "x", -73.5);
+  await walk(page, "x", LANDING.x);
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(SUMMIT, 1);
+  expect(await page.evaluate(() => window.__kordi!.steps)).toHaveLength(0);
+  const [upperTurn, lowerTurn] = TERRACES;
+  await walk(page, "z", upperTurn.z);
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(upperTurn.top, 1);
+  await walk(page, "x", lowerTurn.x);
   await walk(page, "z", -20);
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(0, 1);
   expect((await where(page)).region).toBe("hall");
+  await walk(page, "z", lowerTurn.z);
+  await walk(page, "x", LANDING.x);
+  await walk(page, "z", -46.25);
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(SUMMIT, 1);
   expect(errors).toEqual([]);
 });
 

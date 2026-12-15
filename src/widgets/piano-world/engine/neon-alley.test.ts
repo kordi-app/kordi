@@ -25,8 +25,15 @@ describe("record shop back alley", () => {
     for (let frame = 0; frame < 150; frame++) stepNeonAlley(door, true, 2 + frame / 60, 1 / 60);
     expect(alleyRun.catLeg).toBe(1);
     expect(alleyRun.catMoving).toBe(false);
+    expect(alleyRun.catDistance).toBeCloseTo(1.17);
     const threshold = { x: ALLEY_X, y: 0, z: -11.9 };
-    for (let frame = 0; frame < 220; frame++) stepNeonAlley(threshold, true, 5 + frame / 60, 1 / 60);
+    for (let frame = 0; frame < 220; frame++) {
+      const before = alleyCatPose();
+      stepNeonAlley(threshold, true, 5 + frame / 60, 1 / 60);
+      const after = alleyCatPose();
+      expect(Math.abs(after.y - before.y)).toBeLessThan(.025);
+      if (after.y > .5 && after.y < 1.7) expect(after.pitch).toBeLessThan(-.4);
+    }
     expect(alleyRun.catLeg).toBe(3);
     expect(alleyCatPose().y).toBeCloseTo(ALLEY_ROOF.top);
   });

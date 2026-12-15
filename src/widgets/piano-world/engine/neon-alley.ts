@@ -29,6 +29,7 @@ export const alleyRun = {
   reachedRoof: false,
   catLeg: 0,
   catFraction: 0,
+  catDistance: 0,
   catMoving: false,
 };
 
@@ -41,6 +42,7 @@ export function enterNeonAlley() {
   alleyRun.reachedRoof = false;
   alleyRun.catLeg = 0;
   alleyRun.catFraction = 0;
+  alleyRun.catDistance = 0;
   alleyRun.catMoving = false;
 }
 
@@ -66,7 +68,10 @@ export function stepNeonAlley(pos: Point & { y: number }, grounded: boolean, now
       (alleyRun.catFraction > 0 || Math.hypot(pos.x - from.x, pos.z - from.z) <= from.near || from.near === 0)) {
       alleyRun.catMoving = true;
       const distance = Math.hypot(to.x - from.x, to.z - from.z);
-      alleyRun.catFraction += dt * 2.35 / distance;
+      const before = alleyRun.catFraction;
+      const speed = alleyRun.catLeg === 0 ? 1.38 : 1.96;
+      alleyRun.catFraction = Math.min(1, before + dt * speed / distance);
+      alleyRun.catDistance += (alleyRun.catFraction - before) * Math.hypot(distance, to.y - from.y);
       if (alleyRun.catFraction >= 1) {
         alleyRun.catLeg++;
         alleyRun.catFraction = 0;
@@ -84,10 +89,13 @@ export function alleyCatPose() {
   const to = CAT_STOPS[alleyRun.catLeg + 1] ?? from;
   const t = Math.min(1, alleyRun.catFraction);
   const z = from.z + (to.z - from.z) * t;
-  const stair = ALLEY_STAIRS.find((step) => Math.abs(z - step.z) <= step.d / 2);
+  // The spine spans more than one tread. Follow the incline instead of
+  // snapping the whole body up one riser whenever its centre crosses an edge.
+  const rise = Math.min(1, Math.max(0, (ALLEY_STAIRS[0].z + ALLEY_STAIRS[0].d - z) / (ALLEY_STAIRS.length * ALLEY_STAIRS[0].d)));
   return {
-    x: from.x + (to.x - from.x) * t, y: stair?.top ?? (z <= -17.075 ? ALLEY_ROOF.top : from.y), z,
-    yaw: alleyRun.catMoving ? Math.atan2(to.x - from.x, to.z - from.z) : Math.PI * 0.1,
+    x: from.x + (to.x - from.x) * t, y: rise * ALLEY_ROOF.top, z,
+    pitch: -0.49 * Math.min(1, rise * 6, (1 - rise) * 6),
+    yaw: alleyRun.catLeg === CAT_STOPS.length - 1 || alleyRun.shutter < 0.45 ? Math.PI * 0.1 : Math.atan2(to.x - from.x, to.z - from.z),
   };
 }
 

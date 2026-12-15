@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { Box3, Mesh, Raycaster, Vector3 } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { expect, it } from "vitest";
+import { LIFT } from "../../engine/falls-trail";
 import { CLIFF } from "../../engine/island";
+import { BODY_RADIUS } from "../../engine/physics";
+import { terrainBlocked } from "../../engine/terrain";
+import { TERRAINS } from "../../engine/terrains";
 import { POOL } from "../../engine/water";
 import { HALL_FALLS_PARTS } from "./hall-falls-assets";
 import { poolRadius } from "./pool-shore";
@@ -45,6 +49,14 @@ it("loads the Blender landscape kits with correct placement, detail levels and w
     .intersectObject(meshes.Ravine_Cliff, false)[0]?.point.z;
   expect(ray(0)).toBeLessThan(-9);
   expect(ray(3.1)).toBeGreaterThan(-2);
+  // On both sides of the lower lift, compare the collision boundary with
+  // the actual exported cliff at torso height, not just the flat cliff box.
+  for (let i = -10; i <= 7; i++) {
+    const x = LIFT.x + i * 0.25;
+    const surface = ray(x - POOL.x)! + CLIFF.front;
+    expect(terrainBlocked(TERRAINS.island, x, surface + BODY_RADIUS - 0.01, LIFT.low), `cliff at x=${x}`).toBe(true);
+    expect(terrainBlocked(TERRAINS.island, x, LIFT.z, LIFT.low), `approach at x=${x}`).toBe(false);
+  }
   // All three rear sections must have a continuous, sculpted exterior.
   for (const x of [-12, 0, 12]) {
     const depths = [1, 2.5, 4, 6, 8, 9.5, 10.5].map(y =>

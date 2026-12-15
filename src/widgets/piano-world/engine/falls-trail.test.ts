@@ -1,13 +1,20 @@
 import { beforeEach, expect, it } from "vitest";
-import { CHIMES, enterFallsTrail, fallsLift, FLIGHTS, LIFT, LOOKOUT, stepFallsLift, SUMMIT, TRAIL_START } from "./falls-trail";
+import { enterFallsTrail, advanceFallsLift, rideFallsLift, stepLiftPads, liftPads, fallsLift, type LiftChannel } from "./falls-lift";
+import { CHIMES, FLIGHTS, LIFT, LOOKOUT, SUMMIT, TRAIL_START } from "./falls-trail";
 import { groundAt, idleInput } from "./physics";
 import { createPlayerSim, jumpAndFall, walk } from "./player";
 import { REGIONS } from "./regions";
+import { FOREST_STEPS } from "./summit";
 import { TERRAINS } from "./terrains";
 import { CAVE_PORTAL, WARP_STONES, warpArrival } from "./island";
 import { terrainBlocked } from "./terrain";
 
 beforeEach(() => enterFallsTrail(false));
+
+function stepFallsLift(pos: { x: number; y: number; z: number }, grounded: boolean, dt: number, now: number, channel: LiftChannel | null = null) {
+  advanceFallsLift(channel, now * 1000);
+  return stepLiftPads(pos, grounded, dt, now, rideFallsLift(pos, grounded));
+}
 
 it.each([20, 60])("walks the loop, plays the crossing and rides both ways at %i Hz", (hz) => {
   const sim = createPlayerSim({ ...TRAIL_START, z: TRAIL_START.z + 1, y: 0, set() {} });
@@ -21,11 +28,13 @@ it.each([20, 60])("walks the loop, plays the crossing and rides both ways at %i 
   let now = 0;
   function tick() {
     now += dt;
+    advanceFallsLift(null, now * 1000);
+    const aboard = rideFallsLift(sim.pos, !sim.airborne);
     walk(sim, keys, dt, env, motion);
     const { x, y, z } = sim.pos;
     const ground = groundAt(region, x, z, y);
     jumpAndFall(sim, motion, dt, ground, { pressed: false, held: false, buffer: 0 }, env);
-    const event = stepFallsLift(sim.pos, !sim.airborne, dt, now);
+    const event = stepLiftPads(sim.pos, !sim.airborne, dt, now, aboard);
     if (event) events.push(event);
     if (sim.solid !== ground.solid) {
       sim.solid = ground.solid;
@@ -85,6 +94,21 @@ it.each([20, 60])("walks the loop, plays the crossing and rides both ways at %i 
   expect(sim.pos.y).toBeCloseTo(0);
 });
 
+it("climbs every flight smoothly through each tread and the upper landing", () => {
+  for (const flight of [...FLIGHTS, ...FOREST_STEPS]) {
+    const { dx, dz, steps } = flight;
+    const slope = (steps[1].top - steps[0].top) / 0.5;
+    for (let i = -5; i <= (steps.length - 0.5) * 10; i++) {
+      const distance = i / 20;
+      const x = flight.x + dx * distance;
+      const z = flight.z + dz * distance;
+      const expected = flight.top + slope * (distance + 0.25);
+      const floor = groundAt(REGIONS.hall, x, z, expected);
+      expect(floor.height, `at ${x}, ${z}`).toBeCloseTo(expected, 3);
+    }
+  }
+});
+
 it("keeps the masonry solid and the way beneath the wood open", () => {
   const stone = FLIGHTS[0].steps.at(-1)!;
   const wood = FLIGHTS[1].steps[5];
@@ -97,18 +121,21 @@ it("guards the edge of the bridge without blocking the tunnel or a jump off the 
   const terrain = TERRAINS.island;
   expect(terrainBlocked(terrain, key.x, key.z + 1, key.top)).toBe(true);
   expect(terrainBlocked(terrain, key.x, key.z + 1, 0)).toBe(false);
-  enterFallsTrail(true);
+  enterFallsTrail(true, { startedAt: -5000, toTop: false });
   const pos = { ...LIFT, y: LIFT.low };
   for (let i = 0; i < 30; i++) stepFallsLift(pos, true, 0.05, i / 20);
   expect(fallsLift.direction).toBe(1);
   const before = pos.y;
   stepFallsLift(pos, false, 0.05, 1.5);
-  expect(fallsLift.direction).toBe(0);
+  expect(fallsLift.direction).toBe(1);
+  expect(fallsLift.y).toBeGreaterThan(before);
   expect(pos.y).toBe(before);
+  stepFallsLift(pos, false, 0.05, 5);
+  expect(fallsLift.y).toBe(SUMMIT);
   expect(groundAt(REGIONS.hall, pos.x, pos.z, pos.y).height).toBe(LIFT.low);
 });
 
-it("leaves the two cave approaches and the warp arrival open, with no lift from below at first", () => {
+it("leaves the two cave approaches and the warp arrival open, and lets the lower switch call the empty car", () => {
   const warp = warpArrival(WARP_STONES.find((s) => s.id === "falls")!);
   for (const point of [CAVE_PORTAL, warp, { x: -75, z: -45.45 }]) {
     expect(terrainBlocked(TERRAINS.island, point.x, point.z, 0)).toBe(false);
@@ -116,6 +143,85 @@ it("leaves the two cave approaches and the warp arrival open, with no lift from 
   }
   const pos = { ...LIFT, y: LIFT.low };
   for (let i = 0; i < 100; i++) stepFallsLift(pos, true, 0.05, i / 20);
-  expect(fallsLift.unlocked).toBe(false);
+  expect(fallsLift.y).toBe(LIFT.low);
+  expect(fallsLift.direction).toBe(0);
   expect(pos.y).toBe(LIFT.low);
+});
+
+it("waits for channel authority, carries passengers and continues after someone jumps off", () => {
+  const calls: number[] = [];
+  const channel = { trip: { startedAt: 0, toTop: true }, request: (n: number) => calls.push(n) };
+  const rider = { ...LIFT, y: SUMMIT };
+  for (let i = 0; i < 20; i++) stepFallsLift(rider, true, .05, i / 20, channel);
+  expect(calls).toEqual([0]);
+  expect(fallsLift.y).toBe(SUMMIT);
+  channel.trip = { startedAt: 1000, toTop: false };
+  expect(stepFallsLift(rider, true, .05, 1, channel)).toBe("start");
+  stepFallsLift(rider, true, .05, 2.8, channel);
+  const mid = (SUMMIT + LIFT.low) / 2;
+  expect(rider.y).toBeCloseTo(mid);
+  stepFallsLift(rider, false, .05, 3, channel);
+  expect(fallsLift.y).toBeLessThan(mid);
+  expect(rider.y).toBeCloseTo(mid);
+
+  // A fresh socket with a mid-trip welcome must not drag a player standing
+  // at the old departure point into the shaft.
+  enterFallsTrail(false);
+  const late = { ...LIFT, y: SUMMIT };
+  stepFallsLift(late, true, .05, 2.8, channel);
+  expect(late.y).toBe(SUMMIT);
+  expect(fallsLift.y).toBeCloseTo(mid);
+
+  // A new observer sees a moving car immediately, without being pulled onto it.
+  enterFallsTrail(false);
+  const observer = { ...LIFT, y: LIFT.low };
+  stepFallsLift(observer, true, .05, 2.8, channel);
+  expect(fallsLift.y).toBeCloseTo(mid);
+  expect(observer.y).toBe(LIFT.low);
+  stepFallsLift(observer, false, .05, 5, channel);
+  expect(fallsLift.y).toBe(LIFT.low);
+  const top = { ...LIFT, y: SUMMIT };
+  for (let i = 0; i < 20; i++) stepFallsLift(top, true, .05, 6 + i / 20, channel);
+  expect(calls).toEqual([0]);
+  expect(fallsLift.y).toBe(LIFT.low);
+  for (let i = 0; i < 20; i++) stepFallsLift(observer, true, .05, 7 + i / 20, channel);
+  expect(calls).toEqual([0, 1000]);
+});
+
+it("presses both switches and waits at the first stop before serving the queued call", () => {
+  const low = { ...LIFT, y: LIFT.low };
+  const high = { x: LIFT.x, z: LIFT.upperPadZ, y: SUMMIT };
+  for (let i = 0; i < 5; i++) stepFallsLift(low, true, .05, 1 + i * .05);
+  expect(liftPads.lower).toBeGreaterThan(.95);
+  const first = fallsLift.trip.startedAt;
+  for (let i = 0; i < 6; i++) stepFallsLift(high, true, .05, 2 + i * .05);
+  expect(liftPads.upper).toBeGreaterThan(.95);
+  expect(fallsLift.direction).toBe(-1);
+  expect(fallsLift.trip.startedAt).toBe(first);
+  const arrival = first + LIFT.durationMs;
+  const next = arrival + LIFT.dwellMs;
+  expect(fallsLift.trip.nextAt).toBe(next);
+  advanceFallsLift(null, arrival);
+  expect(fallsLift.y).toBe(LIFT.low);
+  advanceFallsLift(null, next - 1);
+  expect(fallsLift.y).toBe(LIFT.low);
+  advanceFallsLift(null, next + LIFT.durationMs / 2);
+  expect(fallsLift.y).toBeCloseTo((LIFT.low + SUMMIT) / 2);
+  advanceFallsLift(null, next + LIFT.durationMs);
+  expect(fallsLift.y).toBe(SUMMIT);
+  expect(fallsLift.trip.nextAt).toBeUndefined();
+});
+
+it.each([true, false])("jumping and leaving never change the car trajectory (up=%s)", (toTop) => {
+  const trip = { startedAt: 1000, toTop };
+  enterFallsTrail(true, trip, 1000);
+  const pos = { ...LIFT, y: fallsLift.y };
+  for (let i = 1; i <= 180; i++) {
+    advanceFallsLift(null, 1000 + i * 20);
+    if (i === 32) pos.z += 3;
+    rideFallsLift(pos, i < 30);
+    const t = i / 180;
+    expect(fallsLift.y).toBeCloseTo(LIFT.low + (SUMMIT - LIFT.low) * (toTop ? t : 1 - t));
+  }
+  expect(fallsLift.direction).toBe(0);
 });

@@ -1,4 +1,4 @@
-import { inSpring } from "./engine/summit-water";
+import { inSpring, SPRING } from "./engine/summit-water";
 import { touchesFishingRock } from "./engine/fishing-rocks";
 import type { CastTarget } from "./fishing-target";
 import { WORLD_DAY, worldDaylight } from "./world-clock";
@@ -159,7 +159,8 @@ export function shadowAtCell(x: number, z: number): FishShadow | null {
   const offset = (shift: number) => (((seed >>> shift) & 255) / 255 - .5) * 2.7;
   return {
     x: x * SHADOW_SPACING + 2 + offset(8),
-    z: z * SHADOW_SPACING + 2 + offset(16),
+    // Same cell key and hourly draws as HarborSchools.cell, clear of the north rim.
+    z: x === -20 && z === -14 ? SPRING.northHomeZ : z * SHADOW_SPACING + 2 + offset(16),
     facing: ((seed >>> 24) & 31) * Math.PI / 16,
     size: .72 + ((seed >>> 29) & 7) * .095,
     key: `${x}:${z}`, cellX: x, cellZ: z,

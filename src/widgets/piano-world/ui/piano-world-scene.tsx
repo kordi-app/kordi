@@ -159,6 +159,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
   }, [queryClient]);
   const {
     remotes,
+    lift,
     takeBallNews,
     info: presenceInfo,
     sendPosition,
@@ -564,7 +565,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
-            presence={{ online, remotes, others: presenceInfo.others, sendPosition, takeBallNews, sendBall }}
+            presence={{ online, remotes, others: presenceInfo.others, lift, sendPosition, takeBallNews, sendBall }}
             display={display}
             events={events}
           />

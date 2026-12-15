@@ -1,7 +1,8 @@
-import { enterSummit, GATE, stepSummit } from "../../engine/summit";
+import { debugSeam } from "../../lib/debug-seam";
+import { worldNow } from "../../world-clock";
 import { islandHits } from "../../engine/island";
 import { readStored, writeStored } from "@/shared/lib/storage";
-import { enterFallsTrail, fallsLift, LIFT, stepFallsLift, SUMMIT } from "../../engine/falls-trail";
+import { advanceFallsLift, enterFallsTrail, fallsLift, LIFT, liftPads, rideFallsLift, stepLiftPads, type LiftTrip } from "../../engine/falls-lift";
 import type { Landing } from "../../engine/player";
 import { stepSkyPads } from "../../engine/sky-island";
 import { STATUE, createStatueSit, resetStatue, stepStatue, type StatueSit } from "../../engine/statue";
@@ -10,8 +11,7 @@ import type { FrameContext } from "./context";
 
 /** The statue's dream, in the colour of its mirror stone's light */
 const DREAM_GLOW = "#ffe9a8";
-const SCORE_KEY = "world.falls-score";
-const PATH_KEY = "world.falls-passage";
+const LOCAL_TRIP = "world.harp-lift-trip";
 const LIFT_KEY = "world.harp-lift";
 
 export interface IslandFrame {
@@ -19,16 +19,25 @@ export interface IslandFrame {
   statue: StatueSit;
   /** in the water: the rings my feet leave on it */
   wade: Wade;
+  carried: boolean;
 }
 
-export const createIslandFrame = (): IslandFrame => ({ statue: createStatueSit(), wade: createWade() });
+export const createIslandFrame = (): IslandFrame => ({ statue: createStatueSit(), wade: createWade(), carried: false });
 
 /** A fresh arrival on the island: the statue is asleep, and no half-finished sit carries over */
 export function enterIsland(state: IslandFrame) {
-  enterSummit(readStored<unknown>(SCORE_KEY, false) === true, readStored<unknown>(PATH_KEY, false) === true);
-  enterFallsTrail(readStored<unknown>(LIFT_KEY, false) === true);
+  const saved = readStored<LiftTrip | null>(LOCAL_TRIP, null);
+  const local = saved && Number.isFinite(saved.startedAt) && typeof saved.toTop === "boolean" ? saved : undefined;
+  enterFallsTrail(readStored<unknown>(LIFT_KEY, false) === true, local, worldNow());
   resetStatue(state.statue);
   resetWade(state.wade);
+}
+
+export function advanceIslandLift(ctx: FrameContext, state: IslandFrame) {
+  advanceFallsLift(ctx.lift, worldNow());
+  const { s } = ctx;
+  state.carried = rideFallsLift(s.pos, !s.airborne);
+  if (state.carried) s.restY = s.pos.y;
 }
 
 /**
@@ -41,27 +50,25 @@ export function enterIsland(state: IslandFrame) {
 export function stepIslandFrame(
   ctx: FrameContext,
   state: IslandFrame,
-  { landing, sitting, skyClock, midi }: { midi: number | null; landing: Landing | null; sitting: boolean; skyClock: number },
+  { landing, sitting, skyClock }: { landing: Landing | null; sitting: boolean; skyClock: number },
 ) {
   const { s, now, region, events, fx } = ctx;
   const grounded = !s.airborne;
-  const discovery = stepSummit(s.pos, grounded, midi);
-  if (discovery) {
-    const opened = discovery === "open";
-    writeStored(opened ? PATH_KEY : SCORE_KEY, true);
-    const at = opened ? GATE : s.pos;
-    events.onVoice("crystal", opened ? 91 : 88, .72);
-    fx?.notes(at.x, s.pos.y + .4, at.z, DREAM_GLOW);
-    if (opened) fx?.confetti(at.x, s.pos.y + 1, at.z);
-  }
-  const ride = stepFallsLift(s.pos, grounded, ctx.dt, now);
-  if (fallsLift.direction || ride === "arrive") s.restY = s.pos.y;
+  const carried = state.carried && grounded && Math.hypot(s.pos.x - LIFT.x, s.pos.z - LIFT.z) <= LIFT.radius;
+  const ride = stepLiftPads(s.pos, grounded, ctx.dt, now, carried);
+  if (debugSeam) debugSeam.lift = {
+    y: fallsLift.y, startedAt: fallsLift.trip.startedAt, shared: !!ctx.lift,
+    nextAt: fallsLift.trip.nextAt ?? 0, lower: liftPads.lower, upper: liftPads.upper,
+  };
+  if (ctx.lift && carried && fallsLift.direction) ctx.ride = fallsLift.trip.startedAt;
   if (ride) {
+    if ((ride === "start" || ride === "call") && !ctx.lift) writeStored(LOCAL_TRIP, fallsLift.trip);
     if (ride === "unlock") writeStored(LIFT_KEY, true);
-    const high = s.pos.y > SUMMIT / 2;
+    const high = s.pos.y > LIFT.high / 2;
+    const z = ride === "call" && high ? LIFT.upperPadZ : LIFT.z;
     events.onVoice("harp", ride === "unlock" ? 88 : high ? 79 : 67, .75);
-    fx?.notes(LIFT.x, s.pos.y + .25, LIFT.z, DREAM_GLOW);
-    fx?.ripple(LIFT.x, s.pos.y + .03, LIFT.z, DREAM_GLOW);
+    fx?.notes(LIFT.x, s.pos.y + .25, z, DREAM_GLOW);
+    fx?.ripple(LIFT.x, s.pos.y + .03, z, DREAM_GLOW);
   }
   // drums: every landing is a beat
   const drum = landing?.solid?.bounce ? landing.solid : null;

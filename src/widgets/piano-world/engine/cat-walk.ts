@@ -1,4 +1,4 @@
-import { SPAWN } from "./layout";
+import { CASE_FRONT, CASE_H, SPAWN, WHITE_H, WHITE_L } from "./layout";
 
 /**
  * The cat's secret. The dream sea's portal is always open on one spot of
@@ -18,8 +18,25 @@ export const SECRET_SPOT = { x: -11, z: 30 };
 export const PETS_TO_FOLLOW = 3;
 /** Out at the spot, it sits this long before trotting home */
 export const CAT_SIT_SECONDS = 60;
-/** …walking at this speed (a trot; Kordi walks at 4.2) */
-export const CAT_WALK_SPEED = 2.2;
+/** One full forepaw cycle in scripts/model-piano-cat.py, in model units. */
+export const CAT_STRIDE = 0.84;
+export const CAT_STROLL_SPEED = 0.94;
+export const CAT_WALK_SPEED = 1.52;
+
+/** Turn before setting off so the first steps don't slide sideways. */
+export function steerCat(heading: number, desired: number, dt: number) {
+  const angle = desired - heading;
+  const delta = Math.atan2(Math.sin(angle), Math.cos(angle));
+  return heading + Math.sign(delta) * Math.min(6 * dt, Math.abs(delta) * (1 - Math.exp(-14 * dt)));
+}
+
+/** Span the keyboard lip with the body as the front paws reach the ground. */
+export function catFloor(z: number) {
+  const edge = WHITE_L / 2;
+  const t = Math.min(1, Math.max(0, (z - edge + 0.27) / (CASE_FRONT - edge + 0.70)));
+  return (CASE_H + WHITE_H) * (1 - t * t * (3 - 2 * t));
+}
+
 /** Where it waits on the keys */
 export const CAT_HOME = { x: SPAWN.x, z: 1.2 };
 

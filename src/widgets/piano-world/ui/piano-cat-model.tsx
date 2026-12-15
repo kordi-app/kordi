@@ -15,10 +15,10 @@ const UP = new THREE.Vector3(0, 1, 0);
 const shoulder = new THREE.Vector3(), knee = new THREE.Vector3(), pad = new THREE.Vector3(), direction = new THREE.Vector3();
 const gait = new THREE.Vector2();
 const PAWS = [
-  [-0.143, 0.285, 0, "Left forepaw"],
-  [0.143, 0.285, 0.5, "Right forepaw"],
-  [-0.175, -0.30, 0.73, "Left hind paw"],
-  [0.175, -0.30, 0.23, "Right hind paw"],
+  [-0.09, 0.285, 0, "Left forepaw"],
+  [0.09, 0.285, 0.5, "Right forepaw"],
+  [-0.09, -0.32, 0.28, "Left hind paw"],
+  [0.09, -0.32, 0.78, "Right hind paw"],
 ] as const;
 
 function limb(mesh: THREE.Mesh | null, from: THREE.Vector3, to: THREE.Vector3, radius: number, depth: number) {
@@ -69,21 +69,21 @@ export function PianoCatModel({ pose }: { pose: RefObject<CatPose> }) {
     const s = pose.current;
     settle.current = THREE.MathUtils.damp(settle.current, Number(s.sitting), 8, dt);
     const sit = settle.current, breath = Math.sin(t * 2.4) * 0.007 * (1 - s.walking);
-    const bob = Math.cos(s.phase * Math.PI * 4) * 0.015 * s.walking;
+    const bob = Math.cos(s.phase * Math.PI * 4) * 0.006 * s.walking;
     if (torso.current) {
       torso.current.position.y = breath + bob - sit * 0.039;
-      torso.current.rotation.x = -0.24 * sit + Math.sin(s.phase * Math.PI * 4) * 0.032 * s.walking;
+      torso.current.rotation.x = -0.24 * sit + Math.sin(s.phase * Math.PI * 4) * 0.014 * s.walking;
       torso.current.scale.set(1 + 0.5 * breath, 1 + breath, 1);
     }
     if (head.current) {
       head.current.position.y = 0.634 + 0.072 * sit + breath + bob * 0.42;
-      head.current.rotation.x = s.petting ? -0.19 : -sit * 0.40 + Math.cos(s.phase * Math.PI * 2) * 0.043 * s.walking;
+      head.current.rotation.x = s.petting ? -0.19 : -sit * 0.40 + Math.cos(s.phase * Math.PI * 2) * 0.009 * s.walking;
       head.current.rotation.z = s.petting ? Math.sin(t * 2.6) * 0.085 : Math.sin(t * 0.8) * 0.036 * (1 - s.walking);
       head.current.rotation.y = Math.sin(t * 0.96) * (s.petting ? 0.09 : 0.045);
     }
     if (tail.current) {
       tail.current.position.y = 0.41 + bob - sit * 0.11;
-      tail.current.rotation.y = Math.sin(t * (s.petting ? 4.5 : 2.4)) * (s.petting ? 0.32 : 0.22) + sit * 0.34;
+      tail.current.rotation.y = Math.sin(t * 1.45) * (s.petting ? 0.22 : 0.13 - 0.09 * s.walking) + sit * 0.34;
       tail.current.rotation.x = 0.20 * sit + Math.sin(t * 2.2 - 0.5) * 0.08;
       tail.current.rotation.z = Math.sin(t * 2.4 + 0.4) * 0.12;
     }
@@ -99,10 +99,10 @@ export function PianoCatModel({ pose }: { pose: RefObject<CatPose> }) {
       const front = i < 2;
       sampleCatPaw(s.phase, phase, gait);
       shoulder.set(x - Math.sign(x) * (front ? 0.009 : 0.018), (front ? 0.405 : 0.375) + bob + (front ? 0.035 : -0.12) * sit, z);
-      pad.set(x + Math.sign(x) * 0.014, 0.047 + gait.y * s.walking, z + gait.x * s.walking + (!front ? 0.19 * sit : 0.04));
+      pad.set(x + Math.sign(x) * 0.014, 0.047 + gait.y * s.walking, z + gait.x * s.walking + (!front ? 0.19 * sit : 0));
       knee.copy(shoulder).lerp(pad, front ? 0.48 : 0.51);
       knee.z += front ? -0.024 : 0.092 + 0.047 * sit;
-      limb(upper.current[i], shoulder, knee, front ? 0.076 : 0.122, front ? 0.082 : 0.135);
+      limb(upper.current[i], shoulder, knee, front ? 0.068 : 0.088, front ? 0.075 : 0.104);
       limb(lower.current[i], knee, pad, front ? 0.057 : 0.061, front ? 0.060 : 0.066);
       if (paws.current[i]) paws.current[i]!.position.copy(pad);
     });

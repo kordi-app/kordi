@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { clearFallsView } from "./falls-visibility";
 import { ILLUSORY_WALL } from "../../engine/cave";
 import { CAVE, CLIFF, CRYSTALS, hash } from "../../engine/island";
 import { POOL } from "../../engine/water";
@@ -245,9 +246,9 @@ const ROCKS = (() => {
   return out;
 })();
 
-export function RavineCliff({ models }: { models: HallFallsMeshes | null }) {
+export function RavineCliff({ models, player }: { models: HallFallsMeshes | null; player?: THREE.Vector3 }) {
   const rocks = useRef<THREE.InstancedMesh>(null);
-  const strata = useBuilt(cliffMaterial);
+  const strata = useBuilt(() => clearFallsView(cliffMaterial(), player));
   const stone = useMemo(() => models?.Shore_Stone ?? weatheredStone(11, true), [models]);
   useEffect(() => {
     if (!models) return () => stone.dispose();

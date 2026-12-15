@@ -255,6 +255,13 @@ export const PIPE_HUM_REACH = 1.0;
 export const CLIFF = { x0: -84, x1: -42, front: -46, back: -54, top: 12, caveX0: -64, caveX1: -60 };
 export const CAVE = { x0: CLIFF.caveX0, x1: CLIFF.caveX1, back: -58 };
 
+// The west bank in Ravine_Cliff projects beyond the straight wall. These two
+// overlapping shelves leave the secret entrance to the west and the lift free.
+const WEST_OUTCROPS: readonly Solid[] = [
+  { foot: { shape: "circle", x: -71.4, z: CLIFF.front - 0.26, r: 1.8, sidePadding: 0.16 }, bottom: -1, top: 4.06 },
+  { foot: { shape: "circle", x: -69.35, z: CLIFF.front - 0.8, r: 2.4, sidePadding: 0.16 }, bottom: -1, top: 7.8 },
+];
+
 export interface HarpString {
   x: number;
   midi: number;
@@ -413,6 +420,7 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   { foot: { shape: "circle", x: BELL.x, z: BELL.z, r: BELL.radius }, top: BELL.y + BELL.height, bottom: BELL.y },
   ...PIPES.map((pipe): Solid => ({ foot: { shape: "circle", x: pipe.x, z: pipe.z, r: pipe.r }, top: pipe.height, bottom: -1 })),
   // the cliff, split by the cave mouth, and the cave's own walls
+  ...WEST_OUTCROPS,
   {
     foot: { shape: "box", x: (CLIFF.x0 + CLIFF.caveX0) / 2, z: (CLIFF.front + CLIFF.back) / 2, w: CLIFF.caveX0 - CLIFF.x0, d: CLIFF.front - CLIFF.back },
     top: CLIFF.top,

@@ -38,3 +38,13 @@ it("takes the short turn at the angle seam, stops, resumes after idle and resets
   expect(motion.sample(point(80), 4200).x).toBe(80);
   expect(motion.reset).toBe(true);
 });
+
+it("keeps a passenger attached between delayed samples and releases after jumping", () => {
+  const motion = new RemoteMotion();
+  const aboard = { ...point(-70), z: -43, y: 8, ride: 123 };
+  const jump = { ...point(-70), z: -42.9, y: 8.6 };
+  motion.sample(aboard, 0);
+  expect(motion.sample(jump, 100).ride).toBe(123);
+  expect(motion.sample(jump, 240).ride).toBeUndefined();
+  expect(motion.sample(jump, 240).y).toBe(8.6);
+});

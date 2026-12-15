@@ -4,6 +4,7 @@ import { useRef, useState, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { RemotePlayer } from "../net/protocol";
+import { fallsLift } from "../engine/falls-lift";
 import { HALL_CAST_LENGTH } from "../engine/hall-shore";
 import { SEA, waterLevelAt } from "../engine/water";
 import { CASE_H, PRESS_DEPTH, keyAt, type KeyRange } from "../engine/layout";
@@ -98,7 +99,8 @@ export function RemoteKordi({
       targetY = key ? CASE_H + key.height - PRESS_DEPTH : 0;
     }
     const beforeY = pos.current.y;
-    pos.current.y = pose.y ?? THREE.MathUtils.lerp(beforeY, targetY, 1 - Math.exp(-dt * 18));
+    const riding = pose.ride === fallsLift.trip.startedAt;
+    pos.current.y = riding ? fallsLift.y : pose.y ?? THREE.MathUtils.lerp(beforeY, targetY, 1 - Math.exp(-dt * 18));
 
     if (active && cast) {
       const point = cast.cue.target;
@@ -119,7 +121,7 @@ export function RemoteKordi({
     stepGait(m, dt, speed);
     // rising fast reads as a jump (their pet spouts stars, like mine)
     const stretch = THREE.MathUtils.clamp((pos.current.y - beforeY) / elapsed / 7.5, -.4, 1);
-    m.stretch = movement.reset ? 0 : THREE.MathUtils.damp(m.stretch, stretch, 17, dt);
+    m.stretch = movement.reset || riding ? 0 : THREE.MathUtils.damp(m.stretch, stretch, 17, dt);
 
     group.current.position.copy(pos.current);
     group.current.rotation.y = pose.h;

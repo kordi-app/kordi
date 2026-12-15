@@ -1,48 +1,37 @@
-import { beforeEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { oceanShadowPose, shadowSpecies, visibleSchool } from "../fishing-water";
-import { LOOKOUT, SUMMIT } from "./falls-trail";
+import { SUMMIT } from "./falls-trail";
 import { isFishingWater, streamFishingTargetAt } from "./hall-shore";
 import { groundAt } from "./physics";
 import { REGIONS } from "./regions";
-import { enterSummit, FOREST_STEPS, GATE, PIANO, PIANO_KEYS, SCORE, stepSummit, summit } from "./summit";
-import { SPRING } from "./summit-water";
+import { FOREST_STEPS, LANDING, TERRACES } from "./summit";
+import { inSpring, SPRING, SPRING_STONES } from "./summit-water";
 import { terrainBlocked } from "./terrain";
 import { TERRAINS } from "./terrains";
 
-beforeEach(() => enterSummit(false, false));
-
-it("plays an octave including accidentals on the same MIDI channel as the plaza", () => {
-  const notes = PIANO_KEYS.map((key) => {
-    const floor = groundAt(REGIONS.hall, key.x, key.black ? key.z : key.z + 0.78, key.top);
-    expect(floor.black).toBe(key.black);
-    return floor.midi;
-  });
-  expect(notes.sort()).toEqual(Array.from({ length: 13 }, (_, i) => 60 + i));
+it("keeps the boardwalk level and the forest stairs open from the first visit", () => {
+  for (let x = -80; x >= LANDING.x; x -= 0.25) {
+    const floor = groundAt(REGIONS.hall, x, -46.25, SUMMIT);
+    expect(floor.height).toBe(SUMMIT);
+    expect(floor.midi).toBeNull();
+  }
+  expect(terrainBlocked(TERRAINS.island, LANDING.x, -42.58, SUMMIT)).toBe(false);
+  for (const flight of FOREST_STEPS) {
+    for (const step of flight.steps) {
+      // Approach from one riser below so the foot radius cannot select the next higher tread.
+      expect(groundAt(REGIONS.hall, step.x, step.z, step.top - 0.25).height).toBeCloseTo(step.top);
+    }
+  }
 });
 
-it("reveals the score, ignores held keys, recovers from mistakes and restores the path", () => {
-  const closed = () => terrainBlocked(TERRAINS.island, GATE.x, GATE.z, SUMMIT);
-  const step = FOREST_STEPS[0].steps[12];
-  const tread = () => groundAt(REGIONS.hall, step.x, step.z, step.top - 0.15).height;
-  const play = (midi: number) => stepSummit({ ...PIANO, y: SUMMIT + 0.13 }, true, midi);
-  expect(closed()).toBe(true);
-  expect(tread()).toBe(0);
-  expect(stepSummit({ ...LOOKOUT, y: LOOKOUT.top }, true, null)).toBe("score");
-  play(60);
-  play(60);
-  play(62);
-  play(65);
-  expect(summit.matched).toBe(0);
-  play(60);
-  stepSummit({ x: 0, y: 0, z: 0 }, true, 62);
-  expect(summit.matched).toBe(0);
-  expect(SCORE.map(play).at(-1)).toBe("open");
-  expect(closed()).toBe(false);
-  expect(tread()).toBe(step.top);
-  enterSummit(false, true);
-  expect(closed()).toBe(false);
-  expect(summit.found).toBe(true);
-  expect(SCORE.map(play)).not.toContain("open");
+it("keeps the forest stair turn open with a guardrail on its west edge and no side platform", () => {
+  const [turn] = TERRACES;
+  const west = turn.x - turn.w / 2;
+  expect(terrainBlocked(TERRAINS.island, turn.x, turn.z, turn.top)).toBe(false);
+  expect(terrainBlocked(TERRAINS.island, west, turn.z, turn.top)).toBe(true);
+  for (let x = -95; x <= west - 0.5; x += 0.25) {
+    expect(groundAt(REGIONS.hall, x, turn.z, turn.top + 1).height).toBeLessThan(turn.top);
+  }
 });
 
 it("matches the server school and keeps every home within reach from the lookout bank", () => {
@@ -64,4 +53,22 @@ it("matches the server school and keeps every home within reach from the lookout
     }
   }
   expect([...fish].sort()).toEqual(["bellTrout", "lenok", "trout"]);
+});
+
+it("leaves room for the full body and tail between the swim path, rock rim and pier", () => {
+  // Even the largest lenok shadow (598 mm) fits a 1.2 m radius while turning.
+  for (let i = 0; i < 360; i++) {
+    const a = i * Math.PI / 180;
+    const x = SPRING.x + SPRING.swimRx * Math.cos(a);
+    const z = SPRING.z + SPRING.swimRz * Math.sin(a);
+    expect(z + 1.2).toBeLessThan(-47.85);
+    for (const stone of SPRING_STONES) {
+      expect(Math.hypot(stone.x - x, stone.z - z) - stone.size).toBeGreaterThan(1.2);
+    }
+  }
+  expect(inSpring({ x: SPRING.x, z: -54.83 })).toBe(false);
+  expect(groundAt(REGIONS.hall, SPRING.x, SPRING.z, 17).height).toBeCloseTo(SPRING.level - .18);
+  for (const stone of SPRING_STONES) {
+    expect(groundAt(REGIONS.hall, stone.x, stone.z, 18).height).toBeGreaterThan(SPRING.level);
+  }
 });

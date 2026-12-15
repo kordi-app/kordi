@@ -1,6 +1,7 @@
 import type { PlayerSim } from "../../engine/player";
 import type { RegionDef } from "../../engine/regions";
 import type { StepEffectsApi } from "../step-effects";
+import type { LiftChannel } from "../../engine/falls-lift";
 import type { WorldEvents } from "../world-types";
 
 /**
@@ -21,4 +22,6 @@ export interface FrameContext {
   fx: StepEffectsApi | null;
   /** a region needs this frame's position sent before its server action */
   sendPositionNow: boolean;
+  lift: LiftChannel | null;
+  ride?: number;
 }

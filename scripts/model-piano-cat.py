@@ -1,6 +1,6 @@
 """Build Kordi's rigged tabby with Blender 4.5 (blender -b -t 2 --python scripts/model-piano-cat.py)."""
 
-from math import cos, exp, pi, sin, sqrt
+from math import cos, pi, sin, sqrt
 from pathlib import Path
 
 import bpy
@@ -9,7 +9,7 @@ from mathutils import Matrix, Vector
 ROOT = Path(__file__).resolve().parents[1]
 Y = lambda x, forward, height: Vector((x, -forward, height))
 FPS = 30
-STRIDE = 0.54  # The live controller advances the walk clip by this distance.
+STRIDE = 0.84  # The live controller advances the walk clip by this distance.
 
 def clamp(n):
     return max(0.0, min(1.0, n))
@@ -97,19 +97,22 @@ scene = bpy.context.scene
 scene.render.fps = FPS
 main = solid("Hand-painted caramel tabby", "ad784f", .87, paint=True)
 eye = solid("Amber eyes", "b38942", .33, paint=True)
-eye_skin = solid("Eyelid fur", "70513c", .83)
+eye_skin = solid("Eyelid fur", "573628", .83)
 nose_colour = solid("Muted rose nose", "a76866", .58)
 mouth_shade = solid("Muzzle crease", "73594d", .87)
 whisker_mat = solid("Light whiskers", "dbc9ac", .89)
-ear_inset = solid("Soft inner ear", "bc857b", .88)
+ear_inset = solid("Soft inner ear", "e89983", .88)
 
 # Anatomical points in (right, forward, up). Four separate leg chains drive one skin.
+# The hind paw lands 72% of a stride after the ipsilateral forepaw.
+# Keep the ankles 0.72 * STRIDE apart so the hind toes find the same print.
 PAWS = {}
 for side in (-1,1):
     ext = "L" if side < 0 else "R"
-    PAWS[f"Fore.{ext}"] = ((side*.143,.279,.381),(side*.147,.193,.230),(side*.151,.291,.052),(side*.151,.367,.045), "Chest", 0.0 if side<0 else .50)
-    PAWS[f"Hind.{ext}"] = ((side*.151,-.285,.371),(side*.159,-.180,.228),(side*.162,-.336,.053),(side*.162,-.257,.044), "Pelvis", .74 if side<0 else .24)
-TAIL = [(0,-.439,.449),(.013,-.563,.475),(.036,-.703,.565),(.066,-.799,.711),(.091,-.834,.858),(.132,-.808,.971),(.184,-.749,1.010),(.219,-.687,.981)]
+    phase = 0 if side < 0 else .5
+    PAWS[f"Fore.{ext}"] = ((side*.099,.245,.439),(side*.096,.145,.275),(side*.083,.268,.051),(side*.083,.344,.044), "Chest", phase)
+    PAWS[f"Hind.{ext}"] = ((side*.106,-.279,.484),(side*.113,-.154,.310),(side*.083,.268-.72*STRIDE,.051),(side*.083,.344-.72*STRIDE,.044), "Pelvis", phase+.28)
+TAIL = [(0,-.423,.510),(.010,-.562,.566),(.021,-.662,.704),(.036,-.715,.867),(.054,-.708,1.009),(.077,-.652,1.101),(.108,-.567,1.124),(.139,-.509,1.074)]
 
 def catmull(points, resolution=5):
     out = []
@@ -122,10 +125,10 @@ def catmull(points, resolution=5):
 
 def ear_geometry(side):
     # Tapered solid pinna, rounded from the tip to its wide join with the skull.
-    origin = Y(.129*side,.441,.743)
+    origin = Y(.144*side,.444,.767)
     points = [
-        (-.086,.017,-.035),(-.065,.008,.038),(-.041,-.012,.137),(-.012,-.017,.173),
-        (.039,-.012,.147),(.069,-.002,.074),(.089,.019,-.023),(.018,.028,-.063),
+        (-.102,.037,-.019),(-.071,.024,.044),(.013,-.005,.151),(.044,-.013,.174),
+        (.065,-.016,.147),(.079,-.012,.068),(.077,.008,-.027),(.024,.039,-.055),
     ]
     rim = [origin+Y(x*side, f, h) for x,f,h in points]
     back = [origin+Y(x*side, f-.054*(1-h*2),h) for x,f,h in points]
@@ -141,19 +144,19 @@ def ear_geometry(side):
     return o
 
 parts = [
-    ellipsoid("Rib cage", (0,.058,.487), (.211,.319,.187), .03),
-    ellipsoid("Tapered flank", (0,-.116,.480), (.184,.247,.158)),
-    ellipsoid("Pelvis", (0,-.300,.459), (.202,.196,.178), -.09),
-    ellipsoid("Chest", (0,.242,.449), (.183,.181,.194), .30),
-    ellipsoid("Neck", (0,.338,.536), (.149,.198,.167), -.38),
-    ellipsoid("Skull", (0,.465,.638), (.200,.189,.166), .12),
-    ellipsoid("Lower jaw", (0,.553,.558), (.124,.112,.079), .19),
-    ellipsoid("Bridge of muzzle", (0,.594,.591), (.086,.112,.069), .1),
+    ellipsoid("Rib cage", (0,.088,.514), (.174,.280,.169), .03),
+    ellipsoid("Flank", (0,-.089,.532), (.151,.248,.136)),
+    ellipsoid("Pelvis", (0,-.266,.519), (.178,.200,.175), -.09),
+    ellipsoid("Chest", (0,.211,.483), (.162,.186,.193), .30),
+    ellipsoid("Neck", (0,.304,.570), (.140,.189,.161), -.46),
+    ellipsoid("Skull", (0,.451,.676), (.227,.190,.184), .04),
+    ellipsoid("Chin", (0,.545,.570), (.125,.099,.065), .10),
+    ellipsoid("Bridge of muzzle", (0,.591,.630), (.066,.076,.076), .15),
 ]
 for side in (-1,1):
     parts.extend([
-        ellipsoid("Cheek", (side*.074,.532,.594), (.126,.127,.100)),
-        ellipsoid("Whisker bed", (side*.053,.607,.571), (.073,.086,.053)),
+        ellipsoid("Cheek", (side*.090,.514,.637), (.141,.126,.108)),
+        ellipsoid("Whisker bed", (side*.047,.601,.596), (.080,.073,.057)),
         ear_geometry(side),
     ])
 
@@ -165,11 +168,15 @@ def sculpt_chain(name, head, knee, ankle, toe, fore):
         o.rotation_mode = "QUATERNION"
         o.rotation_quaternion = Vector((0,1,0)).rotation_difference((Y(*q)-Y(*p)).normalized())
         return o
-    return [
-        muscle(name+" shoulder", a,b,.082 if fore else .118,.087 if fore else .122),
-        muscle(name+" shin", b,c,.045 if fore else .052,.049 if fore else .054),
-        ellipsoid(name+" paw", tuple((c+d)*.5),( .058 if fore else .061,.079,.043)),
-    ]
+    if fore:
+        leg = [muscle(name+" shoulder", a,b,.069,.078),
+               muscle(name+" forearm", b,c,.044,.045)]
+    else:
+        hock = Vector((a.x*.90,-.375,.176))
+        leg = [muscle(name+" haunch", a,b,.090,.113),
+               muscle(name+" calf", b,hock,.055,.058),
+               muscle(name+" ankle", hock,c,.041,.044)]
+    return leg + [ellipsoid(name+" paw", tuple((c+d)*.5),(.054,.079,.048))]
 for name,(head,knee,ankle,toe,_,_) in PAWS.items():
     parts.extend(sculpt_chain(name,head,knee,ankle,toe,name.startswith("Fore")))
 
@@ -177,7 +184,7 @@ curve = catmull(TAIL,6)
 radii = []
 for i in range(len(curve)):
     t = i/(len(curve)-1)
-    radii.append((.077-.043*t)*(1-.79*smooth(.94,1,t)))
+    radii.append((.058-.017*t)*(1-.68*smooth(.95,1,t)))
 parts.append(tube("Tapered tail sculpt",curve,radii,sides=16))
 recalc(parts[-1])
 
@@ -208,26 +215,24 @@ def painted(o, get):
     for v in o.data.vertices:
         attr.data[v.index].color = (*get(v.co),1)
 
-amber, dark, cream, umber = (color(c) for c in ("b98253","674633","ebd4ad","9d6a47"))
+amber, dark, cream, umber = (color(c) for c in ("d88d4b","683420","ffebca","ac5628"))
 def fur_paint(v):
-    x,z = v.x,v.z
-    f = -v.y
-    if f < -.485:
-        band = smooth(cos((z+.35)*35 + f*30),.02,.87)
-        # Warm fur between soft dark bands, and a darker tail tip.
-        return amber.lerp(dark, min(.82,.38*band+.32*smooth(.84,1.0,z)))
-    face = smooth(.31,.44,f)*smooth(.49,.58,z)
-    belly = (1-smooth(.235,.40,z)) * (1-smooth(.155,.25,abs(x)))
-    socks = (1-smooth(.060,.114,z))*.72
-    face_light = smooth(.49,.65,f)*(1-smooth(.56,.65,z))
-    variation = .018*sin(121*x+78*f)*sin(96*z-34*f)
-    stripes = smooth(cos(36*f+4*(z-.52)+.38*sin(19*z+8*x)+.24*cos(42*f)),.25,.90)
-    body_mark = stripes*smooth(.28,.54,z)*(.24+.22*smooth(.52,.66,z))*(1-face)
-    brow = face*smooth(.642,.752,z)*(1-smooth(.095,.174,abs(x)))*smooth(.41,.58,f)
-    forehead = smooth(cos(x*58+2.4*(.74-z)+.4*sin(z*22)),.34,.95)*brow*.54
-    outer = smooth(abs(x),.148,.183)*smooth(.57,.67,z)*face
-    c = amber.lerp(umber,.08+.26*smooth(.45,.71,z)).lerp(cream, min(.86,max(socks,belly*.56,face_light*.83)))
-    return c.lerp(dark,max(0.0,min(.75,body_mark+forehead+outer*.18+variation)))
+    x,z,f = abs(v.x),v.z,-v.y
+    if f < -.48 or (f < -.38 and z > .70):
+        band = smooth(.08,.84,cos((z+.35)*40 + f*13))
+        return amber.lerp(dark,.58*band+.26*smooth(.86,1.04,z))
+    face = smooth(.30,.45,f)*smooth(.46,.58,z)
+    socks = 1-smooth(.075,.129,z)
+    bib = smooth(.245,.36,f)*smooth(.22,.33,z)*(1-smooth(.07,.157,x))*(1-smooth(.51,.61,z))
+    belly = smooth(.235,.325,z)*(1-smooth(.32,.44,z))*(1-smooth(.018,.111,x))
+    muzzle = smooth(.507,.635,f)*(1-smooth(.609,.665,z))
+    stripes = smooth(.13,.89,cos(36*f+6*(z-.52)+.45*sin(21*z+13*x)))
+    body_mark = stripes*smooth(.31,.55,z)*(.35+.26*smooth(.51,.68,z))*(1-face)
+    brow = face*smooth(.693,.772,z)*(1-smooth(.10,.176,x))*smooth(.416,.553,f)
+    forehead = smooth(.23,.93,cos(66*x-10*(z-.76)))*brow*.72
+    cheeks = smooth(.153,.210,x)*smooth(.55,.67,z)*face*smooth(.20,.92,cos(89*z+12*f))
+    c = amber.lerp(umber,.08+.22*smooth(.48,.72,z)).lerp(cream, .94*max(socks,belly,bib,muzzle))
+    return c.lerp(dark,clamp(body_mark+forehead+cheeks*.55))
 painted(skin, fur_paint)
 
 def xyz(v):
@@ -237,11 +242,11 @@ def xyz(v):
 details = []
 for side in (-1,1):
     ext = "L" if side<0 else "R"
-    center = Y(side*.099,.620,.654)
-    n = Y(side*.45,.89,.055).normalized()
+    center = Y(side*.101,.626,.679)
+    n = Y(side*.39,.92,.093).normalized()
     vertical = (Vector((0,0,1))-n*n.z).normalized()
     horizontal = n.cross(vertical).normalized()
-    size = (.053,.035)
+    size = (.057,.045)
     def orb(u,v,depth):
         return center+horizontal*(size[0]*u)+vertical*(size[1]*v*(.78+.22*(1-abs(u))))+n*depth
     vertices, faces = [orb(0,0,.024)], []
@@ -265,18 +270,18 @@ for side in (-1,1):
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.mesh.flip_normals()
         bpy.ops.object.mode_set(mode="OBJECT")
-    pupil, olive, gold, rim = (color(c) for c in ("201c16","807443","d6ad5b","3a2a20"))
+    pupil, olive, gold, rim = (color(c) for c in ("20191c","707b49","e7c476","42271e"))
     def pigment(v):
         p=v-center
         u=p.dot(horizontal)/size[0]
         w=p.dot(vertical)/size[1]
         iris_radius=sqrt(u*u+w*w)
-        oval=sqrt(((u-.026)/.245)**2+((w+.01)/.80)**2)
+        oval=sqrt(((u-.014)/.47)**2+((w-.03)/.83)**2)
         thread=.12*sin(43*(u+w))*sin(29*(u-w))
         c=gold.lerp(olive,clamp(.34+.36*iris_radius+thread)).lerp(rim,smooth(.73,.99,iris_radius))
         c=c.lerp(pupil,1-smooth(.85,1.16,oval))
-        glint=sqrt(((u+.21)/.126)**2+((w-.37)/.126)**2)
-        return c.lerp(color("f9e7c8"),.86*(1-smooth(.33,1.0,glint)))
+        glint=sqrt(((u+.22)/.215)**2+((w-.36)/.205)**2)
+        return c.lerp(color("fff9e7"),1.0*(1-smooth(.33,1.0,glint)))
     painted(socket,pigment)
     details.append((socket,"Head"))
     rim = [xyz(orb(cos(pi*i/25),sin(pi*i/25),.006)) for i in range(26)]
@@ -284,10 +289,27 @@ for side in (-1,1):
     recalc(upper)
     details.append((upper,"Head"))
 
+    # Skin the blink like the rest of the face. Keep the lid on the
+    # surface of the cheek as the open eye folds underneath it.
+    for part in (socket, upper):
+        part.shape_key_add(name="Basis")
+        blink=part.shape_key_add(name="Blink")
+        for i,point in enumerate(blink.data):
+            relative=point.co-center
+            u=relative.dot(horizontal)/size[0]
+            arc=1-min(1,u*u)
+            height=relative.dot(vertical)
+            if part==socket:
+                point.co+=vertical*(.004*arc-.99*height)-n*.018
+            else:
+                # Move whole cross sections so the lid keeps its thickness.
+                theta=pi*(i//8)/25
+                point.co+=orb(cos(theta),.17*sin(theta),.008)-orb(cos(theta),sin(theta),.006)
+
     # Subtle inset on the thick ear, close to the rounded front surface.
-    ear_coords = [Y(side*(.129+x),f,h) for x,f,h in [
-        (-.052,.466,.760),(-.034,.443,.817),(-.011,.423,.869),(.012,.432,.855),
-        (.045,.453,.781),(.007,.472,.748),
+    ear_coords = [Y(side*(.144+x),f,h) for x,f,h in [
+        (-.065,.478,.797),(-.014,.463,.851),(.038,.444,.901),(.050,.447,.872),
+        (.056,.456,.807),(.013,.476,.774),
     ]]
     inset = mesh(f"Inner ear.{ext}",ear_coords,[(0,1,2,3,4,5)],ear_inset)
     depth = inset.modifiers.new("Soft inset edge","SOLIDIFY")
@@ -301,16 +323,21 @@ for side in (-1,1):
     details.append((inset,f"Ear.{ext}"))
 
     for w in range(3):
-        guides = [(side*.083,.637,.559+w*.013),(side*.146,.667,.554+w*.019),(side*.234,.666,.553+w*.026),
-                  (side*(.268+w*.014),.652,.543+w*.035)]
+        guides = [(side*.081,.659,.577+w*.016),(side*.154,.677,.574+w*.022),(side*.247,.655,.564+w*.033),
+                  (side*(.286+w*.016),.611,.536+w*.045)]
         path=catmull(guides,4)
         whisker=tube(f"Whisker.{ext}.{w}",path,[.0022*(1-.91*i/(len(path)-1)) for i in range(len(path))],whisker_mat,sides=5)
         recalc(whisker)
         details.append((whisker,"Head"))
 
-nose = ellipsoid("Leather nose",(0,.701,.585),(.039,.019,.024),.10,nose_colour)
-crease = ellipsoid("Muzzle groove",(0,.691,.559),(.005,.007,.014),.06,mouth_shade)
-details.extend([(nose,"Head"),(crease,"Head")])
+nose = ellipsoid("Rose nose",(0,.667,.620),(.035,.015,.020),.10,nose_colour)
+for v in nose.data.vertices:
+    v.co.x *= .77 + .45*v.co.z
+details.append((nose,"Head"))
+for side in (-1,1):
+    path=catmull([(0,.669,.608),(0,.666,.585),(side*.023,.668,.574),(side*.050,.667,.579)])
+    crease=tube("Smiling muzzle",path,[.003]*len(path),mouth_shade,sides=6)
+    details.append((crease,"Head"))
 
 BONES = {
     "Root": ((0,0,0),(0,0,.16),None),
@@ -322,12 +349,18 @@ BONES = {
 }
 for name,(h,k,a,p,body,_) in PAWS.items():
     BONES[name+".Upper"]=(h,k,body)
-    BONES[name+".Lower"]=(k,a,name+".Upper")
-    BONES[name+".Paw"]=(a,p,name+".Lower")
+    if name.startswith("Hind"):
+        hock = (h[0]*.90,-.375,.176)
+        BONES[name+".Lower"]=(k,hock,name+".Upper")
+        BONES[name+".Hock"]=(hock,a,name+".Lower")
+        BONES[name+".Paw"]=(a,p,name+".Hock")
+    else:
+        BONES[name+".Lower"]=(k,a,name+".Upper")
+        BONES[name+".Paw"]=(a,p,name+".Lower")
 for i in range(len(TAIL)-1):
     BONES[f"Tail.{i:02}"]=(TAIL[i],TAIL[i+1],f"Tail.{i-1:02}" if i else "Pelvis")
 for side in (-1,1):
-    BONES["Ear."+("L" if side<0 else "R")]=((side*.132,.441,.754),(side*.132,.425,.89),"Head")
+    BONES["Ear."+("L" if side<0 else "R")]=((side*.144,.444,.780),(side*.182,.430,.938),"Head")
 
 arm_data=bpy.data.armatures.new("Tabby skeleton")
 rig=bpy.data.objects.new("Piano tabby",arm_data)
@@ -349,36 +382,56 @@ def arm_bind(o):
     mod.object=rig
     mod.use_deform_preserve_volume=True
 
-def bone_distance(v,h,t):
-    along = t-h
-    factor=clamp((v-h).dot(along)/along.length_squared)
-    return (v-h-along*factor).length
-
 def weights(v):
-    f,z,x=-v.y,v.z,v.x
-    spine=["Pelvis","Spine","Chest","Neck","Head"]
-    if f<-.486:
-        candidates=["Pelvis"]+[f"Tail.{i:02}" for i in range(len(TAIL)-1)]
-    elif z>.735 and f>.333 and abs(x)>.071:
-        candidates=["Head","Ear."+("L" if x<0 else "R")]
-    elif z<.48 and (f<-.118 or f>.103):
-        prefix=("Fore." if f>.103 else "Hind.")+("L" if x<0 else "R")
-        leg=[prefix+".Upper",prefix+".Lower",prefix+".Paw"]
-        if z<.245:
-            candidates=leg
-        else:
-            candidates=leg+spine
+    # Blend across each joint. Closest-bone cutoffs split the belly and
+    # haunch when one leg is planted and the other is swinging.
+    f,z,x=-v.y,v.z,abs(v.x)
+    side="L" if v.x<0 else "R"
+    if f<-.44:
+        tail=[f"Tail.{i:02}" for i in range(len(TAIL)-1)]
+        seg=min(range(len(tail)),key=lambda i: (v-sum(rest_segments[tail[i]],Vector())*.5).length)
+        a,b=rest_segments[tail[seg]]
+        t=seg+clamp((v-a).dot(b-a)/(b-a).length_squared)
+        joint=min(len(tail)-1,int(t+.5))
+        k=smooth(joint-.5,joint+.5,t)
+        return [(tail[joint-1] if joint else "Pelvis",1-k),(tail[joint],k)]
+    if z>.765 and f>.29:
+        k=smooth(.766,.873,z)*smooth(.065,.145,x)
+        return [("Head",1-k),("Ear."+side,k)]
+    result={}
+    def put(bone,w):
+        if w>.0001:
+            result[bone]=w
+    front=f>0
+    prefix=("Fore." if front else "Hind.")+side
+    leg=(1-smooth(.31,.554,z))*smooth(.010,.115,abs(f))
+    leg*=1-smooth(.164,.266,z)*(1-smooth(.002,.103,x))
+    if front:
+        paw=1-smooth(.046,.109,z)
+        upper=smooth(.216,.351,z)
+        put(prefix+".Paw",leg*paw)
+        put(prefix+".Lower",leg*(1-paw-upper))
+        put(prefix+".Upper",leg*upper)
     else:
-        candidates=spine+["Tail.00"]
-    distances=sorted((bone_distance(v,*rest_segments[n]),n) for n in candidates)[:4]
-    result=[]
-    for d,n in distances:
-        dominance=.038 if (n.startswith(("Fore.","Hind.")) or n.startswith("Tail")) else .045
-        w=exp(-((d-distances[0][0])/dominance)**1.35)
-        if w>.004:
-            result.append((n,w))
-    total=sum(w for _,w in result)
-    return [(n,w/total) for n,w in result]
+        paw=1-smooth(.047,.102,z)
+        hock=1-smooth(.132,.219,z)
+        upper=smooth(.231,.387,z)
+        put(prefix+".Paw",leg*paw)
+        put(prefix+".Hock",leg*(hock-paw))
+        put(prefix+".Lower",leg*(1-hock-upper))
+        put(prefix+".Upper",leg*upper)
+    head=smooth(.306,.415,f)*smooth(.402,.529,z)
+    neck=smooth(.200,.347,f)*smooth(.375,.554,z)
+    chest=smooth(.008,.19,f)
+    pelvis=1-smooth(-.292,-.076,f)
+    put("Head",(1-leg)*head)
+    put("Neck",(1-leg)*(1-head)*neck)
+    put("Chest",(1-leg)*(1-head)*(1-neck)*chest)
+    put("Spine",(1-leg)*(1-chest)*(1-pelvis))
+    put("Pelvis",(1-leg)*pelvis)
+    keep=sorted(result.items(),key=lambda entry:-entry[1])[:4]
+    total=sum(w for _,w in keep)
+    return [(n,w/total) for n,w in keep]
 
 rest_segments={name:(Y(*h),Y(*t)) for name,(h,t,_) in BONES.items()}
 groups={name:skin.vertex_groups.new(name=name) for name in BONES if name!="Root"}
@@ -411,55 +464,74 @@ def solve_knee(hip, paw, name):
     return hip+axis*span+bend*sqrt(max(0,upper*upper-span*span))
 
 def stride(p):
-    stance=.64
+    stance=.61
     extent=STRIDE*stance/2
     if p<stance:
         return extent-STRIDE*p,0
     u=(p-stance)/(1-stance)
-    return -extent+2*extent*smooth(0,1,u),.088*sin(pi*u)**1.1
+    # Zero world speed at toe-off and touchdown, with a low arc between.
+    return extent-STRIDE*p+STRIDE*smooth(0,1,u),.078*sin(pi*u)**1.6
 
 def world_pose(mode, p):
     radians=p*2*pi
     walk=float(mode=="Walk")
     sit=smooth(0,.46,p) if mode=="Sit" else 0
-    pet=sin(pi*smooth(0,1,p))*.35+.65 if mode=="Pet" else 0
-    wave=(sin(radians*2)*.010+cos(radians*2)*.010)*walk
+    pet=.65+.35*sin(pi*p)**2 if mode=="Pet" else 0
     breath=.005*sin(radians) if mode=="Idle" else 0
     out={}
     def move(v):
         f=-v.y
-        side=.012*sin(radians)*walk
-        up=wave+breath+sit*(-.23+.30*smooth(-.36,.30,f))
-        back=-.057*sit*(1-smooth(-.30,.38,f))
+        fore=smooth(-.26,.24,f)
+        # Weight rolls from hip to opposite shoulder, not up and down in unison.
+        side=-.014*walk*((1-fore)*sin(radians+1.76)+fore*sin(radians))
+        up=breath+sit*(-.255+.309*smooth(-.33,.27,f))
+        up-=walk*(.017+.006*cos(2*radians-fore*1.74))
+        back=-sit*(.034+.161*smooth(-.30,.38,f))
         return v+Y(side,back,up)
-    for name in ("Root","Pelvis","Spine","Chest","Neck","Head"):
+    out["Root"]=arm_data.bones["Root"].matrix_local.copy()
+    for name in ("Pelvis","Spine","Chest","Neck","Head"):
         h,e=rest_segments[name]
-        if name=="Root":
-            out[name]=arm_data.bones[name].matrix_local.copy()
-            continue
         h,e=move(h),move(e)
-        if name in ("Neck","Head"):
-            e=e+Y(.009*cos(radians*.5)*(1-walk),0,.029*sit+(.075 if name=="Head" else .020)*pet+.011*sin(radians)*walk)
+        if name=="Head":
+            # Hold the gaze level while the shoulder blades pass under the neck.
+            a,b=rest_segments[name]
+            offset=Y(.005*walk*sin(radians),.018*walk-.198*sit,-.033*walk+.097*sit+breath)
+            h,e=a+offset,b+offset
+            e+=Y(.010*sin(radians)*(1-walk),0,.024*sit+.059*pet+.002*walk*sin(2*radians))
+        if name=="Neck":
+            e+=Y(0,0,.019*pet-.018*walk)
         out[name]=aim(name,h,e)
     for name,(*_, phase) in PAWS.items():
         front=name.startswith("Fore")
+        step=(p+phase)%1
+        f,lift=stride(step)
         hip=move(rest_segments[name+".Upper"][0])
-        f,lift=stride((p+phase)%1)
-        location=rest_segments[name+".Paw"][0]+Y(0,(f*walk)+sit*(.016 if front else .128),lift*walk)
-        if (location-hip).length>(rest_segments[name+".Upper"][1]-rest_segments[name+".Upper"][0]).length+(rest_segments[name+".Lower"][1]-rest_segments[name+".Lower"][0]).length:
-            # A stretched swing is shortened horizontally so the paw still touches down.
-            location.y=hip.y+(location.y-hip.y)*.85
-        knee=solve_knee(hip,location,name)
-        move_foot=location+rest_segments[name+".Paw"][1]-rest_segments[name+".Paw"][0]+Y(0,0,-lift*.35*walk)
+        if front:
+            hip+=Y(0,walk*(.34*f+.018),.024*walk*sin(2*pi*(step-.07))-.062*sit)
+        else:
+            hip+=Y(0,walk*.15*f,.012*walk*sin(2*pi*step))
+        a,b=rest_segments[name+".Paw"]
+        location=a+Y(0,f*walk+sit*(-.194 if front else .117),lift*walk)
+        joint=location
+        if not front:
+            # A cat plants the toes, with the hock high and behind the ankle.
+            angle=.30+.99*f*walk+1.04*sit+.29*walk*lift/.078
+            joint=location+Y(.012 if name.endswith("R") else -.012,-.131*sin(angle),.131*cos(angle))
+            out[name+".Hock"]=aim(name+".Hock",joint,location)
+        knee=solve_knee(hip,joint,name)
+        foot=location+b-a+Y(0,0,-lift*.33*walk)
         out[name+".Upper"]=aim(name+".Upper",hip,knee)
-        out[name+".Lower"]=aim(name+".Lower",knee,location)
-        out[name+".Paw"]=aim(name+".Paw",location,move_foot)
+        out[name+".Lower"]=aim(name+".Lower",knee,joint)
+        out[name+".Paw"]=aim(name+".Paw",location,foot)
     pos=[]
+    tucked=[(0,-.45,.254),(.012,-.565,.177),(.066,-.645,.084),(.207,-.642,.072),
+            (.316,-.56,.061),(.36,-.46,.057),(.352,-.365,.059),(.318,-.304,.067)]
     for i, point in enumerate(TAIL):
         q=i/(len(TAIL)-1)
         base=move(Y(*point))
-        pos.append(base+Y(q*(.075+.040*pet)*sin(radians-q*1.7)+.175*q*q*sit,
-                          .11*q*q*sit,-.43*q*q*sit + q*.024*cos(radians-q)))
+        sway=(.065+.030*pet)*(1-walk)+.012*walk
+        tip=base+Y(q*q*sway*sin(radians-q*1.7),0,q*(.022-.018*walk)*cos(radians-q))
+        pos.append(tip.lerp(Y(*tucked[i]),sit))
     for i in range(len(TAIL)-1):
         name=f"Tail.{i:02}"
         out[name]=aim(name,pos[i],pos[i+1])
@@ -496,7 +568,7 @@ rig.animation_data_create()
 for bone in rig.pose.bones:
     bone.rotation_mode="QUATERNION"
 actions=[]
-for mode,frames in (("Idle",90),("Walk",36),("Sit",54),("Pet",66)):
+for mode,frames in (("Idle",90),("Walk",72),("Sit",54),("Pet",66)):
     action=make_action(mode,frames)
     action.use_fake_user=True
     actions.append(action)

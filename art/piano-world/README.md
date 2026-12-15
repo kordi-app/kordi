@@ -2,14 +2,17 @@
 
 `piano-tabby.blend` is the editable Blender 4.5 source. The main coat is
 one skinned volume fused in Blender, with painted tabby markings, separate
-eyes/lids/whiskers, and a 27-joint rig. The exported animations are
+eyes/lids/whiskers, and a 29-joint rig with articulated hocks. The exported animations are
 `Idle`, `Walk`, `Sit`, and `Pet`.
 
 `public/world/models/piano-tabby.glb` is the runtime export for the game and
 the standalone inspector. Keep the origin at ground level, front towards
 Blender -Y (glTF +Z), and the root of all animation clips in place. The game
 owns navigation, movement across keys, petting, and the secret route. It
-advances the walk cycle by distance over a 0.54-unit stride.
+advances the walk cycle by distance over a 0.84-unit stride. The same-side
+hind paw touches down 72% of a cycle after the forepaw, in the same print.
+Keep the stride in sync with `engine/cat-walk.ts`. The `Blink` shape keys
+on the irises and lids are driven independently of the four clips.
 
 To rebuild the initial sculpt and rig from the checked-in Python authoring
 script, run `blender -b -t 2 --python scripts/model-piano-cat.py` from the

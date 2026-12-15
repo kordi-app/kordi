@@ -29,7 +29,7 @@ describe("piano cat sculpture and gait", () => {
     expect(a.y).toBe(0);
     expect(b.y).toBe(0);
     expect(b.x).toBeLessThan(a.x);
-    expect(sampleCatPaw(0.82, 0, paw).y).toBeCloseTo(0.09);
+    expect(sampleCatPaw(0.82, 0, paw).y).toBeCloseTo(0.078, 2);
     expect(sampleCatPaw(0.99999, 0, paw).distanceTo(a)).toBeLessThan(0.0001);
   });
 });

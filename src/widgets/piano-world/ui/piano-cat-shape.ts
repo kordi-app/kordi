@@ -1,3 +1,4 @@
+import { CAT_STRIDE } from "../engine/cat-walk";
 import * as THREE from "three";
 
 const coat = new THREE.Color("#b98254");
@@ -110,13 +111,12 @@ export function catTail() {
   return g;
 }
 
-export const CAT_STRIDE = 0.54;
-const STANCE = 0.64;
+const STANCE = 0.61;
 
 export function sampleCatPaw(cycle: number, offset: number, out: THREE.Vector2) {
   const phase = (cycle + offset) % 1;
   const extent = CAT_STRIDE * STANCE * 0.5;
   if (phase < STANCE) return out.set(extent - phase * CAT_STRIDE, 0);
   const swing = (phase - STANCE) / (1 - STANCE);
-  return out.set(THREE.MathUtils.lerp(-extent, extent, smooth(swing, 0, 1)), Math.sin(swing * Math.PI) * 0.09);
+  return out.set(extent + CAT_STRIDE * (smooth(swing, 0, 1) - phase), Math.sin(swing * Math.PI) ** 1.6 * 0.078);
 }

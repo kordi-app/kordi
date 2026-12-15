@@ -224,6 +224,20 @@ export function springBridge() {
   return b.finish();
 }
 
+/** The fixed floor switches use a brass chevron pointing toward the other stop. */
+export function liftButton(upper: boolean) {
+  const b = new Joinery();
+  const r = upper ? LIFT.padRadius : LIFT.radius;
+  b.turned([0, -0.1, 0], r, r + 0.025, 0.2, SLATE, 32);
+  b.turned([0, -0.015, 0], r * 0.8, r * 0.82, 0.05, DARK, 32);
+  b.hoop([0, 0, 0], r * 0.8, 0.028, GOLD, true);
+  const sign = upper ? 1 : -1;
+  for (const side of [-1, 1]) {
+    b.beam([0, .016, .21 * r * sign], [side * r * .4, .016, -.12 * r * sign], .11, .11, CAP);
+  }
+  return b.finish();
+}
+
 export function liftRing() {
   const b = new Joinery();
   const r = LIFT.radius;

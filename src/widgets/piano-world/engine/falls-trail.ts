@@ -1,3 +1,6 @@
+import { fallsLift, LIFT, liftPads } from "./falls-lift";
+export { LIFT } from "./falls-lift";
+import { WORLD_CONTRACT } from "./world-contract";
 import type { Solid } from "./terrain";
 
 /** East stair, spring crossing and west lift share the same world coordinates
@@ -10,7 +13,7 @@ const turns = [
   { x: -49, z: -42.5, top: 3 },
   { x: -39, z: -42.5, top: 6.5 },
   { x: -39, z: -55, top: 11.75 },
-  { x: -48.5, z: -55, top: 15.25 },
+  { x: -48.5, z: -55, top: WORLD_CONTRACT.lift.high },
 ];
 export const SUMMIT = turns[3].top;
 export const TRAIL_START = { x: turns[0].x, z: -35 };
@@ -31,12 +34,11 @@ export const FLIGHTS = turns.map((end, i) => {
     d: dz ? TREAD : WIDTH,
     top: start.top + rise * (j + 1),
   }));
-  return { x, z, dx, dz, length, top: start.top, steps, landing: { ...end, w: WIDTH, d: WIDTH } };
+  return { x, z, dx, dz, rise, length, top: start.top, steps, landing: { ...end, w: WIDTH, d: WIDTH } };
 });
 
 export const CROSSING_Z = -52.5;
 export const LOOKOUT = { x: -53, z: -42.5, radius: 0.77, top: 3.1 };
-export const LIFT = { x: -70, z: -43, radius: 1.68, low: 0.18, wait: 0.42 };
 export const LANDINGS: Deck[] = [
   ...FLIGHTS.map((f) => (f.landing.top === SUMMIT ? { ...f.landing, z: -55.125, d: 2.75 } : f.landing)),
   { x: -52.7, z: -42.5, w: 4.4, d: 3, top: 3 }, // lower lookout
@@ -80,13 +82,6 @@ export const CREST_RAILS: Rail[] = [
   [[-47.15, SUMMIT, -53.61], [-47.15, SUMMIT, -51.42], 1],
   [[-68.27, SUMMIT, -44.78], [-65.45, SUMMIT, -44.78], 2],
 ];
-// A musical lift is a column of light between two permanent rings. Its support
-// moves with the rider. Walking off or jumping releases it immediately.
-export const fallsLift = { unlocked: false, direction: 0, y: SUMMIT, hold: 0, armed: true, pulse: -Infinity };
-export function enterFallsTrail(unlocked: boolean) {
-  Object.assign(fallsLift, { unlocked, direction: 0, y: SUMMIT, hold: 0, armed: true, pulse: -Infinity });
-}
-
 const deck = ({ x, z, w, d, top }: Deck): Solid => ({
   foot: { shape: "box", x, z, w, d },
   top,
@@ -111,11 +106,36 @@ for (const sign of [-1, 1]) {
   for (const key of CHIMES) barriers.push(barrier(key.x, key.z + sign * 1.21, key.w, 0.1, key.top));
 }
 
+// Moss shelves in the exported Ravine_Cliff (woodland in model-hall-falls.py).
+// Match their crowns, leaving the channel under the bridge and the cave open.
+const crown: Solid[] = [
+  // x, z, horizontal radii, surface
+  [-80.4, -50, 3.2, 3, 12.94], [-76, -49.7, 4, 2.9, 12.57],
+  [-72, -50.4, 3.5, 3.1, 13.44], [-69, -49.7, 3.4, 3.1, 14.35],
+  [-66.9, -48.6, 2.5, 2.3, 13.12], [-65.3, -52, 2.26, 3.3, 14.13],
+  [-65.5, -55.2, 2.1, 3.1, 13.35], [-63.4, -57.1, 2.85, 2.05, 14.88],
+  [-59.45, -56.95, 2.66, 2.36, 13.99], [-59, -53.8, 2.2, 2.95, 13.72],
+  [-57.34, -49.25, 2.5, 2.95, 13.31], [-53.9, -50.4, 3.8, 3.2, 12.78],
+  [-49.7, -50, 3.1, 3, 13.71], [-45.8, -49.8, 3.4, 3.2, 12.66],
+].map(([x, z, rx, rz, top]) => ({
+  foot: {
+    shape: "strip", x, z, w: 2 * rx, d: 2 * rz,
+    sectionAt: (at) => ({ x, halfWidth: rx * Math.sqrt(Math.max(0, 1 - ((at - z) / rz) ** 2)) }),
+  },
+  top, bottom: 10.4,
+}));
+
 export const TRAIL_SOLIDS: readonly Solid[] = [
   // The first flight is solid stone down to the lawn. Only the timber
   // stairs above it have clearance underneath.
-  ...FLIGHTS.flatMap((flight, i) => flight.steps.map((step) => i === 0 ? { ...deck(step), bottom: -0.06 } : deck(step))),
-  ...LANDINGS.map(deck),
+  ...FLIGHTS.flatMap(({ steps, dx, dz, rise }, i) => steps.map((step) => ({
+    ...deck(step),
+    bottom: i === 0 ? -0.06 : step.top - 0.32,
+    stair: { dx, dz, rise, run: TREAD },
+  }))),
+  ...crown,
+  // Close low gaps between decking and rock. Preserve the open lower balcony.
+  ...LANDINGS.map((part) => part.top === SUMMIT ? { ...deck(part), bottom: 10.4 } : deck(part)),
   ...barriers,
   {
     foot: { shape: "circle", x: LOOKOUT.x, z: LOOKOUT.z, r: LOOKOUT.radius },
@@ -125,9 +145,20 @@ export const TRAIL_SOLIDS: readonly Solid[] = [
     tag: "falls-lookout",
   },
   ...CHIMES.map((key): Solid => ({ ...deck(key), sound: { voice: "crystal", midi: key.midi }, tag: key.tag })),
-  { foot: liftFoot, top: LIFT.low, bottom: -1 },
+  {
+    foot: { shape: "circle", x: LIFT.x, z: LIFT.upperPadZ, r: LIFT.padRadius },
+    get top() { return SUMMIT + LIFT.press * (1 - liftPads.upper); },
+    bottom: SUMMIT,
+  },
   {
     foot: liftFoot,
+    get top() { return LIFT.low - LIFT.press * liftPads.lower; },
+    bottom: -1,
+  },
+  {
+    foot: liftFoot,
+    // A person waiting on the lower button must not be pushed sideways by a descending car.
+    get oneWay() { return fallsLift.direction < 0; },
     get top() {
       return fallsLift.y;
     },
@@ -138,48 +169,3 @@ export const TRAIL_SOLIDS: readonly Solid[] = [
   // The original arch had no walkable roof. Preserve the passage below the spring.
   { foot: { shape: "box", x: -62, z: -52, w: 4, d: 12 }, top: 12.48, bottom: 4.6 },
 ];
-
-export type LiftEvent = "unlock" | "start" | "arrive";
-export function stepFallsLift(pos: { x: number; y: number; z: number }, grounded: boolean, dt: number, now: number): LiftEvent | null {
-  const lift = fallsLift;
-  const d2 = (pos.x - LIFT.x) ** 2 + (pos.z - LIFT.z) ** 2;
-  if (!lift.unlocked) {
-    if (grounded && d2 < 4.7 ** 2 && Math.abs(pos.y - SUMMIT) < 0.26) {
-      lift.unlocked = true;
-      lift.pulse = now;
-      return "unlock";
-    }
-    return null;
-  }
-  if (lift.direction) {
-    if (!grounded || d2 > LIFT.radius ** 2 || Math.abs(pos.y - lift.y) > 0.34) {
-      lift.direction = 0;
-      lift.y = SUMMIT;
-      return null;
-    }
-    const next = lift.y + lift.direction * dt * 4.2;
-    lift.y = Math.min(SUMMIT, Math.max(LIFT.low, next));
-    pos.y = lift.y;
-    if (lift.y === SUMMIT || lift.y === LIFT.low) {
-      lift.direction = 0;
-      lift.y = SUMMIT;
-      lift.pulse = now;
-      return "arrive";
-    }
-    return null;
-  }
-  if (d2 > (LIFT.radius + 0.25) ** 2) lift.armed = true;
-  const high = Math.abs(pos.y - SUMMIT) < 0.2;
-  if (!lift.armed || !grounded || d2 > 1.1 ** 2 || (!high && Math.abs(pos.y - LIFT.low) > 0.15)) {
-    lift.hold = 0;
-    return null;
-  }
-  lift.hold += dt;
-  if (lift.hold < LIFT.wait) return null;
-  lift.hold = 0;
-  lift.armed = false;
-  lift.y = high ? SUMMIT : LIFT.low;
-  lift.direction = high ? -1 : 1;
-  lift.pulse = now;
-  return "start";
-}

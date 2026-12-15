@@ -11,6 +11,7 @@ import type { WarpStoneId } from "../engine/island";
 import type { RegionId } from "../engine/regions";
 import type { SkyEvent } from "../engine/sky-island";
 import type { BallState, RemotePlayer } from "../net/protocol";
+import type { LiftChannel } from "../engine/falls-lift";
 import type { BallNews } from "../net/use-world-presence";
 import type { InteractionScene } from "./hooks/use-interactions";
 
@@ -80,7 +81,9 @@ export interface WorldPresence {
     m: number | null,
     e: EmoteId | null,
     contactChanged?: boolean,
+    ride?: number,
   ) => void;
+  lift: RefObject<LiftChannel | null>;
   /** the channel's ball news since the last call, oldest first (the scene takes it every frame) */
   takeBallNews: () => readonly BallNews[];
   /** tell the channel I kicked a ball, or where the one I kicked came to rest (false: not connected) */

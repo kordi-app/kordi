@@ -404,7 +404,10 @@ export function jumpAndFall(
     s.airborne = true; // walked off a ledge (coyote time starts now)
     s.vy = 0;
   } else {
-    s.pos.y = lerp(s.pos.y, ground.height, 1 - Math.exp(-dt * 18));
+    // Treads already interpolate their surface. Easing again would leave
+    // fast runners behind the next riser and repeatedly cancel their speed.
+    const stair = island && ground.solid !== null && island.solids[ground.solid]?.stair;
+    s.pos.y = stair ? ground.height : lerp(s.pos.y, ground.height, 1 - Math.exp(-dt * 18));
     s.restY = ground.height;
   }
   return landing;

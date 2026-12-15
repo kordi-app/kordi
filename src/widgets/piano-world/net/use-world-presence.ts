@@ -2,6 +2,7 @@
 
 import { synchronizeWorld } from "../world-clock";
 import { IDLE_ROD } from "@/entities/character";
+import type { LiftChannel } from "../engine/falls-lift";
 import type { FishingFx } from "./protocol";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { bffClient, type ApiSchema } from "@/shared/api";
@@ -54,17 +55,17 @@ export function createMoveEncoder() {
   let sample: MoveMessage | null = null;
   let repeatContact = false;
 
-  return (x: number, y: number, z: number, h: number, m: number | null, e: EmoteId | null, contactChanged = false) => {
+  return (x: number, y: number, z: number, h: number, m: number | null, e: EmoteId | null, contactChanged = false, ride?: number) => {
     if (
       !repeatContact && sample &&
       sample.x === x && sample.y === y && sample.z === z &&
-      sample.h === h && sample.m === m && sample.e === e
+      sample.h === h && sample.m === m && sample.e === e && sample.ride === ride
     ) return null;
 
     const now = performance.now();
     if (!contactChanged && now - sentAt < SEND_INTERVAL_MS) return null;
-    sample = { x, y, z, h, m, e };
-    const frame = encodeClientMessage({ x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), h: +h.toFixed(2), m, e });
+    sample = { x, y, z, h, m, e, ride };
+    const frame = encodeClientMessage({ x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), h: +h.toFixed(2), m, e, ride });
     if (frame === lastFrame && !repeatContact) return null;
 
     // A contact can arrive during the server throttle. Confirm it once even if the player stops.
@@ -113,6 +114,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
   const supportsFishFx = useRef(false);
   const remotes = useRef(new Map<string, RemotePlayer>());
   /** ball news not yet taken by the scene (see takeBallNews) */
+  const lift = useRef<LiftChannel | null>(null);
   const ballNews = useRef<BallNews[]>([]);
   const [info, setInfo] = useState<PresenceInfo>({
     status: "connecting",
@@ -196,6 +198,12 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
               regionCounts: message.regions ?? {},
             });
             syncOthers();
+            lift.current = message.lift ? {
+              trip: message.lift,
+              request(startedAt, callTop) {
+                if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "lift", startedAt, callTop }));
+              },
+            } : null;
             // this channel's balls, where they are now (anything queued was for the last channel)
             ballNews.current = (message.balls ?? []).map(({ age, ...state }) => ({ state, age, fromMe: false }));
             // always, even 0: the sky I opened elsewhere isn't open in this channel
@@ -271,6 +279,15 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
           case "cave":
             reportCaveReply(message);
             break;
+          case "lift": {
+            const previous = lift.current?.trip;
+            const next = message.lift;
+            if (lift.current && previous && (next.startedAt > previous.startedAt ||
+              (next.startedAt === previous.startedAt && (next.nextAt ?? 0) > (previous.nextAt ?? 0)))) {
+              lift.current.trip = next;
+            }
+            break;
+          }
           case "ball": {
             const { t: _t, by, ...state } = message;
             ballNews.current.push({ state, age: 0, fromMe: by !== undefined && by === myId.current });
@@ -314,6 +331,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
         socketRef.current = null;
         myId.current = null;
         remotes.current.clear();
+        lift.current = null;
         ballNews.current = [];
         if (event.code === CLOSE_FULL) {
           setInfo({ status: "full", channel: null, online: 0, others: [], regionCounts: {} });
@@ -340,16 +358,17 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
       if (socketRef.current === live) socketRef.current = null;
       myId.current = null;
       remotes.current.clear();
+      lift.current = null;
       ballNews.current = [];
     };
   }, [name, region, signedIn, syncOthers]);
 
   /** Report my position; throttled to 10/s and skipped when nothing changed. */
   const sendPosition = useCallback(
-    (x: number, y: number, z: number, h: number, m: number | null, e: EmoteId | null, contactChanged = false) => {
+    (x: number, y: number, z: number, h: number, m: number | null, e: EmoteId | null, contactChanged = false, ride?: number) => {
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN || !myId.current) return;
-      const frame = encodeMove.current?.(x, y, z, h, m, e, contactChanged);
+      const frame = encodeMove.current?.(x, y, z, h, m, e, contactChanged, ride);
       if (frame) socket.send(frame);
     },
     [],
@@ -406,5 +425,5 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     return send({ t: "musicbox" }) ? "sent" : "offline";
   }, [region, send]);
 
-  return { remotes, takeBallNews, info, reportGuestAction, sendFishingFx, sendPosition, sendBell, sendBall, sendWhale, sendCave, sendMusicBox };
+  return { remotes, lift, takeBallNews, info, reportGuestAction, sendFishingFx, sendPosition, sendBell, sendBall, sendWhale, sendCave, sendMusicBox };
 }
