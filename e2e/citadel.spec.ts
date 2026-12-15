@@ -70,7 +70,8 @@ test("cross the ship into the cathedral, then descend the awnings", async ({ pag
   await openWorld(page, "citadel");
   await teleport(page, { x: -39, y: 32, z: -15 });
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(32);
-  await walk(page, "x", 48);
+  // Turn in the middle of the opening, clear of the pier on the right.
+  await walk(page, "x", 47.1);
   await walk(page, "z", -4.5);
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(27);
   await walk(page, "z", 6);
@@ -83,4 +84,31 @@ test("the front gate is open on arrival without collecting or operating anything
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(12);
   await expect(page.getByText(/◆|호박석|발판을 밟아|안쪽에서 열려요/)).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes("world.citadel-")))).toEqual([]);
+});
+
+test("old saves cannot lock the ladders or reactivate collectibles", async ({ page }) => {
+  const previous = {
+    "kordi:v1:world.citadel-ways": '["plank"]',
+    "kordi:v1:world.citadel-seals": "[1,2,7]",
+    "kordi:v1:world.citadel-trip": '{"startedAt":9899999999999,"toTop":true}',
+  };
+  await page.addInitScript((entries) => {
+    for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+  }, previous);
+  await openWorld(page, "citadel");
+  await walk(page, "z", 24);
+  for (const [x, z, low, high] of [[-6, 18, 0, 12], [36, -6, 6, 22]]) {
+    await teleport(page, { x: x + 2.5, y: low, z });
+    await expect.poll(async () => (await where(page)).y).toBeCloseTo(low);
+    await walk(page, "x", x + 0.65);
+    await expect.poll(async () => (await where(page)).y).toBeCloseTo(high);
+    await walk(page, "x", x + 2.5);
+    await walk(page, "x", x + 0.65);
+    await expect.poll(async () => (await where(page)).y).toBeCloseTo(low);
+  }
+  await teleport(page, { x: 48, y: 27, z: -4.5 });
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(27);
+  await expect(page.getByText(/◆|호박석|발판을 밟아/)).toHaveCount(0);
+  const saved = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)])), Object.keys(previous));
+  expect(saved).toEqual(previous);
 });

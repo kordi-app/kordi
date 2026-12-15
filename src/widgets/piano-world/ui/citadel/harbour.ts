@@ -98,13 +98,18 @@ export function vessel(b: Workshop) {
       const x = -25 + i * 2;
       b.beam([x, 32.76, -15 + s * breadth(x)], [x + 2, 32.76, -15 + s * breadth(x + 2)], 0.14, brass);
     }
-    for (const z of [-18.45, -11.55]) {
-      b.beam([s * 16, 30, z], [s * 34, 54, -35], 0.21, iron);
+    // Both stays pull towards the towers. Anchor them on the tower side
+    // of the hull so neither cuts diagonally through the walking lane.
+    for (const x of [11, 17]) {
+      const z = -15 - breadth(x);
+      const y = 31.49;
+      b.beam([s * x, y, z], [s * 34, 54, -35], 0.21, iron);
       for (let i = 0; i < 14; i++) {
+        const t = i / 14;
         b.box(
-          s * (16 + (18 * i) / 14),
-          30 + (24 * i) / 14,
-          z + ((-35 - z) * i) / 14,
+          s * (x + (34 - x) * t),
+          y + (54 - y) * t,
+          z + (-35 - z) * t,
           0.36,
           0.43,
           0.4,

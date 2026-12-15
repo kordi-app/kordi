@@ -1,9 +1,29 @@
 import { expect, it } from "vitest";
-import { Vector3 } from "three";
+import { Raycaster, Vector3 } from "three";
 import { bays, flights } from "../../engine/citadel";
 import { REGIONS } from "../../engine/regions";
 import { frameKeep } from "./framing";
-import { galleryRoof } from "./workshop";
+import { vessel } from "./harbour";
+import { galleryRoof, Workshop } from "./workshop";
+
+it("keeps the ship's rendered rigging out of the walking lane on both sides of the deck", () => {
+  const workshop = new Workshop();
+  vessel(workshop);
+  const ship = workshop.build(new Vector3());
+  try {
+    const ray = new Raycaster();
+    ray.far = 48;
+    for (const z of [-15.7, -15, -14.3]) {
+      for (const y of [32.2, 32.6, 33, 33.4, 33.8]) {
+        ray.set(new Vector3(-24, y, z), new Vector3(1, 0, 0));
+        const hits = ray.intersectObject(ship.group).map((hit) => hit.point.toArray());
+        expect(hits, JSON.stringify({ y, z })).toEqual([]);
+      }
+    }
+  } finally {
+    ship.dispose();
+  }
+});
 
 function frame(x: number, y: number, z: number, yaw = 0, portrait = false) {
   const eye = new Vector3(...REGIONS.citadel.camera).applyAxisAngle(new Vector3(0, 1, 0), yaw);
