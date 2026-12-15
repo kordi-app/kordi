@@ -25,6 +25,34 @@ test("Space still jumps after clicking an on-screen button", async ({ page }) =>
   await jumpUntilUp(page);
 });
 
+test("walking dims the shortcut bar until hover or rest, with a reduced motion opt-out", async ({ page }) => {
+  await seedGuest(page, { dreamFound: true });
+  await openWorld(page, "whale");
+  const bar = page.locator("[data-inventory-shortcuts]");
+  const guide = bar.getByRole("button", { name: "도감" });
+  await expect(bar).toHaveCSS("opacity", "1");
+  await page.keyboard.down("ArrowRight");
+  try {
+    await expect(bar).toHaveCSS("opacity", "0.32");
+    await guide.hover();
+    await expect(bar).toHaveCSS("opacity", "1");
+    await page.mouse.move(0, 0);
+    await expect(bar).toHaveCSS("opacity", "0.32");
+  } finally {
+    await page.keyboard.up("ArrowRight");
+  }
+  await expect(bar).toHaveCSS("opacity", "1");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.keyboard.down("ArrowLeft");
+  try {
+    await expect(bar).toHaveAttribute("data-inventory-shortcuts", "moving");
+    await expect(bar).toHaveCSS("transition-duration", "0s");
+    await expect(bar).toHaveCSS("opacity", "1");
+  } finally {
+    await page.keyboard.up("ArrowLeft");
+  }
+});
+
 async function center(element: Locator) {
   const rect = await element.boundingBox();
   if (!rect) throw new Error("Touch control has no hit box");
@@ -120,6 +148,29 @@ test.describe("touch joystick", () => {
       await expectStopped(page);
     });
   }
+
+  test("a second thumb can open a dimmed shortcut while steering", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedGuest(page, { dreamFound: true });
+    await openWorld(page, "whale");
+    const cdp = await context.newCDPSession(page);
+    const bar = page.locator("[data-inventory-shortcuts]");
+    const stick = await center(page.getByRole("group", { name: "이동 조이스틱" }));
+    const start = { id: 1, ...stick };
+    const held = { ...start, x: start.x + 24 };
+    const tap = { id: 2, ...await center(bar.getByRole("button", { name: "도감" })) };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [held] });
+    await expect(bar).toHaveCSS("opacity", "0.32");
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [held, tap] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [tap] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const guide = page.getByRole("dialog", { name: "도감" });
+    await guide.getByRole("button", { name: "닫기" }).tap();
+    await expect(guide).toBeHidden();
+    await expect(bar).toHaveCSS("opacity", "1");
+    await expectStopped(page);
+  });
 
   test("the second thumb activates world buttons and can cancel a menu tap", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });

@@ -97,6 +97,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const [name] = useState(() => (isGuest ? rememberGuestName(playerName) : playerName));
   const tNeon = useTranslations("neonDistrict");
   const [playerPos] = useState(() => new Vector3(SPAWN.x, CASE_H, SPAWN.z));
+  const [moving, setMoving] = useState(false);
   const adaptive = useAdaptiveQuality();
   const [celebrate, setCelebrate] = useState(0);
   const bumpCelebrate = useCallback(() => setCelebrate((n) => n + 1), []);
@@ -401,6 +402,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
       onBallNote: handleBallNote,
       onPlatform: handlePlatform,
       onPortal: handlePortal,
+      onMoving: setMoving,
       onEmoteCancel: cancelEmote,
       onNearby: setNearby,
       onVoice: voice,
@@ -607,7 +609,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
       <NoteDisplay store={audio.noteStore} />
       {!atWater && <>
         <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
-        <WorldInventory owner={owner}
+        <WorldInventory owner={owner} moving={moving}
           open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
           guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
         />

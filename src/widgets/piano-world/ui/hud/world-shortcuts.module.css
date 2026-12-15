@@ -1,79 +1,97 @@
 .bar {
   position: absolute;
-  right: calc(1.5rem + env(safe-area-inset-right));
-  bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  --edge: calc(1.5rem + env(safe-area-inset-right));
+  right: var(--edge);
+  bottom: calc(1.375rem + env(safe-area-inset-bottom));
   display: flex;
-  gap: 7px;
+  gap: .25rem;
+  isolation: isolate;
   pointer-events: none;
 }
 
+/* Shade fades into the scene, leaving the canvas and its touch targets exposed. */
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: -6rem calc(-1 * var(--edge)) calc(-1.375rem - env(safe-area-inset-bottom)) -11rem;
+  z-index: -1;
+  background: radial-gradient(ellipse 100% 100% at right bottom,
+    var(--foreground), color-mix(in srgb, var(--foreground) 75%, transparent) 60%, transparent);
+  opacity: .55;
+}
 .button {
   position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 3px;
-  min-width: 5.25rem;
-  min-height: 4.5rem;
-  padding: 4px 7px 6px;
-  border: 2px solid #545340;
-  border-radius: 17px;
-  background: linear-gradient(#fffbea, #faedc9);
-  box-shadow: inset 0 2px #fff, inset 0 -3px #e5ce99, 0 3px #464737, 0 6px 9px #15282540;
-  color: #2a3028;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding-inline: .625rem;
+  color: var(--background);
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px var(--foreground), 0 0 5px var(--bg-overlay);
   pointer-events: auto;
   touch-action: manipulation;
 }
-.button svg { filter: drop-shadow(0 2px 0 #8d64272b); }
-.label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: .8125rem;
-  font-weight: 750;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.label kbd {
+.button kbd {
   display: grid;
   place-items: center;
-  min-width: 1.125rem;
-  height: 1.125rem;
-  border-radius: 5px;
-  background: #354e44;
-  color: #fff9e7;
-  font: 800 .75rem/1 var(--font-sans);
-  box-shadow: 0 1px #1c2c27;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid color-mix(in srgb, currentColor 64%, transparent);
+  border-radius: .2rem;
+  font: 500 .75rem/1 var(--font-mono);
 }
-.button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px #1c4036; }
+.button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 .25rem;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--palette-yellow-300) 25% 75%, transparent);
+  opacity: 0;
+}
+.button:focus-visible {
+  outline: 2px solid var(--palette-yellow-200);
+  outline-offset: -2px;
+}
+.button:is(:focus-visible, :active, [data-popup-open])::after { opacity: 1; }
 @media (hover: hover) {
-  .button:enabled:hover { --lift: -2px; background: #fff9e3; border-color: #225349; }
+  .button:enabled:hover::after { opacity: 1; }
 }
-.button:enabled:active, .button[data-popup-open] {
-  --lift: 2px;
-  box-shadow: inset 0 2px 4px #735a2830, 0 1px #464737;
-}
-@media (pointer: coarse), (max-width: 68rem), (max-height: 520px) {
-  .bar { right: calc(1rem + env(safe-area-inset-right)); gap: 5px; }
-  .button { min-width: 3.625rem; min-height: 3.5rem; border-radius: 13px; padding-inline: 4px; gap: 1px; }
-  .button svg { width: 1.75rem; height: 1.75rem; }
-  .label { font-size: .6875rem; }
-  .label kbd {
-    position: absolute;
-    left: -3px;
-    top: -4px;
-    min-width: 1rem;
-    height: 1rem;
-    font-size: .625rem;
+@media (prefers-reduced-motion: no-preference) {
+  .button::after { transition: opacity 120ms ease-out; }
+  .bar { transition: opacity 180ms ease-out; }
+  /* Let a short step or a double-tap pass without flickering. */
+  .bar[data-inventory-shortcuts="moving"] {
+    opacity: .32;
+    transition: opacity 480ms ease-in-out 240ms;
+  }
+  .bar:is(:focus-within, :has(:active)) {
+    opacity: 1;
+    transition: none;
+  }
+  @media (hover: hover) {
+    .bar:hover { opacity: 1; transition: opacity 80ms ease-out; }
   }
 }
-/* Leave the lowest row for jump and the fishing rod. */
+@media (max-width: 68rem), (pointer: coarse) {
+  .bar { --edge: calc(1rem + env(safe-area-inset-right)); gap: .125rem; }
+  .button { gap: .375rem; padding-inline: .5rem; font-size: .8125rem; }
+}
+/* Match the E prompt on touch screens. Leave the bottom row for the rod and jump. */
 @media (pointer: coarse) {
   .bar { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  .bar::before {
+    inset-block: -4rem;
+    inset-inline-start: -7rem;
+    background: radial-gradient(ellipse 100% 50% at right center, var(--foreground) 30%, transparent);
+  }
+  .button kbd { display: none; }
 }
 @media (pointer: coarse) and (max-width: 23rem) and (orientation: portrait) {
   .bar { bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .button { translate: 0 var(--lift, 0); transition: translate 120ms ease; }
 }

@@ -29,6 +29,8 @@ export interface WorldEvents {
   /** course platform under you changed (null = the cloud floor) */
   onPlatform: (index: number | null) => void;
   onPortal: (to: RegionId) => void;
+  /** horizontal travel started or stopped after collision resolution */
+  onMoving: (moving: boolean) => void;
   /** moving ends an emote */
   onEmoteCancel: () => void;
   /** the interactable now in reach */

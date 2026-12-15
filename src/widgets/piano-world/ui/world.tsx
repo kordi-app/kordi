@@ -160,7 +160,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
-  const view = useRef({ skyAt: -Infinity, nearKeys: true });
+  const view = useRef({ skyAt: -Infinity, nearKeys: true, moving: false });
   /** where the sun light points (follows the sky on the island) */
   const sunAim = useRef(createSunAim());
   const weatherCenter = useMemo(() => new THREE.Vector3(), []);
@@ -331,7 +331,11 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const viewYaw = orbitMode === "active" && (keep || keys.stickX || keys.stickZ)
       ? Math.atan2(camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z)
       : 0;
-    const { speed, steering, travelHeading } = walk(s, keys, dt, walkEnv, motion.current, viewYaw);
+    const { speed, steering, travelHeading, moving } = walk(s, keys, dt, walkEnv, motion.current, viewYaw);
+    if (moving !== view.current.moving) {
+      view.current.moving = moving;
+      events.onMoving(moving);
+    }
     const m = motion.current;
     bodyLanguage(s, m, dt, speed, travelHeading);
     m.emote = emote;

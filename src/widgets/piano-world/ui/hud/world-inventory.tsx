@@ -14,12 +14,12 @@ import { WORLD_SHORTCUTS, type InventoryWindow } from "../hooks/use-world-contro
 import { FieldNotebookContent } from "./field-notebook-content";
 import { InventoryWallet } from "./note-balance";
 import { WorldFishGuide } from "./world-fish-guide";
-import { ShortcutIcon } from "./shortcut-icon";
 import dock from "./world-shortcuts.module.css";
 import field from "./field-notebook.module.css";
 
 type Props = {
   owner: string;
+  moving: boolean;
   open: InventoryWindow | null;
   onOpenChange: (view: InventoryWindow | null, keyboardTrigger?: HTMLElement | null) => void;
   returnFocus: RefObject<HTMLElement | null>;
@@ -48,8 +48,7 @@ function InventoryDialog({ kind, shortcut, owner, open, onOpenChange, disabled, 
   }}>
     <DialogTrigger {...secondaryTouchButton} ref={trigger} disabled={disabled} aria-label={title} aria-keyshortcuts={shortcut}
       title={`${title} (${shortcut})`} className={dock.button}>
-      <ShortcutIcon kind={kind} />
-      <span className={dock.label}><kbd>{shortcut}</kbd>{title}</span>
+      <kbd aria-hidden="true">{shortcut}</kbd>{title}
     </DialogTrigger>
     <FieldNotebookContent data-world-inventory="" initialFocus={close} finalFocus={false} className={cn("grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-[min(39rem,94vw)]", equipment ? "h-[min(32rem,92dvh)]" : "h-[min(44rem,95dvh)]")}>
       <header className={field.inventoryHeading}>
@@ -83,7 +82,7 @@ export function WorldInventory(props: Props) {
     if (wasOpen.current && !props.open) props.returnFocus.current?.focus({ preventScroll: true });
     wasOpen.current = props.open;
   }, [props.open, props.returnFocus]);
-  return <div className={dock.bar}>
+  return <div className={dock.bar} data-inventory-shortcuts={props.moving && !props.open ? "moving" : "idle"}>
     {WORLD_SHORTCUTS.map(({ kind, key }) => <InventoryDialog key={kind} kind={kind} shortcut={key} {...props} />)}
   </div>;
 }

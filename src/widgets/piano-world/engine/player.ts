@@ -211,7 +211,9 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
     s.pos.x = previousX;
     s.pos.z = previousZ;
   }
-  return { speed, steering, travelHeading };
+  // A held direction at a wall can still have input speed. Ignore tiny contact corrections.
+  const moving = Math.hypot(s.pos.x - previousX, s.pos.z - previousZ) > .1 * dt;
+  return { speed, steering, travelHeading, moving };
 }
 
 /** Reused every frame: the players close enough to push against, and their colliders */

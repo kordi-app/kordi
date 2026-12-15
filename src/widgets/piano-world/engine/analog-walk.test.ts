@@ -43,6 +43,22 @@ describe("analog walking", () => {
     expect(tick().steering).toBe(false);
   });
 
+  it("reports movement through coasting and stops when blocked, even while steering", () => {
+    const { input, player, tick, settle } = walker();
+    expect(tick().moving).toBe(false);
+    input.right = true;
+    settle();
+    input.right = false;
+    expect(tick()).toMatchObject({ steering: false, moving: true });
+    settle();
+    expect(tick().moving).toBe(false);
+    player.pos.x = 50;
+    input.stickX = 1;
+    expect(tick()).toMatchObject({ steering: true, moving: false });
+    input.stickZ = .5;
+    expect(tick().moving).toBe(true);
+  });
+
   it("preserves held keyboard movement and resumes the stick when the key is released", () => {
     const { controls, input, player, settle } = walker();
     input.stickZ = 0.36;

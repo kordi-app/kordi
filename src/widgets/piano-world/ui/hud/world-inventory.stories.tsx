@@ -18,7 +18,7 @@ function InventoryDemo(props: Props) {
 const meta = {
   title: "Piano world/HUD/Inventory",
   component: WorldInventory,
-  args: { owner: "guest", open: "inventory", disabled: false, closeLabel: "Close", returnFocus: { current: null }, onOpenChange: fn() },
+  args: { owner: "guest", moving: false, open: "inventory", disabled: false, closeLabel: "Close", returnFocus: { current: null }, onOpenChange: fn() },
   render: args => <InventoryDemo {...args} />,
 } satisfies Meta<typeof WorldInventory>;
 export default meta;
@@ -60,4 +60,8 @@ export const Shortcuts: StoryObj<typeof meta> = {
     await userEvent.keyboard("{Escape}");
     await expect(guide).toHaveFocus();
   },
+};
+
+export const Walking: StoryObj<typeof meta> = {
+  args: { open: null, moving: true },
 };
