@@ -54,6 +54,7 @@ import { CourseCard, DreamCard, MelodyCard } from "./hud/progress-cards";
 import { EmoteBar, InteractPrompt, SpeechBubble, WarpPrompt } from "./hud/interaction-hud";
 import { NoteDisplay, RegionLabel, StatusStack } from "./hud/status";
 import { TouchControls } from "./hud/touch-controls";
+import { WorldReplaced } from "./world-replaced";
 import { WorldLoading } from "./hud/world-loading";
 import { FirstFrames } from "./first-frames";
 import { ChordCardPanel, WarpPanel, WishPanel } from "./interaction-panels";
@@ -71,12 +72,14 @@ interface PianoWorldProps {
 }
 
 export default function PianoWorldScene(props: PianoWorldProps) {
-  const [link] = useState(readRegionLink);
-  const { data: character, isLoading } = useQuery({ ...characterQueries.me(), enabled: !props.isGuest });
+  // A takeover unmounts the scene and its controls. Re-entry uses the last region in this tab.
+  const [link, setLink] = useState<ReturnType<typeof readRegionLink> | null>(readRegionLink);
+  const { data: character, isLoading } = useQuery({ ...characterQueries.me(), enabled: !props.isGuest && link !== null });
+  if (!link) return <WorldReplaced onRejoin={() => setLink(readRegionLink())} />;
   const needsCourseClear = !link.visit && (link.region !== "clouds" && !!REGIONS[link.region].course);
   if (!props.isGuest && needsCourseClear && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
   const initialEntry = resolveRegionLink(link, props.isGuest ? null : character?.unlocked ?? NO_REWARDS);
-  return <WorldScene {...props} character={character} initialEntry={initialEntry} />;
+  return <WorldScene {...props} onReplaced={() => setLink(null)} character={character} initialEntry={initialEntry} />;
 }
 
 /**
@@ -85,7 +88,8 @@ export default function PianoWorldScene(props: PianoWorldProps) {
  * composes — state lives in the ui/hooks/ hooks, the simulation in <World>, the
  * overlay in hud/.
  */
-function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry }: PianoWorldProps & {
+function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry, onReplaced }: PianoWorldProps & {
+  onReplaced: () => void;
   character?: MyCharacter;
   initialEntry: ReturnType<typeof resolveRegionLink>;
 }) {
@@ -171,6 +175,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry 
     reportGuestAction,
     sendFishingFx,
   } = useWorldPresence(name, region.id, !isGuest, {
+    onReplaced,
     onRecord: handleRecord,
     onBell: sky.handleRemoteBell,
     onReward: (item) => {

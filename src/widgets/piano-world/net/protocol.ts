@@ -263,6 +263,8 @@ export type ClientMessage =
 
 /** Close code when the world is at capacity (CloseStatus.SERVICE_OVERLOAD, "try again later"). */
 export const CLOSE_FULL = 1013;
+/** A terminal close for older clients too. The reason distinguishes an account handover. */
+export const REPLACED_REASON = "replaced";
 
 /** Parse a server frame; null for anything that isn't JSON. */
 export function parseServerMessage(data: string): ServerMessage | null {

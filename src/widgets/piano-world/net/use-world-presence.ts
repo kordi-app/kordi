@@ -11,6 +11,7 @@ import type { EmoteId } from "../engine/interactables";
 import { PROTOCOL_VERSION } from "../engine/world-contract";
 import {
   CLOSE_FULL,
+  REPLACED_REASON,
   encodeClientMessage,
   PING_INTERVAL_MS,
   parseServerMessage,
@@ -86,6 +87,7 @@ export function createMoveEncoder() {
  */
 /** What the server tells me that the page acts on (beyond who's where). */
 export interface PresenceHandlers {
+  onReplaced: () => void;
   /** a jump-course reward the server confirmed */
   onRecord: (record: CourseRecordMessage) => void;
   /**
@@ -105,6 +107,7 @@ export interface PresenceHandlers {
  * @param signedIn members prove who they are with a one-time ticket, so the server can award their crowns
  */
 export function useWorldPresence(name: string, region: string, signedIn: boolean, handlers: PresenceHandlers) {
+  const reportReplaced = useEffectEvent(() => handlers.onReplaced());
   const reportRecord = useEffectEvent((record: CourseRecordMessage) => handlers.onRecord(record));
   const reportBell = useEffectEvent((leftMs: number, rung: boolean) => handlers.onBell(leftMs, rung));
   const reportReward = useEffectEvent((item: string) => handlers.onReward(item));
@@ -154,13 +157,31 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     const connect = () => {
       const preferred = (region === "citadel" || region === "hall") && hallChannel.current
         ? "&channel=" + hallChannel.current : "";
+      const identity = signedIn ? "member=1" : `name=${encodeURIComponent(name)}`;
       const socket = new WebSocket(
-        `${WORLD_SOCKET_URL}?region=${encodeURIComponent(region)}&name=${encodeURIComponent(name)}&v=${PROTOCOL_VERSION}${preferred}`,
+        `${WORLD_SOCKET_URL}?region=${encodeURIComponent(region)}&${identity}&v=${PROTOCOL_VERSION}${preferred}`,
       );
       serverVersion.current = 0;
       live = socket;
       socketRef.current = socket;
       setInfo((prev) => ({ ...prev, status: "connecting" }));
+
+      // Members are seated only after authentication. Keep the one-use ticket out of the URL.
+      if (signedIn) {
+        socket.onopen = async () => {
+          try {
+            const { ticket } = await bffClient
+              .post("world/ticket", { signal: abort.signal, retry: { methods: ["post"], limit: 3 } })
+              .json<ApiSchema<"WorldTicketResponse">>();
+            if (disposed || socket.readyState !== WebSocket.OPEN) return;
+            courierSession.current ??= globalThis.crypto?.randomUUID?.();
+            socket.send(encodeClientMessage({ t: "auth", ticket, courierSession: courierSession.current }));
+          } catch {
+            // A failed ticket request follows the same backoff as a dropped connection.
+            if (!disposed) socket.close();
+          }
+        };
+      }
 
       socket.onmessage = (event) => {
         // a socket on its way out (region hop, name change) must not touch the new one's state
@@ -218,21 +239,6 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
                 socket.send(encodeClientMessage({ t: "guestVisit", visitId: guestVisitId.current }));
                 if (message.guestActivity) guestActivitySocket.current = socket;
               }
-            }
-            if (signedIn) {
-              // the auth cookie is httpOnly: trade it (via the BFF) for a ticket the socket can carry
-              bffClient
-                .post("world/ticket", { signal: abort.signal, retry: { methods: ["post"], limit: 3 } })
-                .json<ApiSchema<"WorldTicketResponse">>()
-                .then(({ ticket }) => {
-                  if (!disposed && socket.readyState === WebSocket.OPEN) {
-                    courierSession.current ??= globalThis.crypto?.randomUUID?.();
-                    socket.send(encodeClientMessage({ t: "auth", ticket, courierSession: courierSession.current }));
-                  }
-                })
-                .catch(() => {
-                  // not signed in after all, or the API is down: play on as a guest
-                });
             }
             break;
           case "look": {
@@ -338,6 +344,10 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
         lift.current = null;
         ballNews.current = [];
         if (event.code === CLOSE_FULL) {
+          if (event.reason === REPLACED_REASON) {
+            reportReplaced();
+            return;
+          }
           setInfo({ status: "full", channel: null, online: 0, others: [], regionCounts: {} });
           return;
         }
