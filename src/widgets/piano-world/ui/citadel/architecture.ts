@@ -229,9 +229,9 @@ function interiors(b: Workshop) {
 }
 
 function stairs(b: Workshop) {
-  for (const { treads, dx, dz } of flights) {
+  for (const { treads, railCount, dx, dz } of flights) {
     const start = treads[0],
-      end = treads.at(-1)!;
+      end = treads[railCount - 1];
     treads.forEach(({ x, z, top, w, d }, i) => {
       b.box(x, top - 0.25, z, w, 0.5, d, i % 4 ? limestone : "#8c8a74");
       b.box(x - dx * 0.22, top - 0.056, z, dx ? 0.08 : w, 0.1, dz ? 0.08 : d, ivory);
@@ -241,8 +241,8 @@ function stairs(b: Workshop) {
         c = (side * dx * start.d) / 2;
       b.beam([start.x + a, start.top + 0.88, start.z + c], [end.x + a, end.top + 0.88, end.z + c], 0.19, brass);
       b.beam([start.x + a, start.top - 0.24, start.z + c], [end.x + a, end.top - 0.24, end.z + c], 0.45, deep);
-      treads.forEach(({ x, z, top }, i) => {
-        if (i % 4 === 0 || i === treads.length - 1) b.box(x + a, top + 0.28, z + c, 0.18, 1.25, 0.18, timber);
+      treads.slice(0, railCount).forEach(({ x, z, top }, i) => {
+        if (i % 4 === 0 || i === railCount - 1) b.box(x + a, top + 0.28, z + c, 0.18, 1.25, 0.18, timber);
       });
       lamp(b, start.x + a, start.top, start.z + c);
     }
@@ -443,7 +443,7 @@ function entrances(b: Workshop) {
     b.beam([x, 18, -3.75], [x, 25.4, 2.4], 0.48, timber);
     b.beam([x, 18, -3.75], [x, 25.4, -9.7], 0.48, timber);
     b.box(x, 25.17, -3.75, 0.55, 0.69, 12.5, oak);
-    b.box(x, 31, -3.75, 1.2, 4.7, 3.1, limestone);
+    b.box(x, 32.55, -3.75, 1.2, 3.1, 3.1, limestone);
   }
   for (const [x, y, z] of [
     [4, 32, 3],
@@ -471,7 +471,7 @@ function cathedral(b: Workshop) {
     }
   }
   for (const z of [-30, -23, -16, -9]) {
-    arch(b, 37.5, 40.1, z, 8.4, limestone, 0.63, 25);
+    arch(b, 37.5, 42.25, z, 6.25, limestone, 0.63, 25);
     for (const side of [-1, 1]) {
       const x = 37.5 + side * 12;
       // The west bays open at deck and bridge height. Carry the ribs
@@ -482,7 +482,7 @@ function cathedral(b: Workshop) {
         continue;
       }
       b.stone(x, 38.5, z, 1, 21, 1.2, limestone);
-      b.beam([x, 39, z], [37.5 + side * 8.4, 40.2, z], 0.7, ivory);
+      b.beam([x, 41.15, z], [37.5 + side * 6.25, 42.35, z], 0.7, ivory);
       for (const h of [29, 37.7, 45.5]) b.box(x, h, z, 1.33, 0.51, 1.61, ivory);
       if (z === -9 || (side < 0 && z === -30)) continue;
       for (let j = -2; j <= 2; j++) {

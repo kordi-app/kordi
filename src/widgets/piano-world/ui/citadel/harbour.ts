@@ -1,4 +1,4 @@
-import { planters, mastX, mastZ, well, freight } from "../../engine/citadel";
+import { planters, mastX, mastZ, well, freight, dockLamps, freightPosts, wheelCentre } from "../../engine/citadel";
 import {
   Workshop,
   brass,
@@ -53,38 +53,29 @@ export function harbour(b: Workshop) {
     b.stone(x, 6, z, 0.94, 13.4, 0.93, stone);
     b.box(x, 12.87, z, 0.91, 0.37, 0.81, i === 5 ? brass : limestone, a);
   }
-  for (const z of [25.2, 28.8]) {
-    b.box(25, 1.9, z, 0.55, 5.6, 0.61, timber);
-    b.box(25, 4, z, 0.87, 0.97, 0.43, iron);
+  for (const side of [-1, 1]) {
+    const z = wheelCentre[2] + side * 1.8;
+    b.box(wheelCentre[0], 1.9, z, 0.55, 5.6, 0.61, timber);
+    b.box(wheelCentre[0], wheelCentre[1], z, 0.87, 0.97, 0.43, iron);
   }
   b.post(well.x, 0.12, well.z, 2.37, 0.12, "#528481");
   // Recessed bars on the two sides of the jail, broken at the window to the well.
-  for (const z of [-12.35, -0.55]) {
+  for (const z of [-12.05, -0.55]) {
     for (let i = 0; i < 23; i++) {
       const x = 9 + i * 0.63;
       if (z < -10 ? x < 13 : x > 10 && x < 21.95) continue;
       b.box(x, 9.5, z, 0.16, 7, 0.14, iron);
     }
   }
-  for (const [x, y, z] of [
-    [-9, 6, -15],
-    [-8, 6, -15],
-    [-7, 6, -15],
-    [13.6, 6, -11.8],
-    [22, 6, -7],
-    [31.8, 0, 9],
-    [31.8, 0, 15],
-    [15, 22, -14],
-    [16, 22, -14],
-  ]) {
+  for (const [x, y, z] of dockLamps) {
     b.post(x, y + 1.1, z, 0.13, 2.2, timber);
     b.box(x, y + 2.1, z, 0.45, 0.66, 0.45, "#ffb55c", 0, 0, "glow");
     b.post(x, y + 2.55, z, 0.4, 0.28, iron, "spire4");
   }
   // Freight frame, with open access from the fixed apron on both floors.
-  for (const s of [-1, 1]) {
-    b.post(freight.x + s * 2.12, 33, freight.z, 0.2, 44, timber);
-    for (const h of [12, 22, 32, 42, 52]) b.post(freight.x + s * 2.12, h + 0.36, freight.z, 0.26, 0.58, brass);
+  for (const x of freightPosts) {
+    b.post(x, 33, freight.z, 0.2, 44, timber);
+    for (const h of [12, 22, 32, 42, 52]) b.post(x, h + 0.36, freight.z, 0.26, 0.58, brass);
   }
   b.box(freight.x, 55.2, freight.z, 5.1, 0.6, 0.8, oak);
   for (const [x, z, w, y] of [

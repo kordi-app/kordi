@@ -1,3 +1,6 @@
+import { clearKeepCamera, frameKeep } from "./framing";
+import { keepScenery, trackKeepScenery } from "./scenery";
+import { REGIONS } from "../../engine/regions";
 import { it, expect } from "vitest";
 import { Raycaster, Vector3, Texture } from "three";
 import { Workshop } from "./workshop";
@@ -73,4 +76,45 @@ it("keeps trim, rigging and architecture out of the walking lanes", () => {
     region.dispose();
     texture.dispose();
   }
+});
+
+it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without cutting walls", () => {
+  const b = new Workshop();
+  architecture(b);
+  harbour(b);
+  vessel(b);
+  const texture = new Texture();
+  const region = b.build(texture);
+  const meshes = region.group.children.filter((mesh) => mesh.castShadow);
+  const ray = new Raycaster();
+  const axis = new Vector3(0, 1, 0);
+  const p = new Vector3();
+  const release = trackKeepScenery(p, region.group);
+  try {
+    for (const [x, y, z] of [
+      [25.05, 0, 21.08], [24, 0, 21], [45, 36.625, -26], [45, 38, -30.32],
+      [30.31, 38, -28.88], [39.31, 51.78, -38], [-19.3, 52, -36.06], [14.85, 60, -50],
+      [-63.41, 26, -7.38], [30.389, 25.374, -14.502], [-28.911, 52, -42.738],
+    ]) {
+      p.set(x, y, z);
+      for (let i = 0; i < 16; i++) {
+        const yaw = i * Math.PI / 8;
+        const eye = new Vector3(...REGIONS.citadel.camera).applyAxisAngle(axis, yaw).add(p);
+        const look = new Vector3(0, 0.6, -1.2).applyAxisAngle(axis, yaw).add(p);
+        frameKeep(eye, look, p, y);
+        clearKeepCamera(eye, look, p, y, yaw);
+        const target = new Vector3(x, y + 1.25, z);
+        ray.far = eye.distanceTo(target) - 0.04;
+        ray.set(eye, target.sub(eye).normalize());
+        const at = JSON.stringify({ x, y, z, i });
+        expect(ray.far, at).toBeGreaterThan(1);
+        expect(ray.intersectObjects(meshes).length, at).toBe(0);
+      }
+    }
+  } finally {
+    release();
+    region.dispose();
+    texture.dispose();
+  }
+  expect(keepScenery(p)).toBeUndefined();
 });

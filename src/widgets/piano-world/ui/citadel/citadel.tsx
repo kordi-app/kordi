@@ -1,16 +1,17 @@
 "use client";
 
 import type * as THREE from "three";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { millrace } from "../../audio/millrace";
 import { worldNow } from "../../world-clock";
-import { cargo, freight } from "../../engine/citadel";
+import { cargo, freight, wheelCentre } from "../../engine/citadel";
 import { useBuilt } from "../island/shared";
 import { Headlands } from "./headlands";
 import { weatheringMap } from "./weathering";
 import { architecture } from "./architecture";
 import { harbour, vessel } from "./harbour";
+import { trackKeepScenery } from "./scenery";
 import { Workshop, brass, timber, oak, tau } from "./workshop";
 
 function Freight() {
@@ -62,7 +63,7 @@ function Waterwheel({ player }: { player: THREE.Vector3 }) {
     sound.current ??= millrace();
     sound.current?.update(player.x, player.y, player.z);
   });
-  return <primitive object={wheel.group} position={[25, 4, 27]} />;
+  return <primitive object={wheel.group} position={wheelCentre} />;
 }
 
 export default function Citadel({ player }: { player: THREE.Vector3 }) {
@@ -74,6 +75,7 @@ export default function Citadel({ player }: { player: THREE.Vector3 }) {
     vessel(b);
     return b.build(patina);
   });
+  useLayoutEffect(() => trackKeepScenery(player, built.group), [player, built]);
   return (
     <group name="Windanchor Keep">
       <Headlands texture={patina} />

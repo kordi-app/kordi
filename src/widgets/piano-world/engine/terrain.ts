@@ -114,7 +114,7 @@ export function buildTerrain(solids: readonly Solid[], cell = CELL): Terrain {
 /** Indices of solids whose cells touch the square (x ± r, z ± r); each listed once. */
 const nearbyScratch: number[] = [];
 let stamp = 0;
-const stamps = new Map<Terrain, Uint32Array>();
+const stamps = new WeakMap<Terrain, Uint32Array>();
 function nearby(t: Terrain, x: number, z: number, r: number): readonly number[] {
   let seen = stamps.get(t);
   if (!seen) {

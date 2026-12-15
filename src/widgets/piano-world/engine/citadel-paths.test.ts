@@ -77,3 +77,21 @@ it("brings equal walking speeds to the hull and the side window within a second"
   expect(Math.abs(distance("EGWHSD") - distance("EGCLJB"))).toBeLessThan(SPEED);
   expect(Math.abs(distance("EGWHSDQ") - distance("EGCLJBPQ"))).toBeLessThan(SPEED);
 });
+
+it("clears turns when walking or running off the centre line", () => {
+  for (const [key, via] of Object.entries(links)) {
+    const path = [points[key[0]], ...via, points[key[1]]];
+    for (const [dx, dz] of [[-0.6, 0], [0.6, 0], [0, -0.6], [0, 0.6]]) {
+      const lane = path.map(([x, y, z]): Waypoint => [x + dx, y, z + dz]);
+      follow(lane, 1, 1 / 30);
+      if (key !== "RF" && key !== "SC") follow(lane.reverse(), 0.72, 1 / 60);
+    }
+  }
+});
+
+it("walks up the outer edge of the wheel stair and straight through the side window", () => {
+  for (const x of [30.3, 30.5, 30.7]) follow([[x, 3, 33], [x, 7, 21]], 0.72, 1 / 60);
+  const window: Waypoint[] = [[22, 28, -9], [34, 28, -9]];
+  follow(window, 1, 1 / 30);
+  follow(window.reverse(), 0.72, 1 / 60);
+});

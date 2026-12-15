@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bays, cargo, citadelSolids, chambers, flights, freight, freightTrip } from "./citadel";
+import { bays, cargo, citadelSolids, chambers, dockLamps, flights, freight, freightPosts, freightTrip } from "./citadel";
 import { terrainBlocked, terrainGround } from "./terrain";
 import { TERRAINS } from "./terrains";
 import { REGIONS, arrivalPoint } from "./regions";
@@ -115,4 +115,12 @@ it("keeps the masts and nave piers solid and the stairwell open", () => {
     expect(terrainGround(map, x, z, 40).height).toBe(y);
     expect(terrainBlocked(map, x, z, y)).toBe(false);
   }
+});
+
+it("keeps the freight pillars solid at both docks and the lamp posts solid under the ship", () => {
+  for (const y of [freight.low, freight.high]) {
+    for (const x of freightPosts) expect(terrainBlocked(map, x, freight.z, y)).toBe(true);
+    expect(terrainBlocked(map, freight.x, freight.z, y)).toBe(false);
+  }
+  for (const [x, y, z] of dockLamps) expect(terrainBlocked(map, x, z, y)).toBe(true);
 });

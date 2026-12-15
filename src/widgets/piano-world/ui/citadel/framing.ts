@@ -1,10 +1,14 @@
 import { MathUtils, type Vector3, type Vector3Like } from "three";
 import { bays, chambers, flights } from "../../engine/citadel";
-import { terrainCameraBlocked } from "../../engine/terrain";
+import { terrainCameraBlocked, type Terrain } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
+import { keepScenery } from "./scenery";
 
-function blocked(x: number, y: number, z: number, radius: number) {
-  return terrainCameraBlocked(TERRAINS.citadel, x, y, z, radius);
+function blocked(scenery: Terrain | undefined, x: number, y: number, z: number, radius: number) {
+  return (
+    terrainCameraBlocked(TERRAINS.citadel, x, y, z, radius) ||
+    (scenery && terrainCameraBlocked(scenery, x, y, z, radius))
+  );
 }
 
 const { smoothstep, lerp } = MathUtils;
@@ -135,28 +139,50 @@ export function clearKeepCamera(eye: Vector3, look: Vector3, player: Vector3Like
 
   // Sweep a small sphere along the boom using the terrain grid. A short
   // horizontal reach near a wall leaves room to lift the eye above the head.
+  const scenery = keepScenery(player);
   const focus = floor + 1.3;
-  const dx = eye.x - x,
-    dy = eye.y - focus,
-    dz = eye.z - z;
-  const length = Math.hypot(dx, dy, dz);
   const radius = 0.22;
-  const steps = Math.ceil(length / radius);
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    if (!blocked(x + dx * t, focus + dy * t, z + dz * t, radius)) continue;
+  // Raising the eye in a corner can cross a second arch. Recheck the
+  // diagonal after lifting, without starting a second lift.
+  for (let pass = 0; pass < 2; pass++) {
+    const dx = eye.x - x,
+      dy = eye.y - focus,
+      dz = eye.z - z;
+    const length = Math.hypot(dx, dy, dz);
+    const steps = Math.ceil(length / radius);
+    let hit = 0;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (blocked(scenery, x + dx * t, focus + dy * t, z + dz * t, radius)) {
+        hit = i;
+        break;
+      }
+    }
+    if (!hit) return;
     // Leave room for the projection of the eaves, keystones and near plane.
-    const reach = Math.max(0, (i - 1) / steps - 0.85 / length);
+    const reach = Math.max(0, (hit - 1) / steps - 0.85 / length);
+    if (pass && length * reach < 1.65) {
+      // A second obstruction sits too close to fit the camera between it
+      // and the avatar. Stay over the clear footprint below the overhang.
+      let height = focus;
+      while (height < floor + 4.3 && !blocked(scenery, x, height + radius, z, radius)) height += radius;
+      if (height > floor + 2.5) {
+        eye.set(x + 0.04 * sin, height, z + 0.04 * cos);
+        look.set(x, focus, z);
+      }
+      return;
+    }
     eye.set(x + dx * reach, focus + dy * reach, z + dz * reach);
     const lift = near(Math.hypot(dx, dz) * reach, 1, 6);
+    look.set(lerp(look.x, x - 0.1 * sin, lift), lerp(look.y, focus, lift), lerp(look.z, z - 0.1 * cos, lift));
+    if (pass || !lift) return;
     const top = lerp(eye.y, Math.max(eye.y, floor + 6), lift);
     while (eye.y < top) {
       const y = Math.min(top, eye.y + radius);
-      if (blocked(eye.x, y, eye.z, radius)) break;
+      // Trim near the player's shoulders must not pin the eye inside the head.
+      if (blocked(y < floor + 2.85 ? undefined : scenery, eye.x, y, eye.z, radius)) break;
       eye.y = y;
     }
-    look.set(lerp(look.x, x - 0.1 * sin, lift), lerp(look.y, focus, lift), lerp(look.z, z - 0.1 * cos, lift));
-    break;
   }
 }
 

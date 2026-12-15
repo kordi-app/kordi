@@ -25,7 +25,7 @@ export interface Block {
 }
 export const paving: Block[] = [];
 export const masonry: Block[] = [];
-export const flights: { treads: Block[]; dx: number; dz: number }[] = [];
+export const flights: { treads: Block[]; railCount: number; dx: number; dz: number }[] = [];
 export const turrets: { x: number; z: number; base: number; r: number; height: number; cap: number }[] = [];
 
 function solid(b: Block): Solid {
@@ -53,7 +53,8 @@ function tower(x: number, z: number, base: number, r: number, height: number, ca
 }
 
 // The same treads feed the renderer, horizontal collision, and continuous foot height.
-function steps(x: number, z: number, y: number, dx: number, dz: number, rise: number, width = 5) {
+function steps(x: number, z: number, y: number, dx: number, dz: number, rise: number, width = 5, openTop = 0) {
+  const railCount = rise * 4 - openTop;
   const treads: Block[] = [];
   for (let i = 0; i < rise * 4; i++) {
     const at = (i + 0.5) * 0.5;
@@ -68,20 +69,23 @@ function steps(x: number, z: number, y: number, dx: number, dz: number, rise: nu
     };
     treads.push(t);
     solid(t).stair = { dx, dz, rise: 0.25, run: 0.5 };
+    if (i >= railCount) continue;
+    // End the rail at its visible post so it does not protrude into a turn.
+    const length = i === 0 || i === railCount - 1 ? 0.18 : 0.5;
     for (const side of [-1, 1]) {
       const rail = {
         ...t,
         x: t.x + (side * dz * width) / 2,
         z: t.z + (side * dx * width) / 2,
-        w: dx ? 0.5 : 0.12,
-        d: dz ? 0.5 : 0.12,
+        w: dx ? length : 0.12,
+        d: dz ? length : 0.12,
         top: t.top + 0.91,
         h: 1.15,
       };
       solid(rail);
     }
   }
-  flights.push({ treads, dx, dz });
+  flights.push({ treads, railCount, dx, dz });
 }
 
 const foot = { shape: "circle", x: freight.x, z: freight.z, r: freight.radius } as const;
@@ -97,6 +101,26 @@ citadelSolids.push({
     return cargo.fallsLift.direction < 0;
   },
 });
+
+export const wheelCentre: [number, number, number] = [24, 4, 27];
+export const freightPosts = [freight.x - 2.12, freight.x + 2.12];
+export const dockLamps = [
+  [-9, 6, -15.35],
+  [-8.2, 6, -15.25],
+  [-7.35, 6, -15.35],
+  [13.6, 6, -11.8],
+  [22.45, 6, -7],
+  [32.65, 0, 9],
+  [32.65, 0, 15],
+  [15, 22, -14],
+  [15.7, 22, -14],
+] as const;
+for (const x of freightPosts) {
+  citadelSolids.push({ foot: { shape: "circle", x, z: freight.z, r: 0.26 }, bottom: 11, top: 55 });
+}
+for (const [x, y, z] of dockLamps) {
+  citadelSolids.push({ foot: { shape: "circle", x, z, r: 0.16 }, bottom: y, top: y + 2.69 });
+}
 
 // Bays face the path. Their backs, party walls, lintels and roofs are solid too.
 export interface Bay {
@@ -204,7 +228,7 @@ citadelSolids.push({ foot: { shape: "circle", ...well }, bottom: -4, top: 13 });
 wall(3, 39, 15, 12, 12, 13);
 wall(-12, 44, 1, 11, 12, 8);
 wall(-12, 30, 1, 8, 12, 9);
-wall(-6, 24, 12, 1, 12, 10);
+wall(-6, 24.5, 12, 1, 12, 10);
 wall(7, 29, 1, 8, 12, 5);
 wall(-8, 32.8, 7.5, 1.3, 17, 4);
 wall(0, 55.4, 8.2, 1.4, 22, 2);
@@ -274,7 +298,7 @@ deck(17, 21, 18, 35, 0, "canal");
 deck(21, 31, 18, 24, 0, "canal");
 deck(31, 38, 1, 24, 0, "canal");
 chamber(
-  31.2,
+  32.1,
   37.8,
   1.2,
   23.8,
@@ -299,7 +323,7 @@ deck(-11, 6, -13, -10, 6, "canal");
 chamber(
   8.1,
   24,
-  -12.8,
+  -12.5,
   -0.1,
   6,
   13,
@@ -326,7 +350,11 @@ steps(17, -25, 19, 0, 1, 3, 4.4);
 deck(13, 22, -19, -13, 22, "wood");
 steps(22, -16, 22, 1, 0, 3, 4);
 deck(28, 33, -19, -15, 25);
-steps(30.5, -15, 25, 0, 1, 3, 4);
+// Let the window approach cross the top of the stairs. Stop both handrails
+// short of the landing so the last post cannot snag a player turning in.
+steps(30.5, -15, 25, 0, 1, 3, 4, 3);
+deck(28, 28.5, -9.5, -9, 28);
+deck(32.5, 33, -9.5, -9, 28);
 deck(-25, -11, -21, -11, 6, "wood");
 wall(-16, -18, 4.5, 4.5, 6, 9);
 steps(-21, -21, 6, 0, -1, 6, 4.3);
@@ -369,7 +397,7 @@ chamber(25, 36, -3.9, 2.4, 22, 26.8, { west: [[-1, 4.2, 22, 4]], east: [[-1, 4.2
 deck(32, 42, 10, 14, 22, "roof");
 steps(24, 12, 18, 1, 0, 4, 4);
 deck(20, 24, 9, 18, 18, "roof");
-steps(8, 15, 12, 1, 0, 6, 4);
+steps(8, 15, 12, 1, 0, 6, 3.6);
 
 // UPPER CIRCUIT. Both approaches to the beacon are permanent, including
 // the maintenance stair hidden behind the bridge's north parapet.
@@ -377,7 +405,7 @@ deck(-3, 6, -32, -26, 45);
 deck(0, 3, -43, -32, 45);
 deck(-3, 0, -37.5, -32, 45);
 deck(9, 15, -41, -32, 45);
-wall(10, -33.4, 2, 0.65, 45, 1.35);
+wall(9.85, -33.4, 1.7, 0.65, 45, 1.35);
 steps(15, -38, 45, 1, 0, 5, 4.1);
 deck(25, 36, -44, -34, 50);
 chamber(26, 35.5, -43, -34.5, 50, 59, { west: [[-38, 4.5]], east: [[-38, 4.5]] });
@@ -460,9 +488,9 @@ export const parapets = [
 for (const [x, z, w, d, y] of parapets) wall(x, z, w, d, y, 0.84, "court");
 export const planters = [
   [-26, -34, 52],
-  [-18, -34, 52],
+  [-18, -33.5, 52],
   [-23, -44, 52],
-  [-31, -43, 52],
+  [-31.45, -43, 52],
   [28, -44, 60],
   [14, -44, 60],
   [55, 13, 22],

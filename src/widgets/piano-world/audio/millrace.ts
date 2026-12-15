@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { wheelCentre } from "../engine/citadel";
 import { isAudioStarted } from "@/shared/lib/audio";
 
 // A seamless wash with short bubbles. Reuse the already-unlocked world
@@ -35,7 +36,7 @@ export function millrace() {
   source.start();
   return {
     update(x: number, y: number, z: number) {
-      const wheel = Math.max(0, 1 - Math.hypot(x - 25, y - 3, z - 27) / 23);
+      const wheel = Math.max(0, 1 - Math.hypot(x - wheelCentre[0], y - wheelCentre[1], z - wheelCentre[2]) / 23);
       const well = Math.max(0, 1 - Math.hypot(x + 1, y - 12, z - 19) / 18);
       const gate = Math.max(0, 1 - Math.hypot(x + 8, y - 12, z - 31) / 10);
       const volume = Math.max(wheel, well * 0.68, gate * 0.39);
