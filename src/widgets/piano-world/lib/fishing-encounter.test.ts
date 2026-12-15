@@ -4,7 +4,6 @@ import { expect, it } from "vitest";
 import { oceanShadowPose, schoolNear, shadowAtCell } from "../fishing-water";
 import { FISH, COLLECTION_BY_SITE, SPECIES, type Fish } from "./fishing-catalog";
 import { feedingPose } from "./feeding-motion";
-import { isObservation } from "./fishing-encounter";
 import catalog from "./fishing-encounters.json";
 import { applyFishing, emptyFishingLedger } from "./neon-fishing";
 
@@ -52,7 +51,7 @@ it("discovers, reels, records and trades one of each of the 82 species with basi
           expect(cast.cast.encounter!.notice).toBeGreaterThan(catalog.splashMs);
           const turn = oceanShadowPose(home, at + cast.cast.encounter!.notice, home.water, { x: 0, z: 0, facing: 0 });
           expect(cast.cast.lure).toEqual({ x: turn.x, z: turn.z });
-          expect(cast.cast.encounter?.outcome).toBe(isObservation(fish) ? "observe" : "bite");
+          expect(cast.cast.encounter?.outcome).toBe("bite");
           const taps = cast.cast.encounter!.taps;
           expect(taps.length).toBeGreaterThanOrEqual(FISH[fish].minTaps);
           for (let i = 1; i < taps.length; i++) expect(taps[i - 1] - taps[i]).toBeGreaterThanOrEqual(220);

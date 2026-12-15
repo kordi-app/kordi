@@ -15,7 +15,6 @@ export type FishingHabitat = "riffle" | "open" | "sand" | "reef";
 export type FishingFood = typeof FOODS[number];
 export const isFishingFood = (value: unknown): value is FishingFood => FOODS.some(food => food === value);
 export const fishBehavior = (fish: Fish) => catalog.species[fish].behavior;
-export const isObservation = (fish: Fish) => catalog.species[fish].behavior === "observe";
 export const reelRange = (fish: Fish) => catalog.behaviors[catalog.species[fish].behavior as keyof typeof catalog.behaviors];
 export const fishGrade = (fish: Fish) => catalog.species[fish].grade;
 export type Encounter = {
@@ -25,6 +24,7 @@ export type Encounter = {
   food: FishingFood;
   baited?: boolean;
   fish?: Fish | null;
+  /** Older saved casts may still carry "observe". Reel them like any other bite. */
   outcome: "searching" | "empty" | "bite" | "stolen" | "observe";
   notice: number;
   arrival: number;
@@ -111,11 +111,11 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
   const arrival = winner.notice + winner.travel;
   const pause = range(rule.pauseMin, rule.pauseMax);
   const bite = at + arrival + pause;
-  const stolen = streak < 2 && random() < rule.steal;
+  const stolen = streak < 2 && random() < rule.steal && food !== catalog.species[winner.fish].food;
   const count = Math.min(Math.max(1, Math.floor(pause / 220)), Math.max(catalog.species[winner.fish].minTaps, stolen ? 1 : 0, range(rule.tapsMin, rule.tapsMax)));
   const taps = Array.from({ length: count }, (_, i) => Math.round(pause / 2 + ((count - 1) / 2 - i) * Math.max(220, pause / (count + 1))));
   const encounter: Encounter = { version: catalog.version, frightened, food, fish: winner.fish, generation: winner.generation,
-    outcome: stolen ? "stolen" : style === "observe" ? "observe" : "bite",
+    outcome: stolen ? "stolen" : "bite",
     notice: winner.notice, arrival, via: winner.via, taps };
   const end = bite + (stolen ? 0 : range(rule.windowMin, rule.windowMax) + (upgraded ? 800 : 0));
   return { encounter, fish: winner.fish, shadow: winner.key, school, lure: winner.from, dry: false, bite, end };

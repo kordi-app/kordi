@@ -58,7 +58,7 @@ import type { FishingAim } from "./neon-fishing/aim";
 import { useTouchCamera } from "./hooks/use-touch-camera";
 import { useFishingAim } from "./neon-fishing/use-fishing-aim";
 import { CastPreviewContext } from "./neon-fishing/cast-preview";
-import { createFishingSight, FishingSightContext, updateFishingSight } from "./neon-fishing/fishing-sight";
+import { createFishingSight, FishingSightContext, updateFishingSight, visitorFocus } from "./neon-fishing/fishing-sight";
 import { RegionDecor } from "./region-decor";
 import { RemoteKordi } from "./remote-kordi";
 import { StepEffects as WorldEffects, type StepEffectsApi } from "./step-effects";
@@ -414,6 +414,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const tackle = island ? fishing?.current : undefined;
     const fishingTime = Date.now();
     const presentation = tackle && catchPose(tackle, fishingTime);
+    const focus = tackle ? visitorFocus(tackle, fishingTime) : 0;
     const line = tackle?.target && rodLineActive(tackle, fishingTime) ? tackle.target : null;
     const preview = tackle && !steering && !s.airborne ? aimFocus.current : null;
     const atSpring = streamFishing && nearSpring(s.pos.x, s.pos.y, s.pos.z);
@@ -641,13 +642,13 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.4;
         const range = reach - HALL_CAST_LENGTH;
         const portrait = aspect < 1;
-        const waterFocus = portrait ? 0.58 : atSpring ? 0.62 : 0.43;
-        const setback = (portrait ? 16.4 : 9.7) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
+        const waterFocus = (portrait ? 0.58 : atSpring ? 0.62 : 0.43) + .16 * focus;
+        const setback = (portrait ? 16.4 : 9.7) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55) - 1.1 * focus;
         const near = framing ? THREE.MathUtils.clamp(-range * 0.31, 0, 1.05) : 0;
-        const shoulder = framing || fishingReady ? (portrait ? 6.9 : atSpring ? 4.1 : streamFishing ? 2.28 : 4.45) + near : 1.4;
+        const shoulder = framing || fishingReady ? (portrait ? 6.9 : atSpring ? 4.1 : streamFishing ? 3.65 : 4.45) + near : 1.4;
         look.set(
           s.pos.x + dx * waterFocus,
-          s.pos.y + (portrait ? -0.32 : 0.72) - THREE.MathUtils.clamp(range * 0.075, -0.25, 0.27),
+          s.pos.y + (portrait ? -0.32 : 0.72) - THREE.MathUtils.clamp(range * 0.075, -0.25, 0.27) - .4 * focus,
           s.pos.z + dz * waterFocus,
         );
         wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + (portrait ? 8.7 : atSpring ? 7.75 : streamFishing ? 5.1 : 6.25) + near * 0.55, look.z - fz * setback - fx * shoulder);

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { fishingHabitat, isFishingWater } from "./engine/hall-shore";
 import { oceanShadowPose, schoolNear, shadowAtCell, visibleSchool } from "./fishing-water";
 import { specimen } from "./lib/fish-record";
-import { SPLASH_MS } from "./lib/fishing-encounter";
+import { planEncounter, SPLASH_MS } from "./lib/fishing-encounter";
 import { applyFishing, emptyFishingLedger, readFishingLedger, type FishingLedger } from "./lib/neon-fishing";
 import { selectWorldHarbor } from "./lib/world-harbor-view";
 
@@ -10,6 +10,35 @@ import { selectWorldHarbor } from "./lib/world-harbor-view";
 const goldTime = 1768357800000;
 const water = (point: { x: number; z: number }) => isFishingWater(false, point);
 const ordinary = () => .6;
+
+it("matches the member's minnow encounter when the right food prevents theft", () => {
+  const plan = (food: "basic" | "insect") => planEncounter("stream", { x: 49.63, z: 6.17 }, 1797991986925,
+    food, false, {}, 0, false, p => isFishingWater(true, p), () => .01);
+  const basic = plan("basic");
+  expect(basic.encounter).toMatchObject({ fish: "minnow", outcome: "stolen" });
+  const matched = plan("insect");
+  expect(matched.shadow).toBe(basic.shadow);
+  expect(matched.encounter.outcome).toBe("bite");
+  expect(matched.end).toBeGreaterThan(matched.bite);
+});
+
+it.each([
+  ["stream", 49, 5, 36_000],
+  ["stream", -76.8, -51.5, 48_000],
+  ["north", 16, -85, 48_000],
+  ["front", -2, 58, 48_000],
+] as const)("matches the expired preview and ledger cooldown at %s (%d, %d)", (site, x, z, ms) => {
+  const end = goldTime + 5000;
+  const cast = { site, id: "line", shadow: "12:1", target: { x, z }, bite: end - 900, end, fish: "minnow" as const };
+  const ledger = { ...emptyFishingLedger(), cast };
+  expect(selectWorldHarbor(ledger)?.collection.expired?.shy[cast.shadow]).toBe(end + ms);
+  for (const at of [cast.bite - 1, cast.bite, end + 1]) {
+    const saved = applyFishing(ledger, { type: "reel", site, at, id: cast.id }).ledger;
+    expect(saved.shy[cast.shadow]).toBe(at + ms);
+  }
+  const late = applyFishing(ledger, { type: "reel", site, at: end + ms, id: cast.id });
+  expect(late.ledger.shy[cast.shadow]).toBeUndefined();
+});
 
 function hook(ledger: FishingLedger, x: number, z: number, at: number) {
   const [home] = schoolNear("front", shadowAtCell(x, z)!, .01, at, water, undefined, ledger.replacements);

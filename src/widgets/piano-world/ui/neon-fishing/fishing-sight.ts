@@ -1,5 +1,16 @@
 import { createContext } from "react";
-import { Ray, Vector3, type Box3, type Vector3Like } from "three";
+import { MathUtils, Ray, Vector3, type Box3, type Vector3Like } from "three";
+import type { FishingMotion } from "@/entities/character";
+
+/** Only frame a rare visitor once it actually starts to turn towards the float. */
+export function visitorFocus(rod: FishingMotion, now: number) {
+  const cue = rod.encounter;
+  if (rod.reduced || rod.dry || !cue || (cue.grade ?? 0) < 3) return 0;
+  const approach = rod.castAt + cue.notice;
+  const leave = rod.reelAt || rod.endAt;
+  if (leave < approach) return 0;
+  return MathUtils.smoothstep(now - approach, 0, 850) * (1 - MathUtils.smoothstep(now - leave, 0, 550));
+}
 
 function createSightLine() {
   return { ray: new Ray(), distanceSquared: 0 };

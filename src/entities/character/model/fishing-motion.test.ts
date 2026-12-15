@@ -155,6 +155,10 @@ it("keeps tension until the first mitten takes the load and delays the heavy ret
   const light = { ...heavy, catchGrip: { ...heavy.catchGrip!, effort: .05 } };
   const pull = rodPose(heavy, reelAt + 220);
   expect(pull.progress).toBe(1);
+  const surge = rodPose(heavy, reelAt + 310);
+  expect(surge.progress).toBe(1);
+  expect(surge.flex).toBeGreaterThan(pull.flex + .15);
+  expect(rodPose(heavy, reelAt + 550).progress).toBeLessThan(1);
   expect(pull.flex).toBeGreaterThan(rodPose(light, reelAt + 220).flex);
   expect(rodPose(light, reelAt + 220).progress).toBeLessThan(.9);
   expect(rodPose(heavy, reelAt + 939)).toMatchObject({ progress: 0, flex: 0 });

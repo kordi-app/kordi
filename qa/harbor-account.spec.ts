@@ -81,16 +81,16 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
 
     // Stop once the actual haul covers the outfit and bait.
     let value = 0;
-    let shy: Ledger["shy"] = {};
+    let school: Pick<Ledger, "shy" | "replacements"> = { shy: {}, replacements: {} };
     for (let i = 0; value < shoppingBudget; i++) {
       await expect(panel.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
       // Fish can swim outside the unbaited lure range between aiming and the server receiving the cast.
       await expect(async () => {
-        const screen = await aimAtFish(page, shy);
+        const screen = await aimAtFish(page, school.shy, school.replacements);
         const result = await takeAction(page, () => page.mouse.click(screen.x, screen.y), "cast", "dry");
         if (result.ledger.cast?.encounter?.outcome === "stolen") {
           const reset = await takeAction(page, () => page.keyboard.press("r"), "early", "stolen");
-          shy = reset.ledger.shy;
+          school = reset.ledger;
           throw new Error("Trying the next passing fish after a bait theft");
         }
         if (result.receipt?.type === "dry") {
@@ -99,19 +99,26 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
         expect(result.receipt?.type).toBe("cast");
         // A live cast initially reports "searching". The later search can
         // resolve to a bait theft, which never enters the bite window.
-        const outcome = panel.locator('[role="status"]:is([data-phase="bite"],[data-phase="stolen"])');
+        const quiet = panel.locator('[role="status"][data-phase="searching"]').filter({ hasText: "아직 반응이 없어요" });
+        const outcome = panel.locator('[role="status"]:is([data-phase="bite"],[data-phase="stolen"])').or(quiet);
         await outcome.waitFor({ state: "visible", timeout: 30_000 });
+        if (await quiet.isVisible()) {
+          // A searching line stays in the water until the player acts on the hint.
+          const reset = await takeAction(page, () => page.keyboard.press("r"), "retracted");
+          school = reset.ledger;
+          throw new Error("Trying another shadow after the quiet-water hint");
+        }
         if (await outcome.getAttribute("data-phase") === "stolen") {
           await expect(panel.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
-          shy = (await ledger(page)).shy;
+          school = await ledger(page);
           throw new Error("Trying another fish after a delayed bait theft");
         }
       }).toPass({ timeout: 75_000 });
-      const result = await takeAction(page, () => panel.getByRole("button", { name: /^(줄 감기|기록하기)$/ }).click(), "caught");
+      const result = await takeAction(page, () => panel.getByRole("button", { name: "줄 감기", exact: true }).click(), "caught");
       const fish = FISH[result.receipt?.fish as Fish];
       expect(fish, "A successful reel identifies a catalog fish").toBeDefined();
       value += fish.price;
-      shy = result.ledger.shy;
+      school = result.ledger;
       await expect(panel.getByText(`어망 · ${i + 1}마리`)).toBeVisible();
     }
     expect(value).toBeGreaterThanOrEqual(shoppingBudget);
@@ -124,7 +131,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await teleport(page, { x: stall.x, y: 0, z: stall.z });
     await page.getByRole("button", { name: /어시장 상인과 거래/ }).click();
     const panel = page.getByRole("dialog");
-    const sale = await takeAction(page, () => panel.getByRole("button", { name: new RegExp(`(어망 비우고|어획물·기록 전달).*${proceeds} 노트`) }).click(), "sold");
+    const sale = await takeAction(page, () => panel.getByRole("button", { name: new RegExp(`어망 비우고.*${proceeds} 노트`) }).click(), "sold");
     expect(sale.ledger.coins).toBe(proceeds);
     expect(sale.ledger.basket).toEqual({});
     await expect(panel.getByRole("button", { name: "어망이 비었어요" })).toBeDisabled();

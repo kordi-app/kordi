@@ -1,5 +1,27 @@
 import * as Tone from "tone";
 
+/** A quiet ascending fifth, distinct from the water sounds at the float. */
+export function playRareApproach() {
+  const context = Tone.getContext();
+  const output = Tone.getDestination();
+  if (context.state !== "running" || output.mute) return;
+  const rate = 22050;
+  const audio = context.createBuffer(1, Math.round(rate * .46), rate);
+  const pcm = audio.getChannelData(0);
+  for (const [start, hz] of [[0, 659.25], [.115, 987.77]]) {
+    for (let i = Math.ceil(start * rate); i < pcm.length; i++) {
+      const t = i / rate - start;
+      const envelope = (1 - Math.exp(-180 * t)) * Math.exp(-16 * t);
+      pcm[i] += .09 * envelope * Math.sin(2 * Math.PI * hz * t);
+    }
+  }
+  const source = context.createBufferSource();
+  source.buffer = audio;
+  Tone.connect(source, output);
+  source.onended = () => source.disconnect();
+  source.start();
+}
+
 /** A short water cue, routed through the same output and mute as the world. */
 export function playFishingBite(gentle = false) {
   const context = Tone.getContext();

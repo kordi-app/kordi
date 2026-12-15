@@ -56,6 +56,8 @@ for (const site of ["stream", "front", "north"] as const) {
         await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         await page.clock.setFixedTime(line.bite + 50);
         await expect(dialog.getByRole("status")).toHaveAttribute("data-phase", "bite");
+        expect(line.encounter!.outcome).toBe("bite");
+        await expect(dialog.getByRole("button", { name: "줄 감기", exact: true })).toBeEnabled();
         await page.keyboard.press("r");
         await expect(page.locator("[data-fishing-catch]")).toContainText(ko.neonFishing[fish]);
         const saved = await page.evaluate(async id => new Promise(resolve => {

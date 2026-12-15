@@ -41,12 +41,12 @@ export function routeHeading(incoming: number, outgoing: number, progress: numbe
 }
 
 /** Integrate forward strokes instead of sweeping the whole escape distance around the bait. */
-export function escapeOffset(heading: number, elapsed: number, size: number, observing: boolean) {
+export function escapeOffset(heading: number, elapsed: number, size: number) {
   const duration = Math.min(1150, Math.max(0, elapsed));
   let x = 0, z = 0, prior = 0;
   for (let t = 0; t < duration; t += 40) {
     const end = Math.min(t + 40, duration);
-    const angle = heading + (observing ? 0 : escapeTurn((t + end) * .5, size));
+    const angle = heading + escapeTurn((t + end) * .5, size);
     const u = end / 1150;
     const distance = 1.85 * (.52 * u + .48 * easeUnit(u));
     x += Math.sin(angle) * (distance - prior);

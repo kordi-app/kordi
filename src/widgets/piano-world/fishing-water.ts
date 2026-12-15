@@ -12,6 +12,10 @@ export type Chase = Pursuer;
 export type FishShadow = CastTarget & { route?: SwimRoute; chase?: Chase; facing: number; size: number; cellX: number; cellZ: number; key: string };
 export const SHADOW_SPACING = 4;
 export const SHADOW_COOLDOWN_MS = 48_000;
+/** The summit pond shares the stream site, but has its own population. */
+export function shadowCooldownMs(site: FishingSite, target?: CastTarget | null) {
+  return site === "stream" && target && !inSpring(target) ? 36_000 : SHADOW_COOLDOWN_MS;
+}
 /** Only cells fished during their current school hour need an override. */
 export type Replacements = Readonly<Record<string, { hour: number; generation: number }>>;
 // The two perpendicular components are bounded by .94 + .28 and .76 + .20.

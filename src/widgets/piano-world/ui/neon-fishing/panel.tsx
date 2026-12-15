@@ -7,7 +7,7 @@ import { CATCH_SHOW_MS, IDLE_ROD, nibbleOffsets, type RodAction } from "@/entiti
 import { FishingFoodSelect } from "./food-select";
 import { weatherAt, worldNow, worldTime } from "../../world-clock";
 import { specimen } from "../../lib/fish-record";
-import { fishBehavior, isObservation } from "../../lib/fishing-encounter";
+import { fishBehavior, SEARCH_MS, SPLASH_MS } from "../../lib/fishing-encounter";
 import { BookOpen, Timer, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
@@ -36,7 +36,7 @@ import type { RefObject } from "react";
 import { fishingSite, type MarketStop } from "../../engine/neon-stops";
 import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
-import { playFishingBite } from "../../audio/fishing-bite";
+import { playFishingBite, playRareApproach } from "../../audio/fishing-bite";
 import { FishingArt } from "./art";
 import { TouchStick } from "../hud/touch-controls";
 import { AIM_ARROWS, isAimArrow, type AimArrow, type AimResult, type FishingAim } from "./aim";
@@ -89,7 +89,9 @@ function castRod(cast: FishingCast, fallback?: Extract<FishingAction, { type: "c
   }
   return { ...IDLE_ROD, preparedFish: fish, sample: fish ? specimen(fish, cast.shadow, cast.school ?? cast.started ?? cast.bite, cast.encounter?.generation) : undefined,
     lineId: cast.id, castAt: cast.started ?? fallback?.at ?? cast.bite - 4000,
-    encounter: cast.encounter ? { ...cast.encounter, school: cast.school, motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined, target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
+    encounter: cast.encounter ? { ...cast.encounter, school: cast.school, grade: fish ? FISH[fish].grade : undefined,
+      motion: fish ? FISH[fish].motion : undefined, minShore: fish ? FISH[fish].minShore : 0, behavior: fish ? fishBehavior(fish) : undefined } : undefined,
+    target: cast.target ?? fallback?.target, dry: cast.dry, lure: cast.lure ?? undefined, lureKey: cast.shadow,
     lureProfile: fish ? SHADOW_PROFILES[fish] : undefined, biteAt: cast.bite, endAt: cast.end };
 }
 
@@ -206,6 +208,15 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   }, [roundRunning, site]);
   const drySettles = cast?.dry && cast.started != null ? (cast.encounter ? cast.end : cast.started + 1800) : 0;
   const approachAt = cast?.encounter && cast.started != null ? cast.started + cast.encounter.notice : 0;
+  const visitor = cast?.encounter?.fish ?? cast?.fish;
+  const rareApproach = phase === "waiting" && visitor && FISH[visitor].grade >= 3 && now >= approachAt;
+  const heardApproach = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rareApproach || !cast || heardApproach.current === cast.id) return;
+    heardApproach.current = cast.id;
+    // Never replay an old cue over the decisive signal on resume.
+    if (!suspended && !document.hidden && Date.now() < cast.bite - 500) playRareApproach();
+  }, [rareApproach, cast, suspended]);
   const boundary = reeling || !line || !lineBlocksCast ? null
     : searching ? (line.recastAfter ?? line.end) + 1
     : now < drySettles ? drySettles
@@ -447,11 +458,18 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   function fishingStatus() {
     if (reeling) return t("reeling");
     if (invalidAim) return t("invalidAim");
-    if (caught && !line) return t(isObservation(caught) ? "recorded" : "caught", { fish: t(caught) });
+    if (caught && !line) return t("caught", { fish: t(caught) });
     if (otherShore) return t("lineAtOtherPier", { pier: t(siteTitle(otherShore)) });
     if (!cast && (line || receipt?.type === "stale")) return t("lineEnded");
     if (phase === "stolen" || receipt?.type === "stolen") return t("stolen");
-    if (cast?.encounter?.outcome === "searching") return t(searching ? "watchFloat" : "lineEnded");
+    if (cast?.encounter?.outcome === "searching") {
+      if (!searching) return t("lineEnded");
+      if (cast.encounter.frightened?.length) return t("scared");
+      if (cast.encounter.notice >= SPLASH_MS + 3 * SEARCH_MS) {
+        return t(kind === "hallStreamFishing" ? "quietCreek" : "quietWater");
+      }
+      return t("watchFloat");
+    }
     if (phase === "emptyWater") return t(holdingEmpty ? handheld ? "dryTouch" : "dryWater" : "emptyWater");
     if (phase === "dry") return t(now < drySettles ? "watchFloat" : handheld ? "dryTouch" : "dryWater");
     if (receipt?.type === "retracted") return t("lineRetracted");
@@ -460,12 +478,12 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     if (receipt?.type === "tourneyReward") return t.rich("tourneyReward", { money: () => <NoteAmount amount={receipt.coins} /> });
     if (receipt?.type === "tourneyFinished") return t("tourneyFinished");
     if (phase === "waiting" && now < approachAt) return t("watchFloat");
-    if (phase === "waiting" && handheld) return t("waiting");
-    if (phase === "waiting") return t(cast?.encounter?.outcome === "observe" ? "observeHint" : "nibbleHint");
-    if (phase === "bite") return t(cast?.encounter?.outcome === "observe" ? "recordNow" : "bite");
+    if (rareApproach) return t("rareApproach");
+    if (phase === "waiting") return t(handheld ? "waiting" : "nibbleHint");
+    if (phase === "bite") return t("bite");
     if (phase === "late" || receipt?.type === "late") return t("late");
     if (receipt?.type === "early") return t("early");
-    return t(handheld ? "aimStickHint" : "ready");
+    return t(handheld ? "startAimTouch" : "startAim");
   }
 
   const localGuide = site && ledger && (
@@ -518,7 +536,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     </div>
   );
 
-  const actionLabel = t(showReel ? cast?.encounter?.outcome === "observe" && phase === "bite" ? "recordButton" : "reel" : "cast");
+  const actionLabel = t(showReel ? "reel" : "cast");
   const aimStick = useCallback((x: number, z: number) => {
     const api = aim?.current;
     if (!api) return;
@@ -671,7 +689,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                         <li key={id} className="flex min-h-12 items-center justify-between gap-2 px-2.5 text-sm">
                           <span className="flex items-center gap-1 font-semibold">
                             <FishPlate fish={id} className="block h-10 w-16 shrink-0" />
-                            {isObservation(id) ? t("recordName", { fish: t(id) }) : t(id)}
+                            {t(id)}
                           </span>
                           <span className="text-right text-[#cfdbd5]">
                             {t.rich("stockPrice", { count: ledger.basket[id], money: () => <NoteAmount amount={FISH[id].price} /> })}
@@ -688,7 +706,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                     disabled={!member || busy || !value}
                     onClick={() => void run({ type: "sell" })}
                   >
-                    {value ? t.rich(SPECIES.some(id => isObservation(id) && ledger.basket[id] > 0) ? "exchangeHaul" : "sell", { money: () => <NoteAmount amount={value} /> }) : t("empty")}
+                    {value ? t.rich("sell", { money: () => <NoteAmount amount={value} /> }) : t("empty")}
                   </button>
                   <p role="status" className="text-sm text-[#e6d4a4]">
                     {member && (receipt?.type === "walletFull" ? walletLimit() : sold !== null ? t.rich("sold", { money: () => <NoteAmount amount={sold} /> }) : <NoteBalance amount={ledger.coins} />)}

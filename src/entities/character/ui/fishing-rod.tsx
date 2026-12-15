@@ -187,7 +187,6 @@ export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
     swing.lastZ = tz;
     const restY = ty - Math.sqrt(.31 ** 2 - swing.offset ** 2),
       restZ = tz + .026 + swing.offset;
-    const observing = m.encounter?.outcome === "observe";
     const clock = m.pendingReelAt ?? now;
     const settle = p.cast && !m.reduced ? -.062 * Math.sin((1 - p.splash) * 9) * p.splash ** 2 : 0;
     const bobbing = settle - p.depth - .035 * p.nibble + (m.reduced ? 0 : .012 * Math.sin((m.reelInputAt ?? clock) * .004));
@@ -253,7 +252,7 @@ export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
       if (visible && kind) {
         const age = Math.max(0, (now - m.castAt - 860) / 1000);
         const drift = m.reduced ? 0 : age;
-        const cloud = kind === "plankton" || observing;
+        const cloud = kind === "plankton";
         food.current.position.set(fx, point.y - .005, fz);
         for (let i = 0; i < food.current.children.length; i++) {
           const crumb = food.current.children[i] as THREE.Mesh;
@@ -288,9 +287,6 @@ export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
       : 0.119 + .06 * p.nibble + 0.014 * Math.sin(clock * 0.003);
     if (churn) {
       ring.current.scale.setScalar((.12 + .23 * show.load + .055 * Math.sin(32 * p.reel)) * THREE.MathUtils.smoothstep(p.progress, .62, .86));
-    } else if (observing && m.encounter && !p.pulling && now >= m.castAt + m.encounter.arrival) {
-      const progress = THREE.MathUtils.clamp((now - m.castAt - m.encounter.arrival) / Math.max(1, m.biteAt - m.castAt - m.encounter.arrival), 0, 1);
-      ring.current.scale.setScalar(p.biting ? .18 : .55 - .37 * progress);
     } else ring.current.scale.setScalar(m.reduced ? 0.14 : size);
   });
   return (

@@ -6,7 +6,7 @@ import type { CastTarget } from "../fishing-target";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, tailorSlot, tryTailorItem, type TailorItemId, type TailorLook, type TailorSlot } from "@/entities/character/catalog";
 
 import { FISH, SPECIES, fishReelWindow, fishingDay, fishAt, type Fish, type FishingSite } from "./fishing-catalog";
-import { SHADOW_COOLDOWN_MS, schoolHour, shadowCell, type Replacements } from "../fishing-water";
+import { shadowCooldownMs, schoolHour, shadowCell, type Replacements } from "../fishing-water";
 
 export * from "./fishing-catalog";
 export const hasNoteWallet = (owner: string) => owner.startsWith("member:");
@@ -138,7 +138,8 @@ export function finishShadow(ledger: FishingLedger, at: number) {
   if (!cast?.shadow) return { shy, replacements: ledger.replacements };
   const synced = worldNow(at);
   const key = cast.shadow;
-  if (at < cast.end + SHADOW_COOLDOWN_MS) shy[key] = at + SHADOW_COOLDOWN_MS;
+  const cooldown = shadowCooldownMs(cast.site, cast.target);
+  if (at < cast.end + cooldown) shy[key] = at + cooldown;
   const replacements = Object.fromEntries(Object.entries(ledger.replacements).filter(([id, entry]) => {
     const { cellX, cellZ } = shadowCell(id);
     return entry.hour === schoolHour(cellX, cellZ, synced);

@@ -343,29 +343,68 @@ test("a waiting withdrawal cannot hook a fish and a slow catch never flashes an 
   expect(caught.basket.clownfish).toBe(1);
 });
 
-test("a whale shark observation shows the live specimen and retains its record exchange value", async ({ page }) => {
-  const start = Date.now();
+test("creek hints keep the species hidden and distinguish a splash from quiet water", async ({ page }) => {
+  const start = Date.UTC(2026, 11, 15, 3);
   await page.clock.setFixedTime(start);
   await openWorld(page, "hall");
-  const pier = await openPier(page, false);
-  await seedGuestLine(page, {
-    id: "observed-whale", site: "front", fish: "whaleShark", started: start,
-    bite: start + 4000, end: start + 5800, target: { x: -2, z: 58 },
-    encounter: { version: 2, fish: "whaleShark", outcome: "observe", food: "plankton", notice: 300, arrival: 2800, taps: [] },
-  });
-  await expect(pier.getByRole("button", { name: "줄 감기" })).toBeEnabled();
-  await page.clock.setFixedTime(start + 4000);
-  const record = pier.getByRole("button", { name: "기록하기" });
-  await expect(record).toBeEnabled();
-  await record.click();
-  await expect(page.locator("[data-fishing-catch]")).toContainText("고래상어 관찰 기록");
-  await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
-  await page.clock.setFixedTime(start + 9000);
-  await pier.getByRole("button", { name: /이곳의 어종/ }).click();
-  await pier.getByRole("button", { name: /고래상어/ }).click();
-  await expect(pier.getByText(/관찰 기록 교환가/)).toBeVisible();
-  await expect(pier.getByRole("img", { name: "180 노트" })).toBeVisible();
+  await teleport(page, { x: 49, y: .5, z: 0 });
+  await page.getByRole("button", { name: "실로폰 다리에서 낚시" }).click();
+  const dock = page.getByRole("dialog");
+  await dock.getByRole("button", { name: "이곳의 어종" }).click();
+  const clue = dock.locator("[data-fishing-clue]");
+  await expect(clue).toContainText("곤충 미끼");
+  await dock.getByRole("button", { name: "미발견 2번", exact: true }).press("Enter");
+  await expect(clue).toContainText("가라앉는 먹이");
+  await expect(dock).not.toContainText("붕어");
+  await dock.getByRole("button", { name: "낚시로 돌아가기" }).click();
+  const status = dock.getByRole("status");
+  for (const frightened of [true, false]) {
+    const notice = frightened ? 3260 : 8060;
+    await page.clock.setFixedTime(start + notice - 1700);
+    await seedGuestLine(page, {
+      id: String(notice), site: "stream", target: { x: 49, z: 4.6 }, started: start,
+      bite: start + notice, end: start + notice + 12000, dry: true,
+      encounter: { version: 3, food: "basic", outcome: "searching", notice, arrival: notice, taps: [],
+        frightened: frightened ? ["12:1"] : [] },
+    });
+    await expect(status).toContainText(frightened ? "물보라에 놀라" : "다리 건너편");
+    await expect(status).toHaveAttribute("data-phase", "searching");
+    await page.keyboard.press("r");
+    await expect(status).toHaveAttribute("data-phase", "ready");
+    expect((await readGuestLedger(page)).replacements).toEqual({});
+  }
 });
+
+for (const [fish, name, price] of [["whaleShark", "고래상어", 180], ["mantaRay", "만타가오리", 120]] as const) {
+  test(`a saved ${fish} is reeled into both hands and kept in the basket`, async ({ page }) => {
+    const start = Date.now();
+    await page.clock.setFixedTime(start);
+    await openWorld(page, "hall");
+    const pier = await openPier(page, false);
+    // Resume a cast saved before both species became regular catches.
+    await seedGuestLine(page, {
+      id: fish, site: "front", fish, started: start,
+      bite: start + 4000, end: start + 5800, target: { x: -2, z: 58 }, lure: { x: -3, z: 58 },
+      encounter: { version: 2, fish, outcome: "observe", food: "plankton", notice: 300, arrival: 2800, taps: [] },
+    });
+    const reel = pier.getByRole("button", { name: "줄 감기", exact: true });
+    await expect(reel).toBeEnabled();
+    await page.clock.setFixedTime(start + 4000);
+    await expect(pier.getByRole("status")).toHaveAttribute("data-phase", "bite");
+    await reel.click();
+    await expect(page.locator("[data-fishing-catch]")).toContainText(`${name} 낚시 성공`);
+    await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.catchShownAt)).toBeDefined();
+    await page.clock.setFixedTime(start + 5950);
+    await expect.poll(() => page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe(fish);
+    await expect.poll(() => page.evaluate(() => window.__kordi?.lureShadow)).toBe("hidden");
+    await page.clock.setFixedTime(start + 9000);
+    await expect(pier.getByText("어망 · 1마리")).toBeVisible();
+    await pier.getByRole("button", { name: /이곳의 어종/ }).click();
+    await pier.getByRole("button", { name }).click();
+    await expect(pier.getByText(/마라의 매입가/)).toBeVisible();
+    await expect(pier.getByRole("img", { name: `${price} 노트` })).toBeVisible();
+  });
+}
 
 test("a Blender hammerhead flexes as it comes out of the water and settles in both hands", async ({ page }) => {
   const errors: string[] = [];

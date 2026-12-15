@@ -246,7 +246,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       let panic = 0;
       if (state?.target && state.encounter?.frightened?.includes(fish.key)) {
         const elapsed = now - state.castAt - SPLASH_MS;
-        const flight = smooth(elapsed, 0, 700) * (1 - smooth(elapsed, 750, 1800));
+        const flight = reduced ? 0 : smooth(elapsed, 0, 370) * (1 - smooth(elapsed, 950, 2150));
         panic = flight;
         if (flight > 0) {
           const away = Math.atan2(swam.x - state.target.x, swam.z - state.target.z);
@@ -325,7 +325,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         const direction = via ? routeHeading(Math.atan2(via.x - cue.x, via.z - cue.z),
           Math.atan2(cue.tx - via.x, cue.tz - via.z), toward, part) : bearing;
         heading = lerpAngle(originalHeading ?? direction, direction, smooth(time, approachAt, approachAt + 300));
-        if (!turning && cue.encounter.outcome !== "observe") {
+        if (!turning) {
           // Share one progress curve with the mouth offset. Easing it separately
           // made the body reverse near the end of a short strike.
           approach = progress;
@@ -340,7 +340,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
           // Broad hunters inspect from the side. A full orbit in the short
           // bite window would spin their tail through the float.
           const arc = Math.sin(Math.PI * wait);
-          const probing = style === "circle" && cue.encounter.outcome !== "observe";
+          const probing = style === "circle";
           const side = probing ? .26 * arc : pose.side;
           const forward = probing ? -.28 * arc : pose.forward;
           // Once the mouth reaches the lure, inspect with a short nod.
@@ -394,11 +394,10 @@ export function FishingShadows({ position, stream, fishing, collection }: {
         // Release the mouth before turning. Pivoting around a fixed hook
         // makes long bodies sweep backwards across the bait.
         const start = cue.departure ??= { x: cue.centre?.x ?? x, z: cue.centre?.z ?? z, heading };
-        const observing = cue.encounter?.outcome === "observe";
-        const turn = observing ? 0 : escapeTurn(elapsed, cue.profile[1]);
+        const turn = escapeTurn(elapsed, cue.profile[1]);
         heading = start.heading + turn;
         bank = bank * (1 - smooth(elapsed, 0, 200)) + .85 * Math.sin(turn / .77);
-        const travel = escapeOffset(start.heading, elapsed, cue.profile[1], observing);
+        const travel = escapeOffset(start.heading, elapsed, cue.profile[1]);
         const next = { x: start.x + travel.x, z: start.z + travel.z };
         ({ x, z } = stayInWater(cue.water, start, next));
       }

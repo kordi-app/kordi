@@ -19,7 +19,7 @@ it("rounds a waypoint through the short angle even across north/south angle wrap
 it("advances along the changing escape heading rather than rotating about the hook", () => {
   let previous = { x: 0, z: 0 };
   for (let t = 20; t <= 1140; t += 20) {
-    const next = escapeOffset(.8, t, 4, false);
+    const next = escapeOffset(.8, t, 4);
     const heading = .8 + escapeTurn(t - 10, 4);
     const dx = next.x - previous.x, dz = next.z - previous.z;
     expect(dx*Math.sin(heading) + dz*Math.cos(heading)).toBeGreaterThan(.98 * Math.hypot(dx,dz));

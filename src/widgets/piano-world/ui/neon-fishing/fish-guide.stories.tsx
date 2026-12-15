@@ -19,13 +19,26 @@ type Story = StoryObj<typeof meta>;
 export const PianoBeach: Story = { args: { site: "front" } };
 export const NorthShore: Story = { args: { site: "north" } };
 
+export const Undiscovered: Story = {
+  args: { site: "stream", ledger: emptyFishingLedger() },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/개울의 여울 · 곤충 미끼|Creek riffles · Insect/)).toBeVisible();
+    const second = canvas.getByRole("button", { name: /미발견 2번|Undiscovered species 2$/ });
+    second.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(second).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.getByText(/가라앉는 먹이|Sinking morsel/)).toBeVisible();
+    await expect(canvas.queryByText(/붕어|Crucian/)).toBeNull();
+  },
+};
+
 export const MantaRay: Story = {
   args: { site: "front", initialFish: "mantaRay", now: Date.UTC(2026, 6, 7, 4) },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("heading", { name: /27종|27 species/ })).toBeVisible();
     await expect(canvas.getByRole("button", { name: /^(만타가오리|Manta Ray)$/ })).toHaveAttribute("aria-pressed", "true");
     await expect(canvas.getByText(/출현 확률|Spawn chance/)).toBeVisible();
-    await expect(canvas.getByText(/0\.86초|0\.86s/)).toBeVisible();
+    await expect(canvas.getByText(/1\.4~2\.1초|1\.4.*2\.1s/)).toBeVisible();
   },
 };
 

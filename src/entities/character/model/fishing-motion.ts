@@ -9,7 +9,7 @@ export interface RodAction {
   biteAt: number;
   endAt: number;
   encounter?: { outcome: "searching" | "empty" | "bite" | "stolen" | "observe"; food: string; school?: number | null; notice: number; arrival: number;
-    minShore?: number; behavior?: string; motion?: string; frightened?: readonly string[];
+    minShore?: number; grade?: number; behavior?: string; motion?: string; frightened?: readonly string[];
     via?: { x: number; z: number } | null; taps: readonly number[] };
   lureKey?: string | null;
   reelAt: number;
@@ -217,11 +217,16 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const effort = state.catchGrip?.effort ?? Math.min(1, Math.sqrt((state.sample?.grams ?? 0) / 110000));
   const load = pulling && state.caught && !reduced ? effort : 0;
   const drag = smooth(load, .55, 1);
-  const retrieve = ease((reel - .22 * drag) / (.49 + .20 * reach + .025 * load));
+  // A second pull loads the tip before the fish breaks the surface. Compress
+  // the free part of the return so the lift still meets the hands on time.
+  const resistance = drag * smooth(reel, .16, .31) * (1 - smooth(reel, .32, .52));
+  pitch += .23 * resistance;
+  const retrieve = ease((reel - .36 * drag) / (.49 + .20 * reach + .025 * load - .14 * drag));
   const biteFlex = biting ? .12 * ease((now - state.biteAt) / 85) : 0;
   const flex = reduced ? 0 : pulling && state.caught
     ? (.12 * ease(((input ?? state.reelAt) - state.biteAt) / 85) + (.18 + .70 * load) * ease(reel / .16))
       * (1 - ease((reel - .22 - .21 * drag) / .42))
+      * (1 - .32 * drag * smooth(reel, .12, .2) * (1 - smooth(reel, .2, .31)))
     : biteFlex + .045 * nibble;
   const progress = pulling ? releaseAtReel * (1 - retrieve) : cast ? landed * (1 - expired) : 0;
   // A distant float skims towards the angler before lifting. Blend the
@@ -238,7 +243,7 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const splash = wet && !reduced && impact >= 0 ? Math.max(0, 1 - impact / (pulling ? .56 : .44)) : 0;
   // The tip remains readable. Reeling releases the actual dip at input, never a new full plunge.
   const biteAge = (input ?? now) - state.biteAt;
-  const dipped = state.encounter?.outcome !== "observe" && (biting || (pulling && state.caught));
+  const dipped = biting || (pulling && state.caught);
   const dip = dipped ? (reduced ? 1 : ease(biteAge / 105)) * (pulling ? 1 - ease(reel / .14) : 1) : 0;
   const depth = .09 * dip;
   return { flex, height, sweep, tilt, depth, nibble, pitch, lift: reduced ? 0 : lift + (deployed ? .16 * tension : 0), progress, biting, pulling, toss, cast, splash, reel };

@@ -30,7 +30,7 @@ function sameReplacements(a: FishingLedger["replacements"], b: FishingLedger["re
 export function selectWorldHarbor(ledger: FishingLedger | null, previous?: WorldHarbor | null): WorldHarbor | null {
   if (!ledger) return null;
   const { wardrobe, donated, models, shy, replacements, cast } = ledger;
-  // Small differences in request timing are noise for an hourly school and a 48s cooldown.
+  // Small differences in request timing are noise for the school and cooldowns.
   const clockOffset = Math.round((ledger.clockOffset ?? 0) / 250) * 250;
   const look = previous && sameLook(previous.look, wardrobe.look) ? previous.look : wardrobe.look;
   const old = previous?.collection;
