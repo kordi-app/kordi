@@ -2,15 +2,23 @@ import { test, expect, type Page } from "@playwright/test";
 import { collectErrors, openWorld, teleport, waitForRegion, where } from "./world";
 
 async function walk(page: Page, axis: "x" | "z", target: number) {
-  const sign = Math.sign(target - (await where(page))[axis]);
+  const start = (await where(page))[axis];
+  const sign = Math.sign(target - start);
+  if (!sign) return;
   const key = axis === "x" ? (sign > 0 ? "ArrowRight" : "ArrowLeft") : sign > 0 ? "ArrowDown" : "ArrowUp";
   await page.keyboard.down(key);
   try {
-    await page.waitForFunction(
-      ({ axis, sign, target }) => sign * (target - window.__kordi!.pos[axis]) < 0.32,
-      { axis, sign, target },
-      { timeout: 22000 },
-    );
+    // SwiftShader can take a minute to cross the ship. Keep the key held
+    // and require progress on each stretch, even on a slow renderer.
+    const stretches = Math.ceil(Math.abs(target - start) / 8);
+    for (let i = 1; i <= stretches; i++) {
+      const next = start + (target - start) * (i / stretches);
+      await page.waitForFunction(
+        ({ axis, sign, next }) => sign * (next - window.__kordi!.pos[axis]) < 0.32,
+        { axis, sign, next },
+        { timeout: 22_000 },
+      );
+    }
   } catch (error) {
     throw new Error(JSON.stringify({ axis, target, position: await where(page) }), { cause: error });
   } finally {
