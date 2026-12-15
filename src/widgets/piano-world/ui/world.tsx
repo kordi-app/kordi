@@ -26,7 +26,7 @@ import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
 import { clearTowerCamera } from "./island/bell-tower";
 import { cargo } from "../engine/citadel";
-import { frameKeep } from "./citadel/framing";
+import { clearKeepCamera, frameKeep, keepZoom } from "./citadel/framing";
 import { clearRavineCamera, frameFalls, framePassage, passageWeight } from "./island/harp-camera";
 import { useWorldMotion } from "./hooks/use-world-motion";
 import { quality } from "./quality";
@@ -594,7 +594,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     wantCamera.set(s.pos.x + (cameraOffset.z * sin + cameraOffset.x * cos) * zoom, cameraY + cameraOffset.y * zoom,
       s.pos.z + (cameraOffset.z * cos - cameraOffset.x * sin) * zoom);
     look.set(s.pos.x - 1.2 * sin, cameraY + 0.6, s.pos.z - 1.2 * cos);
-    if (keep) frameKeep(wantCamera, look, s.pos, cameraY, camera instanceof THREE.PerspectiveCamera && camera.aspect < .8);
+    if (keep) frameKeep(wantCamera, look, s.pos, cameraY);
     if (island) {
       const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
       wantCamera.y -= 4.5 * beach;
@@ -672,6 +672,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const cameraFollow = THREE.MathUtils.lerp(follow, 1 - Math.exp(-dt * 10), passage);
     camera.position.lerp(wantCamera, cameraFollow);
     lookTarget.current.lerp(look, cameraFollow);
+    if (keep) clearKeepCamera(camera.position, lookTarget.current, s.pos, cameraY, yaw);
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const lens = keep ? keepZoom(camera.position, s.pos, cameraY, camera.aspect) : 1;
+      if (camera.zoom !== lens) {
+        camera.zoom = lens;
+        camera.updateProjectionMatrix();
+      }
+    }
     if (island) clearRavineCamera(camera.position, lookTarget.current, s.pos, cameraY);
     camera.lookAt(lookTarget.current);
     // A drum launches the character well above the ground the camera still sees.

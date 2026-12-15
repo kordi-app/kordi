@@ -173,6 +173,16 @@ export function terrainBlocked(t: Terrain, x: number, z: number, y: number) {
   return false;
 }
 
+/** Check the camera's near plane against the same solids as the player. */
+export function terrainCameraBlocked(t: Terrain, x: number, y: number, z: number, radius: number) {
+  for (const i of nearby(t, x, z, radius)) {
+    const s = t.solids[i];
+    if (s.bottom > y + radius || s.top < y - radius || absent(s)) continue;
+    if (overlaps(s.foot, x, z, radius) && surface(s, x, z) > y - radius) return true;
+  }
+  return false;
+}
+
 /** Rising from fromY to toY: the highest feet height before the head hits an underside, or null. */
 export function terrainCeiling(t: Terrain, x: number, z: number, fromY: number, toY: number) {
   let limit: number | null = null;

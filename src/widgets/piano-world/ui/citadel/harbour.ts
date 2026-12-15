@@ -1,4 +1,4 @@
-import { planters, mastX, mastZ } from "../../engine/citadel";
+import { planters, mastX, mastZ, piers } from "../../engine/citadel";
 import {
   Workshop,
   brass,
@@ -27,14 +27,10 @@ export function harbour(b: Workshop) {
       r = 81 + rand(i + 17) * 22;
     b.stamp("rock", [Math.cos(a) * r, h * 0.13 - 3, Math.sin(a) * r], [16, h, 19], i % 3 ? "#515a57" : "#6a7064");
   }
-  for (const x of [-50, -38, -28, -3, 23, 39, 51]) {
-    for (const z of [-31, -23, -3, 26, 44, 54]) {
-      if ((x === -3 && z === -3) || (Math.abs(x) < 33 && z < 0)) continue;
-      const y = z < -15 ? 30 : z < 25 && Math.abs(x) > 34 ? 20 : 11;
-      b.stone(x, y / 2 - 2, z, 3.6, y + 4, 3.8, stone);
-      b.box(x, y - 0.41, z, 4.21, 0.84, 4.42, limestone);
-      for (let i = 0; i < 4; i++) b.stamp("rock", [x + rand(i) * 3, 0, z + rand(i + 1) * 4], [6, 8, 5], deep);
-    }
+  for (const { x, y, z } of piers) {
+    b.stone(x, y / 2 - 2, z, 3.6, y + 4, 3.8, stone);
+    b.box(x, y - 0.41, z, 4.21, 0.84, 4.42, limestone);
+    for (let i = 0; i < 4; i++) b.stamp("rock", [x + rand(i) * 3, 0, z + rand(i + 1) * 4], [6, 8, 5], deep);
   }
   for (let j = 0; j < 8; j++) {
     const x = -21 + j * 6;

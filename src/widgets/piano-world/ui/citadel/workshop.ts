@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { lamplight } from "./lamplight";
 import { weathered } from "./weathering";
-import { cutaway } from "./visibility";
+import { softenShadows } from "./visibility";
 
 export type Point = [number, number, number];
 export const limestone = "#97988d",
@@ -113,17 +113,16 @@ export class Workshop {
       new THREE.Quaternion().setFromUnitVectors(this.up, delta.normalize()),
     );
   }
-  build(player: THREE.Vector3, patina?: THREE.Texture) {
+  build(patina?: THREE.Texture) {
     const g = shapes();
-    const plain = cutaway(
+    const plain = softenShadows(
       patina ? weathered(patina, false) : new THREE.MeshStandardMaterial({ roughness: 0.79, flatShading: true }),
-      player,
     );
-    const ashlar = patina && cutaway(weathered(patina, true), player);
+    const ashlar = patina && softenShadows(weathered(patina, true));
     const roof = patina && galleryRoof();
-    const tiles = patina && cutaway(weathered(patina, false), player, true);
+    const tiles = patina && softenShadows(weathered(patina, false));
     if (tiles) tiles.vertexColors = true;
-    const glow = cutaway(new THREE.MeshStandardMaterial({ emissive: "#ff8f20", emissiveIntensity: 0.83 }), player);
+    const glow = softenShadows(new THREE.MeshStandardMaterial({ emissive: "#ff8f20", emissiveIntensity: 0.83 }));
     const group = new THREE.Group();
     const lamps: THREE.Matrix4[] = [];
     for (const { kind, parts } of this.stamps.values()) {
@@ -144,7 +143,7 @@ export class Workshop {
       mesh.computeBoundingSphere();
       group.add(mesh);
     }
-    const halos = lamps.length ? lamplight(lamps, player) : null;
+    const halos = lamps.length ? lamplight(lamps) : null;
     if (halos) group.add(halos.mesh);
     this.stamps.clear();
     return {

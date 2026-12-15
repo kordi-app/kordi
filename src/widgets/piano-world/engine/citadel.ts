@@ -226,6 +226,17 @@ gallery(-22, 18, 0, 2, -1, "canal");
 gallery(-18, -16, 6, 9, 1, "canal");
 gallery(-19, -52, 52, 7, 1, "garden");
 gallery(45, -30, 60, 3, -1, "tower");
+
+// The support piers are outside the walking routes, but can obstruct the camera.
+export const piers: { x: number; y: number; z: number }[] = [];
+for (const x of [-50, -38, -28, -3, 23, 39, 51]) {
+  for (const z of [-31, -23, -3, 26, 44, 54]) {
+    if ((x === -3 && z === -3) || (Math.abs(x) < 33 && z < 0)) continue;
+    const y = z < -15 ? 30 : z < 25 && Math.abs(x) > 34 ? 20 : 11;
+    piers.push({ x, y, z });
+  }
+}
+
 // Retaining walls and buttressed curtain walls carry the upper terraces to the sea.
 // The canal and lift pier remain open behind them.
 export const supports = [
