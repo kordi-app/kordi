@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { sightLine, visibility } from "./visibility";
 
 // One batch of soft haloes for the lantern glass. Keep depth testing so a
 // distant lamp can't shine through a rampart or the player.
@@ -10,21 +11,16 @@ export function lamplight(lamps: THREE.Matrix4[], player: THREE.Vector3) {
     blending: THREE.AdditiveBlending,
     uniforms: { uWalker: { value: player } },
     vertexShader: `
-      uniform vec3 uWalker;
+      ${sightLine}
+      ${visibility}
       varying vec2 vOffset;
       varying float vGain;
       void main(){
         vec4 center = modelMatrix * instanceMatrix[3];
         vec4 eye = viewMatrix * center;
-        vec3 rel = center.xyz - uWalker;
-        vec2 front = normalize(cameraPosition.xz - uWalker.xz);
-        float ahead = dot(rel.xz, front);
-        float side = abs(dot(rel.xz, vec2(-front.y,front.x)));
-        vGain = 1. - smoothstep(27.,78.,-eye.z);
-        if (rel.y > 0. && ahead > 0. && side < 1.6 + ahead) vGain = 0.;
-        if (rel.y > 2.5 && rel.y < 14. && ahead > -4. && side < 5.5) vGain = 0.;
-        vOffset = position.xy * 2.;
+        vGain = keepVisibility(sightLine(center.xyz)) * (1. - smoothstep(27.,78.,-eye.z));
         // Move the halo beyond the thickness of the glass and its bevel.
+        vOffset = position.xy * 2.;
         eye.z += .38;
         eye.xy += vOffset * 1.9;
         gl_Position = projectionMatrix * eye;

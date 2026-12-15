@@ -63,20 +63,24 @@ test("the canal leads up through the prison to the main gate", async ({ page }) 
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(12);
   await walk(page, "z", 20);
   await walk(page, "x", 0);
-  await walk(page, "z", 30);
-  await expect.poll(() => page.evaluate(() => window.__kordi!.citadel?.ways)).toContain("gate");
   await walk(page, "z", 40);
 });
 
-test("cross the ship into the cathedral, then descend the awnings and find amber", async ({ page }) => {
+test("cross the ship into the cathedral, then descend the awnings", async ({ page }) => {
   await openWorld(page, "citadel");
   await teleport(page, { x: -39, y: 32, z: -15 });
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(32);
-  await walk(page, "x", 20);
-  await expect.poll(() => page.evaluate(() => window.__kordi!.citadel?.ways)).toContain("plank");
   await walk(page, "x", 48);
   await walk(page, "z", -4.5);
-  await expect.poll(() => page.evaluate(() => window.__kordi!.citadel?.found)).toBe(1);
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(27);
   await walk(page, "z", 6);
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(22);
+});
+
+test("the front gate is open on arrival without collecting or operating anything", async ({ page }) => {
+  await openWorld(page, "citadel");
+  await walk(page, "z", 24);
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(12);
+  await expect(page.getByText(/◆|호박석|발판을 밟아|안쪽에서 열려요/)).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes("world.citadel-")))).toEqual([]);
 });

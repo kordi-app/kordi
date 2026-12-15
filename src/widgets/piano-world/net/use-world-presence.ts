@@ -203,10 +203,6 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             syncOthers();
             if (region === "hall" || region === "citadel") hallChannel.current = message.ch;
             lift.current = message.lift ? {
-              ways: message.ways && new Set(message.ways),
-              openWay(way) {
-                if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "openWay", way }));
-              },
               trip: message.lift,
               request(startedAt, callTop) {
                 if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "lift", startedAt, callTop }));
@@ -286,9 +282,6 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             break;
           case "cave":
             reportCaveReply(message);
-            break;
-          case "openWay":
-            lift.current?.ways?.add(message.way);
             break;
           case "lift": {
             const previous = lift.current?.trip;

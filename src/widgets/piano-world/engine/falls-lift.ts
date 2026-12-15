@@ -11,8 +11,6 @@ export interface LiftTrip {
 
 export interface LiftChannel {
   trip: LiftTrip;
-  ways?: Set<string>;
-  openWay?: (way: string) => void;
   request: (startedAt: number, callTop?: boolean) => void;
 }
 
@@ -21,6 +19,7 @@ export type LiftEvent = "unlock" | "start" | "arrive" | "call";
 /** Each region owns its own clock, passengers and pressure switches. */
 export function createLift(
   LIFT: typeof WORLD_CONTRACT.lift & { radius: number; wait: number; padRadius: number; press: number },
+  timetable?: (ms: number) => LiftTrip,
 ) {
   const parked: LiftTrip = { startedAt: 0, toTop: true };
   const stop = (top: boolean) => (top ? LIFT.high : LIFT.low);
@@ -63,7 +62,7 @@ export function createLift(
   const liftPads = { ...initialPads };
 
   function enterFallsTrail(unlocked: boolean, saved: LiftTrip = parked, ms = 0) {
-    const trip = currentLeg(saved, ms);
+    const trip = timetable?.(ms) ?? currentLeg(saved, ms);
     const y = height(trip, ms);
     Object.assign(fallsLift, {
       channel: null,
@@ -84,7 +83,7 @@ export function createLift(
     const joining = !!channel && channel !== car.channel;
     car.channel = channel;
     car.ms = joining ? ms : Math.max(ms, car.ms);
-    const schedule = channel?.trip ?? car.trip;
+    const schedule = timetable?.(car.ms) ?? channel?.trip ?? car.trip;
     const trip = currentLeg(schedule, car.ms);
     const changed = trip.startedAt !== car.trip.startedAt || trip.toTop !== car.trip.toTop;
     const moving = car.direction !== 0;

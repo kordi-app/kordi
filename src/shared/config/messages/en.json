@@ -11,20 +11,7 @@
     "east": "East barracks",
     "west": "West wall",
     "entry": "Forecourt",
-    "yard": "Dockyard",
-    "gate": "Step on gold to raise the gate",
-    "hatch": "Extend the prison ladder",
-    "bridge": "Lower the drawbridge",
-    "plank": "Lay the gangplank",
-    "lift": "Start the freight lift",
-    "postern": "Open the tower steps",
-    "ladder": "Extend the canal ladder",
-    "locked": "Opens inside · try a side wall or the canal",
-    "exit": "Return to the bell tower",
-    "down": "Step here to descend",
-    "board": "Call at the pad · ride from the centre",
-    "unpowered": "Power the lift in the garden",
-    "seals": "Amber found"
+    "yard": "Dockyard"
   },
   "neonDistrict": {
     "salon": "Prism Salon",

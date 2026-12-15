@@ -3,6 +3,8 @@ import {
   supports,
   parapets,
   bays,
+  climbs,
+  freight,
   flights,
   masonry,
   paving,
@@ -155,9 +157,9 @@ function tower(b: Workshop, t: (typeof turrets)[number], index: number) {
 
 function interiors(b: Workshop) {
   for (const wall of masonry) {
-    if (wall.way) continue;
     const { x, z, top, w, d, h, style } = wall;
-    if (style === "wood" || style === "roof") b.box(x, top - h / 2, z, w, h, d, palette[style]);
+    if (style === "roof") continue; // included in the room roof below
+    if (style === "wood") b.box(x, top - h / 2, z, w, h, d, palette[style]);
     else b.stone(x, top - h / 2, z, w, h, d, palette[style]);
   }
   bays.forEach(({ x, y, z, face: f, style }, i) => {
@@ -170,14 +172,7 @@ function interiors(b: Workshop) {
       for (const m of [0.2, 2.96]) b.box(x + s * 1.56, y + m, front, 0.46, 0.4, 0.47, ivory);
     }
     arch(b, x, y + 2.66, front, 1.56, limestone, 0.32, 9);
-    b.box(x, y + 4.6, z, 6.1, 0.14, 6.37, timber);
-    for (const side of [-1, 1]) {
-      for (let j = 0; j < 5; j++) {
-        const offset = side * (0.4 + j * 0.68);
-        b.box(x, y + 5.77 - 0.28 * j, z + offset, 5.98, 0.2, 0.83, j % 2 ? charcoal : slate, Math.PI / 2, side * 0.34);
-      }
-    }
-    b.box(x, y + 5.99, z, 6.01, 0.21, 0.44, copper);
+    b.stamp("roof", [x, y, z], [1, 1, 1], "#ffffff");
     for (const s of [-1, 1]) b.box(x, y + 4.15, z + s * 3, 6, 0.21, 0.17, oak);
     if (i % 2 === 0) ivy(b, x + 2.32, y + 4.61, front + 0.35 * f, i);
     const back = z - 2.57 * f;
@@ -215,7 +210,6 @@ function interiors(b: Workshop) {
 
 function stairs(b: Workshop) {
   for (const { treads, dx, dz } of flights) {
-    if (treads[0].way) continue;
     const start = treads[0],
       end = treads.at(-1)!;
     treads.forEach(({ x, z, top, w, d }, i) => {
@@ -413,7 +407,15 @@ function casemates(b: Workshop) {
 
 export function architecture(b: Workshop) {
   casemates(b);
-  for (const p of paving) if (!p.way) pavingSlab(b, p);
+  for (const p of paving) pavingSlab(b, p);
+  for (const { bottom: { x, y, z }, top } of climbs) {
+    const h = top - y;
+    for (const s of [-1, 1]) b.box(x + s * 0.62, y + h / 2, z - 0.76, 0.13, h + 2, 0.18, brass);
+    for (let i = 0; i < h * 2; i++) b.box(x, y + i * 0.5, z - 0.76, 1.24, 0.14, 0.15, oak);
+  }
+  for (const side of [-1, 1]) {
+    b.post(freight.x + side * 1.8, (freight.low + freight.high) / 2, freight.z, 0.071, freight.high - freight.low, iron);
+  }
   interiors(b);
   stairs(b);
   turrets.forEach((t, i) => tower(b, t, i));

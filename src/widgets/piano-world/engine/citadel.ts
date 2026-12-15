@@ -4,14 +4,14 @@ import { WORLD_CONTRACT } from "./world-contract";
 
 export const KEEP = WORLD_CONTRACT.citadel;
 export const freight = { ...LIFT, ...KEEP.lift };
-export const cargo = createLift(freight);
-export type Way = keyof typeof KEEP.switches;
-export const ways = Object.keys(KEEP.switches) as Way[];
-export const keepState = {
-  open: new Set<string>(),
-  found: new Set<number>(),
-  progress: Object.fromEntries(ways.map((k) => [k, 0])) as Record<Way, number>,
-};
+// Both directions use the same epoch as WorldLobby.liftAt. A rider or a
+// late join cannot reset the platform or send it back to the other floor.
+export function freightTrip(ms: number) {
+  const leg = freight.durationMs + freight.dwellMs;
+  const index = Math.floor(ms / leg);
+  return { startedAt: index * leg, toTop: index % 2 === 0 };
+}
+export const cargo = createLift(freight, freightTrip);
 export const citadelSolids: Solid[] = [];
 export type Style = "court" | "canal" | "roof" | "wood" | "garden" | "tower" | "iron";
 export interface Block {
@@ -22,7 +22,6 @@ export interface Block {
   d: number;
   h: number;
   style: Style;
-  way?: Way;
 }
 export const paving: Block[] = [];
 export const masonry: Block[] = [];
@@ -30,9 +29,8 @@ export const flights: { treads: Block[]; dx: number; dz: number }[] = [];
 export const turrets: { x: number; z: number; base: number; r: number; height: number; cap: number }[] = [];
 
 function solid(b: Block): Solid {
-  const { x, z, w, d, top, h, way } = b;
+  const { x, z, w, d, top, h } = b;
   const s: Solid = { foot: { shape: "box", x, z, w, d }, top, bottom: top - h };
-  if (way) s.isPresent = () => (way === "gate" ? keepState.progress.gate < 0.62 : keepState.progress[way] > 0.96);
   citadelSolids.push(s);
   return s;
 }
@@ -44,17 +42,16 @@ function block(
   top: number,
   h: number,
   style: Style,
-  way?: Way,
 ): Block {
-  return { x: (x1 + x2) / 2, z: (z1 + z2) / 2, w: x2 - x1, d: z2 - z1, top, h, style, way };
+  return { x: (x1 + x2) / 2, z: (z1 + z2) / 2, w: x2 - x1, d: z2 - z1, top, h, style };
 }
-function deck(x1: number, x2: number, z1: number, z2: number, y: number, style: Style = "court", way?: Way) {
-  const b = block(x1, x2, z1, z2, y, 0.56, style, way);
+function deck(x1: number, x2: number, z1: number, z2: number, y: number, style: Style = "court") {
+  const b = block(x1, x2, z1, z2, y, 0.56, style);
   paving.push(b);
   solid(b);
 }
-function wall(x: number, z: number, w: number, d: number, y: number, h: number, style: Style = "tower", way?: Way) {
-  const b = { x, z, w, d, top: y + h, h, style, way };
+function wall(x: number, z: number, w: number, d: number, y: number, h: number, style: Style = "tower") {
+  const b = { x, z, w, d, top: y + h, h, style };
   masonry.push(b);
   solid(b);
 }
@@ -64,7 +61,7 @@ function tower(x: number, z: number, base: number, r: number, height: number, ca
 }
 
 // The same treads feed the renderer, horizontal collision, and continuous foot height.
-function steps(x: number, z: number, y: number, dx: number, dz: number, rise: number, width = 5, way?: Way) {
+function steps(x: number, z: number, y: number, dx: number, dz: number, rise: number, width = 5) {
   const treads: Block[] = [];
   for (let i = 0; i < rise * 4; i++) {
     const at = (i + 0.5) * 0.5;
@@ -76,7 +73,6 @@ function steps(x: number, z: number, y: number, dx: number, dz: number, rise: nu
       top: y + (i + 1) / 4,
       h: 0.5,
       style: "court",
-      way,
     };
     treads.push(t);
     solid(t).stair = { dx, dz, rise: 0.25, run: 0.5 };
@@ -103,7 +99,6 @@ deck(15, 53, 34, 50, 12);
 deck(-33, 9, 26, 34, 12);
 deck(15, 33, 26, 34, 12);
 steps(12, 26, 0, 0, 1, 12, 6);
-wall(0, 34, 6, 0.58, 12, 6, "iron", "gate");
 for (const side of [-1, 1]) {
   const a = side * 40;
   wall(side * 6, 34, 6, 2.6, 12, 10);
@@ -126,7 +121,7 @@ wall(0, 57, 108, 1, 12, 2);
 deck(-33, 33, -3, 26, 12);
 deck(-33, -14, -10, -3, 12);
 deck(-2, 33, -10, -3, 12);
-deck(-33, 33, 8, 12, 22, "wood", "bridge");
+deck(-33, 33, 8, 12, 22, "wood");
 deck(33, 47, -10, 8, 22);
 deck(47, 67, -10, 20, 22);
 deck(-64, -47, 4, 20, 22);
@@ -142,20 +137,20 @@ steps(-14, -6, 6, 1, 0, 6);
 deck(-22, 42, -19, -10, 6, "canal");
 deck(31, 42, -10, 0, 6, "canal");
 export const climbs = [
-  { way: "hatch", bottom: KEEP.switches.hatch, top: 22 },
-  { way: "ladder", bottom: KEEP.switches.ladder, top: 12 },
+  { bottom: { x: 36, y: 6, z: -6 }, top: 22 },
+  { bottom: { x: -6, y: 0, z: 18 }, top: 12 },
 ] as const;
 
-// The ship is a real crossing, with an extendable gangplank at its east end.
+// The ship is a real crossing, with a fixed gangplank at its east end.
 deck(-30, -23, -17, -13, 32, "wood");
 deck(-23, 23, -18, -12, 32, "wood");
-deck(23, 30, -17, -13, 32, "wood", "plank");
+deck(23, 30, -17, -13, 32, "wood");
 deck(46, 51, -12, -7, 30, "wood");
 deck(46, 51, -7, -2, 27, "roof");
 deck(46, 51, -2, 3, 24.5, "wood");
 deck(-18, 18, -27, -21, 45);
 steps(0, -27, 45, 0, -1, 7);
-steps(-15, -27, 45, 0, -1, 7, 4, "postern");
+steps(-15, -27, 45, 0, -1, 7, 4);
 deck(-25, 24, -56, -41, 52, "garden");
 steps(24, -47, 52, 1, 0, 8, 6);
 deck(40, 70, -59, -26, 60);
@@ -231,17 +226,6 @@ gallery(-22, 18, 0, 2, -1, "canal");
 gallery(-18, -16, 6, 9, 1, "canal");
 gallery(-19, -52, 52, 7, 1, "garden");
 gallery(45, -30, 60, 3, -1, "tower");
-// Hidden amber seals mark individual visits, independent of channel shortcuts.
-export const seals = [
-  ...[0, 5, 8, 13, 16, 18, 19, 21, 24, 28, 33, 38].map((i) => {
-    const b = bays[i];
-    return { x: b.x + 1.35, y: b.y, z: b.z - b.face * 1.3 };
-  }),
-  { x: 26, y: 0, z: 13 },
-  { x: 48, y: 27, z: -4.5 },
-  { x: 58, y: 60, z: -54 },
-];
-
 // Retaining walls and buttressed curtain walls carry the upper terraces to the sea.
 // The canal and lift pier remain open behind them.
 export const supports = [

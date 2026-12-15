@@ -26,6 +26,7 @@ import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
 import { clearTowerCamera } from "./island/bell-tower";
 import { cargo } from "../engine/citadel";
+import { frameKeep } from "./citadel/framing";
 import { clearRavineCamera, frameFalls, framePassage, passageWeight } from "./island/harp-camera";
 import { useWorldMotion } from "./hooks/use-world-motion";
 import { quality } from "./quality";
@@ -79,6 +80,8 @@ const EMOTE_BUBBLE_HEIGHT = 2.75;
 const SHADOW_EXTENT = 28;
 /** how far back along the light the shadow camera sits (clears the tower top) */
 const SHADOW_DISTANCE = 45;
+// Keep tall off-screen towers inside the light volume as the camera climbs.
+const KEEP_SHADOW_DISTANCE = 128;
 /** How often the island's sky is recomputed (it changes slowly) */
 const SKY_INTERVAL = 0.2;
 /** The keyboard plaza: the melody game's card shows only while you're here */
@@ -194,6 +197,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   /** How strongly luminous gear and pets show here. The island follows the shared clock. */
   const nightGlow = useRef(0);
   const island = region.island === true;
+  const keep = region.id === "citadel";
+  const shadowDistance = keep ? KEEP_SHADOW_DISTANCE : SHADOW_DISTANCE;
   /** solid ground beyond the keys (the island's, the dream sea's, the cave's) */
   const terrain = region.terrain ? TERRAINS[region.terrain] : null;
   /** this region's own per-frame rules (see ./frame/region-frames), set up fresh on coming into it */
@@ -338,8 +343,16 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       const gap = Math.max(0, s.pos.y - ground.height);
       const pad = contact.current;
       pad.visible = gap < 2.2 && !s.drifting;
-      pad.position.set(s.pos.x, ground.height + .012 + .064 * passage, s.pos.z);
-      pad.material.uniforms.strength.value = (course || island ? .59 : .38) * Math.max(0,1-gap/2.2);
+      const stair = keep && ground.solid !== null ? terrain?.solids[ground.solid].stair : undefined;
+      if (stair) {
+        const pitch = Math.atan2(stair.rise, stair.run);
+        pad.rotation.set(-Math.PI / 2 - stair.dz * pitch, 0, stair.dx * pitch, "ZXY");
+      } else if (pad.rotation.x !== -Math.PI / 2 || pad.rotation.z) {
+        pad.rotation.set(-Math.PI / 2, 0, 0);
+      }
+      const clearance = stair ? stair.rise * .5 + .012 : keep ? .072 : .012 + .064 * passage;
+      pad.position.set(s.pos.x, ground.height + clearance, s.pos.z);
+      pad.material.uniforms.strength.value = (course || island || keep ? .59 : .38) * Math.max(0,1-gap/2.2);
     }
     if (landing && landing.impact > HARD_LANDING) fx.current?.dust(s.pos.x, s.pos.y, s.pos.z);
     if (landing && region.id === "clouds" && ground.midi !== null && !reducedMotion.matches) {
@@ -529,7 +542,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     bubble.current?.position.set(s.pos.x, s.pos.y + EMOTE_BUBBLE_HEIGHT, s.pos.z);
     // The keyboard is 52 keys wide: the sun travels with Kordi so nearby shadows stay crisp.
     // On the island the sky (and the sun's angle) follows the wall clock, shared by everyone.
-    const outdoors = island || region.id === "citadel";
+    const outdoors = island || keep;
     if (outdoors && now - view.current.skyAt > SKY_INTERVAL) {
       view.current.skyAt = now;
       const instant = worldNow();
@@ -557,7 +570,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         : 0.20 + 0.8 * nightGlow.current;
     }
     if (light.current) {
-      aimSunLight(light.current, sunAim.current, s.pos, { extent: SHADOW_EXTENT, mapSize: quality.shadowMap, distance: SHADOW_DISTANCE });
+      aimSunLight(light.current, sunAim.current, s.pos, { extent: SHADOW_EXTENT, mapSize: quality.shadowMap, distance: shadowDistance });
     }
 
     // The camera follows the ground you stand on (not your jumps); the course climbs with you
@@ -571,7 +584,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     if (moonFill.current) {
       moonFill.current.position.set(s.pos.x + 1.45 * sin + .65 * cos, s.pos.y + 3.25, s.pos.z + 1.45 * cos - .65 * sin);
       moonFill.current.color.copy(LAMP_LIGHT).lerp(GROTTO_LIGHT, passage);
-      moonFill.current.intensity = region.id === "citadel"
+      moonFill.current.intensity = keep
         ? Math.max(12 * nightGlow.current, 8 * (1 - THREE.MathUtils.smoothstep(s.pos.y, 4, 12)))
         : THREE.MathUtils.lerp(10 * nightGlow.current, 9, passage);
     }
@@ -581,13 +594,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     wantCamera.set(s.pos.x + (cameraOffset.z * sin + cameraOffset.x * cos) * zoom, cameraY + cameraOffset.y * zoom,
       s.pos.z + (cameraOffset.z * cos - cameraOffset.x * sin) * zoom);
     look.set(s.pos.x - 1.2 * sin, cameraY + 0.6, s.pos.z - 1.2 * cos);
-    if (region.id === "citadel") {
-      const reveal = THREE.MathUtils.smoothstep(s.pos.z, 38, 50) * (1 - THREE.MathUtils.smoothstep(Math.abs(s.pos.x), 3, 17));
-      const portrait = camera instanceof THREE.PerspectiveCamera && camera.aspect < .8;
-      wantCamera.y += (portrait ? 5 : 1.5) * reveal;
-      look.y += (portrait ? 8 : 6.8) * reveal;
-      wantCamera.z += (portrait ? 22 : 12) * reveal;
-    }
+    if (keep) frameKeep(wantCamera, look, s.pos, cameraY, camera instanceof THREE.PerspectiveCamera && camera.aspect < .8);
     if (island) {
       const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
       wantCamera.y -= 4.5 * beach;
@@ -718,13 +725,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         shadow-camera-top={SHADOW_EXTENT}
         shadow-camera-bottom={-SHADOW_EXTENT}
         shadow-camera-near={1}
-        shadow-camera-far={SHADOW_DISTANCE * 2.5}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.04}
-        shadow-radius={3}
+        shadow-camera-far={shadowDistance * 2.5}
+        shadow-intensity={keep ? 0.68 : 1}
+        shadow-bias={-0.0004 * SHADOW_DISTANCE / shadowDistance}
+        shadow-normalBias={keep ? 0.025 : 0.04}
+        shadow-radius={keep ? 2 : 3}
       />
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
-      {(island || region.id === "citadel") && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
+      {(island || keep) && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
 
       <CastPreviewContext.Provider value={castPreview}>
         <FishingSightContext.Provider value={fishingSight}>
@@ -822,7 +830,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       ) : null}
       <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat, display.tailoring)} /> : null}</group>
       {others.map((other) => (
-        <RemoteKordi key={other.id} id={other.id} name={other.name} remotes={remotes} course={course !== null} car={region.id === "citadel" ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
+        <RemoteKordi key={other.id} id={other.id} name={other.name} remotes={remotes} course={course !== null} car={keep ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
       ))}
     </>
   );

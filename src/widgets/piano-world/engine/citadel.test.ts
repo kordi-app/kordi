@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bays, citadelSolids, flights, KEEP, keepState, seals, ways } from "./citadel";
+import { bays, cargo, citadelSolids, climbs, flights, freight, freightTrip } from "./citadel";
 import { terrainBlocked, terrainGround } from "./terrain";
 import { TERRAINS } from "./terrains";
 import { REGIONS, arrivalPoint } from "./regions";
@@ -18,17 +18,15 @@ it("lands at both thresholds and leaves headroom for the climb", () => {
   expect(terrainBlocked(TERRAINS.island, 2.1, -42.5, 0)).toBe(true);
   expect(map.solids).toBe(citadelSolids);
   expect(bays.length).toBe(40);
-  expect(seals).toHaveLength(15);
 });
-it("keeps every switch and hiding place on reachable ground", () => {
-  for (const p of [...Object.values(KEEP.switches), ...seals]) {
+it("keeps both ends of each ladder on reachable ground", () => {
+  for (const p of climbs.flatMap(({ bottom, top }) => [bottom, { ...bottom, y: top }])) {
     expect(terrainBlocked(map, p.x, p.z, p.y), JSON.stringify(p)).toBe(false);
     expect(terrainGround(map, p.x, p.z, p.y).height, JSON.stringify(p)).toBeCloseTo(p.y);
   }
 });
 it("walks all flights on a continuous grade without head or rail collisions", () => {
   for (const { treads, dx, dz } of flights) {
-    if (treads[0].way) continue;
     const a = treads[0];
     for (let i = 0; i <= treads.length * 5; i++) {
       const d = i * 0.1 - 0.5;
@@ -40,18 +38,38 @@ it("walks all flights on a continuous grade without head or rail collisions", ()
     }
   }
 });
-it("opens the gate, bridge and ship crossing only after the mechanisms finish", () => {
-  try {
-    for (const open of [false, true]) {
-      for (const k of ways) keepState.progress[k] = Number(open);
-      expect(terrainBlocked(map, 0, 34, 12)).toBe(!open);
-      expect(terrainGround(map, 0, 10, 22).height === 22).toBe(open);
-      expect(terrainGround(map, 26, -15, 32).height === 32).toBe(open);
-      expect(terrainGround(map, -15, -33, 48).height > 45).toBe(open);
-    }
-  } finally {
-    for (const k of ways) keepState.progress[k] = 0;
-  }
+it("opens the gate, bridge, gangplank and postern on first entry", () => {
+  expect(terrainBlocked(map, 0, 34, 12)).toBe(false);
+  expect(terrainGround(map, 0, 10, 22).height).toBe(22);
+  expect(terrainGround(map, 26, -15, 32).height).toBe(32);
+  expect(terrainGround(map, -15, -33, 48).height).toBeGreaterThan(45);
+});
+
+it("runs the freight lift on world time without calls, including jumps and late arrivals", () => {
+  const leg = freight.durationMs + freight.dwellMs;
+  const start = leg * 2;
+  const middle = start + freight.durationMs / 2;
+  const rider = { x: freight.x, y: freight.low, z: freight.z };
+  cargo.enterFallsTrail(true, undefined, start - 100);
+  expect(cargo.fallsLift.y).toBe(freight.low);
+  cargo.advanceFallsLift(null, start + 30);
+  expect(cargo.rideFallsLift(rider, true)).toBe(true);
+  cargo.advanceFallsLift(null, middle);
+  expect(cargo.rideFallsLift(rider, false)).toBe(false);
+  expect(cargo.fallsLift.y).toBe(32);
+  // Correct an ahead-of-server local clock as soon as the channel joins.
+  cargo.enterFallsTrail(true, undefined, middle + leg * 4);
+  const channel = { trip: freightTrip(start), request: () => { throw new Error("Unexpected call"); } };
+  cargo.advanceFallsLift(channel, middle);
+  expect(cargo.fallsLift.y).toBe(32);
+  expect(cargo.fallsLift.trip).toEqual({ startedAt: start, toTop: true });
+  cargo.advanceFallsLift(null, start + leg - 1);
+  expect(cargo.fallsLift.y).toBe(freight.high);
+  expect(cargo.fallsLift.direction).toBe(0);
+  expect(freightTrip(start + leg)).toEqual({ startedAt: start + leg, toTop: false });
+  cargo.advanceFallsLift(null, middle + leg);
+  expect(cargo.fallsLift.y).toBe(32);
+  expect(cargo.fallsLift.direction).toBe(-1);
 });
 
 it("keeps the masts and nave piers solid and the south descent clear", () => {

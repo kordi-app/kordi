@@ -1,43 +1,8 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { lamplight } from "./lamplight";
 import { weathered } from "./weathering";
-
-// Cut the part of a room between the camera and the player. A small hole around
-// the avatar would obscure the rest of the room when looking through a ceiling.
-function cutaway(mat: THREE.MeshStandardMaterial, player: THREE.Vector3) {
-  const compile = mat.onBeforeCompile;
-  const key = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + ":keep";
-  mat.onBeforeCompile = (shader, renderer) => {
-    compile.call(mat, shader, renderer);
-    shader.uniforms.uWalker = { value: player };
-    shader.vertexShader =
-      "uniform vec3 uWalker; varying vec3 vSection;\n" +
-      shader.vertexShader.replace(
-        "#include <project_vertex>",
-        `
-      #include <project_vertex>
-      vec3 rel=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-uWalker;
-      vec2 front=normalize(cameraPosition.xz-uWalker.xz);
-      vSection=vec3(dot(rel.xz,front),rel.y,dot(rel.xz,vec2(-front.y,front.x)));
-    `,
-      );
-    shader.fragmentShader =
-      "varying vec3 vSection;\n" +
-      shader.fragmentShader.replace(
-        "#include <clipping_planes_fragment>",
-        `
-      #include <clipping_planes_fragment>
-      float ahead=vSection.x;
-      float rise=vSection.y;
-      float side=abs(vSection.z);
-      if(rise>.18 && ahead>-.10 && rise>.08*ahead && side<1.35+ahead*.95 && (rise>1.1 || ahead<1.5 || side<1.1)) discard;
-      if(rise>2.5 && ahead>-min(4.,rise*.67) && side<5.5 && rise<14.) discard;
-    `,
-      );
-  };
-  return mat;
-}
+import { cutaway } from "./visibility";
 
 export type Point = [number, number, number];
 export const limestone = "#97988d",
@@ -61,8 +26,31 @@ export const rand = (n: number) => {
   return t - Math.floor(t);
 };
 
-type Form = "stone" | "drum" | "box" | "post" | "spire" | "rock" | "glow" | "band" | "spire4";
+type Form = "roof" | "stone" | "drum" | "box" | "post" | "spire" | "rock" | "glow" | "band" | "spire4";
 type Stamp = { matrix: THREE.Matrix4; color: string };
+
+// All bays share this single mesh. Pitch around X so the boards run the
+// width of the room and the rise matches the walkable roof in the terrain.
+export function galleryRoof() {
+  const pieces: THREE.BoxGeometry[] = [];
+  function board(w: number, h: number, d: number, y: number, z: number, pitch: number, color: string) {
+    const part = new THREE.BoxGeometry(w, h, d).rotateX(pitch).translate(0, y, z);
+    const colors = new THREE.BufferAttribute(new Float32Array(part.attributes.position.count * 3), 3);
+    const tint = new THREE.Color(color);
+    for (let i = 0; i < colors.count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
+    part.setAttribute("color", colors);
+    pieces.push(part);
+  }
+  board(6, 0.25, 6.37, 4.555, 0, 0, timber);
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 5; j++) {
+      board(6, 0.2, 0.75, 5.77 - 0.28 * j, side * (0.4 + j * 0.68), side * Math.atan2(0.28, 0.68),
+        j % 2 ? charcoal : slate);
+    }
+  }
+  board(6, 0.21, 0.44, 5.99, 0, 0, copper);
+  return mergeGeometries(pieces);
+}
 
 const shapes = () => ({
   drum: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
@@ -132,15 +120,20 @@ export class Workshop {
       player,
     );
     const ashlar = patina && cutaway(weathered(patina, true), player);
+    const roof = patina && galleryRoof();
+    const tiles = patina && cutaway(weathered(patina, false), player, true);
+    if (tiles) tiles.vertexColors = true;
     const glow = cutaway(new THREE.MeshStandardMaterial({ emissive: "#ff8f20", emissiveIntensity: 0.83 }), player);
     const group = new THREE.Group();
     const lamps: THREE.Matrix4[] = [];
     for (const { kind, parts } of this.stamps.values()) {
-      const mesh = new THREE.InstancedMesh(
-        g[kind],
-        ashlar && (kind === "stone" || kind === "drum") ? ashlar : kind === "glow" ? glow : plain,
-        parts.length,
-      );
+      const geometry = kind === "roof" ? roof : g[kind];
+      let material: THREE.MeshStandardMaterial | undefined = plain;
+      if (kind === "roof") material = tiles;
+      else if (kind === "stone" || kind === "drum") material = ashlar ?? plain;
+      else if (kind === "glow") material = glow;
+      if (!geometry || !material) throw new Error("Missing surface for " + kind);
+      const mesh = new THREE.InstancedMesh(geometry, material, parts.length);
       parts.forEach(({ matrix, color }, i) => {
         mesh.setMatrixAt(i, matrix);
         if (kind === "glow") lamps.push(matrix);
@@ -160,6 +153,8 @@ export class Workshop {
         group.children.forEach((child) => (child as THREE.InstancedMesh).dispose());
         Object.values(g).forEach((shape) => shape.dispose());
         ashlar?.dispose();
+        tiles?.dispose();
+        roof?.dispose();
         plain.dispose();
         glow.dispose();
         halos?.dispose();
