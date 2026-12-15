@@ -406,6 +406,93 @@ for (const [fish, name, price] of [["whaleShark", "고래상어", 180], ["mantaR
   });
 }
 
+test("a quiet line survives a last-moment withdrawal and keeps the final score through a catch", async ({ page }) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  await openWorld(page, "hall");
+  const pier = await openPier(page, false);
+  await expect(pier.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
+  const status = pier.getByRole("status");
+  const line = { id: "last-cast", site: "front", started: start - 6000, target: { x: -2, z: 58 } } as const;
+  await seedGuestLine(page, {
+    ...line, dry: true, bite: start + 2060, end: start + 14060,
+    encounter: { version: 3, food: "basic", outcome: "searching", notice: 8060, arrival: 8060, taps: [] },
+  }, 0, { site: "front", count: 3, end: start, day: 0 });
+  await expect(status).toContainText("더 기다리거나");
+  await pier.getByRole("button", { name: "결과 보기" }).click();
+  const score = pier.getByText("연습 챌린지 종료 · 3마리");
+  await expect(score).toBeVisible();
+  await expect(status).toHaveAttribute("data-phase", "searching");
+  expect((await readGuestCast(page)).id).toBe(line.id);
+  await seedGuestLine(page, {
+    ...line, fish: "clownfish", bite: start + 300, end: start + 1500,
+    encounter: { version: 3, food: "basic", outcome: "bite", notice: 6100, arrival: 6200, taps: [] },
+  });
+  await expect(status).toContainText("아직 감지 마세요");
+  await page.clock.setFixedTime(start + 230);
+  await page.keyboard.press("r");
+  await expect(status).toHaveAttribute("data-phase", "waiting");
+  await page.clock.setFixedTime(start + 300);
+  await expect(status).toHaveAttribute("data-phase", "bite");
+  await page.keyboard.press("r");
+  await expect(status).toHaveAttribute("data-phase", "caught");
+  await expect(score).toBeVisible();
+  expect((await readGuestLedger(page)).basket.clownfish).toBe(1);
+  await page.clock.setFixedTime(start + 400);
+  await page.keyboard.press("r");
+  await expect(pier.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
+  const startRound = pier.getByRole("button", { name: "3분 낚시 챌린지" });
+  await expect(startRound).toBeEnabled();
+  expect(await readGuestCast(page)).toBeNull();
+  await startRound.click();
+  await expect(score).toHaveCount(0);
+  await expect(pier.getByText(/180초 · 0마리/)).toBeVisible();
+});
+
+test.describe("touch fishing", () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  for (const challenge of [true, false]) {
+    test(`tools leave the bite visible and tappable ${challenge ? "during a challenge" : "outside a challenge"}`, async ({ page }) => {
+      const start = Date.now();
+      await page.clock.setFixedTime(start);
+      await openWorld(page, "hall");
+      await openPier(page, false);
+      const controls = page.locator("[data-fishing-controls]");
+      await expect(controls.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
+      await seedGuestLine(page, {
+        id: "tools-bite", site: "front", started: start - 4000, fish: "clownfish",
+        target: { x: -2, z: 58 }, lure: { x: -1, z: 58 }, bite: start + 1000, end: start + 2000,
+      }, 0, challenge ? { site: "front", count: 4, end: start + 46000, day: 0 } : null);
+      await expect(controls.getByRole("status")).toHaveAttribute("data-phase", "waiting");
+      const timer = controls.getByRole("timer");
+      if (challenge) await expect(timer).toContainText("46초 · 4마리");
+      else await expect(timer).toHaveCount(0);
+      const tools = controls.getByRole("button", { name: "낚시 도구와 도감" });
+      await tools.tap();
+      await expect(tools).toHaveAttribute("aria-expanded", "true");
+      await page.clock.setFixedTime(start + 1238);
+      await expect(controls.getByText("입질이다! 지금 감으세요!")).toBeInViewport();
+      const reel = controls.getByRole("button", { name: "줄 감기" });
+      await expect(reel).toBeEnabled();
+      await reel.tap();
+      await expect(tools).toHaveAttribute("aria-expanded", "false");
+      await expect(controls.getByRole("status")).toHaveAttribute("data-phase", "caught");
+      expect((await readGuestLedger(page)).basket.clownfish).toBe(1);
+      if (challenge) {
+        await expect(timer).toContainText("45초 · 5마리");
+        await page.clock.setFixedTime(start + 46000);
+        await expect(timer).toContainText("0초 · 5마리");
+        await tools.tap();
+        await controls.getByRole("button", { name: "결과 보기" }).tap();
+        await tools.tap();
+        await expect(controls.getByText("연습 챌린지 종료 · 5마리")).toBeInViewport();
+        await expect(timer).toHaveCount(0);
+      }
+    });
+  }
+});
+
 test("a Blender hammerhead flexes as it comes out of the water and settles in both hands", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -443,7 +530,7 @@ test("a Blender hammerhead flexes as it comes out of the water and settles in bo
   // then start a single new cast without reeling it back in.
   await page.keyboard.press("r");
   await page.keyboard.press("r");
-  await expect(pier.getByRole("button", { name: /낚싯줄 던지기 …/ })).toBeVisible();
+  await expect(pier.getByRole("button", { name: "다음 투척 예약됨" })).toBeVisible();
   expect(await page.evaluate(() => window.__kordi?.fishingView?.heldFish)).toBe("hammerhead");
   await page.clock.setFixedTime(shownAt + 3500);
   await expect(pier.getByRole("button", { name: "줄 감기" })).toBeEnabled({ timeout: 8000 });

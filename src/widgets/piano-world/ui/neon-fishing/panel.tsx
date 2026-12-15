@@ -60,6 +60,14 @@ type PanelProps = {
 const primary =
   "min-h-11 w-full rounded-lg border border-[#e7ca8a] bg-[#f4d792] px-4 font-bold text-[#24313c] hover:bg-[#ffe7b4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9be5df] disabled:cursor-default disabled:border-[#506169] disabled:bg-[#364850] disabled:text-[#ced8d3]";
 const plate = "rounded-lg border border-[#52696f] bg-[#20333c]";
+// An input aimed at the previous prompt can land just after it changes.
+const INPUT_GRACE_MS = 350;
+
+function quietWater(cast: FishingCast) {
+  const encounter = cast.encounter;
+  return encounter?.outcome === "searching" && !encounter.frightened?.length &&
+    encounter.notice >= SPLASH_MS + 3 * SEARCH_MS;
+}
 
 function FloatStamp({ submerged }: { submerged: boolean }) {
   return <span className={journal.float} aria-hidden>
@@ -116,6 +124,9 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const [guide, setGuide] = useState(false);
   const guideId = useId();
   const [receipt, setReceipt] = useState<FishingReceipt | null>(null);
+  const [roundResult, setRoundResult] = useState<{ count: number; coins?: number } | null>(null);
+  const protectLine = useRef<{ id: string; until: number } | null>(null);
+  const nextCastAt = useRef(0);
   const [queuedCast, setQueuedCast] = useState<{
     receipt: FishingReceipt;
     point: ReturnType<FishingAim["target"]> | undefined;
@@ -152,6 +163,11 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
         return;
       }
       const previous = latest.current;
+      if (saved.tourney) setRoundResult(null);
+      if (previous?.cast && saved.cast?.id === previous.cast.id && quietWater(previous.cast) &&
+          saved.cast.encounter?.outcome !== "searching" && !saved.cast.dry) {
+        protectLine.current = { id: saved.cast.id, until: Date.now() + INPUT_GRACE_MS };
+      }
       latest.current = saved;
       setLedger(saved);
       if (!previous || previous.cast?.id !== saved.cast?.id ||
@@ -318,8 +334,12 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       }
       if (action?.type === "cast" && change.receipt?.type !== "stale") setBait(false);
       if (change.receipt?.type === "caught") {
+        if (pulling) nextCastAt.current = action.at + INPUT_GRACE_MS;
         onGuestFishing?.("catch", change.receipt.fish);
         setRecentCatch(change.receipt.fish);
+      }
+      if (round && (change.receipt?.type === "tourneyFinished" || change.receipt?.type === "tourneyReward")) {
+        setRoundResult({ count: round.count, coins: change.receipt.type === "tourneyReward" ? change.receipt.coins : undefined });
       }
       setReceipt(change.receipt);
       setNow(Date.now());
@@ -340,18 +360,23 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
 
   const [invalidAim, setInvalidAim] = useState(false);
   function fish(event: MouseEvent | null = null, queued?: NonNullable<typeof queuedCast>) {
-    if (!site || guide || (handheld && toolsOpen) || suspended || !ledger || busy || failed) return;
+    if (!site || guide || (handheld && toolsOpen && !showReel) || suspended || !ledger || busy || failed) return;
     const at = Date.now();
     const active = showReel || holdingEmpty || castBlocksNewLine(line, at);
     if (active && (event || queued || !cast)) return;
     setInvalidAim(false);
     if (cast && active) {
+      // Give the player time to see the change from quiet water to an approach.
+      // A visible bite is always actionable, even inside the grace period.
+      if (phase === "waiting" && protectLine.current?.id === cast.id && at < protectLine.current.until) return;
+      if (handheld) setToolsOpen(false);
       if (cast.target) aim?.current?.remember?.(cast.target);
       // Only a visible bite can request a catch. A delayed withdrawal must stay a withdrawal.
       const hook = phase === "bite" && at >= cast.bite && at <= cast.end;
       void run({ type: hook ? "reel" : "retract", site, id: cast.id, at });
     }
     else {
+      if (!queued && showingCatch && at < nextCastAt.current) return;
       const point = queued ? queued.point : aim?.current?.target(event);
       if (aim && !point) {
         setInvalidAim(true);
@@ -465,7 +490,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     if (cast?.encounter?.outcome === "searching") {
       if (!searching) return t("lineEnded");
       if (cast.encounter.frightened?.length) return t("scared");
-      if (cast.encounter.notice >= SPLASH_MS + 3 * SEARCH_MS) {
+      if (quietWater(cast)) {
         return t(kind === "hallStreamFishing" ? "quietCreek" : "quietWater");
       }
       return t("watchFloat");
@@ -474,10 +499,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     if (phase === "dry") return t(now < drySettles ? "watchFloat" : handheld ? "dryTouch" : "dryWater");
     if (receipt?.type === "retracted") return t("lineRetracted");
     if (receipt?.type === "walletFull") return walletLimit();
-    if (!member && receipt?.type === "tourneyFinished") return wallet("practiceFinished");
-    if (receipt?.type === "tourneyReward") return t.rich("tourneyReward", { money: () => <NoteAmount amount={receipt.coins} /> });
-    if (receipt?.type === "tourneyFinished") return t("tourneyFinished");
-    if (phase === "waiting" && now < approachAt) return t("watchFloat");
+    if (phase === "waiting" && now < approachAt) return t("waitForBite");
     if (rareApproach) return t("rareApproach");
     if (phase === "waiting") return t(handheld ? "waiting" : "nibbleHint");
     if (phase === "bite") return t("bite");
@@ -506,11 +528,20 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       )}
     </>
   );
+  const roundTimer = round && t("tourneyTimer", { seconds: remaining, count: round.count, site: t(siteTitle(round.site)) });
+  const reward = roundResult?.coins;
+  const score = !round && roundResult && (
+    <p aria-live="polite" className={handheld ? "rounded-lg bg-card/95 px-2 py-1 text-right text-xs font-semibold" : journal.hint}>
+      {!member ? wallet("practiceFinished", { count: roundResult.count })
+        : reward === undefined ? t("tourneyFinished", { count: roundResult.count })
+        : t.rich("tourneyReward", { count: roundResult.count, money: () => <NoteAmount amount={reward} /> })}
+    </p>
+  );
   const shoreControls = site && ledger && (
     <div className={journal.controls}>
       {!guide && (round ? (
-        <div className={cn(journal.hint, "self-center")}>
-          <p>{t("tourneyTimer", { seconds: remaining, count: round.count, site: t(siteTitle(round.site)) })}</p>
+        (!handheld || !remaining) && <div className={cn(journal.hint, "self-center")}>
+          {!handheld && <p>{roundTimer}</p>}
           {!remaining && <button className={journal.secondary} type="button" disabled={busy}
             onClick={() => void run({ type: "claimTourney", at: Date.now() })}>{t("tourneyClaim")}</button>}
         </div>
@@ -536,7 +567,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     </div>
   );
 
-  const actionLabel = t(showReel ? "reel" : "cast");
+  const actionLabel = t(showReel ? "reel" : queuedCast ? "castQueued" : "cast");
   const aimStick = useCallback((x: number, z: number) => {
     const api = aim?.current;
     if (!api) return;
@@ -572,7 +603,9 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
               {shoreControls}
             </div>
           )}
-          {!toolsOpen && <p role="status" data-phase={caught && !line ? "caught" : phase}
+          {roundTimer && <p role="timer" className="pointer-events-none rounded-lg bg-card/95 px-2 py-1 text-right text-xs font-semibold tabular-nums">{roundTimer}</p>}
+          {score}
+          {(!toolsOpen || showReel) && <p role="status" data-phase={caught && !line ? "caught" : phase}
             className={cn("pointer-events-none rounded-lg px-2 py-1 text-right text-xs", phase === "bite" ? "bg-amber-200 font-bold text-stone-950" : "bg-card/95 text-foreground")}>
             {failed ? t("error") : !ledger ? t("loading") : aimStatus === "invalid" && canAim ? t("aimInvalid") : fishingStatus()}
           </p>}
@@ -585,9 +618,9 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
               <BookOpen aria-hidden size={18} />
             </button>
             {failed ? <button {...secondaryTouchButton} type="button" className={button} disabled={busy} onClick={() => void run()}>{t("retry")}</button> :
-              <button {...secondaryTouchButton} type="button" className={button} disabled={!ledger || busy || Boolean(otherShore) || toolsOpen}
+              <button {...secondaryTouchButton} type="button" className={button} disabled={!ledger || busy || Boolean(otherShore) || (toolsOpen && !showReel)}
                 onClick={() => fish()}>
-                {actionLabel}{queuedCast && " …"}
+                {actionLabel}
               </button>}
           </div>
         </div>
@@ -656,7 +689,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                         <strong>{fishingStatus()}</strong>
                       </div>
                       <button type="button" className={journal.primary} data-bite={phase === "bite"} disabled={busy || Boolean(otherShore)} onClick={() => fish()} aria-keyshortcuts="R">
-                        {actionLabel}{queuedCast && " …"}
+                        {actionLabel}
                         <kbd aria-hidden>R</kbd>
                       </button>
                       {aim && !lineBlocksCast && !showingCatch && (
@@ -679,6 +712,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
                       </div>}
                     </>
                   )}
+                  {!guide && score}
                   {(!showingCatch || guide) && shoreControls}
                 </>
               ) : kind === "neonFishmonger" ? (

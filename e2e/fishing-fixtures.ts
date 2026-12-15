@@ -3,7 +3,7 @@ import { hallFishingTargetAt, HALL_AIM_RANGE, isFishingWater } from "../src/widg
 import { SEA } from "../src/widgets/piano-world/engine/water";
 import { oceanShadowPose, schoolNear, type Replacements } from "../src/widgets/piano-world/fishing-water";
 import { HALL_FRONT_PIER, HALL_PIER } from "../src/widgets/piano-world/engine/hall-pier";
-import { emptyFishingLedger, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
+import { emptyFishingLedger, type CatchRound, type FishingCast } from "../src/widgets/piano-world/lib/neon-fishing";
 import { teleport, walkUntilMoved, where } from "./world";
 
 export async function openPier(page: Page, north: boolean) {
@@ -16,7 +16,7 @@ export async function openPier(page: Page, north: boolean) {
 }
 
 /** Restore a guest ledger and notify the mounted fishing panel as another tab would. */
-export async function seedGuestLine(page: Page, cast: FishingCast | null, bait = 0) {
+export async function seedGuestLine(page: Page, cast: FishingCast | null, bait = 0, tourney: CatchRound | null = null) {
   await page.evaluate(async ({ ledger, cast, bait }) => {
     await new Promise<void>((resolve, reject) => {
       const open = indexedDB.open("kordi-neon-fishing-v1");
@@ -32,7 +32,7 @@ export async function seedGuestLine(page: Page, cast: FishingCast | null, bait =
     const channel = new BroadcastChannel("kordi-harbor-update");
     channel.postMessage("guest");
     channel.close();
-  }, { ledger: emptyFishingLedger(), cast, bait });
+  }, { ledger: { ...emptyFishingLedger(), tourney }, cast, bait });
 }
 
 export async function aimAtFish(page: Page, shy: Record<string, number> = {}, replacements?: Replacements) {

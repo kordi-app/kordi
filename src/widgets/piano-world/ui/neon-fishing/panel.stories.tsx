@@ -133,6 +133,25 @@ export const HandheldFishing: StoryObj<typeof meta> = {
   },
 };
 
+const challengeOwner = "storybook-touch-challenge";
+export const HandheldChallenge: StoryObj<typeof meta> = {
+  args: { handheld: true, owner: challengeOwner },
+  loaders: [async () => {
+    const previous = (await fishingTransaction(challengeOwner)).ledger.tourney;
+    if (previous) await fishingTransaction(challengeOwner, { type: "claimTourney", at: previous.end });
+    await fishingTransaction(challengeOwner, { type: "startTourney", site: "front", at: Date.now() });
+    return {};
+  }],
+  play: async () => {
+    const timer = await screen.findByRole("timer");
+    await expect(timer).toHaveTextContent(/0마리|0 catches/);
+    const tools = screen.getByRole("button", { name: /낚시 도구와 도감|Fishing tools and guide/ });
+    await userEvent.click(tools);
+    await expect(timer).toBeVisible();
+    await expect(tools).toHaveAttribute("aria-expanded", "true");
+  },
+};
+
 const emptyOwner = "storybook-fishing-empty";
 export const EmptyLine: StoryObj<typeof meta> = {
   args: { owner: emptyOwner },
