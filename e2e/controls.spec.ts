@@ -311,6 +311,10 @@ test.describe("touch joystick", () => {
     await tapWithSecondThumb(cdp, stick, tools);
     await expect(page.getByRole("combobox")).toBeVisible();
     await page.getByRole("button", { name: "이곳의 어종" }).tap();
+    const back = page.getByRole("button", { name: "낚시로 돌아가기" });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "미발견 27번" }).scrollIntoViewIfNeeded();
+    await expect(back).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await tools.tap();
     await expect(cast).toBeEnabled();

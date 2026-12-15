@@ -1,4 +1,5 @@
-/* In the world guide the list and the selected specimen share the same spread. */
+/* The shore tools and the full guide have different widths at the same viewport. */
+.frame { container: species / inline-size; height: 100%; min-height: 0; }
 .collection {
   display: grid;
   grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
@@ -60,7 +61,7 @@
 .specimen { display: flex; flex-direction: column; }
 .stage {
   position: relative;
-  height: clamp(10rem, 28dvh, 15rem);
+  height: var(--specimen-height, clamp(10rem, 28dvh, 15rem));
   background: radial-gradient(ellipse closest-side at 50% 48%, rgb(184 202 203 / .23), transparent);
 }
 .caption {
@@ -113,10 +114,10 @@
 .clue strong { font-weight: 500; color: var(--menu-accent); font-size: 1.1rem; }
 .tip { width: 100%; margin-top: 12px; }
 
-@media (min-width: 601px) and (max-width: 740px) {
+@container species (min-width: 541px) and (max-width: 680px) {
   .index { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (max-width: 600px) {
+@container species (max-width: 540px) {
   .collection { display: flex; flex-direction: column; height: auto; }
   .progress { font-size: .72rem; gap: 2px; padding: 4px 0 10px; }
   .detail { padding: 0 0 14px; border: none; overflow: visible; }
@@ -128,8 +129,14 @@
   .record, .facts, .notes { font-size: .75rem; }
 }
 @media (max-height: 540px) and (min-width: 601px) {
-  .stage { height: 7.5rem; }
+  .stage { height: var(--specimen-height, 7.5rem); }
   .progress { padding-block: 3px 7px; gap: 1px; font-size: .7rem; }
   .clue { gap: 3px; }
   .clue svg { height: 48px; }
+}
+@container species (max-width: 280px) {
+  .index { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .facts { grid-template-columns: 1fr; gap: 4px; }
+  .name { font-size: .9rem; }
+  .place { font-size: .85rem; }
 }

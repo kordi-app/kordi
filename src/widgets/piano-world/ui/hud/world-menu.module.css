@@ -1,5 +1,5 @@
-/* The three world windows share one surface. The pier and tailor keep their paper menus. */
-.window {
+/* Shared by the world menus and the smaller fishing controls. */
+.window, .surface {
   --menu-ink: var(--palette-gray-100);
   --menu-muted: var(--palette-gray-400);
   --menu-accent: var(--palette-yellow-200);
@@ -18,6 +18,9 @@
   border-radius: 4px;
   border: 1px solid var(--menu-edge);
   box-shadow: 0 18px 60px #0006;
+  scrollbar-color: var(--menu-edge) transparent;
+}
+.window {
   grid-template-rows: auto minmax(0, 1fr);
   gap: 0;
   padding: 0;
@@ -25,7 +28,6 @@
   max-width: 42rem;
   height: min(40rem, 93dvh);
   overflow: hidden;
-  scrollbar-color: var(--menu-edge) transparent;
 }
 .window[data-world-inventory="equipment"] { max-width: 46rem; height: min(31rem, 92dvh); }
 .window[data-world-inventory="guide"] { max-width: 57rem; height: min(43rem, 94dvh); }
@@ -93,11 +95,11 @@
   font-weight: 500;
 }
 .tab:hover { background: var(--menu-tile); }
-.tab[aria-selected="true"] {
+.tab:is([aria-selected="true"],[aria-pressed="true"]) {
   color: var(--menu-accent);
   background: linear-gradient(transparent, var(--menu-selected));
 }
-.tab[aria-selected="true"]::after {
+.tab:is([aria-selected="true"],[aria-pressed="true"])::after {
   content: "";
   position: absolute;
   inset: auto 0 -1px;
@@ -112,7 +114,7 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-.window :is(button,select,[role="tabpanel"]):focus-visible {
+:is(.window,.surface) :is(button,select,[role="tabpanel"],a):focus-visible {
   outline: 2px solid var(--menu-accent);
   outline-offset: -3px;
 }
@@ -125,7 +127,7 @@
 .panel:has(select) {
   --food-height: calc(2rem + var(--bag-gap));
 }
-.panel select {
+.panel select, .surface select {
   color-scheme: dark;
   color: var(--menu-ink);
   background: var(--palette-gray-900);

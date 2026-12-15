@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent } from "storybook/test";
 import { emptyFishingLedger } from "../../lib/neon-fishing";
+import menu from "../hud/world-menu.module.css";
 import { FishGuide } from "./fish-guide";
 
 const meta = {
@@ -8,7 +9,7 @@ const meta = {
   component: FishGuide,
   decorators: [
     (Story) => (
-      <div className="max-w-sm rounded-3xl border border-[#67877a] bg-[#fff8e8] p-4 text-[#2a3028]">
+      <div className={menu.surface} style={{ maxWidth: 400, padding: 16 }}>
         <Story />
       </div>
     ),

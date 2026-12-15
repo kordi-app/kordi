@@ -2,16 +2,15 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { X } from "lucide-react";
+import { Scissors, X } from "lucide-react";
 import { EMPTY_TAILOR_LOOK, TAILOR_PRICES, TAILOR_STOCK, tryTailorItem, type Appearance, type TailorItemId, type TailorSlot } from "@/entities/character";
 import { CharacterPreview } from "@/features/character-customize";
-import { Dialog, DialogClose, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { fishingTransaction, isHarborPriceConflict } from "../lib/neon-fishing-store";
 import { hasNoteWallet, type FishingLedger } from "../lib/neon-fishing";
 import { useHarborLedger } from "./hooks/use-harbor-ledger";
 import { cn } from "@/shared/lib/utils";
-import { FieldNotebookContent } from "./hud/field-notebook-content";
-import field from "./hud/field-notebook.module.css";
+import menu from "./hud/world-menu.module.css";
 import { NoteAmount, NoteBalance } from "./hud/note-balance";
 import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
@@ -61,24 +60,25 @@ export function TailorShop({ owner, appearance, snapshot, onClose }: Props) {
   }
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <FieldNotebookContent initialFocus={close} className="grid-rows-[auto_minmax(0,1fr)_auto]">
-        <header className={cn(field.heading, styles.header)}>
-          <div><DialogTitle className={styles.title}>{t("title")}</DialogTitle>
-            <DialogDescription className={styles.intro}>{t("intro")}</DialogDescription></div>
-          {member ? <span className={styles.purse}><NoteBalance amount={ledger?.coins} /></span> : null}
-          <DialogClose ref={close} className={cn(field.close, !member && "ml-auto")} aria-label={t("close")}><X size={20} aria-hidden /></DialogClose>
+      <DialogContent initialFocus={close} showCloseButton={false} className={cn(menu.window, styles.shop)}
+        backdropClassName="bg-black/45 supports-backdrop-filter:backdrop-blur-none">
+        <header className={menu.heading}>
+          <DialogTitle className={menu.title}><Scissors aria-hidden size={21} strokeWidth={1.5} />{t("title")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("intro")}</DialogDescription>
+          {member && <div className={styles.purse}><NoteBalance amount={ledger?.coins} /></div>}
+          <DialogClose ref={close} className={menu.close} aria-label={t("close")}><X size={21} strokeWidth={1.5} aria-hidden /></DialogClose>
         </header>
         <div className={styles.main}>
           <div className={styles.fitting}>
-            <CharacterPreview appearance={appearance} tailoring={tryTailorItem(look, selected)} />
+            <CharacterPreview inWorld appearance={appearance} tailoring={tryTailorItem(look, selected)} />
             <div className={styles.detail}><h3>{t(`items.${selected}.name`)}</h3><p>{t(`items.${selected}.detail`)}</p></div>
           </div>
           <div className={styles.stock}>
             <div className={styles.categories} role="group" aria-label={t("categories")}>
-              {slots.map((category) => <button type="button" key={category} aria-pressed={slot === category}
+              {slots.map((category) => <button type="button" className={menu.tab} key={category} aria-pressed={slot === category}
                 onClick={() => { setSlot(category); select(TAILOR_STOCK[category][0]); }}>{t(`slots.${category}`)}</button>)}
             </div>
-            <div className={styles.shelf} role="region" aria-label={t(`slots.${slot}`)} tabIndex={0}>
+            <div key={slot} className={styles.shelf} role="region" aria-label={t(`slots.${slot}`)} tabIndex={0}>
               {TAILOR_STOCK[slot].map((id) => <button type="button" key={id} aria-pressed={selected === id} className={styles.card}
                 onClick={() => select(id)}>
                 <span className={styles.art} aria-hidden style={{ backgroundImage: `url(/world/tailor/${id}.webp)` }} />
@@ -91,9 +91,9 @@ export function TailorShop({ owner, appearance, snapshot, onClose }: Props) {
           <p role="status">{!member ? wallet("guestFitting") : notice || (snapshot && !ledger ? t("unavailable") : !owned && ledger && balance < price ? t.rich("short", { money: () => <NoteAmount amount={price - balance} /> }) : "")}</p>
           {member ? <button type="button" disabled={!ledger || busy || equipped || (!owned && balance < price)} onClick={() => void purchase()}>
             {equipped ? t("equipped") : owned ? t("equip") : t.rich("buy", { money: () => <NoteAmount amount={price} /> })}
-          </button> : <Link href={ROUTES.LOGIN} className="font-bold underline">{wallet("signIn")}</Link>}
+          </button> : <Link href={ROUTES.LOGIN}>{wallet("signIn")}</Link>}
         </footer>
-      </FieldNotebookContent>
+      </DialogContent>
     </Dialog>
   );
 }

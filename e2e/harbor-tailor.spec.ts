@@ -58,10 +58,15 @@ test("guest fishing survives while legacy browser funds and paid outfits do not 
 
   await openWorld(page, "hall");
   await teleport(page, { x: HALL_TAILOR.x, y: 0, z: HALL_TAILOR.customerZ });
-  await page.getByRole("button", { name: /재단소 둘러보기/ }).click();
+  const shop = page.getByRole("button", { name: /재단소 둘러보기/ });
+  await expect(shop).toHaveAttribute("aria-keyshortcuts", "E");
+  await shop.click();
   await expect(dialog.getByRole("heading", { name: "파도실 재단소" })).toBeVisible();
   await dialog.getByRole("button", { name: "머리장식", exact: true }).click();
-  await dialog.getByRole("button", { name: /천구의 관/ }).click();
+  const crown = dialog.getByRole("button", { name: /천구의 관/ });
+  await crown.click();
+  await expect(crown).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("heading", { name: "천구의 관" })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "로그인" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: /구매하고 장착/ })).toHaveCount(0);
   await page.keyboard.press("Escape");

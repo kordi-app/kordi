@@ -43,7 +43,7 @@ export function CharacterPreview({ appearance, tailoring, inWorld }: { appearanc
     redraw.current?.();
   }
   return (
-    <section className={styles.preview} aria-label={t("preview")}>
+    <section className={styles.preview} data-in-world={inWorld || undefined} aria-label={t("preview")}>
       <div className={styles.stageHeading}><Scan aria-hidden /><h2>{t("preview")}</h2></div>
       <div className={styles.scene}
         onPointerDown={(e) => { drag.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }}

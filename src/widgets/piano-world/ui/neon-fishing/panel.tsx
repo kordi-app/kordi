@@ -8,7 +8,7 @@ import { FishingFoodSelect } from "./food-select";
 import { weatherAt, worldNow, worldTime } from "../../world-clock";
 import { specimen } from "../../lib/fish-record";
 import { fishBehavior, SEARCH_MS, SPLASH_MS } from "../../lib/fishing-encounter";
-import { BookOpen, Timer, X } from "lucide-react";
+import { BookOpen, FishingRod, Timer, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
 import { cn } from "@/shared/lib/utils";
@@ -43,7 +43,7 @@ import { AIM_ARROWS, isAimArrow, type AimArrow, type AimResult, type FishingAim 
 import { Link } from "@/shared/config/i18n/navigation";
 import { ROUTES } from "@/shared/config/routes";
 import { NoteAmount, NoteBalance } from "../hud/note-balance";
-import field from "../hud/field-notebook.module.css";
+import menu from "../hud/world-menu.module.css";
 import journal from "./journal.module.css";
 
 type PanelProps = {
@@ -509,7 +509,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   }
 
   const localGuide = site && ledger && (
-    <div id={guideId} hidden={!guide}>
+    <div id={guideId} hidden={!guide} className={journal.species}>
       {guide && <FishGuide site={site} spring={kind === "hallSpringFishing"} ledger={ledger} initialFish={recentCatch}
         onDonate={(fish) => void run({ type: "donateFish", item: fish })}
         onModel={(fish) => void run({ type: "makeFishModel", item: fish })}
@@ -531,7 +531,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const roundTimer = round && t("tourneyTimer", { seconds: remaining, count: round.count, site: t(siteTitle(round.site)) });
   const reward = roundResult?.coins;
   const score = !round && roundResult && (
-    <p aria-live="polite" className={handheld ? "rounded-lg bg-card/95 px-2 py-1 text-right text-xs font-semibold" : journal.hint}>
+    <p aria-live="polite" className={handheld ? journal.readout : journal.hint}>
       {!member ? wallet("practiceFinished", { count: roundResult.count })
         : reward === undefined ? t("tourneyFinished", { count: roundResult.count })
         : t.rich("tourneyReward", { count: roundResult.count, money: () => <NoteAmount amount={reward} /> })}
@@ -591,25 +591,25 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
       setGuide(false);
       setToolsOpen(!toolsOpen);
     }
-    const button = "min-h-11 min-w-11 inline-grid place-items-center touch-manipulation rounded-full border border-border bg-card/95 px-3 text-sm font-semibold text-foreground shadow-sm focus-visible:outline-2 disabled:opacity-60";
+    const button = journal.touchButton;
     return (
       <div role="group" aria-label={t(title)} data-fishing-controls>
         {!suspended && canAim && aim && <TouchStick aiming onMove={aimStick} />}
         <div className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(.75rem+env(safe-area-inset-right))] flex max-w-[calc(100%-9rem-env(safe-area-inset-left)-env(safe-area-inset-right))] flex-col items-end gap-2">
           {toolsOpen && ledger && (
-            <div className="grid max-h-[calc(100dvh-12rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-72 max-w-full gap-2 touch-pan-y overflow-y-auto overscroll-contain rounded-xl border bg-card p-3 text-foreground shadow-md">
+            <div className={cn(menu.surface, journal.tools)}>
               {localGuide}
               {!guide && rigControls}
               {shoreControls}
             </div>
           )}
-          {roundTimer && <p role="timer" className="pointer-events-none rounded-lg bg-card/95 px-2 py-1 text-right text-xs font-semibold tabular-nums">{roundTimer}</p>}
+          {roundTimer && <p role="timer" className={journal.readout}>{roundTimer}</p>}
           {score}
           {(!toolsOpen || showReel) && <p role="status" data-phase={caught && !line ? "caught" : phase}
-            className={cn("pointer-events-none rounded-lg px-2 py-1 text-right text-xs", phase === "bite" ? "bg-amber-200 font-bold text-stone-950" : "bg-card/95 text-foreground")}>
+            className={journal.readout}>
             {failed ? t("error") : !ledger ? t("loading") : aimStatus === "invalid" && canAim ? t("aimInvalid") : fishingStatus()}
           </p>}
-          <div className="flex flex-wrap justify-end gap-1.5">
+          <div className={cn(menu.surface, journal.touchActions)}>
             <button {...secondaryTouchButton} type="button" className={button} aria-label={t("stowRod")} onClick={onClose}>
               <X aria-hidden size={18} />
             </button>
@@ -618,7 +618,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
               <BookOpen aria-hidden size={18} />
             </button>
             {failed ? <button {...secondaryTouchButton} type="button" className={button} disabled={busy} onClick={() => void run()}>{t("retry")}</button> :
-              <button {...secondaryTouchButton} type="button" className={button} disabled={!ledger || busy || Boolean(otherShore) || (toolsOpen && !showReel)}
+              <button {...secondaryTouchButton} type="button" className={button} data-bite={phase === "bite"} disabled={!ledger || busy || Boolean(otherShore) || (toolsOpen && !showReel)}
                 onClick={() => fish()}>
                 {actionLabel}
               </button>}
@@ -643,27 +643,27 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
         aria-keyshortcuts={canAim && aim ? "ArrowUp ArrowDown ArrowLeft ArrowRight" : undefined}
         showCloseButton={false}
         initialFocus={closeButton}
-        backdropClassName={docked ? "pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" : "bg-[#142b29]/50"}
+        backdropClassName={docked ? "pointer-events-none bg-transparent supports-backdrop-filter:backdrop-blur-none" : site ? "bg-black/45 supports-backdrop-filter:backdrop-blur-none" : "bg-[#142b29]/50"}
         className={cn(
           "max-h-[90dvh] gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-[25rem]",
-          site ? field.paper : "rounded-xl border border-[#708581] bg-[#182932] text-[#f2eddf] shadow-2xl",
+          site ? [menu.surface, guide && journal.guide] : "rounded-xl border border-[#708581] bg-[#182932] text-[#f2eddf] shadow-2xl",
           docked && [journal.dock, "top-auto bottom-[max(.75rem,env(safe-area-inset-bottom))] translate-y-0 max-sm:max-w-[calc(100%-1rem)] sm:right-4 sm:left-auto sm:translate-x-0 sm:max-w-[19rem]"],
         )}
       >
-        <div className={cn("flex items-center justify-between gap-3 px-3.5", site ? [field.heading, "py-1.5"] : "border-b border-[#52696f] bg-[#263c43] py-3")}>
-          <div className="min-w-0">
-            {site && <span className={field.kicker} aria-hidden>{t("notebook")}</span>}
-            <DialogTitle className={cn("font-extrabold tracking-tight", site ? "mt-0.5 text-base leading-5" : "text-lg text-[#ffdfaa]")}>{t(title)}</DialogTitle>
-          </div>
+        <div className={cn("flex items-center justify-between gap-3 px-3.5", site ? journal.heading : "border-b border-[#52696f] bg-[#263c43] py-3")}>
+          <DialogTitle className={site ? journal.title : "min-w-0 text-lg font-extrabold tracking-tight text-[#ffdfaa]"}>
+            {site && <FishingRod aria-hidden size={19} strokeWidth={1.6} />}
+            {t(title)}
+          </DialogTitle>
           <DialogClose
             ref={closeButton}
             aria-label={t("close")}
-            className={cn("shrink-0", site ? field.close : "grid size-10 place-items-center rounded-md border border-[#718782] hover:bg-[#3d5559] focus-visible:outline-2 focus-visible:outline-[#a4e7de]")}
+            className={cn("shrink-0", site ? menu.close : "grid size-10 place-items-center rounded-md border border-[#718782] hover:bg-[#3d5559] focus-visible:outline-2 focus-visible:outline-[#a4e7de]")}
           >
             <X aria-hidden size={18} />
           </DialogClose>
         </div>
-        <div className={docked ? "grid gap-2 px-3 py-2.5" : "grid gap-3 p-4"}>
+        <div className={docked ? "grid gap-2 px-3 py-2.5" : site ? journal.guideBody : "grid gap-3 p-4"}>
           <DialogDescription className={docked ? "sr-only" : site ? journal.hint : "text-sm leading-relaxed text-[#d8e0d8]"}>
             {t(site ? "pierHint" : kind === "neonFishmonger" ? "marketHint" : "tackleHint")}
           </DialogDescription>
@@ -793,7 +793,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
             </>
           )}
         </div>
-        <p className={docked ? "sr-only" : site ? cn(journal.hint, "border-t border-[#d5c8a6] px-4 py-2.5") : "border-t border-[#42565c] px-4 py-2.5 text-xs text-[#c1cfca]"}>
+        <p className={docked ? "sr-only" : site ? cn(journal.hint, journal.account) : "border-t border-[#42565c] px-4 py-2.5 text-xs text-[#c1cfca]"}>
           {member ? wallet("account") : site ? wallet("practice") : <>{wallet("guestTrade")} <Link className="font-bold underline" href={ROUTES.LOGIN}>{wallet("signIn")}</Link></>}
         </p>
       </DialogContent>

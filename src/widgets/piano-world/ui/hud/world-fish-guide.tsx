@@ -30,7 +30,7 @@ export function WorldFishGuide({ owner }: { owner: string }) {
       {spots.map(({ id, label }) => <Tabs.Tab key={id} className={menu.tab} value={id}>{t(label)}</Tabs.Tab>)}
     </Tabs.List>
     {spots.map(({ id }) => <Tabs.Panel key={id} className={menu.panel} value={id}>
-      <FishGuide collection site={id === "spring" ? "stream" : id} spring={id === "spring"} ledger={ledger} />
+      <FishGuide site={id === "spring" ? "stream" : id} spring={id === "spring"} ledger={ledger} />
     </Tabs.Panel>)}
   </Tabs.Root>;
 }

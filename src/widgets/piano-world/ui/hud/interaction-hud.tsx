@@ -1,13 +1,13 @@
 "use client";
 
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
-import { Armchair, FishingRod, Hand, Music2 } from "lucide-react";
+import { Armchair, FishingRod, Hand, Music2, Scissors } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
 import { EMOTES, type EmoteId, type InteractableId } from "../../engine/interactables";
 import overlay from "./world-overlay.module.css";
-import { HUD_CHIP, HUD_ENTER, HUD_FOCUS, HUD_PRESSABLE, HUD_SURFACE } from "./surface";
+import { HUD_ENTER, HUD_SURFACE } from "./surface";
 
 function ClapIcon() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
@@ -74,28 +74,20 @@ export function SpeechBubble({ text }: { text: string | null }) {
   );
 }
 
-/**
- * The bottom-centre action: a keycap (hidden on touch, where the pill itself
- * is the button) and what pressing it does.
- */
-function ActionPrompt({ onPress, children, fishing = false }: { onPress: () => void; children: ReactNode; fishing?: boolean }) {
+/** The same action is available by key, click or tap. */
+function ActionPrompt({ onPress, children, fishing, tailor }: {
+  onPress: () => void;
+  children: ReactNode;
+  fishing?: boolean;
+  tailor?: boolean;
+}) {
+  const Icon = fishing ? FishingRod : tailor ? Scissors : null;
   return (
-    <button
-      type="button"
-      {...secondaryTouchButton}
-      onClick={onPress}
-      className={cn(
-        HUD_CHIP,
-        HUD_PRESSABLE,
-        HUD_ENTER,
-        fishing && "pointer-coarse:hidden",
-        "absolute bottom-6 pointer-fine:max-[68rem]:bottom-24 pointer-coarse:bottom-[12.75rem] pointer-coarse:landscape:bottom-6 left-1/2 flex h-10 -translate-x-1/2 items-center gap-2 whitespace-nowrap pl-2.5 pr-4 text-sm font-semibold text-foreground pointer-coarse:h-11 pointer-coarse:pl-4",
-      )}
-    >
-      <kbd className="flex h-6 min-w-6 items-center justify-center rounded-md border border-control-border bg-background px-1.5 font-sans text-xs font-semibold text-muted-foreground shadow-[0_1px_0_var(--palette-gray-alpha-400)] pointer-coarse:hidden">
-        E
-      </kbd>
-      {children}
+    <button type="button" {...secondaryTouchButton} onClick={onPress} aria-keyshortcuts="E"
+      className={cn(overlay.action, fishing && overlay.rod, HUD_ENTER)}>
+      <kbd aria-hidden>E</kbd>
+      {Icon && <Icon aria-hidden strokeWidth={1.6} />}
+      <span>{children}</span>
     </button>
   );
 }
@@ -113,15 +105,9 @@ export function InteractPrompt({
   if (!nearby) return null;
   const fishing = nearby === "hallFishing" || nearby === "hallFrontFishing" || nearby === "hallSpringFishing" || nearby === "hallStreamFishing";
   return (
-    <>
-      <ActionPrompt fishing={fishing} onPress={() => onInteract(nearby)}>{copy.interact[nearby]}</ActionPrompt>
-      {fishing && (
-        <button type="button" {...secondaryTouchButton} aria-label={copy.interact[nearby]} onClick={() => onInteract(nearby)}
-          className={cn(HUD_FOCUS, "absolute bottom-[calc(1.75rem+env(safe-area-inset-bottom))] right-[calc(6rem+env(safe-area-inset-right))] hidden size-14 touch-manipulation select-none place-items-center rounded-full border border-white/80 bg-sky-800/95 text-white shadow-[inset_0_-2px_3px_#082f4955,0_2px_6px_#15162055] active:bg-sky-900 pointer-coarse:grid landscape:right-[calc(5.5rem+env(safe-area-inset-right))] landscape:size-12")}>
-          <FishingRod aria-hidden className="size-6" />
-        </button>
-      )}
-    </>
+    <ActionPrompt fishing={fishing} tailor={nearby === "hallTailor"} onPress={() => onInteract(nearby)}>
+      {copy.interact[nearby]}
+    </ActionPrompt>
   );
 }
 

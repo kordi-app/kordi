@@ -78,15 +78,15 @@ export function TouchStick({ onMove, aiming = false }: StickProps) {
       onPointerDown={grabStick} onPointerMove={steer}
       onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}
       onContextMenu={(e) => e.preventDefault()}
-      className="bottom-[calc(1rem+env(safe-area-inset-bottom))] absolute left-[calc(1rem+env(safe-area-inset-left))] hidden size-28 touch-none select-none place-items-center rounded-full border border-white/55 bg-slate-950/35 shadow-[inset_0_1px_5px_#10152552,0_2px_6px_#1015253d] pointer-coarse:grid landscape:size-24"
+      className="bottom-[calc(1rem+env(safe-area-inset-bottom))] absolute left-[calc(1rem+env(safe-area-inset-left))] hidden size-28 touch-none select-none place-items-center rounded-full border border-palette-yellow-200/55 bg-stone-950/40 shadow-[0_2px_6px_#1015253d] pointer-coarse:grid landscape:size-24"
     >
       <span id={hint} className="sr-only">{t(aiming ? "rodStickHint" : "moveStickHint")}</span>
-      <span aria-hidden className="pointer-events-none absolute inset-[12%] rounded-full border border-white/25" />
+      <span aria-hidden className="pointer-events-none absolute inset-[12%] rounded-full border border-palette-yellow-200/25" />
       <span
         ref={thumb} data-stick-thumb="" aria-hidden
-        className="pointer-events-none grid size-[40%] place-items-center rounded-full border border-white/85 bg-stone-100/95 shadow-[inset_0_-2px_3px_#534b423d,0_2px_5px_#15162055]"
+        className="pointer-events-none grid size-[40%] place-items-center rounded-full border border-palette-yellow-200/85 bg-stone-950/65 shadow-sm"
       >
-        <span className="size-[30%] rounded-full border border-stone-500/30 bg-stone-300/35" />
+        <span className="size-[30%] rounded-full bg-palette-yellow-200/90" />
       </span>
     </div>
   );

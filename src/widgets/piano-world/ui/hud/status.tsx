@@ -1,6 +1,6 @@
 "use client";
 
-import { Compass, Volume2, VolumeX } from "lucide-react";
+import { Compass, Radio, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { useStoreValue, type ValueStore } from "@/shared/lib/react/value-store";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
@@ -8,23 +8,6 @@ import type { RegionDef } from "../../engine/regions";
 import type { PresenceInfo } from "../../net/use-world-presence";
 import type { AudioState } from "../../audio/use-world-audio";
 import overlay from "./world-overlay.module.css";
-import { HUD_CHIP } from "./surface";
-
-/** The quiet chips of the bottom-left stack: one height, one type size */
-const STATUS_CHIP = cn(HUD_CHIP, "flex h-7 items-center gap-1.5 px-3 text-xs text-muted-foreground");
-
-/** A state dot with a halo of its own colour, so it reads as a light and not a bullet */
-function StatusDot({ tone }: { tone: "on" | "waiting" }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "size-1.5 shrink-0 rounded-full ring-2",
-        tone === "on" ? "bg-success ring-success/20" : "bg-warning ring-warning/20",
-      )}
-    />
-  );
-}
 
 /** Top right, above the current note. */
 export function RegionLabel({ region, copy }: { region: RegionDef; copy: PianoWorldCopy }) {
@@ -63,24 +46,21 @@ function PresencePanel({ info, copy }: { info: PresenceInfo; copy: PianoWorldCop
   if (info.status !== "online") {
     const label =
       info.status === "full" ? copy.full : info.status === "offline" ? copy.offline : copy.connecting;
-    return (
-      // long on a phone ("…walking alone · reconnecting"): wrap inside the chip rather than run off the screen
-      <div className={cn(STATUS_CHIP, "h-auto min-h-7 max-w-full py-1 leading-snug")}>
-        <StatusDot tone="waiting" />
-        <span className="min-w-0 break-keep">{label}</span>
-      </div>
-    );
+    const Icon = info.status === "offline" ? WifiOff : Radio;
+    return <div className={overlay.statusLine}>
+      <Icon aria-hidden /><span>{label}</span>
+    </div>;
   }
   return (
-    <div className={STATUS_CHIP}>
-      <StatusDot tone="on" />
-      <span className="font-semibold text-foreground">{copy.channel.replace("{channel}", String(info.channel ?? ""))}</span>
+    <div className={overlay.statusLine}>
+      <Radio aria-hidden />
+      <span className={overlay.channel}>{copy.channel.replace("{channel}", String(info.channel ?? ""))}</span>
       <span>{copy.online.replace("{count}", (info.others.length + 1).toLocaleString())}</span>
     </div>
   );
 }
 
-/** Bottom-left: who's around, and whether sound is on (lifted above the on-screen controls on touch). */
+/** Desktop presence and audio, clear of the world interaction prompt. */
 export function StatusStack({
   info,
   audio,
@@ -93,11 +73,10 @@ export function StatusStack({
   const audioLabel = audio === "on" ? copy.soundOn : audio === "loading" ? copy.soundLoading : copy.soundOff;
   const AudioIcon = audio === "on" ? Volume2 : VolumeX;
   return (
-    <div className="pointer-events-none absolute bottom-4 left-4 flex max-w-[calc(100%-2rem)] flex-col items-start gap-1.5 md:bottom-6 md:left-6 pointer-coarse:bottom-[calc(8.5rem+env(safe-area-inset-bottom))] pointer-coarse:landscape:bottom-[calc(1rem+env(safe-area-inset-bottom))] pointer-coarse:landscape:left-[calc(7.75rem+env(safe-area-inset-left))]">
+    <div className={overlay.status}>
       <PresencePanel info={info} copy={copy} />
-      <div className={cn(STATUS_CHIP, "hud-compact:px-2")}>
-        <AudioIcon aria-hidden className={cn("size-3.5 shrink-0", audio === "on" && "text-success")} />
-        {/* a phone keeps just the icon; the words stay for screen readers */}
+      <div className={overlay.statusLine}>
+        <AudioIcon aria-hidden />
         <span className="hud-compact:sr-only">{audioLabel}</span>
       </div>
     </div>
