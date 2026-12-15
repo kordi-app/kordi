@@ -56,18 +56,20 @@ function session(site: FishingSite, index: number, practiced: boolean) {
   return basketValue(ledger);
 }
 
-// Six sets of 96 full sessions share a worker with the rest of the suite on CI.
-it("keeps early cosmetics attainable and signature items beyond a single fishing session", { timeout: 30_000 }, () => {
-  for (const site of ["stream", "north", "front"] as const) {
-    for (const practiced of [false, true]) {
+// Report each site and skill level separately so all 96 sessions in a
+// scenario have their own test budget, even on a shared CI runner.
+for (const site of ["stream", "north", "front"] as const) {
+  for (const practiced of [false, true]) {
+    const skill = practiced ? "practiced" : "learning";
+    it(`keeps early cosmetics attainable and signature items out of reach at ${site} (${skill})`, { timeout: 30_000 }, () => {
       const incomes = Array.from({ length: sessions }, (_, index) => session(site, index, practiced)).sort((a, b) => a - b);
       const mid = incomes.length / 2;
       const median = (incomes[mid - 1] + incomes[mid]) / 2;
       const mean = incomes.reduce((total, income) => total + income, 0) / sessions;
-      if (process.env.KORDI_ECONOMY_REPORT) process.stdout.write(`${site} ${practiced ? "practiced" : "learning"} mean=${mean.toFixed(1)} median=${median}\n`);
+      if (process.env.KORDI_ECONOMY_REPORT) process.stdout.write(`${site} ${skill} mean=${mean.toFixed(1)} median=${median}\n`);
       expect(median).toBeGreaterThan(0);
       expect(economy.garment["tide-sailor"]).toBeLessThanOrEqual(median);
       expect(economy.garment["aurora-mantle"]).toBeGreaterThan(incomes.at(-1)!);
-    }
+    });
   }
-});
+}
