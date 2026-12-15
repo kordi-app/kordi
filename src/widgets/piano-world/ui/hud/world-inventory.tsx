@@ -5,17 +5,14 @@ import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "re
 import { Tabs } from "@base-ui/react/tabs";
 import { Backpack, BookOpen, Shirt, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/shared/ui/button";
-import { Dialog, DialogClose, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
-import { cn } from "@/shared/lib/utils";
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { hasNoteWallet } from "../../lib/neon-fishing";
 import { HarborInventory } from "../harbor-inventory";
 import { WORLD_SHORTCUTS, type InventoryWindow } from "../hooks/use-world-controls";
-import { FieldNotebookContent } from "./field-notebook-content";
 import { InventoryWallet } from "./note-balance";
 import { WorldFishGuide } from "./world-fish-guide";
 import dock from "./world-shortcuts.module.css";
-import field from "./field-notebook.module.css";
+import menu from "./world-menu.module.css";
 
 type Props = {
   owner: string;
@@ -50,29 +47,28 @@ function InventoryDialog({ kind, shortcut, owner, open, onOpenChange, disabled, 
       title={`${title} (${shortcut})`} className={dock.button}>
       <kbd aria-hidden="true">{shortcut}</kbd>{title}
     </DialogTrigger>
-    <FieldNotebookContent data-world-inventory="" initialFocus={close} finalFocus={false} className={cn("grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-[min(39rem,94vw)]", equipment ? "h-[min(32rem,92dvh)]" : "h-[min(44rem,95dvh)]")}>
-      <header className={field.inventoryHeading}>
-        <DialogTitle className={field.inventoryTitle}><Icon size={21} aria-hidden />{title}</DialogTitle>
-        <DialogClose ref={close} render={<Button variant="ghost" size="icon" aria-label={closeLabel} className={field.close} />}><X aria-hidden /></DialogClose>
+    <DialogContent data-world-inventory={kind} initialFocus={close} finalFocus={false} showCloseButton={false}
+      backdropClassName="bg-black/45 supports-backdrop-filter:backdrop-blur-none" className={menu.window}>
+      <header className={menu.heading}>
+        <DialogTitle className={menu.title}><Icon size={22} strokeWidth={1.5} aria-hidden />{title}</DialogTitle>
+        {kind === "inventory" && <h2 className={menu.subtitle}>{character("bag")}</h2>}
+        {kind === "inventory" && hasNoteWallet(owner) && <InventoryWallet owner={owner} />}
+        <DialogClose ref={close} aria-label={closeLabel} className={menu.close}><X size={21} strokeWidth={1.5} aria-hidden /></DialogClose>
       </header>
       {kind === "guide" && <WorldFishGuide owner={owner} />}
-      {equipment && <div className={field.tabPanel}><HarborInventory owner={owner} guest={guest} view="equipment" /></div>}
+      {equipment && <div className={menu.panel}><HarborInventory owner={owner} guest={guest} view="equipment" /></div>}
       {kind === "inventory" &&
-        <Tabs.Root defaultValue="outfits" className={field.itemBag}>
-          <div className={field.bagToolbar}>
-            <h2>{character("bag")}</h2>
-            <Tabs.List aria-label={character("category")} className={field.tabs}>
-              <Tabs.Tab value="outfits" className={field.tab}>{t("inventoryOutfits")}</Tabs.Tab>
-              <Tabs.Tab value="items" className={field.tab}>{t("inventoryItems")}</Tabs.Tab>
-            </Tabs.List>
-          </div>
-          <Tabs.Panel value="outfits" className={field.tabPanel}><HarborInventory owner={owner} guest={guest} view="outfits" /></Tabs.Panel>
-          <Tabs.Panel value="items" className={field.tabPanel}>
+        <Tabs.Root defaultValue="outfits" className={menu.pages}>
+          <Tabs.List aria-label={character("category")} className={menu.tabs}>
+            <Tabs.Tab value="outfits" className={menu.tab}>{t("inventoryOutfits")}</Tabs.Tab>
+            <Tabs.Tab value="items" className={menu.tab}>{t("inventoryItems")}</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="outfits" className={menu.panel}><HarborInventory owner={owner} guest={guest} view="outfits" /></Tabs.Panel>
+          <Tabs.Panel value="items" className={menu.panel}>
             <HarborInventory owner={owner} guest={guest} view="items" />
           </Tabs.Panel>
         </Tabs.Root>}
-      {kind === "inventory" && hasNoteWallet(owner) && <InventoryWallet owner={owner} />}
-    </FieldNotebookContent>
+    </DialogContent>
   </Dialog>;
 }
 

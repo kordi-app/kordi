@@ -20,14 +20,15 @@ function Turntable({ appearance, tailoring, spin, reduced }: { appearance: Appea
   return <group ref={group}><KordiModel motion={motion} appearance={appearance} tailoring={tailoring} /></group>;
 }
 
-export function CharacterPreviewCanvas({ appearance, tailoring, spin, redrawRef, reduced }: {
+export function CharacterPreviewCanvas({ appearance, tailoring, spin, redrawRef, reduced, inWorld }: {
+  inWorld?: boolean;
   appearance: Appearance; tailoring?: TailorLook;
   spin: RefObject<number>;
   redrawRef: RefObject<(() => void) | null>;
   reduced: boolean;
 }) {
   return (
-    <Canvas shadows dpr={[1, 1.75]} frameloop={reduced ? "demand" : "always"} camera={{ position: [0, 1.70, 4.0], fov: 37 }}
+    <Canvas shadows dpr={[1, 1.75]} frameloop={reduced ? "demand" : "always"} camera={{ position: [0, 1.70, 4.0], fov: inWorld ? 41 : 37 }}
       onCreated={({ camera, invalidate }) => {
         camera.lookAt(0, 0.91, 0);
         redrawRef.current = invalidate;
@@ -39,13 +40,13 @@ export function CharacterPreviewCanvas({ appearance, tailoring, spin, redrawRef,
       <directionalLight position={[2, 2.3, -2]} intensity={2} color="#c7d7ff" />
       <Turntable appearance={appearance} tailoring={tailoring} spin={spin} reduced={reduced} />
       <mesh position={[0, -0.11, 0]} receiveShadow>
-        <cylinderGeometry args={[0.94, 0.89, 0.16, 64]} /><meshStandardMaterial color="#49435f" roughness={0.58} />
+        <cylinderGeometry args={[0.94, 0.89, 0.16, 64]} /><meshStandardMaterial color={inWorld ? "#292a2e" : "#49435f"} roughness={0.58} />
       </mesh>
       <mesh position={[0, -0.056, 0]} receiveShadow>
-        <cylinderGeometry args={[0.93, 0.94, 0.03, 64]} /><meshStandardMaterial color="#e7ba83" metalness={0.36} roughness={0.46} />
+        <cylinderGeometry args={[0.93, 0.94, 0.03, 64]} /><meshStandardMaterial color={inWorld ? "#c6a56b" : "#e7ba83"} metalness={0.36} roughness={0.46} />
       </mesh>
       <mesh position={[0, -0.026, 0]} receiveShadow>
-        <cylinderGeometry args={[0.91, 0.93, 0.05, 64]} /><meshStandardMaterial color="#b49bb2" roughness={0.95} />
+        <cylinderGeometry args={[0.91, 0.93, 0.05, 64]} /><meshStandardMaterial color={inWorld ? "#534f47" : "#b49bb2"} roughness={0.95} />
       </mesh>
     </Canvas>
   );

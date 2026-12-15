@@ -29,7 +29,7 @@ export function NoteBalance({ amount }: { amount: number | undefined }) {
 export function InventoryWallet({ owner }: { owner: string }) {
   const snapshot = useHarborLedger(owner);
   return (
-    <div className="border-t border-[var(--field-line)] px-4 py-2 text-right">
+    <div className="ml-auto text-[var(--menu-accent)]">
       <NoteBalance amount={snapshot?.ledger?.coins} />
     </div>
   );

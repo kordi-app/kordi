@@ -1,0 +1,135 @@
+/* In the world guide the list and the selected specimen share the same spread. */
+.collection {
+  display: grid;
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  column-gap: var(--gutter);
+  height: 100%;
+  min-height: 0;
+}
+.place { font-size: 1rem; font-weight: 550; letter-spacing: .02em; }
+.progress {
+  display: grid;
+  gap: 5px;
+  padding: 8px 0 16px;
+  font-size: .76rem;
+  color: var(--menu-muted);
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.progress p:first-child { color: var(--menu-accent); font-weight: 500; }
+.index, .detail {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.index {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+}
+.fish {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: 5px 2px;
+  min-height: 62px;
+  font-size: .68rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--menu-muted);
+  border: 1px solid var(--menu-line);
+  background: var(--menu-tile);
+  border-radius: 2px;
+  overflow-wrap: anywhere;
+}
+.fish > span[aria-hidden] { color: var(--menu-muted); opacity: .72; }
+.fish:hover { border-color: var(--menu-edge); }
+.fish[aria-pressed="true"] { color: var(--menu-accent); border-color: var(--menu-gold); background: var(--menu-selected); }
+.detail {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  padding-inline-start: var(--gutter);
+  border-inline-start: 1px solid var(--menu-line);
+}
+.specimen { display: flex; flex-direction: column; }
+.stage {
+  position: relative;
+  height: clamp(10rem, 28dvh, 15rem);
+  background: radial-gradient(ellipse closest-side at 50% 48%, rgb(184 202 203 / .23), transparent);
+}
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--menu-edge);
+}
+.name { font-size: 1.16rem; font-weight: 550; letter-spacing: .03em; color: var(--menu-accent); }
+.turn { width: 44px; height: 44px; display: grid; place-items: center; color: var(--menu-accent); }
+.turn:hover { background: var(--menu-tile); }
+.record {
+  order: 1;
+  padding-top: 12px;
+  color: var(--menu-ink);
+  line-height: 1.65;
+  font-size: .8rem;
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 7px 12px;
+  padding-block: 12px;
+  font-size: .79rem;
+  color: var(--menu-muted);
+  line-height: 1.45;
+}
+.notes, .tip {
+  padding-top: 10px;
+  border-top: 1px solid var(--menu-line);
+  font-size: .8rem;
+  color: var(--menu-muted);
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.clue {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 100%;
+  text-align: center;
+  font-size: .86rem;
+  color: var(--menu-muted);
+  line-height: 1.5;
+}
+.clue svg { margin-bottom: 10px; color: var(--menu-accent); opacity: .65; }
+.clue strong { font-weight: 500; color: var(--menu-accent); font-size: 1.1rem; }
+.tip { width: 100%; margin-top: 12px; }
+
+@media (min-width: 601px) and (max-width: 740px) {
+  .index { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .collection { display: flex; flex-direction: column; height: auto; }
+  .progress { font-size: .72rem; gap: 2px; padding: 4px 0 10px; }
+  .detail { padding: 0 0 14px; border: none; overflow: visible; }
+  .index { gap: 4px; overflow: visible; }
+  .fish { font-size: .63rem; min-height: 52px; }
+  .stage { height: clamp(8rem, 22dvh, 12rem); }
+  .clue { padding: 14px 0 0; border-top: 1px solid var(--menu-line); font-size: .8rem; gap: 3px; }
+  .clue svg { width: 48px; height: 48px; margin-bottom: 4px; }
+  .record, .facts, .notes { font-size: .75rem; }
+}
+@media (max-height: 540px) and (min-width: 601px) {
+  .stage { height: 7.5rem; }
+  .progress { padding-block: 3px 7px; gap: 1px; font-size: .7rem; }
+  .clue { gap: 3px; }
+  .clue svg { height: 48px; }
+}

@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import styles from "./wardrobe.module.css";
 
-export function StarterRodSlot() {
+export function StarterRodSlot({ showCategory }: { showCategory: boolean }) {
   const t = useTranslations("character");
   return (
     <div className={styles.slot}>
@@ -24,7 +24,7 @@ export function StarterRodSlot() {
           </g>
         </svg>
       </span>
-      <span>{t("starterRod")}</span>
+      {showCategory ? <><span>{t("sections.rod")}</span><strong>{t("starterRod")}</strong></> : <span>{t("starterRod")}</span>}
     </div>
   );
 }

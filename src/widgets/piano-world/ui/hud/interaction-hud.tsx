@@ -1,55 +1,48 @@
 "use client";
 
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
-import { FishingRod } from "lucide-react";
+import { Armchair, FishingRod, Hand, Music2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
-import { EMOTES, EMOTE_ICON, type EmoteId, type InteractableId } from "../../engine/interactables";
+import { EMOTES, type EmoteId, type InteractableId } from "../../engine/interactables";
+import overlay from "./world-overlay.module.css";
 import { HUD_CHIP, HUD_ENTER, HUD_FOCUS, HUD_PRESSABLE, HUD_SURFACE } from "./surface";
 
-/** Right edge: 1–4 emotes. */
-export function EmoteBar({
-  emote,
-  onToggle,
-  copy,
-}: {
+function ClapIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m5 13 5-6a1.35 1.35 0 0 1 2 1.8L9 13l6-7a1.35 1.35 0 0 1 2 1.8l-5 6 6-6a1.35 1.35 0 0 1 2 1.8l-5 6 4-3.7a1.35 1.35 0 0 1 2 1.8l-6.5 7a6.3 6.3 0 0 1-9-1L2 14a1.6 1.6 0 0 1 2.3-2.1L7 14" />
+    <path d="M6 7 4 5m6-1V2m-7 7H1" />
+  </svg>;
+}
+
+const emoteIcons = { wave: Hand, clap: ClapIcon, dance: Music2, sit: Armchair };
+
+/** Keep reactions legible against the scene without changing the in-world bubbles. */
+export function EmoteBar({ emote, onToggle, copy }: {
   emote: EmoteId | null;
   onToggle: (id: EmoteId) => void;
   copy: PianoWorldCopy;
 }) {
-  return (
-    // One rail rather than four loose tiles: they are one control (pick an emote).
-    // touch + landscape: the screen is too short for a column beside the jump button, so the
-    // emotes become a row along the top, left of the note display
-    <div
-      className={cn(
-        HUD_SURFACE,
-        "absolute right-4 top-1/2 flex -translate-y-1/2 flex-col gap-0.5 rounded-container p-1 hud-compact:p-0.5 md:right-6 pointer-coarse:right-[calc(1rem+env(safe-area-inset-right))] pointer-coarse:landscape:right-[calc(4.25rem+env(safe-area-inset-right))] pointer-coarse:landscape:top-[calc(.75rem+env(safe-area-inset-top))] pointer-coarse:landscape:translate-y-0 pointer-coarse:landscape:flex-row",
-      )}
-    >
-      {EMOTES.map((id, i) => (
-        <button
-          {...secondaryTouchButton}
-          key={id}
-          type="button"
-          onClick={() => onToggle(id)}
-          title={`${i + 1} · ${copy.emotes[id]}`}
-          aria-label={copy.emotes[id]}
-          aria-pressed={emote === id}
-          className={cn(
-            HUD_FOCUS,
-            // 12px corners inside the rail's 16px ones, 4px in: the curves stay concentric
-            "flex size-10 select-none items-center justify-center rounded-card text-lg hud-compact:size-8 hud-compact:text-base leading-none transition-[background-color,box-shadow,scale] duration-150 hover:bg-muted active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100",
-            // the one you're doing is pressed in, like a held key
-            emote === id && "bg-muted shadow-[inset_0_1px_2px_var(--palette-gray-alpha-500)] ring-1 ring-inset ring-foreground/25",
-          )}
-        >
-          {EMOTE_ICON[id]}
-        </button>
-      ))}
-    </div>
-  );
+  return <div className={overlay.emotes}>
+    {EMOTES.map((id, i) => {
+      const Icon = emoteIcons[id];
+      return <button
+        key={id}
+        {...secondaryTouchButton}
+        type="button"
+        aria-keyshortcuts={String(i + 1)}
+        onClick={() => onToggle(id)}
+        aria-label={copy.emotes[id]}
+        aria-pressed={emote === id}
+        className={overlay.emote}
+      >
+        <span aria-hidden="true">{copy.emotes[id]}</span>
+        <Icon aria-hidden="true" />
+        <kbd aria-hidden="true">{i + 1}</kbd>
+      </button>;
+    })}
+  </div>;
 }
 
 /** Lines from NPCs, the cat, the jukebox… */

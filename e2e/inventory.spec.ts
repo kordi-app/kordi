@@ -117,7 +117,7 @@ async function boundsOf(anchors: Locator[]) {
 
 async function expectFourRows(panel: Locator) {
   const rows = await panel.evaluate(el => {
-    const slots = [...el.querySelectorAll("li")].map(slot => slot.getBoundingClientRect()).filter(r => r.height > 0);
+    const slots = [...el.querySelectorAll("li:not(:has(select))")].map(slot => slot.getBoundingClientRect()).filter(r => r.height > 0);
     const tops = [...new Set(slots.map(r => r.top))];
     return {
       count: tops.length,
@@ -173,7 +173,9 @@ test("equipping from the bag updates the independent equipment window", async ({
   const slots = gear.getByRole("region", { name: "장착 슬롯" });
   await expect(slots.getByText("기본 낚싯대")).toBeVisible();
   await expect(gear.getByRole("tablist")).toHaveCount(0);
-  await slots.getByRole("button", { name: "모자 · 베레모 · 해제" }).click();
+  const hat = slots.getByRole("button", { name: "모자 · 베레모 · 해제" });
+  await expect(hat).toContainText("베레모");
+  await hat.click();
   await expect(slots.getByRole("button", { name: "모자 · 빈 슬롯" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(gearTrigger).toBeFocused();

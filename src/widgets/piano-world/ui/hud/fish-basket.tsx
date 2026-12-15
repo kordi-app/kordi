@@ -7,7 +7,7 @@ import { fishingTransaction } from "../../lib/neon-fishing-store";
 import { useHarborLedger } from "../hooks/use-harbor-ledger";
 import { FishPlate } from "../neon-fishing/specimen-view";
 import { FishingFoodSelect } from "../neon-fishing/food-select";
-import field from "./field-notebook.module.css";
+import menu from "./world-menu.module.css";
 
 /** Fish stacks share the same bag grid as the player's other possessions. */
 export function FishStacks({ owner }: { owner: string }) {
@@ -19,10 +19,10 @@ export function FishStacks({ owner }: { owner: string }) {
     <Button size="sm" variant="outline" onClick={() => void fishingTransaction(owner).catch(() => {})}>{t("retry")}</Button>
   </li>;
   const { basket } = snapshot.ledger;
-  return <><li className="col-span-full"><FishingFoodSelect owner={owner} food={snapshot.ledger.food} /></li>{SPECIES.filter(id => basket[id] > 0).map(id => <li key={id} className={field.fishStack}>
-    <div className={field.basketSlot}>
+  return <><li className="col-span-full"><FishingFoodSelect owner={owner} food={snapshot.ledger.food} /></li>{SPECIES.filter(id => basket[id] > 0).map(id => <li key={id} className={menu.fishStack}>
+    <div className={menu.basketSlot}>
       <FishPlate fish={id} className="absolute inset-1.5 block" />
-      <span className={field.basketCount}>
+      <span className={menu.basketCount}>
         <span aria-hidden>×{basket[id]}</span><span className="sr-only">{t("basketCount", { count: basket[id] })}</span>
       </span>
     </div>

@@ -1,0 +1,120 @@
+.region, .note, .emotes {
+  color: var(--background);
+  text-shadow: 0 1px 2px var(--foreground), 0 0 5px var(--bg-overlay);
+  isolation: isolate;
+}
+.region {
+  position: absolute;
+  pointer-events: none;
+  top: 1.5rem;
+  right: calc(1.5rem + env(safe-area-inset-right));
+  max-width: min(28%, 14rem);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 3px 9px 18px;
+  font-size: .95rem;
+  font-weight: 500;
+  letter-spacing: .06em;
+}
+.region svg { color: var(--palette-yellow-200); flex: none; }
+.region::before, .note::before, .emotes::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.region::before {
+  inset: -1.5rem calc(-1.5rem - env(safe-area-inset-right)) -3.5rem -7rem;
+  background: radial-gradient(ellipse 100% 100% at top right, var(--foreground) 28%, transparent);
+  opacity: .7;
+}
+.region::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 -10%;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--palette-yellow-200));
+}
+.note::before {
+  inset: -1rem -1.5rem;
+  background: radial-gradient(ellipse closest-side, var(--foreground) 25%, transparent);
+  opacity: .62;
+}
+.emotes {
+  position: absolute;
+  right: calc(1rem + env(safe-area-inset-right));
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.emotes::before {
+  inset: -35% calc(-1rem - env(safe-area-inset-right)) -35% -5rem;
+  background: radial-gradient(ellipse 100% 50% at right center, var(--foreground) 35%, transparent);
+  opacity: .68;
+}
+.emote {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 54px;
+  height: 44px;
+  touch-action: manipulation;
+}
+.emote svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.55;
+  filter: drop-shadow(0 1px 2px var(--foreground));
+}
+.emote kbd { font: 500 .75rem/1 var(--font-mono); }
+.emote span {
+  position: absolute;
+  right: 100%;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: .8rem;
+  padding: 6px 10px 6px 20px;
+  background: linear-gradient(to left, transparent, var(--bg-overlay) 24% 75%, transparent);
+  opacity: 0;
+}
+.emote[aria-pressed="true"], .emote:focus-visible, .emote:active { color: var(--palette-yellow-200); }
+.emote[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2px;
+  background: linear-gradient(transparent, var(--palette-yellow-200) 25% 75%, transparent);
+}
+.emote:focus-visible { outline: 2px solid var(--palette-yellow-200); outline-offset: -2px; }
+.emote:focus-visible span { opacity: 1; }
+@media (hover: hover) {
+  .emote:hover { color: var(--palette-yellow-200); }
+  .emote:hover span { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .emote, .emote span { transition: color 120ms ease-out, opacity 120ms ease-out; }
+}
+@media (pointer: coarse) {
+  .emotes { right: calc(.75rem + env(safe-area-inset-right)); }
+  .emote { min-width: 44px; }
+  .emote kbd { display: none; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .emotes {
+    top: calc(.75rem + env(safe-area-inset-top));
+    right: calc(4.25rem + env(safe-area-inset-right));
+    flex-direction: row;
+    translate: none;
+  }
+  .emotes::before {
+    inset: calc(-.75rem - env(safe-area-inset-top)) -4rem -3rem;
+    background: radial-gradient(ellipse 50% 100% at top center, var(--foreground) 40%, transparent);
+  }
+  .emote[aria-pressed="true"]::after { inset: auto 3px 0; height: 2px; width: auto; background: currentColor; }
+  .emote span { right: auto; top: 100%; }
+}

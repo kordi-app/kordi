@@ -42,6 +42,8 @@ export const Equipped: StoryObj<typeof meta> = {
   play: async () => {
     const slots = await screen.findByRole("region", { name: /장착 슬롯|Equipped gear/i });
     await expect(within(slots).getByText(/기본 낚싯대|Starter fishing rod/i)).toBeVisible();
+    const hat = within(slots).getByRole("button", { name: /왕관|Crown/i });
+    await expect(hat).toHaveTextContent(/왕관|Crown/i);
     await expect(screen.queryByRole("tablist")).toBeNull();
   },
 };

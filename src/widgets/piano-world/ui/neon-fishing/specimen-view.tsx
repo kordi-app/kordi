@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { RotateCcw, RotateCw } from "lucide-react";
 import type { FishRecord } from "../../lib/fish-record";
 import type { Fish } from "../../lib/neon-fishing";
+import book from "./collection.module.css";
 import type { SpecimenStudio } from "./models/specimen";
 
 export function FishPlate({ fish, className, src }: { fish: Fish; className: string; src?: string }) {
@@ -15,7 +16,7 @@ export function FishPlate({ fish, className, src }: { fish: Fish; className: str
   );
 }
 
-export function FishSpecimen({ fish, record, history }: { fish: Fish; record?: FishRecord; history?: boolean }) {
+export function FishSpecimen({ fish, record, history, collection }: { fish: Fish; record?: FishRecord; history?: boolean; collection?: boolean }) {
   const color = record?.last.color;
   const filter = color === "gold" ? "sepia(1) saturate(3.2) brightness(1.2)" :
     color === "pearl" ? "saturate(.28) brightness(1.5)" : undefined;
@@ -53,15 +54,15 @@ export function FishSpecimen({ fish, record, history }: { fish: Fish; record?: F
   useEffect(() => {
     if (ready) studio.current?.show(fish);
   }, [fish, ready]);
-  const turnButton =
+  const turnButton = collection ? book.turn :
     "grid size-11 place-items-center rounded-full text-[#d8ece7] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#e8d29f]";
   return (
-    <div className="overflow-hidden rounded-lg border border-[#506b72] bg-[#17323d]">
+    <div className={collection ? book.specimen : "overflow-hidden rounded-lg border border-[#506b72] bg-[#17323d]"}>
       <div
         style={{ filter }}
         role="img"
         aria-label={t("specimen", { fish: t(fish) })}
-        className="relative h-[clamp(7.5rem,20dvh,12rem)] w-full bg-[radial-gradient(ellipse_at_center,#33515a,#152e39_80%)]"
+        className={collection ? book.stage : "relative h-[clamp(7.5rem,20dvh,12rem)] w-full bg-[radial-gradient(ellipse_at_center,#33515a,#152e39_80%)]"}
       >
         {!ready ? <FishPlate fish={fish} className="absolute inset-0 block size-full" /> : null}
         <canvas
@@ -85,15 +86,15 @@ export function FishSpecimen({ fish, record, history }: { fish: Fish; record?: F
           }}
         />
       </div>
-      {record && <div className="px-3 pt-2 text-xs leading-5 text-[#eaf8ff]">
+      {record && <div className={collection ? book.record : "px-3 pt-2 text-xs leading-5 text-[#eaf8ff]"}>
         <p>{t("latestCatch")} · {(record.last.mm / 10).toFixed(1)} cm · {record.last.grams < 1000 ? record.last.grams + " g" : record.last.grams / 1000 + " kg"} · {t(`fishColor.${record.last.color}`)}</p>
         {!history && (record.last.at === record.longest.at || record.last.at === record.heaviest.at) &&
           <strong className="text-[#ffdc8c]">{t("newBest")}</strong>}
         {history && <p>{t("longest")} {record.longest.mm / 10} cm · {t("heaviest")} {record.heaviest.grams / 1000} kg</p>}
         {history && record.rare && <p className="text-[#ffdc8c]">{t("rareCatch")} · {t(`fishColor.${record.rare.color}`)} · {record.rare.mm / 10} cm</p>}
       </div>}
-      <div className="flex items-center justify-between border-t border-[#43606b] px-2 text-sm">
-        <span className="pl-1.5 font-semibold">{t(fish)}</span>
+      <div className={collection ? book.caption : "flex items-center justify-between border-t border-[#43606b] px-2 text-sm"}>
+        <span className={collection ? book.name : "pl-1.5 font-semibold"}>{t(fish)}</span>
         {ready ? (
           <div className="flex">
             <button

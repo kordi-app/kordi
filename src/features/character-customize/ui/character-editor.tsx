@@ -96,13 +96,13 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
     <div className={styles.inventory} data-view={view}>
       <div className={styles.layout}>
         {(!view || view === "equipment") && <div className={styles.loadout}>
-          <CharacterPreview appearance={appearance} tailoring={wardrobe?.look} />
+          <CharacterPreview inWorld={view === "equipment"} appearance={appearance} tailoring={wardrobe?.look} />
           {view === "equipment" && loadFailed && <p role="alert">{t("loadFailed")}</p>}
           <section className={styles.equipment} aria-label={t("equipment")}>
             <h2>{t("equipment")}</h2>
             <div className={styles.slots}>
               {EQUIPPED_SLOTS.map((category) => {
-                if (category === "rod") return <StarterRodSlot key={category} />;
+                if (category === "rod") return <StarterRodSlot key={category} showCategory={view === "equipment"} />;
                 const id = worn(category);
                 const name = id ? label(category, id) : t("emptySlot");
                 return <button key={category} type="button" className={styles.slot} disabled={!id || !appearance || pending || saving}
@@ -110,6 +110,7 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
                   aria-label={`${t(`sections.${category}`)} · ${name}${id ? " · " + t("unequip") : ""}`} title={name}>
                   <span className={styles.socket} data-empty={!id}><ItemArt slot={category} tailored={Boolean(id && isTailored(id))} item={id} /></span>
                   <span>{t(`sections.${category}`)}</span>
+                  {view === "equipment" && <strong>{name}</strong>}
                 </button>;
               })}
             </div>

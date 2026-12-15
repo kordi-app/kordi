@@ -11,6 +11,23 @@ test("Space jumps immediately after entering the world from the sidebar", async 
   await jumpUntilUp(page);
 });
 
+test("the hall label and emotes share the right edge and react to shortcuts", async ({ page }) => {
+  await openWorld(page, "hall");
+  const world = page.getByRole("region", { name: "그랜드 홀", exact: true });
+  const region = world.getByText("그랜드 홀", { exact: true });
+  const clap = page.getByRole("button", { name: "박수", exact: true });
+  await expect(region).toBeInViewport();
+  const label = await center(region);
+  const button = await center(clap);
+  expect(label.x).toBeGreaterThan((await center(world)).x);
+  expect(label.y).toBeLessThan(button.y);
+  await expect(clap).toHaveAttribute("aria-keyshortcuts", "2");
+  await page.keyboard.press("Digit2");
+  await expect(clap).toHaveAttribute("aria-pressed", "true");
+  await clap.click();
+  await expect(clap).toHaveAttribute("aria-pressed", "false");
+});
+
 /**
  * Clicking an on-screen button (an emote, say) mustn't steal the keyboard:
  * Space still jumps afterwards. (It once didn't: the clicked button kept focus,

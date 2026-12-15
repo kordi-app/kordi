@@ -1,13 +1,14 @@
 "use client";
 
-import { MapPin, Volume2, VolumeX } from "lucide-react";
+import { Compass, Volume2, VolumeX } from "lucide-react";
 import { useStoreValue, type ValueStore } from "@/shared/lib/react/value-store";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
 import type { RegionDef } from "../../engine/regions";
 import type { PresenceInfo } from "../../net/use-world-presence";
 import type { AudioState } from "../../audio/use-world-audio";
-import { HUD_CARD, HUD_CHIP } from "./surface";
+import overlay from "./world-overlay.module.css";
+import { HUD_CHIP } from "./surface";
 
 /** The quiet chips of the bottom-left stack: one height, one type size */
 const STATUS_CHIP = cn(HUD_CHIP, "flex h-7 items-center gap-1.5 px-3 text-xs text-muted-foreground");
@@ -25,15 +26,12 @@ function StatusDot({ tone }: { tone: "on" | "waiting" }) {
   );
 }
 
-/** Top-left: where you are. */
+/** Top right, above the current note. */
 export function RegionLabel({ region, copy }: { region: RegionDef; copy: PianoWorldCopy }) {
   return (
-    <div className="pointer-events-none absolute left-0 top-0 p-4 md:p-6">
-      <div className={cn(HUD_CHIP, "flex h-9 items-center gap-1.5 pl-3 pr-4 text-sm font-semibold text-foreground")}>
-        <MapPin aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        {/* its own element: playtests look for the place name as a whole text */}
-        <span>{copy.regions[region.id]}</span>
-      </div>
+    <div className={overlay.region}>
+      <Compass aria-hidden size={18} strokeWidth={1.5} />
+      <span>{copy.regions[region.id]}</span>
     </div>
   );
 }
@@ -42,12 +40,12 @@ export function RegionLabel({ region, copy }: { region: RegionDef; copy: PianoWo
 export function NoteDisplay({ store }: { store: ValueStore<string | null> }) {
   const note = useStoreValue(store);
   return (
-    <div className="pointer-events-none absolute right-0 top-0 p-4 md:p-6 group-data-[mobile]/sidebar-wrapper:left-[calc(.75rem+env(safe-area-inset-left))] group-data-[mobile]/sidebar-wrapper:right-auto group-data-[mobile]/sidebar-wrapper:top-[calc(.75rem+env(safe-area-inset-top))] group-data-[mobile]/sidebar-wrapper:p-0">
+    <div className="pointer-events-none absolute right-0 top-10 p-4 md:p-6 group-data-[mobile]/sidebar-wrapper:left-[calc(.75rem+env(safe-area-inset-left))] group-data-[mobile]/sidebar-wrapper:right-auto group-data-[mobile]/sidebar-wrapper:top-[calc(.75rem+env(safe-area-inset-top))] group-data-[mobile]/sidebar-wrapper:p-0">
       <div
         aria-live="polite"
         className={cn(
-          HUD_CARD,
-          "min-w-16 px-4 py-2 text-center text-3xl font-semibold hud-compact:min-w-12 hud-compact:px-3 hud-compact:py-1.5 hud-compact:text-2xl -tracking-[0.02em] tabular-nums text-foreground",
+          overlay.note,
+          "px-1 text-right text-2xl font-medium hud-compact:text-xl tabular-nums",
           // leaves the way it came: a small settle, not a pop
           "origin-top-right transition-[opacity,scale] duration-200 motion-reduce:transition-none",
           note === null && "scale-95 opacity-0 motion-reduce:scale-100",

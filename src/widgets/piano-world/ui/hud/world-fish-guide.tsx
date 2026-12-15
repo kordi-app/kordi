@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/button";
 import { fishingTransaction } from "../../lib/neon-fishing-store";
 import { useHarborLedger } from "../hooks/use-harbor-ledger";
 import { FishGuide } from "../neon-fishing/fish-guide";
-import field from "./field-notebook.module.css";
+import menu from "./world-menu.module.css";
 
 const spots = [
   { id: "front", label: "guideBeachTab" },
@@ -25,12 +25,12 @@ export function WorldFishGuide({ owner }: { owner: string }) {
     <Button size="sm" variant="outline" onClick={() => void fishingTransaction(owner).catch(() => {})}>{t("retry")}</Button>
   </div>;
 
-  return <Tabs.Root defaultValue="front" className={field.itemBag}>
-    <Tabs.List className={field.guideTabs} aria-label={t("guideSpots")}>
-      {spots.map(({ id, label }) => <Tabs.Tab key={id} className={field.tab} value={id}>{t(label)}</Tabs.Tab>)}
+  return <Tabs.Root defaultValue="front" className={menu.pages}>
+    <Tabs.List className={menu.tabs} aria-label={t("guideSpots")}>
+      {spots.map(({ id, label }) => <Tabs.Tab key={id} className={menu.tab} value={id}>{t(label)}</Tabs.Tab>)}
     </Tabs.List>
-    {spots.map(({ id }) => <Tabs.Panel key={id} className={field.tabPanel} value={id}>
-      <FishGuide site={id === "spring" ? "stream" : id} spring={id === "spring"} ledger={ledger} />
+    {spots.map(({ id }) => <Tabs.Panel key={id} className={menu.panel} value={id}>
+      <FishGuide collection site={id === "spring" ? "stream" : id} spring={id === "spring"} ledger={ledger} />
     </Tabs.Panel>)}
   </Tabs.Root>;
 }

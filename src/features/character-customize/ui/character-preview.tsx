@@ -32,7 +32,7 @@ export function CharacterPortrait({ appearance, tailoring, label, unavailable }:
   );
 }
 
-export function CharacterPreview({ appearance, tailoring }: { appearance?: Appearance; tailoring?: TailorLook }) {
+export function CharacterPreview({ appearance, tailoring, inWorld }: { appearance?: Appearance; tailoring?: TailorLook; inWorld?: boolean }) {
   const t = useTranslations("character");
   const spin = useRef(0.13);
   const drag = useRef<number | null>(null);
@@ -54,7 +54,7 @@ export function CharacterPreview({ appearance, tailoring }: { appearance?: Appea
           }
         }}
         onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-        {appearance ? <CharacterPreviewCanvas appearance={appearance} tailoring={tailoring} spin={spin} redrawRef={redraw} reduced={reduced} />
+        {appearance ? <CharacterPreviewCanvas appearance={appearance} tailoring={tailoring} spin={spin} redrawRef={redraw} reduced={reduced} inWorld={inWorld} />
           : <Skeleton className={styles.previewLoading} />}
       </div>
       <div className={styles.rotation}>
