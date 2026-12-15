@@ -54,6 +54,10 @@ export const LineAtNorthPier: StoryObj<typeof meta> = {
 
 
 const streamOwner = "storybook-fishing-stream-shortcut";
+export const SummitPond: StoryObj<typeof meta> = {
+  args: { kind: "hallSpringFishing", owner: "storybook-summit" },
+};
+
 export const StreamReelsWithR: StoryObj<typeof meta> = {
   args: { kind: "hallStreamFishing", owner: streamOwner },
   loaders: [

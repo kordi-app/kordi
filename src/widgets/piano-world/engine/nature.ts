@@ -19,6 +19,8 @@ import { REGIONS } from "./regions";
 import { SKY_SOLIDS } from "./sky-island";
 import { MIRROR_STONE, PLINTH, STANDING_STONES, STATUE, STATUE_CLEARING, STATUE_GLADE, STATUE_SOLIDS } from "./statue";
 import { buildTerrain, type Solid } from "./terrain";
+import { SUMMIT_SOLIDS } from "./summit";
+import { TRAIL_SOLIDS } from "./falls-trail";
 
 /**
  * The island's nature: woods, bushes, rocks, grass and flowers, scattered
@@ -253,4 +255,4 @@ export const NATURE_SOLIDS: readonly Solid[] = [
 ];
 
 /** Everything solid on the island (the musical zones, nature, the gated sky, and the dreaming statue's clearing), indexed for fast queries. */
-export const ISLAND_TERRAIN = buildTerrain([...ISLAND_SOLIDS, ...NATURE_SOLIDS, ...SKY_SOLIDS, ...STATUE_SOLIDS, ...HALL_PIER_SOLIDS, ...HALL_TAILOR_SOLIDS]);
+export const ISLAND_TERRAIN = buildTerrain([...ISLAND_SOLIDS, ...NATURE_SOLIDS, ...SKY_SOLIDS, ...STATUE_SOLIDS, ...HALL_PIER_SOLIDS, ...HALL_TAILOR_SOLIDS, ...TRAIL_SOLIDS, ...SUMMIT_SOLIDS]);

@@ -136,6 +136,7 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
         case "hallTailor":
           setPanel({ kind: "tailor" });
           break;
+        case "hallSpringFishing":
         case "hallStreamFishing":
         case "hallFrontFishing":
         case "hallFishing":

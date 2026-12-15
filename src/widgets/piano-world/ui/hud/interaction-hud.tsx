@@ -121,7 +121,7 @@ export function InteractPrompt({
   copy: PianoWorldCopy;
 }) {
   if (!nearby) return null;
-  const fishing = nearby === "hallFishing" || nearby === "hallFrontFishing" || nearby === "hallStreamFishing";
+  const fishing = nearby === "hallFishing" || nearby === "hallFrontFishing" || nearby === "hallSpringFishing" || nearby === "hallStreamFishing";
   return (
     <>
       <ActionPrompt fishing={fishing} onPress={() => onInteract(nearby)}>{copy.interact[nearby]}</ActionPrompt>

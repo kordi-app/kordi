@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, waitFor, within } from "storybook/test";
 import { AssetStudio } from "./asset-studio";
-import { FISH_BY_SITE, SPECIES } from "../../lib/neon-fishing";
+import { COLLECTION_BY_SITE, SPECIES } from "../../lib/neon-fishing";
 
 const meta = {
   id: "kordi-asset-studio",
@@ -39,7 +39,7 @@ export const ControlsCheck: Story = {
     const gallery = within(canvas.getByRole("region", { name: "물고기 도감" }));
     await expect(gallery.getAllByRole("listitem")).toHaveLength(SPECIES.length);
     const stream = within(gallery.getByRole("region", { name: "실로폰 다리 개울" }));
-    await expect(stream.getAllByRole("listitem")).toHaveLength(FISH_BY_SITE.stream.length);
+    await expect(stream.getAllByRole("listitem")).toHaveLength(COLLECTION_BY_SITE.stream.length);
     await userEvent.click(gallery.getByRole("button", { name: "점박이 가오리" }));
     await expect(canvas.getByRole("img", { name: /점박이 가오리/ })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "동작 헤엄치기" })).toBeVisible();

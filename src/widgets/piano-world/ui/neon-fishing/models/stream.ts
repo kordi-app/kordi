@@ -37,14 +37,18 @@ function skin(trout: boolean, x: number, up: number) {
   }
 }
 
-function buildFreshwaterFish(s: FishSculpt, trout: boolean) {
-  s.body(trout ? troutBody : minnowBody, trout ? "#3d5240" : "#58654a", "#eee0be",
-    trout ? "#9eaa86" : "#a3b7a8", (x, _y, _z, up) => skin(trout, x, up));
+function buildFreshwaterFish(s: FishSculpt, trout: boolean, bell = false) {
+  s.body(trout ? troutBody : minnowBody, bell ? "#145767" : trout ? "#3d5240" : "#58654a", "#eee0be",
+    bell ? "#4ca99c" : trout ? "#9eaa86" : "#a3b7a8", (x, _y, _z, up) => {
+      if (!bell) return skin(trout, x, up);
+      if (Math.abs(up - .07 * Math.sin(x * 15)) < .12) return "#f6c360";
+      if (up > .12 && skin(true, x, up)) return "#ffe3a1";
+    });
   const h = trout ? .175 : .119;
   const root = trout ? -.63 : -.58;
   const tip = trout ? -.88 : -.85;
   const fork = trout ? -.83 : -.74;
-  const fin = trout ? "#8f7762" : "#839582";
+  const fin = bell ? "#ca772f" : trout ? "#8f7762" : "#839582";
   const ray = trout ? "#66594a" : "#5a7165";
   const rim = trout ? "#ba977e" : "#acba9d";
   s.fin([[root, .04, 0], [tip + .036, h * .92, 0], [tip, h, 0], [fork, .006, 0],
@@ -153,6 +157,6 @@ export function buildStreamFish(id: StreamFish) {
   if (id in residents) residents[id as keyof typeof residents](sculpt);
   else if (id === "crayfish") buildCrayfish(sculpt);
   else if (id === "crucian" || id === "bitterling" || id === "catfish" || id === "mandarinFish") ({ bitterling, crucian, catfish, mandarinFish })[id](sculpt);
-  else buildFreshwaterFish(sculpt, id === "trout");
+  else buildFreshwaterFish(sculpt, id === "trout" || id === "bellTrout", id === "bellTrout");
   return sculpt.finish();
 }

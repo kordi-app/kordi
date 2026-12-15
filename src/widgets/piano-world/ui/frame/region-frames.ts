@@ -60,7 +60,7 @@ function islandFrames(): RegionFrame[] {
     { after: (ctx, { landing, steering }) => stepDriftFrame(ctx, drift, landing, steering) },
     {
       enter: () => enterIsland(island),
-      after: (ctx, { landing, sitting, skyClock }) => stepIslandFrame(ctx, island, { landing, sitting, skyClock }),
+      after: (ctx, { landing, sitting, skyClock, midi }) => stepIslandFrame(ctx, island, { landing, sitting, skyClock, midi }),
     },
   ];
 }

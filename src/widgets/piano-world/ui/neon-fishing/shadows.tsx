@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { FishingMotion } from "@/entities/character";
 import { isFishingWater } from "../../engine/hall-shore";
+import { SPRING } from "../../engine/summit-water";
 import { streamSection } from "../../engine/island";
 import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
 import { advanceCentre, followTurn, makeFollowers, steer, swimHeading, trackSwim, type TurnState } from "./school-motion";
@@ -25,8 +26,10 @@ import { createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-materia
 import { excludeFromWaterReflection } from "../island/water-reflection";
 
 // Match the alphabetic layout in scripts/bake-fish-relief.mjs.
-const tiles = SPECIES.toSorted();
+// The bell trout shares the trout skeleton and baked silhouette. Keep all atlas indices stable.
+const tiles: Fish[] = SPECIES.filter(id => id !== "bellTrout").sort();
 const tileOf = new Map(tiles.map((id, i) => [SHADOW_PROFILES[id], i]));
+tileOf.set(SHADOW_PROFILES.bellTrout, tileOf.get(SHADOW_PROFILES.trout)!);
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 const creekWater = (point: { x: number; z: number }) => isFishingWater(true, point);
@@ -145,7 +148,8 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     const layer = mesh.current;
     if (!layer) return;
     const now = Date.now(), state = fishing?.current;
-    const creek = stream ?? (Math.abs(position.z) < 26 && Math.abs(position.x - streamSection(position.z).x) < 18);
+    const summit = position.y > 10 && Math.abs(position.x - SPRING.x) < 19 && Math.abs(position.z - SPRING.z) < 19;
+    const creek = stream ?? (summit || (Math.abs(position.z) < 26 && Math.abs(position.x - streamSection(position.z).x) < 18));
     const site: FishingSite = creek ? "stream" : position.z < (SEA.zMin + SEA.zMax) / 2 ? "north" : "front";
     const offset = now - worldNow(now);
     const lock = state?.lureKey && state.encounter && !state.reelAt && now < state.castAt + state.encounter.notice;
@@ -163,7 +167,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     shader.uniforms.uTime.value = time;
     shader.uniforms.uMotion.value = reduced ? 0 : 1;
     shader.uniforms.uStream.value = creek ? 1 : 0;
-    const y = creek ? STREAM_LEVEL + .012 : SEA.level + .028;
+    const y = creek ? (summit ? SPRING.level : STREAM_LEVEL) + .012 : SEA.level + .028;
     const lineId = state?.lineId ?? state?.castAt;
     if (state?.castAt && state.target && state.lure && seenCast.current !== lineId) {
       seenCast.current = lineId!;

@@ -97,8 +97,16 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
           await takeAction(page, () => page.keyboard.press("r"), "retracted");
         }
         expect(result.receipt?.type).toBe("cast");
+        // A live cast initially reports "searching". The later search can
+        // resolve to a bait theft, which never enters the bite window.
+        const outcome = panel.locator('[role="status"]:is([data-phase="bite"],[data-phase="stolen"])');
+        await outcome.waitFor({ state: "visible", timeout: 30_000 });
+        if (await outcome.getAttribute("data-phase") === "stolen") {
+          await expect(panel.getByRole("button", { name: "낚싯줄 던지기" })).toBeEnabled();
+          shy = (await ledger(page)).shy;
+          throw new Error("Trying another fish after a delayed bait theft");
+        }
       }).toPass({ timeout: 75_000 });
-      await expect(panel.locator('[role="status"][data-phase="bite"]')).toBeVisible();
       const result = await takeAction(page, () => panel.getByRole("button", { name: /^(줄 감기|기록하기)$/ }).click(), "caught");
       const fish = FISH[result.receipt?.fish as Fish];
       expect(fish, "A successful reel identifies a catalog fish").toBeDefined();

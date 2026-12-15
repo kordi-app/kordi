@@ -7,6 +7,7 @@ import { lazy, memo, Suspense, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BOUNDS, SPAWN } from "../engine/layout";
+import { nearSpring, SPRING } from "../engine/summit-water";
 import { SEA, STREAM_LEVEL, seaDistance } from "../engine/water";
 import { createFootsteps, stepFootsteps } from "../engine/footsteps";
 import { HALL_FRONT_PIER } from "../engine/hall-pier";
@@ -398,7 +399,8 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     const presentation = tackle && catchPose(tackle, fishingTime);
     const line = tackle?.target && rodLineActive(tackle, fishingTime) ? tackle.target : null;
     const preview = tackle && !steering && !s.airborne ? aimFocus.current : null;
-    const aimed = line ?? preview?.point;
+    const atSpring = streamFishing && nearSpring(s.pos.x, s.pos.y, s.pos.z);
+    const aimed = line ?? preview?.point ?? (atSpring ? SPRING : null);
     const bearing = aimed ? Math.atan2(aimed.x - s.pos.x, aimed.z - s.pos.z) : s.heading;
     if (tackle && !steering && !s.airborne) {
       const towardViewer = Math.atan2(camera.position.x - s.pos.x, camera.position.z - s.pos.z);
@@ -453,6 +455,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         }
       }
     }
+    if (!closest && island && !s.airborne && nearSpring(s.pos.x, s.pos.y, s.pos.z)) closest = "hallSpringFishing";
     if (!closest && island && !s.airborne && nearXylophoneWater(s.pos.x, s.pos.y, s.pos.z)) closest = "hallStreamFishing";
     if (!closest && island && !s.airborne && s.pos.y < 0.2) {
       const cast = hallFishingApproachAt(s.pos.x, s.pos.z, s.heading);
@@ -582,10 +585,11 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         look.z += 2.4 * shoreView;
       }
     }
+    const freshLevel = atSpring ? SPRING.level : STREAM_LEVEL;
     if (tackle) {
       const forward = streamFishing ? streamFishingDefault(s.pos.x, s.pos.y, s.pos.z, s.heading) : hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
       const wave = !streamFishing && line ? seaSurfaceAt(line.x, line.z, state.clock.elapsedTime) : 0;
-      const waterY = streamFishing ? STREAM_LEVEL : SEA.level + wave;
+      const waterY = streamFishing ? freshLevel : SEA.level + wave;
       tackle.waterY = (waterY - s.pos.y) / KORDI_SCALE;
       if (line) {
         // Reproject the fixed splash point into the *turning* avatar, not its walking direction.
@@ -606,7 +610,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       // Mouse hover turns the rod but does not pan the scene away from the pointer.
       const framing = line ?? (preview?.source !== "pointer" ? preview?.point : null);
       if (framing || forward) {
-        const yaw = framing ? bearing : s.heading;
+        const yaw = framing ? bearing : atSpring ? Math.atan2(SPRING.x - s.pos.x, SPRING.z - s.pos.z) : s.heading;
         const fx = Math.sin(yaw);
         const fz = Math.cos(yaw);
         const reach = framing ? distance : forward?.distance ?? HALL_CAST_LENGTH;
@@ -615,16 +619,16 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.4;
         const range = reach - HALL_CAST_LENGTH;
         const portrait = aspect < 1;
-        const waterFocus = portrait ? 0.58 : 0.43;
+        const waterFocus = portrait ? 0.58 : atSpring ? 0.62 : 0.43;
         const setback = (portrait ? 16.4 : 9.7) + THREE.MathUtils.clamp(range * 0.32, -0.85, 1.55);
         const near = framing ? THREE.MathUtils.clamp(-range * 0.31, 0, 1.05) : 0;
-        const shoulder = framing || fishingReady ? (portrait ? 6.9 : streamFishing ? 2.28 : 4.45) + near : 1.4;
+        const shoulder = framing || fishingReady ? (portrait ? 6.9 : atSpring ? 4.1 : streamFishing ? 2.28 : 4.45) + near : 1.4;
         look.set(
           s.pos.x + dx * waterFocus,
           s.pos.y + (portrait ? -0.32 : 0.72) - THREE.MathUtils.clamp(range * 0.075, -0.25, 0.27),
           s.pos.z + dz * waterFocus,
         );
-        wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + (portrait ? 8.7 : streamFishing ? 5.1 : 6.25) + near * 0.55, look.z - fz * setback - fx * shoulder);
+        wantCamera.set(look.x - fx * setback + fz * shoulder, s.pos.y + (portrait ? 8.7 : atSpring ? 7.75 : streamFishing ? 5.1 : 6.25) + near * 0.55, look.z - fz * setback - fx * shoulder);
       }
       if (presentation && tackle.target) {
         // Stay on the bank and leave room for the whole character and the larger catches.
@@ -652,14 +656,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     weatherCenter.set(s.pos.x, lookTarget.current.y - .6, s.pos.z);
     updateAim.current?.();
     const landingPoint = fishingReady ? aimLanding.current : null;
-    if (landingPoint) castPreview.value.set(landingPoint.x, landingPoint.z, streamFishing ? 2 : 1);
+    if (landingPoint) castPreview.value.set(landingPoint.x, landingPoint.z, streamFishing ? (freshLevel === SPRING.level ? 3 : 2) : 1);
     else castPreview.value.set(0, 0, 0);
     if (tackle) {
       const { angler, float } = sightTargets.current;
       const target = line ?? landingPoint ?? aimFocus.current?.point;
       angler.set(s.pos.x, s.pos.y + 0.95, s.pos.z);
       updateFishingSight(fishingSight, camera.position, angler, target
-        ? float.set(target.x, streamFishing ? STREAM_LEVEL : SEA.level, target.z)
+        ? float.set(target.x, streamFishing ? freshLevel : SEA.level, target.z)
         : null);
     } else {
       fishingSight.active = false;

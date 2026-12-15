@@ -9,7 +9,7 @@ import { SPAWN, WHITE_L } from "./layout";
  * The cat wanders, so its position comes from the scene each frame;
  * everything else stands still.
  */
-export type InteractableId = NeonStop | "salonMirror" | "hallTailor" | "hallFishing" | "hallStreamFishing" | "hallFrontFishing" | "cat" | "chordCard" | "teacher" | "musicBox" | "jukebox" | "discoBall";
+export type InteractableId = NeonStop | "salonMirror" | "hallTailor" | "hallFishing" | "hallSpringFishing" | "hallStreamFishing" | "hallFrontFishing" | "cat" | "chordCard" | "teacher" | "musicBox" | "jukebox" | "discoBall";
 
 export interface InteractableDef {
   id: InteractableId;

@@ -28,7 +28,7 @@ const streamFish = [
   "trout", "crayfish",
 ] as const;
 
-export type StreamFish = typeof streamFish[number];
+export type StreamFish = typeof streamFish[number] | "bellTrout";
 export type NorthFish = typeof northFish[number];
 export type SouthFish = typeof southFish[number];
 export type Fish = NorthFish | SouthFish | StreamFish;
@@ -39,7 +39,11 @@ export const FISH_BY_SITE = {
   front: [...southFish],
   stream: [...streamFish],
 };
-export const SPECIES: readonly Fish[] = [...FISH_BY_SITE.north, ...FISH_BY_SITE.front, ...FISH_BY_SITE.stream];
+/** The upper pond has its own draw. Its exclusive fish belongs in the freshwater
+ * collection but never participates in the xylophone creek's draw. */
+export const SPRING_FISH = ["trout", "lenok", "bellTrout"] as const;
+export const COLLECTION_BY_SITE = { ...FISH_BY_SITE, stream: [...streamFish, "bellTrout"] as StreamFish[] };
+export const SPECIES: readonly Fish[] = [...FISH_BY_SITE.north, ...FISH_BY_SITE.front, ...COLLECTION_BY_SITE.stream];
 
 export const REEL_WINDOW = { standard: 1100, upgraded: 1900 };
 
@@ -59,6 +63,7 @@ export const CATCH_CHANCE = Object.fromEntries([
   ...localChances(FISH_BY_SITE.north),
   ...localChances(FISH_BY_SITE.front),
   ...localChances(FISH_BY_SITE.stream),
+  localChances(SPRING_FISH)[2],
 ]) as Readonly<Record<Fish, number>>;
 
 export function fishAt(site: FishingSite, roll: number): Fish {
@@ -111,7 +116,17 @@ export function catchWeight(fish: Fish, now: number) {
   return encounters.species[fish].weight * (cool === coolSeason.has(fish) ? 1.08 : 1);
 }
 
+export function springFishAt(roll: number, now: number): Fish {
+  let ticket = roll * SPRING_FISH.reduce((sum, id) => sum + catchWeight(id, now), 0);
+  for (const id of SPRING_FISH) {
+    ticket -= catchWeight(id, now);
+    if (ticket < 0) return id;
+  }
+  return SPRING_FISH[SPRING_FISH.length - 1];
+}
+
 export function seasonalFishAt(site: FishingSite, roll: number, now: number, habitat?: string, shoreDistance = 0): Fish {
+  if (site === "stream" && habitat === "spring") return springFishAt(roll, now);
   // Only local concentrations change. The base table still applies in open water.
   const weight = (id: Fish) => catchWeight(id, now) *
     (habitat === "rocks" && id === "crayfish" ? 3 : habitat === FISH[id].habitat && shoreDistance >= FISH[id].minShore ? 2 : 1);

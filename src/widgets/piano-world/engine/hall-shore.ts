@@ -1,3 +1,4 @@
+import { inSpring, nearSpring, SPRING } from "./summit-water";
 import type { CastTarget } from "../fishing-target";
 import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
 import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
@@ -112,6 +113,7 @@ export function clearSeaDisc(home: CastTarget, radius: number, minShore: number,
 
 export function isFishingWater(stream: boolean, target: CastTarget) {
   if (!stream) return seaDistance(target.x, target.z) >= MIN_SEA_DEPTH && !onHallPierDeck(target.x, target.z) && !onFishingReef(target);
+  if (inSpring(target)) return true;
   if (Math.abs(target.z) < BRIDGE_DEPTH / 2 + 0.35 || Math.abs(target.z) > 19
       || waterLevelAt(target.x, target.z) !== STREAM_LEVEL) return false;
   const { x: center, halfWidth } = streamSection(target.z);
@@ -121,12 +123,13 @@ export function isFishingWater(stream: boolean, target: CastTarget) {
 
 export function streamFishingTargetAt(x: number, y: number, z: number, target: CastTarget) {
   const distance = Math.hypot(target.x - x, target.z - z);
-  if (!nearXylophoneWater(x, y, z) || !Number.isFinite(distance) || distance < 1 || distance > HALL_AIM_RANGE
+  if (!(nearSpring(x,y,z) || nearXylophoneWater(x, y, z)) || !Number.isFinite(distance) || distance < 1 || distance > HALL_AIM_RANGE
       || !isFishingWater(true, target)) return null;
   return { site: "stream", targetX: target.x, targetZ: target.z, distance } as const;
 }
 
 export function streamFishingDefault(x: number, y: number, z: number, heading: number) {
+  if (nearSpring(x,y,z)) return streamFishingTargetAt(x,y,z,{ x: SPRING.x, z: SPRING.z });
   return streamFishingTargetAt(x, y, z, {
     x: x + HALL_CAST_LENGTH * Math.sin(heading),
     z: z + HALL_CAST_LENGTH * Math.cos(heading),

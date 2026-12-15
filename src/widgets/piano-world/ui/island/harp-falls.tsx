@@ -13,6 +13,7 @@ import { cascadeProfile } from "./cascade-shape";
 import { useHallFallsMeshes } from "./hall-falls-assets";
 import { grassTuft } from "./ground-plants";
 import { RavineCliff } from "./ravine-cliff";
+import { FallsTrail } from "./falls-trail";
 import { buildHarpWood, buildHarpBrass, buildHarpStrings } from "./harp-model";
 import { GOLD, mergeParts, paint, sinceHit, useBuilt } from "./shared";
 import { poolRadius } from "./pool-shore";
@@ -112,6 +113,7 @@ export function HarpFalls({ player }: { player?: THREE.Vector3 }) {
   return (
     <group>
       <RavineCliff models={models} />
+      <FallsTrail />
       <CrystalPassage />
       <Cascade player={player} sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
       <mesh geometry={bankGrass} receiveShadow>

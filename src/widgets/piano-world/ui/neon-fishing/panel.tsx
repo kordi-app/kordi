@@ -441,7 +441,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   const sold = receipt?.type === "sold" ? receipt.coins : null;
   const stock = ledger ? SPECIES.reduce((sum, id) => sum + ledger.basket[id], 0) : 0;
   const value = ledger ? basketValue(ledger) : 0;
-  const siteTitle = (value: FishingSite) => value === "stream" ? "streamPier" : value === "front" ? "frontPier" : "pier";
+  const siteTitle = (value: FishingSite) => value === "stream" ? (kind === "hallSpringFishing" ? "springPier" : "streamPier") : value === "front" ? "frontPier" : "pier";
   const title = site ? siteTitle(site) : kind === "neonFishmonger" ? "market" : "tackle";
   const walletLimit = () => wallet.rich("limit", { money: () => <NoteAmount amount={1_000_000_000} /> });
   function fishingStatus() {
@@ -470,7 +470,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
 
   const localGuide = site && ledger && (
     <div id={guideId} hidden={!guide}>
-      {guide && <FishGuide site={site} ledger={ledger} initialFish={recentCatch}
+      {guide && <FishGuide site={site} spring={kind === "hallSpringFishing"} ledger={ledger} initialFish={recentCatch}
         onDonate={(fish) => void run({ type: "donateFish", item: fish })}
         onModel={(fish) => void run({ type: "makeFishModel", item: fish })}
         busy={busy} now={worldNow(now)} />}

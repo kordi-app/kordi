@@ -23,6 +23,8 @@ export interface Solid {
   bottom: number;
   /** sounded when you step onto it */
   sound?: { voice: TerrainVoice; midi: number };
+  /** A playable key that uses the shared local and remote piano channel. */
+  piano?: { midi: number; black: boolean };
   /** landing launches you back up at JUMP_SPEED × bounce */
   bounce?: number;
   /** renderer animation key (e.g. "drum:3"), echoed back in hit events */

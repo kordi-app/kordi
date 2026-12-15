@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { FISH_BY_SITE, type Fish, type NorthFish, type StreamFish } from "../../../lib/fishing-catalog";
+import { COLLECTION_BY_SITE, type Fish, type NorthFish, type StreamFish } from "../../../lib/fishing-catalog";
 import { buildNorthFish } from "./north";
 import { buildStreamFish } from "./stream";
 import { buildSouthFish } from "./south";
 import { loadBlenderFish } from "./blender-fish";
 
-const inNorth = (id: Fish): id is NorthFish => (FISH_BY_SITE.north as readonly Fish[]).includes(id);
+const inNorth = (id: Fish): id is NorthFish => (COLLECTION_BY_SITE.north as readonly Fish[]).includes(id);
 
-const inStream = (id: Fish): id is StreamFish => (FISH_BY_SITE.stream as readonly Fish[]).includes(id);
+const inStream = (id: Fish): id is StreamFish => (COLLECTION_BY_SITE.stream as readonly Fish[]).includes(id);
 
 /** The separately sculpted and rigged giant catches also carry blended normals. */
 export const GIANT_CATCH_MODELS: ReadonlySet<Fish> = new Set(["hammerhead", "mantaRay", "whaleShark"]);

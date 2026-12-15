@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import { oceanShadowPose, schoolNear, shadowAtCell } from "../fishing-water";
-import { FISH, FISH_BY_SITE, SPECIES, type Fish } from "./fishing-catalog";
+import { FISH, COLLECTION_BY_SITE, SPECIES, type Fish } from "./fishing-catalog";
 import { feedingPose } from "./feeding-motion";
 import { isObservation } from "./fishing-encounter";
 import catalog from "./fishing-encounters.json";
@@ -30,13 +30,13 @@ it("pays the new special prices while preserving the original base weights", () 
   }
 });
 
-it("discovers, reels, records and trades one of each of the 81 species with basic tackle", () => {
+it("discovers, reels, records and trades one of each of the 82 species with basic tackle", () => {
   const seen = new Set<Fish>();
   for (const site of ["north", "front", "stream"] as const) {
-    const local = new Set<Fish>(FISH_BY_SITE[site]);
+    const local = new Set<Fish>(COLLECTION_BY_SITE[site]);
     const water = () => true;
     const z = site === "front" ? 55 : -85;
-    const spots = site === "stream" ? [{ x: 49, z: 0 }] : [-75, -45, -15, 15, 45, 75].map(x => ({ x, z }));
+    const spots = site === "stream" ? [{ x: 49, z: 0 }, { x: -76.8, z: -46.25 }] : [-75, -45, -15, 15, 45, 75].map(x => ({ x, z }));
     for (let hour = 0; hour < 48 && local.size; hour++) {
       const at = Date.UTC(2026, 11, 8, hour);
       for (const point of spots) {

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { aquariumSwimPath, sampleAquariumSwim, type SwimPose } from "../../engine/aquarium-swim";
 import { HALL_AQUARIUM } from "../../engine/hall-aquarium";
 import { lerpAngle } from "../../engine/physics";
-import { FISH_BY_SITE, type Fish, type FishingSite } from "../../lib/fishing-catalog";
+import { COLLECTION_BY_SITE, type Fish, type FishingSite } from "../../lib/fishing-catalog";
 import { SHADOW_PROFILES } from "../../fishing-water";
 import { debugSeam } from "../../lib/debug-seam";
 import { mergeParts, paint, useBuilt } from "../island/shared";
@@ -80,7 +80,7 @@ function ExhibitFish({ fish, replica = false, displayX = 0, join }: {
 }
 
 function Habitat({ theme, donated, join }: { theme: typeof HABITATS[number]; donated: readonly Fish[]; join: SwimRegistration }) {
-  const species = FISH_BY_SITE[theme.site] as readonly Fish[];
+  const species = COLLECTION_BY_SITE[theme.site] as readonly Fish[];
   const bed = useBuilt(() => mergeParts([-.72, -.14, .57].flatMap((dx, i) => {
     const pose = new THREE.Matrix4().makeRotationY(i * .9).setPosition(dx, .78, -.34 + i * .13);
     const rock = new THREE.DodecahedronGeometry(1, 0).scale(.29 - i * .039, .19 + i * .042, .25);

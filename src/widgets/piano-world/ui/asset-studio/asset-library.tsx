@@ -6,7 +6,7 @@ import { ChoiceField } from "@/shared/ui/choice-field";
 import { MonoCard } from "@/shared/ui/mono-card";
 import { SectionHeader } from "@/shared/ui/section-header";
 import { REGION_IDS, type RegionId } from "../../engine/regions";
-import { FISH_BY_SITE, SPECIES, type Fish, type FishingSite } from "../../lib/neon-fishing";
+import { COLLECTION_BY_SITE, SPECIES, type Fish, type FishingSite } from "../../lib/neon-fishing";
 import { FishPlate } from "../neon-fishing/specimen-view";
 import type { StudioCopy } from "./copy";
 import {
@@ -14,7 +14,7 @@ import {
   type LibraryItem,
 } from "./world-library";
 
-const FISHING_SITES = Object.keys(FISH_BY_SITE) as FishingSite[];
+const FISHING_SITES = Object.keys(COLLECTION_BY_SITE) as FishingSite[];
 
 export type FishPlateSource = (fish: Fish) => string | undefined;
 
@@ -79,7 +79,7 @@ export function FishGallery({ copy, name, plateSource, onPick, onBack }: {
     {FISHING_SITES.map((site) => <section key={site} aria-label={copy[site]} className="space-y-2.5">
       <SectionHeader as="h3" size="sm">{copy[site]}</SectionHeader>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5 2xl:grid-cols-10">
-        {FISH_BY_SITE[site].map((fish) => <li key={fish} className="min-w-0">
+        {COLLECTION_BY_SITE[site].map((fish) => <li key={fish} className="min-w-0">
           <Button variant="outline" className="h-auto w-full min-w-0 flex-col gap-2 px-1.5 py-2 text-xs whitespace-normal"
             onClick={() => onPick(fish)}>
             <FishPlate fish={fish} src={plateSource?.(fish)} className="block aspect-[5/3] w-full rounded-control bg-muted" />

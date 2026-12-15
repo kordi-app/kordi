@@ -1,3 +1,4 @@
+import { inSpring } from "./engine/summit-water";
 import { touchesFishingRock } from "./engine/fishing-rocks";
 import type { CastTarget } from "./fishing-target";
 import { WORLD_DAY, worldDaylight } from "./world-clock";
@@ -60,7 +61,8 @@ export function shadowSpecies(site: FishingSite, shadow: Pick<FishShadow, "cellX
   const home = shadowAtCell(shadow.cellX, shadow.cellZ);
   let habitat: string | undefined;
   if (home && site === "stream") {
-    if (STREAM_ROCKS.some(r => Math.hypot(home.x - r.x, home.z - r.z) <= r.r + 2.3)) habitat = "rocks";
+    if (inSpring(home)) habitat = "spring";
+    else if (STREAM_ROCKS.some(r => Math.hypot(home.x - r.x, home.z - r.z) <= r.r + 2.3)) habitat = "rocks";
   } else if (home) {
     const bed = fishingHabitat(false, home);
     if (bed !== "open") habitat = bed;
@@ -135,7 +137,7 @@ export const SHADOW_PROFILES: Readonly<Record<Fish, ShadowProfile>> = {
   sergeantMajor: [0, 0.81],
   squirrelfish: [2, 0.98],
   barracuda: [1, 1.65],
-  minnow: [1, .70], trout: [1, 1.27], crayfish: [5, .88],
+  minnow: [1, .70], trout: [1, 1.27], bellTrout: [1, 1.27], crayfish: [5, .88],
 };
 
 /** Body motion is cosmetic. The server still sees the original school position and bearing. */

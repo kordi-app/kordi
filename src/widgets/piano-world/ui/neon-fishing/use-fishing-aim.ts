@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { HALL_AIM_RANGE, HALL_CAST_LENGTH, hallFishingDefault, hallFishingTargetAt, streamFishingDefault, streamFishingTargetAt } from "../../engine/hall-shore";
 import { touchesFishingRock } from "../../engine/fishing-rocks";
 import type { PlayerSim } from "../../engine/player";
+import { nearSpring, SPRING } from "../../engine/summit-water";
 import { SEA, STREAM_LEVEL } from "../../engine/water";
 import type { CastTarget } from "../../fishing-target";
 import { debugSeam } from "../../lib/debug-seam";
@@ -31,7 +32,8 @@ export function useFishingAim(
 
   useEffect(() => {
     if (!apiRef) return;
-    const y = stream ? STREAM_LEVEL : SEA.level;
+    const start = sim.current.pos;
+    const y = stream ? (nearSpring(start.x, start.y, start.z) ? SPRING.level : STREAM_LEVEL) : SEA.level;
     const ray = new THREE.Raycaster();
     const down = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 11.99);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);

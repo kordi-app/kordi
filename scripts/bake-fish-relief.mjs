@@ -7,7 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 const require = createRequire(import.meta.url);
 const sharp = createRequire(require.resolve("next/package.json"))("sharp");
 const dir = new URL("../public/world/fish/", import.meta.url);
-const species = Object.keys(JSON.parse(await readFile(new URL("../src/widgets/piano-world/lib/fishing-encounters.json", import.meta.url))).species).sort();
+const species = Object.keys(JSON.parse(await readFile(new URL("../src/widgets/piano-world/lib/fishing-encounters.json", import.meta.url))).species).filter(id => id !== "bellTrout").sort(); // shares the trout silhouette
 const grid = 9, ss = 2, w = 64 * ss, h = 112 * ss;
 if (species.length !== grid ** 2) throw new Error("Update shadow atlas layout");
 const pixels = Buffer.alloc(w * h * grid ** 2 * 3);

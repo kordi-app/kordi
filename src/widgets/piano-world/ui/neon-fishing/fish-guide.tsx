@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { NoteAmount } from "../hud/note-balance";
 import { useFormatter, useTranslations } from "next-intl";
-import { catchWeight, FISH, FISH_BY_SITE, fishPeriod, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
+import { catchWeight, FISH, FISH_BY_SITE, SPRING_FISH, fishPeriod, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
 import { fishGrade, isObservation, reelRange } from "../../lib/fishing-encounter";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 import journal from "./journal.module.css";
 
-export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onModel }: {
+export function FishGuide({ site, spring = false, ledger, initialFish, now, busy, onDonate, onModel }: {
   site: FishingSite;
+  spring?: boolean;
   ledger?: FishingLedger;
   initialFish?: Fish;
   now?: number;
@@ -21,7 +22,7 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
   const format = useFormatter();
   const [started] = useState(Date.now);
   const weightsAt = now ?? started;
-  const species: readonly Fish[] = FISH_BY_SITE[site];
+  const species: readonly Fish[] = spring ? SPRING_FISH : FISH_BY_SITE[site];
   const known = (id: Fish) => !ledger || Boolean(ledger.discovered[id]);
   const [selected, setSelected] = useState<Fish>(() =>
     initialFish && species.includes(initialFish) && known(initialFish)
@@ -36,7 +37,7 @@ export function FishGuide({ site, ledger, initialFish, now, busy, onDonate, onMo
   const period = fishPeriod(selected);
   return (
     <div className="grid gap-2">
-      <h3 className="text-base font-extrabold text-[#28463a]">{t(site === "stream" ? "guideStream" : site === "front" ? "guideFront" : "guideNorth", { count: species.length })}</h3>
+      <h3 className="text-base font-extrabold text-[#28463a]">{t(spring ? "guideSpring" : site === "stream" ? "guideStream" : site === "front" ? "guideFront" : "guideNorth", { count: species.length })}</h3>
       {ledger && (
         <div className="grid gap-1 rounded-xl border border-[#d1d7b8] bg-[#edf0da] p-2.5 text-xs text-[#40564b]">
           <p className="font-semibold">{t("collectionProgress", { discovered, total: species.length, donated, modeled })}</p>

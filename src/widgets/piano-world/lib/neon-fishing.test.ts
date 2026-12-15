@@ -77,7 +77,7 @@ describe("neon fishing", () => {
 
 describe("the Grand Hall fishing grounds", () => {
   it("offers disjoint and reachable catches at each fishing spot", () => {
-    expect(new Set(SPECIES).size).toBe(81);
+    expect(new Set(SPECIES).size).toBe(82);
     for (const site of ["front", "north", "stream"] as const) {
       const rolled = Array.from({ length: 8_192 }, (_, i) => fishAt(site, (i + 0.5) / 8_192));
       expect(new Set(rolled)).toEqual(new Set(FISH_BY_SITE[site]));

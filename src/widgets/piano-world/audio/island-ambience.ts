@@ -81,7 +81,8 @@ export function stepAmbience(
   }
   a.lastX = pos.x;
   CRYSTALS.forEach((crystal, i) => {
-    if (Math.hypot(pos.x - crystal.x, pos.z - crystal.z) < CRYSTAL_REACH) {
+    // The chime bridge crosses directly above these cave crystals.
+    if (pos.y < HARP.height && Math.hypot(pos.x - crystal.x, pos.z - crystal.z) < CRYSTAL_REACH) {
       strike(`crystal:${i}`, HUM_COOLDOWN, () => events.voice("crystal", crystal.midi, 0.6));
     }
   });
