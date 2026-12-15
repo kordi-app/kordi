@@ -84,14 +84,14 @@ export const IslandScene = memo(function IslandScene({
         <DrumValley />
       </Zone>
       {/* the tower is the landmark: always drawn, so it's there on the horizon */}
-      <BellTower player={player} />
+      <BellTower />
       <SkyIsland found={skyFound} />
       <CatSpot found={dreamFound} />
       <Zone x={-60} z={0} player={player} uncull={inspect}>
         <PipeForest />
       </Zone>
       <Zone x={(CAVE.x0 + CAVE.x1) / 2} z={CLIFF.front} player={player} uncull={inspect}>
-        <HarpFalls player={player} />
+        <HarpFalls />
       </Zone>
       <Zone x={STATUE.x} z={STATUE.z} player={player} uncull={inspect}>
         <DreamingStatue />

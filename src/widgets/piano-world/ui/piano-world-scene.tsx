@@ -566,7 +566,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
             streamFishing={atStream}
             fishingAim={atWater ? aim : undefined}
             fishingReady={atWater && fishingReady}
-            touchCamera={isMobile ? menuOpen || panel || inventoryOpen ? "paused" : "active" : "off"}
+            orbitMode={isMobile || region.id === "citadel" ? menuOpen || panel || inventoryOpen || !visible ? "paused" : "active" : "off"}
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}

@@ -47,7 +47,7 @@ export function buildHarpStrings() {
   const plucks = new THREE.InstancedBufferAttribute(new Float32Array(HARP_STRINGS.length * 2), 2);
   geometry.setAttribute("aPluck", plucks.setUsage(THREE.DynamicDrawUsage));
   const material = new THREE.MeshStandardMaterial({
-    color: "#f7cf77", emissive: "#ffb35c", transparent: true, depthWrite: false,
+    color: "#f7cf77", emissive: "#ffb35c",
   });
   material.onBeforeCompile = shader => {
     shader.vertexShader = "attribute vec2 aPluck;\nvarying float vGlow;\n" + shader.vertexShader.replace(
@@ -65,10 +65,8 @@ export function buildHarpStrings() {
   mesh.boundingSphere!.radius += .04;
   return {
     mesh, plucks,
-    update(hits: ReadonlyMap<string, number>, now: number, passage: number) {
-      material.opacity = 1 - THREE.MathUtils.smoothstep(passage, 0, .8);
-      mesh.visible = material.opacity > 0;
-      if (mesh.visible) updatePlucks(plucks, hits, now);
+    update(hits: ReadonlyMap<string, number>, now: number) {
+      updatePlucks(plucks, hits, now);
     },
     dispose() {
       mesh.dispose();

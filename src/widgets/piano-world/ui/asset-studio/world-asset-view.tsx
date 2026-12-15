@@ -125,7 +125,7 @@ function PropPreview({ id, active, catMotion }: { id: PropId; active: boolean; c
     case "rod": return <RodPreview active={active} />;
     case "noteBall": return <group position-y={0.42}><NoteBall accent={REGIONS.hall.theme.accent} /></group>;
     case "target": return <TargetBeam midi={60} color={REGIONS.hall.theme.accent} />;
-    case "tower": return <BellTower player={player} />;
+    case "tower": return <BellTower />;
     case "bridge": return <XyloBridge />;
     case "falls": return <HarpFalls />;
     case "cliffMist": return <FallsSpray position={[0, 0, 0]} halfWidth={3} />;

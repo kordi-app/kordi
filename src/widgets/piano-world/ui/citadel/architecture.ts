@@ -3,6 +3,7 @@ import {
   portals,
   supports,
   parapets,
+  pathLamps,
   bays,
   freight,
   flights,
@@ -55,12 +56,8 @@ function ivy(b: Workshop, x: number, y: number, z: number, seed: number) {
   for (let i = 0; i < length; i++) {
     const t = i / length;
     const dx = (rand(seed + i) - 0.5) * (1.52 - t);
-    b.stamp(
-      "rock",
-      [x + dx, y - 0.23 * i, z + rand(i) * 0.2],
-      [0.78 - 0.49 * t, 0.54 - t * 0.15, 0.35],
-      rand(seed + x + i) > 0.63 ? green : i % 3 ? leaf : "#b6782c",
-    );
+    b.spray(x + dx, y - .23 * i, z + .13, .71 - .37 * t,
+      rand(seed + x + i) > .63 ? green : i % 3 ? leaf : "#b6782c", Math.PI / 2, 1.22);
   }
 }
 
@@ -208,7 +205,8 @@ function interiors(b: Workshop) {
         );
     } else {
       b.post(x - 1.54, y + 1.51, z - f * 1.54, 0.4, 0.73, copper, "band");
-      b.stamp("rock", [x - 1.54, y + 2.02, z - f * 1.54], [1.2, 1, 1.2], green);
+      for (let j = 0; j < 3; j++) b.spray(x - 1.54, y + 1.88 + j * .16, z - f * 1.54,
+        .82 - j * .12, j === 2 ? "#a4a14a" : green, j * 2.4, .5);
     }
     // Salvaged chart drawers, bronze handles and braced wall panels.
     for (const h of [0.35, 0.8]) {
@@ -425,19 +423,7 @@ function entrances(b: Workshop) {
     b.box(x, 26, 25.6, 1.32, 5.5 - j * 0.83, 0.13, j === 1 ? madder : ivory);
   }
   for (let j = 0; j < 6; j++) b.post(-28, 21.3 + j * 0.24, 30, 1.1, 0.23, j % 2 ? ivory : oak);
-  for (const [x, y, z] of [
-    [-38.5, 20, 34.2],
-    [-51, 26, 9],
-    [-46.2, 26, -17.6],
-    [-31.8, 32, -6],
-    [5.8, 12, 23],
-    [2, 12, 26],
-    [9, 45, -31.5],
-    [-26, 52, -44],
-    [18, 60, -43],
-    [24, 60, -43],
-  ])
-    lamp(b, x, y, z);
+  for (const [x, y, z] of pathLamps) lamp(b, x, y, z);
   // Timber brackets follow the return around the watchroom's blind wall.
   for (const x of [-64, -61, -58, -55]) {
     b.beam([x, 18, -3.75], [x, 25.4, 2.4], 0.48, timber);

@@ -87,6 +87,7 @@ function updateSchool(previous: SchoolCache, position: THREE.Vector3, site: Fish
     const phase = fish.facing * 3.7 + fish.cellX * 5.13 + fish.cellZ * 2.77;
     const followers = same ? prior.followers : FISH[fish.species].role === "school" ? makeFollowers(phase) : undefined;
     return { ...fish, tile: tileOf.get(base)!, profile, tint, hiding, phase, followers, entered: same ? prior.entered : now,
+      detour: same ? prior.detour : undefined,
       centre: same ? prior.centre : undefined, heading: same ? prior.heading : undefined, yawRate: same ? prior.yawRate : 0,
       tailBank: same ? prior.tailBank : 0, swim: shadowSwimStyle(profile) };
   });

@@ -28,10 +28,13 @@ export function trackKeepScenery(player: Vector3Like, group: Group) {
       mesh.getMatrixAt(i, transform);
       bounds.copy(local).applyMatrix4(transform);
       bounds.getSize(size);
-      // Leave small trim and the thin walkable floor slabs to terrain.
-      if (bounds.max.y < 0 || size.y < 0.22 || Math.max(size.x, size.z) < 0.3) continue;
-      // A long diagonal rope's bounding box can span the entire courtyard.
-      if (size.y < 0.6 && Math.min(size.x, size.z) > 2.4) continue;
+      // Include the sills of the planters and desks even below eye level.
+      // Thin floor inlays still block the view from a flight below them.
+      const inlay = geometry.type === "CylinderGeometry" && Math.min(size.x, size.z) > 2.4;
+      if (bounds.max.y < 0 || (!inlay && size.y < 0.09) || (size.y < 1.15 && Math.max(size.x, size.z) < 0.3)) continue;
+      // Thin diagonal ropes have oversized bounds. Keep horizontal trim
+      // under the eaves when its local vertical axis has real thickness.
+      if (!inlay && size.y < 0.6 && Math.min(size.x, size.z) > 2.4 && Math.abs(transform.elements[5]) < 0.09) continue;
       if (Math.abs(transform.determinant()) < size.x * size.y * size.z * 0.08) continue;
       bounds.getCenter(centre);
       const foot = geometry.type === "CylinderGeometry"

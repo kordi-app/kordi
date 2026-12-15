@@ -1,6 +1,5 @@
 import { MathUtils, type Vector3, type Vector3Like } from "three";
 import { CAVE, CAVE_PORTAL, CLIFF } from "../../engine/island";
-import { FOREST_STEPS } from "../../engine/summit";
 import { CROSSING_Z, LOOKOUT } from "../../engine/falls-trail";
 
 /** The rear of the passage sticks out six metres beyond the rest of the ridge.
@@ -29,22 +28,17 @@ export function frameFalls(eye: Vector3, look: Vector3, player: Vector3Like) {
   // Let the view open over the spring, and give the little balcony a view
   // of the harp. Leave a player's hand-rotated camera free.
   const forward = MathUtils.smoothstep(eye.z - player.z, 10, 13);
-  // Keep the turn visible below the first flight of stairs.
-  const descent = FOREST_STEPS[0];
-  if (player.y > 10 && player.x < -84 && player.z > descent.z - 4 && player.z < descent.z + 10) {
-    const overlook = forward * (1 - MathUtils.smoothstep(Math.abs(player.x - descent.x), 1, 5))
-      * MathUtils.smoothstep(player.z - descent.z, -3, -.7)
-      * (1 - MathUtils.smoothstep(player.z - descent.z, 1, 9));
-    eye.y += 9 * overlook;
-    eye.z += 3 * overlook;
-    look.z += 6.5 * overlook;
-    look.y -= 3.8 * overlook;
-    return;
-  }
   if (player.y > CLIFF.top && Math.abs(player.z - CROSSING_Z) < 6) {
     const crest = forward * MathUtils.smoothstep(player.y, CLIFF.top, CLIFF.top + 3)
       * (1 - MathUtils.smoothstep(Math.abs(player.z - CROSSING_Z), 1.5, 6))
       * (1 - MathUtils.smoothstep(Math.abs(player.x - CAVE_PORTAL.x), 4, 12));
+    // Below the far edge, sight over the bridge rail instead of pulling
+    // all the way into the character when the rail crosses the view.
+    const bank = MathUtils.smoothstep(CROSSING_Z - player.z, 1.25, 2.1)
+      * (1 - MathUtils.smoothstep(Math.abs(player.x - CAVE_PORTAL.x), 4.8, 7.5))
+      * (1 - MathUtils.smoothstep(CROSSING_Z - player.z, 2.8, 5.5))
+      * (1 - MathUtils.smoothstep(player.y, CLIFF.top + 2, CLIFF.top + 3.25));
+    eye.z -= 12.3 * bank * forward;
     eye.y += 3.8 * crest;
     look.y -= 1.7 * crest;
     return;

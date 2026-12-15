@@ -4,7 +4,8 @@ import { lerpAngle, wrapAngle } from "../../engine/physics";
 type Point = { x: number; z: number };
 type Water = (p: Point) => boolean;
 
-export type TurnState = { centre?: Point; heading?: number; yawRate?: number; tailBank?: number };
+type Detour = { heading: number; remaining: number };
+export type TurnState = { detour?: Detour; centre?: Point; heading?: number; yawRate?: number; tailBank?: number };
 
 /** A longer fish takes more time to pass a steering impulse down to the tail. */
 export function followTurn(state: { tailBank?: number }, bank: number, size: number, dt: number) {
@@ -36,12 +37,33 @@ export function makeFollowers(seed: number) {
     lag: 85 + i * 93 + hash(seed, i + 5) * 67,
     speed: .72 + hash(seed, i + 12) * .61,
     size: .61 + hash(seed, i + 16) * .24,
+    detour: undefined as Detour | undefined,
     heading: NaN, bank: 0, tailBank: 0, course: NaN, x: 0, z: 0, pace: 0,
     next: { x: 0, z: 0 },
   }));
 }
 
 type Follower = ReturnType<typeof makeFollowers>[number];
+
+// Keep the chosen side of an obstacle until the body has moved clear.
+// Test the whole turn, including behind a fish wedged in a concave corner.
+function avoidShore(state: { detour?: Detour }, from: Point, sample: Point, heading: number,
+  side: number, reach: number, water: Water) {
+  function open(angle: number, length: number) {
+    sample.x = from.x + Math.sin(angle) * length;
+    sample.z = from.z + Math.cos(angle) * length;
+    return water(sample);
+  }
+  const active = state.detour;
+  if (active && active.remaining > 0 && open(active.heading, Math.min(.12, active.remaining))) return active;
+  state.detour = undefined;
+  if (open(heading, reach)) return;
+  for (let i = 1; i <= 12; i++) {
+    const angle = heading + (i % 2 ? side : -side) * Math.ceil(i / 2) * (Math.PI / 6);
+    if (!open(angle, reach) || !open(angle, reach * .5)) continue;
+    return state.detour = { heading: angle, remaining: reach };
+  }
+}
 
 // Only the first pose is placed relative to the lead. From then on every
 // fish swims forward in world space, including when the school reverses.
@@ -51,6 +73,7 @@ export function steer(m: Follower, group: Follower[], lead: Point, heading: numb
   const dx = lead.x - m.x, dz = lead.z - m.z;
   const distance = Math.hypot(dx, dz);
   if (!Number.isFinite(m.heading) || distance > 3.5 || reduced) {
+    m.detour = undefined;
     m.heading = m.course = heading;
     m.pace = 0;
     for (let i = 0; i < 8; i++) {
@@ -94,25 +117,22 @@ export function steer(m: Follower, group: Follower[], lead: Point, heading: numb
     vx += x * repel;
     vz += z * repel;
   }
-  const turn = wrapAngle(Math.atan2(vx, vz) - m.heading);
+  const detour = avoidShore(m, m, next, m.heading, Math.sin(bearing) < 0 ? -1 : 1, .26, water);
+  const turn = wrapAngle((detour?.heading ?? Math.atan2(vx, vz)) - m.heading);
   const limit = step * (3.3 + speed + scatter * 3);
   m.heading += Math.max(-limit, Math.min(limit, turn));
   const pace = (.18 + coast * .37) * speed + Math.max(0, distance - .78) * .98 + scatter * .86;
   m.pace += (pace * Math.max(.12, Math.cos(turn)) - m.pace) * (1 - Math.exp(-step * 8));
   const x = Math.sin(m.heading), z = Math.cos(m.heading);
   const travel = m.pace * step;
-  next.x = m.x + x * (travel + .12);
-  next.z = m.z + z * (travel + .12);
-  if (!water(next)) {
-    m.heading = lerpAngle(m.heading, Math.atan2(dx, dz), 1 - Math.exp(-step * 8));
-    m.pace *= .6;
-    return;
-  }
   next.x = m.x + x * travel;
   next.z = m.z + z * travel;
   if (water(next)) {
     m.x = next.x;
     m.z = next.z;
+    if (detour) detour.remaining -= travel;
+  } else {
+    m.pace *= Math.exp(-step * 12);
   }
 }
 
@@ -124,6 +144,7 @@ export function trackSwim(state: TurnState, point: Point, course: number, dt: nu
   const prev = state.centre;
   if (!prev || dt > .5) {
     state.centre = { x: point.x, z: point.z };
+    state.detour = undefined;
     state.heading = course;
     state.yawRate = 0;
     return course;
@@ -140,27 +161,28 @@ export function trackSwim(state: TurnState, point: Point, course: number, dt: nu
   // Begin rounding the reef before the centre reaches it. A route close
   // to the boundary may briefly reverse as the water mask clips a chase.
   const probe = Math.min(.55, lead * .7);
-  const open = (a: number) => {
-    point.x = prev.x + probe * Math.sin(a);
-    point.z = prev.z + probe * Math.cos(a);
-    return water(point);
-  };
-  if (!open(before)) {
-    const side = (state.yawRate ?? 0) < 0 ? -1 : 1;
-    for (let i = 1; i <= 6; i++) {
-      const candidate = before + (i % 2 ? side : -side) * Math.ceil(i/2) * .54;
-      if (open(candidate)) {
-        aim = candidate;
-        break;
-      }
-    }
-  }
+  const detour = avoidShore(state, prev, point, before, (state.yawRate ?? 0) < 0 ? -1 : 1, probe, water);
+  if (detour) aim = detour.heading;
   point.x = prev.x + dx;
   point.z = prev.z + dz;
   const heading = swimHeading(state, aim, dt, size, urge);
   const turn = Math.abs(heading - before);
   const alignment = Math.cos(aim - heading);
   const forward = (dx * Math.sin(heading) + dz * Math.cos(heading)) / Math.max(distance, .001);
+  if (detour) {
+    const stride = Math.min(detour.remaining, Math.min(dt, .08) * (.65 + urge) * Math.max(0, alignment));
+    point.x = prev.x + Math.sin(heading) * stride;
+    point.z = prev.z + Math.cos(heading) * stride;
+    if (water(point)) {
+      prev.x = point.x;
+      prev.z = point.z;
+      detour.remaining -= stride;
+    } else {
+      point.x = prev.x;
+      point.z = prev.z;
+    }
+    return heading;
+  }
   if (alignment < .95 || Math.abs(state.yawRate ?? 0) > .65 || (distance > .015 && forward < .94)) {
     // Couple yaw to forward travel. The radius opens up as the fish
     // straightens, then the normal pursuit takes over without a sideways snap.
@@ -198,7 +220,7 @@ export function advanceCentre(state: TurnState, point: Point, heading: number, d
     const step = Math.min(1, (2.2 + urge * 2.6) * Math.min(dt,.08) / distance) * brake;
     point.x = prev.x + dx * step;
     point.z = prev.z + dz * step;
-    if (step > 0 && step < 1 && !water(point)) {
+    if (step > 0 && !water(point)) {
       // Follow the edge of a rock instead of getting stuck trying to cut across it.
       point.x = prev.x;
       point.z = prev.z;

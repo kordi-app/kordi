@@ -22,7 +22,7 @@ function area({ x, y, z }: Vector3) {
   if (x < -20 && z > 23) return "loft";
   if (y >= 17) return x > 0 ? "east" : "west";
   if (z >= 45) return "entry";
-  return z >= 27 ? "gate" : "yard";
+  return z >= 27 || (x < 0 && z >= 25) ? "gate" : "yard";
 }
 
 export function KeepGuide({ position }: { position: Vector3 }) {

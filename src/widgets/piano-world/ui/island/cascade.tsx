@@ -7,7 +7,6 @@ import { worldNow } from "../../world-clock";
 import { skyAt } from "../../engine/day-night";
 import { useBuilt } from "./shared";
 import { cascadeProfile } from "./cascade-shape";
-import { passageWeight } from "./harp-camera";
 
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -36,7 +35,6 @@ const NOISE = /* glsl */ `
   }
 `;
 const FALL = /* glsl */ `
-  uniform float uPassage;
   uniform float uTime;
   uniform float uLight;
   uniform vec3 uWater;
@@ -85,8 +83,8 @@ const FALL = /* glsl */ `
       alpha = mix(alpha,.96,smoothstep(0.,.04,upstream));
     }
     alpha *= 1.0 - .35 * smoothstep(.95,1.,t);
-    // Open the sheet at the cave entrance, including the forward ribbons.
-    alpha *= 1. - uPassage * mix(.965*(1.-smoothstep(.28,.49,abs(x-.5))), .94, ribbon);
+    // A permanent split in the lower stream marks the passage from either side.
+    alpha *= 1. - .64 * smoothstep(.63,.89,t) * (1.-smoothstep(.08,.35,abs(x-.5)));
     gl_FragColor = vec4(tint * uLight, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -129,8 +127,7 @@ function waterfallGeometry(width: number, height: number) {
   return geometry;
 }
 
-export function Cascade({ x, front, top, level, width, sheet, foam, player }: {
-  player?: THREE.Vector3;
+export function Cascade({ x, front, top, level, width, sheet, foam }: {
   x: number; front: number; top: number; level: number; width: number;
   sheet?: THREE.BufferGeometry; foam?: THREE.BufferGeometry;
 }) {
@@ -145,7 +142,7 @@ export function Cascade({ x, front, top, level, width, sheet, foam, player }: {
   const material = useBuilt(() => {
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 }, uLight: { value: 1 },
-      uWater: { value: new THREE.Color("#288eae") }, uFoam: { value: new THREE.Color("#ecffff") }, uPassage: { value: 0 },
+      uWater: { value: new THREE.Color("#288eae") }, uFoam: { value: new THREE.Color("#ecffff") },
     }]);
     return new THREE.ShaderMaterial({
       uniforms, defines: { FLOW: 1 }, vertexShader: VERTEX, fragmentShader: FALL,
@@ -169,7 +166,6 @@ export function Cascade({ x, front, top, level, width, sheet, foam, player }: {
     if (!fall || !foam) return;
     const now = clock.elapsedTime;
     fall.uTime.value = foam.uTime.value = now;
-    fall.uPassage.value = player ? passageWeight(player) : 0;
     if (now - lastLight.current >= .25) {
       lastLight.current = now;
       fall.uLight.value = foam.uLight.value = 1 - skyAt(worldNow()).night * .47;

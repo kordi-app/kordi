@@ -146,3 +146,28 @@ it("rounds the submerged rock at the front pier before the clipped chase reverse
     expect(pivot).toBeLessThan(.25);
   }
 });
+
+it("commits to one way out of a corner even if the route points back into it", () => {
+  const shore = (p: { x: number; z: number }) => p.x <= 0 && p.z <= 0;
+  for (const hz of [30, 60, 120]) {
+    const fish = { centre: { x: -.015, z: -.015 }, heading: Math.PI / 4, yawRate: 0 };
+    const member = makeFollowers(7)[0];
+    member.heading = member.course = Math.PI / 4;
+    member.x = member.z = -.015;
+    let escape = 0, followerEscape = 0, maxTurn = 0;
+    for (let i = 0; i < hz * 3; i++) {
+      const target = { x: -.01, z: -.01 };
+      const old = member.heading;
+      const facing = Math.PI / 4 + (i % 2 ? .02 : -.02);
+      trackSwim(fish, target, facing, 1 / hz, 1.5, 0, shore);
+      steer(member, [member], { x: -.01, z: -.01 }, facing, 1 / hz, i / hz, 0, false, shore);
+      expect(shore(target) && shore(member)).toBe(true);
+      maxTurn = Math.max(maxTurn, Math.abs(member.heading - old) * hz);
+      escape = Math.max(escape, Math.hypot(target.x, target.z));
+      followerEscape = Math.max(followerEscape, Math.hypot(member.x, member.z));
+    }
+    expect(escape).toBeGreaterThan(.3);
+    expect(followerEscape).toBeGreaterThan(.3);
+    expect(maxTurn).toBeLessThanOrEqual(4.62);
+  }
+});

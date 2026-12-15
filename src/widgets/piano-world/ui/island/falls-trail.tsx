@@ -3,7 +3,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { clearFallsView } from "./falls-visibility";
 import { fallsLift, liftPads } from "../../engine/falls-lift";
 import { CHIMES, FLIGHTS, LIFT, SUMMIT } from "../../engine/falls-trail";
 import { Summit } from "./summit";
@@ -16,8 +15,8 @@ const KEY_COLORS = ["#76aea3", "#85beb5", "#88c6cc", "#ded4ac", "#f7d493", "#ded
 );
 const LIGHT = new THREE.Color("#fff5bc");
 
-function ChimeKeys({ player }: { player?: THREE.Vector3 }) {
-  const material = useBuilt(() => clearFallsView(new THREE.MeshStandardMaterial({ roughness: 0.43 }), player));
+function ChimeKeys() {
+  const material = useBuilt(() => new THREE.MeshStandardMaterial({ roughness: 0.43 }));
   const keys = useRef<THREE.InstancedMesh>(null);
   const flashes = useRef(0);
   const tint = useRef(new THREE.Color());
@@ -77,8 +76,8 @@ function FloorSwitch({ upper }: { upper: boolean }) {
   );
 }
 
-function WindLift({ player }: { player?: THREE.Vector3 }) {
-  const surface = useBuilt(() => clearFallsView(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .47 }), player));
+function WindLift() {
+  const surface = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .47 }));
   const disk = useBuilt(liftRing);
   const sparks = useBuilt(liftSparkles);
   const halo = useBuilt(() => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
@@ -121,20 +120,20 @@ function WindLift({ player }: { player?: THREE.Vector3 }) {
   );
 }
 
-export function FallsTrail({ player }: { player?: THREE.Vector3 }) {
+export function FallsTrail() {
   const parts = useBuilt(() => {
     const geometry = [...FLIGHTS.map((_, i) => trailFlight(i)), trailLandings(), springBridge()];
     return { geometry, dispose: () => geometry.forEach((part) => part.dispose()) };
   });
-  const material = useBuilt(() => clearFallsView(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }), player));
+  const material = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }));
   return (
     <group name="Harp falls trail">
       {parts.geometry.map((geometry, i) => (
         <mesh key={i} geometry={geometry} material={material} castShadow receiveShadow />
       ))}
-      <ChimeKeys player={player} />
-      <WindLift player={player} />
-      <Summit player={player} />
+      <ChimeKeys />
+      <WindLift />
+      <Summit />
     </group>
   );
 }

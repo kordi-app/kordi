@@ -4,33 +4,25 @@ import { SUMMIT } from "./falls-trail";
 import { isFishingWater, streamFishingTargetAt } from "./hall-shore";
 import { groundAt } from "./physics";
 import { REGIONS } from "./regions";
-import { FOREST_STEPS, LANDING, TERRACES } from "./summit";
+import { BANK } from "./summit";
 import { inSpring, SPRING, SPRING_STONES } from "./summit-water";
 import { terrainBlocked } from "./terrain";
 import { TERRAINS } from "./terrains";
 
-it("keeps the boardwalk level and the forest stairs open from the first visit", () => {
-  for (let x = -80; x >= LANDING.x; x -= 0.25) {
-    const floor = groundAt(REGIONS.hall, x, -46.25, SUMMIT);
+it("ends the level fishing deck at a continuous west and south railing", () => {
+  for (let x = -80; x >= BANK.x - BANK.w / 2 + 0.75; x -= 0.25) {
+    const floor = groundAt(REGIONS.hall, x, BANK.z, SUMMIT);
     expect(floor.height).toBe(SUMMIT);
     expect(floor.midi).toBeNull();
+    expect(terrainBlocked(TERRAINS.island, x, BANK.z, SUMMIT)).toBe(false);
+    expect(terrainBlocked(TERRAINS.island, x, -44.8, SUMMIT)).toBe(true);
   }
-  expect(terrainBlocked(TERRAINS.island, LANDING.x, -42.58, SUMMIT)).toBe(false);
-  for (const flight of FOREST_STEPS) {
-    for (const step of flight.steps) {
-      // Approach from one riser below so the foot radius cannot select the next higher tread.
-      expect(groundAt(REGIONS.hall, step.x, step.z, step.top - 0.25).height).toBeCloseTo(step.top);
-    }
-  }
+  expect(terrainBlocked(TERRAINS.island, -90.88, BANK.z, SUMMIT)).toBe(true);
 });
 
-it("keeps the forest stair turn open with a guardrail on its west edge and no side platform", () => {
-  const [turn] = TERRACES;
-  const west = turn.x - turn.w / 2;
-  expect(terrainBlocked(TERRAINS.island, turn.x, turn.z, turn.top)).toBe(false);
-  expect(terrainBlocked(TERRAINS.island, west, turn.z, turn.top)).toBe(true);
-  for (let x = -95; x <= west - 0.5; x += 0.25) {
-    expect(groundAt(REGIONS.hall, x, turn.z, turn.top + 1).height).toBeLessThan(turn.top);
+it("leaves no floating landing, treads or rails on the former pipe forest route", () => {
+  for (const [x, z] of [[-89.5, -43.5], [-89.5, -38], [-89.5, -31], [-82, -31], [-73.5, -31], [-73.5, -25]]) {
+    expect(groundAt(REGIONS.hall, x, z, SUMMIT).height, JSON.stringify({ x, z })).toBe(0);
   }
 });
 

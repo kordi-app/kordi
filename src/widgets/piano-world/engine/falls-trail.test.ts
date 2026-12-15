@@ -4,7 +4,6 @@ import { CHIMES, FLIGHTS, LIFT, LOOKOUT, SUMMIT, TRAIL_START } from "./falls-tra
 import { groundAt, idleInput } from "./physics";
 import { createPlayerSim, jumpAndFall, walk } from "./player";
 import { REGIONS } from "./regions";
-import { FOREST_STEPS } from "./summit";
 import { TERRAINS } from "./terrains";
 import { CAVE_PORTAL, WARP_STONES, warpArrival } from "./island";
 import { terrainBlocked } from "./terrain";
@@ -95,7 +94,7 @@ it.each([20, 60])("walks the loop, plays the crossing and rides both ways at %i 
 });
 
 it("climbs every flight smoothly through each tread and the upper landing", () => {
-  for (const flight of [...FLIGHTS, ...FOREST_STEPS]) {
+  for (const flight of FLIGHTS) {
     const { dx, dz, steps } = flight;
     const slope = (steps[1].top - steps[0].top) / 0.5;
     for (let i = -5; i <= (steps.length - 0.5) * 10; i++) {

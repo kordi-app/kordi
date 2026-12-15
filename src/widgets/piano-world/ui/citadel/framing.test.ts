@@ -4,7 +4,7 @@ import { bays, chambers, flights, KEEP } from "../../engine/citadel";
 import { terrainBlocked, terrainCameraBlocked } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
 import { REGIONS } from "../../engine/regions";
-import { clearKeepCamera, frameKeep, keepZoom } from "./framing";
+import { createKeepCamera, followKeep, keepZoom, defaultPitch, minPitch, maxPitch } from "./framing";
 import { vessel } from "./harbour";
 import { galleryRoof, Workshop } from "./workshop";
 
@@ -27,48 +27,77 @@ it("keeps the ship's rendered rigging out of the walking lane on both sides of t
   }
 });
 
-function frame(x: number, y: number, z: number, yaw = 0) {
-  const eye = new Vector3(...REGIONS.citadel.camera).applyAxisAngle(new Vector3(0, 1, 0), yaw);
-  const floor = new Vector3(x, y, z);
-  const look = floor.clone().add(new Vector3(0, 0.6, -1.2));
-  eye.add(floor);
-  frameKeep(eye, look, floor, y);
-  return eye.sub(floor);
+const offset = new Vector3(...REGIONS.citadel.camera);
+function follow(
+  player: Vector3,
+  yaw: number,
+  state = createKeepCamera(),
+  dt = 1 / 60,
+  floor = player.y,
+  tilt = defaultPitch,
+) {
+  const eye = new Vector3(),
+    look = new Vector3();
+  const inset = followKeep(state, eye, look, player, floor, yaw, offset, dt, tilt);
+  const direction = eye.clone().sub(look);
+  const pitch = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
+  return { eye, look, pitch, inset, distance: state.distance };
 }
 
-it("holds the normal follow distance and aim on arrival, including a sideways orbit", () => {
+it("starts in a low, forward view and respects the requested orbit", () => {
   const { x, y, z } = KEEP.entry;
   for (const yaw of [0, Math.PI / 2, -Math.PI / 2]) {
-    for (const at of [z, z + 1]) {
-      const player = new Vector3(x, y, at);
-      const axis = new Vector3(0, 1, 0);
-      const eye = new Vector3(...REGIONS.citadel.camera).applyAxisAngle(axis, yaw).add(player);
-      const look = new Vector3(0, 0.6, -1.2).applyAxisAngle(axis, yaw).add(player);
-      const normal = eye.clone(),
-        target = look.clone();
-      frameKeep(eye, look, player, y);
-      clearKeepCamera(eye, look, player, y, yaw);
-      expect(keepZoom(eye, player, y, 390 / 844)).toBe(1);
-      expect(eye.distanceTo(normal)).toBeCloseTo(0);
-      expect(look.distanceTo(target)).toBeCloseTo(0);
+    const player = new Vector3(x, y, z);
+    const { eye, look, pitch, inset, distance } = follow(player, yaw);
+    expect(look.toArray()).toEqual([x, y + 1.55, z]);
+    expect(inset).toBe(0);
+    expect(Math.atan2(eye.x - x, eye.z - z)).toBeCloseTo(yaw);
+    expect(pitch).toBeLessThan(Math.PI / 9);
+    expect(distance).toBeGreaterThan(3);
+    expect(distance).toBeLessThanOrEqual(Math.hypot(offset.z, offset.y - 1.55));
+  }
+});
+
+it("does not tip or swivel on the stairs, at either end of the mast or while falling", () => {
+  const expected = follow(new Vector3(0, 12, 51), 0).pitch;
+  for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+    const state = createKeepCamera();
+    for (const [x, y, z, floor] of [
+      [45, 28, -7],
+      [45, 36.625, -26],
+      [45, 38, -30.32],
+      [-11, 32, -13.62],
+      [-11, 21, -14, 32],
+      [-10.5, 6, -16.4],
+      [34, 0, 13],
+      [21, 6, -6],
+    ]) {
+      const p = new Vector3(x, y, z);
+      const { eye, look, pitch } = follow(p, 0, state, dt, floor);
+      expect(eye.x).toBeCloseTo(x);
+      expect(eye.z).toBeGreaterThan(z);
+      expect(pitch).toBeCloseTo(expected, 6);
+      expect(look.y).toBeLessThan(y + 2);
     }
   }
 });
 
-it("lowers the view along the watercourse without changing deck framing", () => {
-  for (const z of [8, 13, 18]) expect(frame(34, 0, z).y).toBeLessThan(5);
-  expect(frame(21, 6, -6).y).toBeLessThan(4.4);
-  expect(frame(-11, 32, -10).toArray()).toEqual(REGIONS.citadel.camera);
+it("damps touch rotation across the angle seam and settles while standing still", () => {
+  const state = createKeepCamera();
+  const player = new Vector3(45, 36.625, -26);
+  follow(player, Math.PI - 0.04, state);
+  const yaw = -Math.PI + 0.04;
+  follow(player, yaw, state);
+  expect(state.yaw).toBeGreaterThan(Math.PI - 0.04);
+  expect(state.yaw).toBeLessThan(Math.PI);
+  for (let i = 0; i < 300; i++) follow(player, yaw, state);
+  const previous = follow(player, yaw, state);
+  for (let i = 0; i < 60; i++) {
+    const current = follow(player, yaw, state);
+    expect(current.eye.distanceTo(previous.eye)).toBeLessThan(0.00001);
+    expect(current.look.distanceTo(previous.look)).toBeLessThan(0.00001);
+  }
 });
-
-function follow(player: Vector3, yaw: number) {
-  const axis = new Vector3(0, 1, 0);
-  const eye = new Vector3(...REGIONS.citadel.camera).applyAxisAngle(axis, yaw).add(player);
-  const look = new Vector3(0, 0.6, -1.2).applyAxisAngle(axis, yaw).add(player);
-  frameKeep(eye, look, player, player.y);
-  clearKeepCamera(eye, look, player, player.y, yaw);
-  return { eye, look };
-}
 
 it("keeps the eye inside the furnished bays across the doorway, corners and the full orbit", () => {
   for (const bay of bays) {
@@ -86,13 +115,19 @@ it("keeps the eye inside the furnished bays across the doorway, corners and the 
       if (side === 0 && depth >= 0) expect(occupied).toBe(false);
       if (occupied) continue;
       for (let i = 0; i < 16; i++) {
-        const { eye } = follow(p, (i * Math.PI) / 8);
+        const { eye, distance, pitch } = follow(p, (i * Math.PI) / 8);
         const at = JSON.stringify({ p, eye, i });
         expect(Math.abs(eye.x - bay.x), at).toBeLessThan(2.6);
-        expect(Math.abs(eye.z - bay.z), at).toBeLessThan(2.45);
+        const front = (eye.z - bay.z) * bay.face;
+        expect(front, at).toBeGreaterThan(-2.55);
+        if (front > 2.45) {
+          expect(Math.abs(eye.x - bay.x), at).toBeLessThan(1.5);
+          expect(distance, at).toBeLessThanOrEqual(1.8);
+        }
         expect(eye.y - bay.y, at).toBeLessThan(4.6);
-        expect(eye.y - bay.y, at).toBeGreaterThan(2.5);
-        const zoom = keepZoom(eye, p, p.y, 390 / 844);
+        expect(eye.y - bay.y, at).toBeGreaterThan(0.1);
+        expect(pitch, at).toBeLessThan(Math.PI / 9);
+        const zoom = keepZoom(390 / 844);
         expect(zoom, at).toBeLessThan(0.65);
       }
     }
@@ -119,7 +154,7 @@ it("keeps the camera inside each chamber, including both nave floors", () => {
         expect(eye.z, at).toBeGreaterThan(z1);
         expect(eye.z, at).toBeLessThan(z2);
         expect(eye.y, at).toBeLessThan(ceiling);
-        expect(eye.y, at).toBeGreaterThan(height + 2.3);
+        expect(eye.y, at).toBeGreaterThan(height + 0.1);
       }
     }
   }
@@ -146,10 +181,10 @@ it("keeps the whole boom clear of the store, canopies, gallery floors and stairw
   for (const [x, y, z] of samples) {
     const player = new Vector3(x, y, z);
     for (let i = 0; i < 12; i++) {
-      const { eye } = follow(player, (i * Math.PI) / 6);
+      const { eye, look } = follow(player, (i * Math.PI) / 6);
       const point = new Vector3();
       for (let j = 1; j <= 24; j++) {
-        point.lerpVectors(new Vector3(x, y + 1.3, z), eye, j / 24);
+        point.lerpVectors(look, eye, j / 24);
         if (terrainCameraBlocked(TERRAINS.citadel, point.x, point.y, point.z, 0.1)) {
           throw new Error(JSON.stringify({ player, eye, point, i }));
         }
@@ -172,12 +207,60 @@ it("keeps each pair of roof slopes on its own bay with a continuous ridge", () =
   roof.dispose();
 });
 
-it("can see past the lip of the deck to the lower gallery", () => {
-  const top = new Vector3(-11, 32, -13.62);
-  const { eye } = follow(top, 0);
-  const lamp = new Vector3(-10.5, 7.6, -16.4);
-  for (let i = 1; i < 150; i++) {
-    const p = eye.clone().lerp(lamp, i / 150);
-    expect(terrainCameraBlocked(TERRAINS.citadel, p.x, p.y, p.z, 0.1), JSON.stringify(p)).toBe(false);
+it("keeps the view across the deck level with the rest of the walk", () => {
+  const state = createKeepCamera();
+  const p = new Vector3(-11, 32, -10);
+  for (let i = 0; i <= 40; i++) {
+    p.z = -10 - i * 0.09;
+    const { eye, look } = follow(p, 0, state);
+    expect(eye.z).toBeGreaterThan(p.z);
+    expect(eye.y - look.y).toBeCloseTo(0.3 * (eye.z - p.z));
   }
+});
+
+it("keeps the subject in front of the eye and waits for a sustained opening at any frame rate", () => {
+  for (const fps of [30, 60, 120]) {
+    const state = createKeepCamera();
+    const dt = 1 / fps;
+    const p = new Vector3(0, 12, 51);
+    const tick = () => follow(p, Math.PI, state, dt);
+    const far = tick().distance;
+    p.z = 45.43;
+    const close = tick();
+    expect(close.distance).toBeLessThan(0.4);
+    expect(close.distance + close.inset).toBeCloseTo(1.78);
+    expect(close.eye.z).toBeGreaterThan(45);
+    expect(close.pitch).toBeCloseTo(defaultPitch);
+    expect(p.toArray()).toEqual([0, 12, 45.43]);
+
+    p.z = 51;
+    for (let i = 0; i < Math.floor(fps * 0.17); i++) expect(tick().distance).toBeCloseTo(close.distance, 6);
+    let previous = close.distance;
+    for (let i = 0; i < fps * 3; i++) {
+      const { distance } = tick();
+      expect(distance).toBeGreaterThanOrEqual(previous);
+      expect(distance).toBeLessThanOrEqual(far);
+      expect(distance - previous).toBeLessThan(18 / fps);
+      previous = distance;
+    }
+    expect(previous).toBeCloseTo(far, 2);
+    expect(tick().inset).toBe(0);
+  }
+});
+
+it("clamps manual pitch without changing the orbit radius when looking down in the open", () => {
+  const state = createKeepCamera();
+  const p = new Vector3(0, 12, 51);
+  const start = follow(p, 0, state);
+  for (const input of [Math.PI, 0, defaultPitch]) {
+    for (let i = 0; i < 90; i++) {
+      const { eye, look } = follow(p, 0, state, 1 / 60, p.y, input);
+      expect(eye.distanceTo(look)).toBeCloseTo(start.distance, 5);
+      expect(state.hold).toBe(0);
+    }
+    expect(state.pitch).toBeCloseTo(Math.min(input, maxPitch));
+  }
+  const up = follow(p, 0, createKeepCamera(), 1 / 60, p.y, -Math.PI);
+  expect(up.pitch).toBeCloseTo(minPitch);
+  expect(up.eye.y).toBeGreaterThan(p.y);
 });

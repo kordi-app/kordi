@@ -1,4 +1,4 @@
-import { clearKeepCamera, frameKeep } from "./framing";
+import { createKeepCamera, followKeep } from "./framing";
 import { keepScenery, trackKeepScenery } from "./scenery";
 import { REGIONS } from "../../engine/regions";
 import { it, expect } from "vitest";
@@ -6,7 +6,7 @@ import { Raycaster, Vector3, Texture } from "three";
 import { Workshop } from "./workshop";
 import { architecture } from "./architecture";
 import { vessel, harbour } from "./harbour";
-import { flights } from "../../engine/citadel";
+import { flights, well } from "../../engine/citadel";
 import { links, points } from "../../engine/citadel-paths.fixture";
 
 it("keeps trim, rigging and architecture out of the walking lanes", () => {
@@ -23,6 +23,9 @@ it("keeps trim, rigging and architecture out of the walking lanes", () => {
     ray.set(new Vector3(0, 14, 48), new Vector3(0, 0, -1));
     ray.far = 6;
     expect(ray.intersectObjects(meshes).length).toBeGreaterThan(0);
+    // The well was walkable across an invisible disc. Check the actual grate.
+    ray.set(new Vector3(well.x, 16, well.z), new Vector3(0, -1, 0));
+    expect(ray.intersectObjects(meshes)[0].point.y).toBeCloseTo(13);
     // Sightline from the lantern landing to the centre of the open grate.
     ray.set(new Vector3(-11, 7.6, -16.4), new Vector3(0, 25.7, 2.78).normalize());
     ray.far = 26;
@@ -87,27 +90,35 @@ it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without 
   const region = b.build(texture);
   const meshes = region.group.children.filter((mesh) => mesh.castShadow);
   const ray = new Raycaster();
-  const axis = new Vector3(0, 1, 0);
+  const offset = new Vector3(...REGIONS.citadel.camera);
   const p = new Vector3();
   const release = trackKeepScenery(p, region.group);
   try {
     for (const [x, y, z] of [
-      [25.05, 0, 21.08], [24, 0, 21], [45, 36.625, -26], [45, 38, -30.32],
-      [30.31, 38, -28.88], [39.31, 51.78, -38], [-19.3, 52, -36.06], [14.85, 60, -50],
-      [-63.41, 26, -7.38], [30.389, 25.374, -14.502], [-28.911, 52, -42.738],
+      [25.05, 0, 21.08],
+      [24, 0, 21],
+      [45, 36.625, -26],
+      [45, 38, -30.32],
+      [30.31, 38, -28.88],
+      [39.31, 51.78, -38],
+      [-19.3, 52, -36.06],
+      [14.85, 60, -50],
+      [-63.41, 26, -7.38],
+      [28.029, 25, -16], // floor medallion above the cathedral stairs
+      [30.389, 25.374, -14.502],
+      [-28.911, 52, -42.738],
     ]) {
       p.set(x, y, z);
       for (let i = 0; i < 16; i++) {
-        const yaw = i * Math.PI / 8;
-        const eye = new Vector3(...REGIONS.citadel.camera).applyAxisAngle(axis, yaw).add(p);
-        const look = new Vector3(0, 0.6, -1.2).applyAxisAngle(axis, yaw).add(p);
-        frameKeep(eye, look, p, y);
-        clearKeepCamera(eye, look, p, y, yaw);
-        const target = new Vector3(x, y + 1.25, z);
+        const yaw = (i * Math.PI) / 8;
+        const eye = new Vector3(),
+          target = new Vector3();
+        const inset = followKeep(createKeepCamera(), eye, target, p, y, yaw, offset, 1 / 60);
         ray.far = eye.distanceTo(target) - 0.04;
         ray.set(eye, target.sub(eye).normalize());
         const at = JSON.stringify({ x, y, z, i });
-        expect(ray.far, at).toBeGreaterThan(1);
+        expect(ray.far, at).toBeGreaterThan(0);
+        expect(ray.far + 0.04 + inset, at).toBeGreaterThanOrEqual(1.78 - 1e-6);
         expect(ray.intersectObjects(meshes).length, at).toBe(0);
       }
     }
@@ -117,4 +128,56 @@ it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without 
     texture.dispose();
   }
   expect(keepScenery(p)).toBeUndefined();
+});
+
+it("holds the view steady past the lights after dropping from the broken deck", () => {
+  const workshop = new Workshop();
+  architecture(workshop);
+  harbour(workshop);
+  vessel(workshop);
+  const texture = new Texture();
+  const built = workshop.build(texture);
+  const p = new Vector3(-6, 32, -10);
+  const release = trackKeepScenery(p, built.group);
+  const eye = new Vector3(),
+    look = new Vector3();
+  const offset = new Vector3(...REGIONS.citadel.camera);
+  try {
+    for (const fps of [30, 60, 120]) {
+      const camera = createKeepCamera();
+      const step = (floor: number) => {
+        followKeep(camera, eye, look, p, floor, 0, offset, 1 / fps);
+        expect(eye.x).toBeCloseTo(look.x);
+        expect(eye.y - look.y).toBeCloseTo((eye.z - look.z) * 0.3);
+      };
+      for (let i = 0; i < 2 * fps; i++) {
+        const t = i / fps;
+        p.set(-6, Math.max(6, 32 - 11 * t * t), Math.max(-14.49, -12.6 - t * 3.4));
+        step(p.y > 6 ? 32 : 6);
+      }
+      for (let i = 0; i < 2 * fps; i++) step(6);
+      const stableEye = eye.clone().sub(p);
+      const stablePitch = camera.pitch;
+      for (const [x, z] of [
+        [-10.53, -14.49],
+        [-10.53, -16.36],
+        [-10.53, -14.02],
+        [-6, -14.02],
+      ]) {
+        const start = p.clone(),
+          end = new Vector3(x, 6, z);
+        const steps = Math.ceil((start.distanceTo(end) * fps) / 4.2);
+        for (let i = 1; i <= steps; i++) {
+          p.lerpVectors(start, end, i / steps);
+          step(6);
+          expect(eye.clone().sub(p).distanceTo(stableEye)).toBeLessThan(0.01);
+          expect(camera.pitch).toBe(stablePitch);
+        }
+      }
+    }
+  } finally {
+    release();
+    built.dispose();
+    texture.dispose();
+  }
 });

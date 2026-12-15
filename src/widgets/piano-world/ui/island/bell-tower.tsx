@@ -1,7 +1,7 @@
 "use client";
 
 import { worldNow } from "../../world-clock";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -16,7 +16,6 @@ import {
   STAIR_RAILS,
   STAIR_SIZE,
   STAIR_THICKNESS,
-  type Stair,
   TOWER,
   hash,
 } from "../../engine/island";
@@ -63,68 +62,6 @@ const STONE_DARK = "#a8987c";
 const TRIM = "#e9dfcb";
 const SLATE = "#5b6b8c";
 const LEVELS = [TOWER.top / 3, (TOWER.top * 2) / 3];
-
-/** The tower's two see-through parts, as boxes (world space): ground → roof, and roof → spire tip. */
-const REACH = TOWER.half + 0.6;
-const BODY_BOX = { x0: TOWER.x - REACH, x1: TOWER.x + REACH, y0: 0, y1: TOWER.top, z0: TOWER.z - REACH, z1: TOWER.z + REACH };
-const TOP_BOX = { ...BODY_BOX, y0: TOWER.top, y1: TOWER.top + BELFRY.height + BELFRY.spire + 2 };
-type Box = typeof BODY_BOX;
-const scratchHead = new THREE.Vector3();
-
-/** Keep the follow camera on the player's side of the north wall as they pass behind the tower. */
-export function clearTowerCamera(camera: THREE.Vector3, player: THREE.Vector3Like, groundY: number) {
-  const behind = TOWER.z - player.z;
-  const across = Math.abs(player.x - TOWER.x);
-  const nearWall = THREE.MathUtils.smoothstep(behind, TOWER.half - 1, TOWER.half)
-    * (1 - THREE.MathUtils.smoothstep(across, TOWER.half + 0.7, TOWER.half + 3.5))
-    // Stay clear of the roof overhang on the last rear flight as well.
-    * (1 - THREE.MathUtils.smoothstep(groundY, TOWER.top - STAIR_THICKNESS, TOWER.top));
-  const clearZ = Math.max(player.z, TOWER.z - TOWER.half - STAIR_SIZE - 0.8);
-  camera.z -= Math.max(0, camera.z - clearZ) * nearWall;
-}
-
-/** Does the segment a→b pass through the box? (slab test) */
-function segmentHitsBox(a: THREE.Vector3, b: THREE.Vector3, box: Box) {
-  let t0 = 0;
-  let t1 = 1;
-  for (const [from, to, lo, hi] of [
-    [a.x, b.x, box.x0, box.x1],
-    [a.y, b.y, box.y0, box.y1],
-    [a.z, b.z, box.z0, box.z1],
-  ] as const) {
-    const d = to - from;
-    if (Math.abs(d) < 1e-9) {
-      if (from < lo || from > hi) return false;
-      continue;
-    }
-    let near = (lo - from) / d;
-    let far = (hi - from) / d;
-    if (near > far) [near, far] = [far, near];
-    t0 = Math.max(t0, near);
-    t1 = Math.min(t1, far);
-    if (t0 > t1) return false;
-  }
-  return true;
-}
-
-/** Materials on the sections that can cover the winding staircase. */
-function collectFading(body: THREE.Group | null, tops: (THREE.Group | null)[]) {
-  if (!body || tops.some((g) => !g)) return null;
-  const gather = (groups: (THREE.Group | null)[]) => {
-    const found = new Set<THREE.Material>();
-    for (const group of groups) {
-      group?.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-          found.add(m);
-        }
-      });
-    }
-    return [...found];
-  };
-  return { body: gather([body]), top: gather(tops) };
-}
 
 /** The four faces of the tower, as [rotation y, outward x, outward z]. */
 const FACES: [number, number, number][] = [
@@ -385,7 +322,7 @@ function bellTrimGeometry() {
   ]);
 }
 
-export function BellTower({ player }: { player: THREE.Vector3 }) {
+export function BellTower() {
   const stone = useMemo(() => {
     const texture = makeStoneTexture();
     texture.repeat.set(2.5, 6);
@@ -409,43 +346,14 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
   const spireGold = useBuilt(spireGoldGeometry);
   const bellTrim = useBuilt(bellTrimGeometry);
   const bell = useRef<THREE.Group>(null);
-  const body = useRef<THREE.Group>(null);
-  const top = useRef<THREE.Group>(null);
-  const fading = useRef<{ body: THREE.Material[]; top: THREE.Material[] } | null>(null);
   const hands = useRef<(THREE.Group | null)[]>([]);
   const last = useRef(0);
 
-  useFrame(({ clock, camera }, delta) => {
+  useFrame(({ clock }) => {
     const now = clock.getElapsedTime();
     if (bell.current) {
       const t = sinceHit("bell", now);
       bell.current.rotation.z = t < 6 ? Math.sin(t * 5) * 0.45 * Math.exp(-t * 0.7) : 0;
-    }
-    // Open the view of the next foothold only during the climb.
-    fading.current ??= collectFading(body.current, [top.current, bell.current]);
-    if (fading.current) {
-      const head = scratchHead.set(player.x, player.y + 0.8, player.z);
-      const onRoof = player.y > TOWER.top - 1 && Math.abs(player.x - TOWER.x) < TOWER.half + 0.4 && Math.abs(player.z - TOWER.z) < TOWER.half + 0.4;
-      const onStairs = player.y >= STAIRS[0].top - 0.05
-        && Math.max(Math.abs(player.x - TOWER.x), Math.abs(player.z - TOWER.z)) < TOWER.half + STAIR_SIZE;
-      const fadeBody = onStairs && !onRoof && segmentHitsBox(camera.position, head, BODY_BOX);
-      const fadeTop = onRoof || (onStairs && segmentHitsBox(camera.position, head, TOP_BOX));
-      const ease = 1 - Math.exp(-delta * 6);
-      for (const [materials, fade] of [
-        [fading.current.body, fadeBody],
-        [fading.current.top, fadeTop],
-      ] as const) {
-        for (const material of materials) {
-          material.opacity += ((fade ? 0.22 : 1) - material.opacity) * ease;
-          if (!fade && material.opacity > 0.995) material.opacity = 1;
-          const translucent = material.opacity < 1;
-          if (translucent !== material.transparent) {
-            material.transparent = translucent;
-            material.depthWrite = !translucent;
-            material.needsUpdate = true;
-          }
-        }
-      }
     }
     // The tower follows the same clock as the sky.
     if (now - last.current > 0.5) {
@@ -463,7 +371,7 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
   return (
     <group>
       <group position={[TOWER.x, 0, TOWER.z]}>
-        <group ref={body}>
+        <group>
           {/* A real recess in both plinth and tower shaft. */}
           <mesh position={[0, (roofY + 4.5) / 2, 0]} castShadow receiveShadow>
             <boxGeometry args={[size - 0.1, roofY - 4.5, size - 0.1]} />
@@ -527,7 +435,7 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
           ))}
         </group>
         {/* battlements, belfry and spire */}
-        <group ref={top}>
+        <group>
           <mesh geometry={topStone} castShadow>
             <meshStandardMaterial color={TRIM} roughness={0.75} />
           </mesh>
@@ -561,7 +469,7 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
           <meshStandardMaterial color="#8a6a2a" metalness={0.4} roughness={0.4} />
         </mesh>
       </group>
-      <TowerStairs player={player} />
+      <TowerStairs />
     </group>
   );
 }
@@ -570,8 +478,7 @@ export function BellTower({ player }: { player: THREE.Vector3 }) {
 const BRACKETED = STAIRS.filter((stair) => stair.top > 0.8);
 
 /** The stairs as four instanced meshes: stone treads, brackets, handrails and posts. */
-function TowerStairs({ player }: { player: THREE.Vector3 }) {
-  const cutaway = useRef(new Set<Stair>());
+function TowerStairs() {
   const slabs = useRef<THREE.InstancedMesh>(null);
   const brackets = useRef<THREE.InstancedMesh>(null);
   const rails = useRef<THREE.InstancedMesh>(null);
@@ -580,25 +487,21 @@ function TowerStairs({ player }: { player: THREE.Vector3 }) {
   const railShape = useBuilt(() => new RoundedBoxGeometry(STAIR_SIZE, 0.08, 0.12, 2, 0.024));
   const bracket = useBuilt(() => new THREE.CylinderGeometry(0.36, 0.18, 0.5, 4).rotateY(Math.PI / 4));
 
-  // Pack visible pieces into the same four batches. Collision still uses the full staircase.
-  const drawStairs = useCallback(() => {
+  useLayoutEffect(() => {
     if (!slabs.current || !brackets.current || !rails.current || !posts.current) return;
     const m = new THREE.Matrix4();
     let slabCount = 0;
     let bracketCount = 0;
     let railCount = 0;
     for (const stair of STAIRS) {
-      if (cutaway.current.has(stair)) continue;
       slabs.current.setMatrixAt(slabCount++, m.makeTranslation(stair.x, stair.top - STAIR_THICKNESS / 2, stair.z));
     }
     for (const stair of BRACKETED) {
-      if (cutaway.current.has(stair)) continue;
       const x = stair.x + (TOWER.x - stair.x) * 0.12;
       const z = stair.z + (TOWER.z - stair.z) * 0.12;
       brackets.current.setMatrixAt(bracketCount++, m.makeTranslation(x, stair.top - STAIR_THICKNESS - 0.25, z));
     }
     for (const rail of STAIR_RAILS) {
-      if (cutaway.current.has(rail.stair)) continue;
       rails.current.setMatrixAt(railCount, m.makeRotationY(rail.d > rail.w ? Math.PI / 2 : 0).setPosition(rail.x, rail.top - 0.04, rail.z));
       posts.current.setMatrixAt(railCount, m.makeScale(1, RAIL_HEIGHT, 1).setPosition(rail.x, rail.top - RAIL_HEIGHT / 2, rail.z));
       railCount++;
@@ -608,44 +511,9 @@ function TowerStairs({ player }: { player: THREE.Vector3 }) {
     rails.current.count = posts.current.count = railCount;
     for (const mesh of [slabs.current, brackets.current, rails.current, posts.current]) {
       mesh.instanceMatrix.needsUpdate = true;
-      // The first layout includes the full stairway, so this bound covers every subsequent subset.
-      if (!mesh.boundingSphere) mesh.computeBoundingSphere();
+      mesh.computeBoundingSphere();
     }
   }, []);
-
-  useLayoutEffect(drawStairs, [drawStairs]);
-  useFrame(({ camera }) => {
-    const hidden = cutaway.current;
-    const behindTower = player.z < TOWER.z - TOWER.half + STAIR_SIZE
-      && player.z > TOWER.z - TOWER.half - STAIR_SIZE * 2
-      && Math.abs(player.x - TOWER.x) < TOWER.half + STAIR_SIZE * 2;
-    if (!behindTower || player.y >= TOWER.top) {
-      if (hidden.size) {
-        hidden.clear();
-        drawStairs();
-      }
-      return;
-    }
-    const chestY = player.y + 1.1;
-    const rise = camera.position.y - chestY;
-    let changed = false;
-    for (const stair of STAIRS) {
-      // At each higher tread, project the silhouette towards the camera.
-      // Keep the tread underfoot and reachable steps visible throughout a jump.
-      const t = (stair.top - chestY) / Math.max(0.01, rise);
-      const x = player.x + (camera.position.x - player.x) * t;
-      const z = player.z + (camera.position.z - player.z) * t;
-      const wasHidden = hidden.has(stair);
-      const reach = STAIR_SIZE / 2 + 1.05 * (1 - t) + (wasHidden ? 0.18 : 0.05);
-      const blocks = stair.top > player.y + 2.4 && t > 0 && t < 1
-        && Math.abs(stair.x - x) < reach && Math.abs(stair.z - z) < reach;
-      if (wasHidden === blocks) continue;
-      if (blocks) hidden.add(stair);
-      else hidden.delete(stair);
-      changed = true;
-    }
-    if (changed) drawStairs();
-  });
 
   return (
     <group>

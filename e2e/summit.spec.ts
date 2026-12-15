@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { LANDING, TERRACES } from "../src/widgets/piano-world/engine/summit";
+import { BANK } from "../src/widgets/piano-world/engine/summit";
 import { SPRING } from "../src/widgets/piano-world/engine/summit-water";
 import { SUMMIT } from "../src/widgets/piano-world/engine/falls-trail";
 import { collectErrors, openWorld, teleport, where } from "./world";
@@ -19,7 +19,7 @@ async function walk(page: Page, axis: "x" | "z", target: number) {
   }
 }
 
-test("walk straight from the summit pond to the pipe forest and back", async ({ page }) => {
+test("walk along the fishing deck, stop at its new railing and cross the pipe forest below", async ({ page }) => {
   const errors = collectErrors(page);
   await openWorld(page, "hall");
   await teleport(page, { x: -70, y: SUMMIT, z: -46.25 });
@@ -27,20 +27,16 @@ test("walk straight from the summit pond to the pipe forest and back", async ({ 
   await walk(page, "x", -80);
   await expect(page.getByRole("button", { name: "폭포 정상에서 낚시" })).toBeVisible();
   await page.evaluate(() => (window.__kordi!.steps.length = 0));
-  await walk(page, "x", LANDING.x);
+  await walk(page, "x", BANK.x - BANK.w / 2 + 1.5);
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(SUMMIT, 1);
   expect(await page.evaluate(() => window.__kordi!.steps)).toHaveLength(0);
-  const [upperTurn, lowerTurn] = TERRACES;
-  await walk(page, "z", upperTurn.z);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(upperTurn.top, 1);
-  await walk(page, "x", lowerTurn.x);
-  await walk(page, "z", -20);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(0, 1);
-  expect((await where(page)).region).toBe("hall");
-  await walk(page, "z", lowerTurn.z);
-  await walk(page, "x", LANDING.x);
-  await walk(page, "z", -46.25);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(SUMMIT, 1);
+  await walk(page, "z", -45.3);
+  expect((await where(page)).z).toBeLessThan(-44.8);
+  expect((await where(page)).y).toBeCloseTo(SUMMIT, 1);
+  await teleport(page, { x: -73.5, y: 0, z: -21 });
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
+  await walk(page, "z", -30.5);
+  expect((await where(page)).y).toBeCloseTo(0);
   expect(errors).toEqual([]);
 });
 

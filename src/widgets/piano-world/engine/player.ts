@@ -148,7 +148,7 @@ function steerWithStick(s: PlayerSim, x: number, z: number, radius: number, acce
  * air), then the move is resolved against whatever is solid here. Returns how
  * fast you're going and whether you're steering.
  */
-export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m: KordiMotion, stickYaw = 0) {
+export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m: KordiMotion, viewYaw = 0) {
   let ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   let iz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   const digital = ix !== 0 || iz !== 0;
@@ -156,7 +156,7 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
   const steering = digital || stickRadius > 0;
   const accel = (s.airborne ? AIR_ACCEL : steering ? GROUND_ACCEL : GROUND_FRICTION) * dt;
   if (stickRadius > 0) {
-    const cos = Math.cos(stickYaw), sin = Math.sin(stickYaw);
+    const cos = Math.cos(viewYaw), sin = Math.sin(viewYaw);
     steerWithStick(s, keys.stickX * cos + keys.stickZ * sin, keys.stickZ * cos - keys.stickX * sin, stickRadius, accel);
   } else {
     const length = Math.hypot(ix, iz) || 1;
@@ -164,6 +164,13 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
     iz /= length;
     const running = (keys.runDirection === "left" && ix < 0) || (keys.runDirection === "right" && ix > 0)
       || (keys.runDirection === "up" && iz < 0) || (keys.runDirection === "down" && iz > 0);
+    // Double-tap detection uses the key direction before camera rotation.
+    if (viewYaw) {
+      const cos = Math.cos(viewYaw), sin = Math.sin(viewYaw);
+      const x = ix * cos + iz * sin;
+      iz = iz * cos - ix * sin;
+      ix = x;
+    }
     const targetSpeed = running ? RUN_SPEED : SPEED;
     s.vx = approach(s.vx, ix * targetSpeed, accel);
     s.vz = approach(s.vz, iz * targetSpeed, accel);

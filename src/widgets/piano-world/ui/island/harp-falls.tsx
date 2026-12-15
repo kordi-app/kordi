@@ -7,7 +7,6 @@ import { CAVE, CLIFF, CRYSTALS, HARP, hash, islandHits } from "../../engine/isla
 import { POOL } from "../../engine/water";
 import { FallsSpray } from "./falls-spray";
 import { Cascade } from "./cascade";
-import { passageWeight } from "./harp-camera";
 import { CrystalPassage } from "./crystal-passage";
 import { cascadeProfile } from "./cascade-shape";
 import { useHallFallsMeshes } from "./hall-falls-assets";
@@ -58,7 +57,7 @@ function shardMaterial() {
   return material;
 }
 
-export function HarpFalls({ player }: { player?: THREE.Vector3 }) {
+export function HarpFalls() {
   const models = useHallFallsMeshes();
   const poolGeometry = useMemo(() => {
     if (models) return models.Ravine_Pool;
@@ -98,8 +97,7 @@ export function HarpFalls({ player }: { player?: THREE.Vector3 }) {
   useEffect(() => () => bankGrass.dispose(), [bankGrass]);
   useFrame(({ clock }) => {
     const now = clock.elapsedTime;
-    const passage = player ? passageWeight(player) : 0;
-    strings.update(islandHits, now, passage);
+    strings.update(islandHits, now);
     CRYSTALS.forEach((_, i) => {
       const mesh = crystals.current[i];
       if (!mesh) return;
@@ -112,10 +110,10 @@ export function HarpFalls({ player }: { player?: THREE.Vector3 }) {
   const caveWidth = CAVE.x1 - CAVE.x0;
   return (
     <group>
-      <RavineCliff models={models} player={player} />
-      <FallsTrail player={player} />
+      <RavineCliff models={models} />
+      <FallsTrail />
       <CrystalPassage />
-      <Cascade player={player} sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
+      <Cascade sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
       <mesh geometry={bankGrass} receiveShadow>
         <meshStandardMaterial color="#88a66d" vertexColors side={THREE.DoubleSide} roughness={0.89} />
       </mesh>

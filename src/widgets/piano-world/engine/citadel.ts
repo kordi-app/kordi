@@ -104,6 +104,18 @@ citadelSolids.push({
 
 export const wheelCentre: [number, number, number] = [24, 4, 27];
 export const freightPosts = [freight.x - 2.12, freight.x + 2.12];
+export const pathLamps = [
+  [-38.5, 20, 34.2],
+  [-51, 26, 9],
+  [-46.6, 26, -17.6],
+  [-31.8, 32, -6],
+  [5.8, 12, 23],
+  [0.64, 12, 25.7],
+  [9, 45, -31.5],
+  [-26, 52, -44],
+  [18, 60, -43],
+  [24, 60, -43],
+] as const;
 export const dockLamps = [
   [-9, 6, -15.35],
   [-8.2, 6, -15.25],
@@ -117,6 +129,9 @@ export const dockLamps = [
 ] as const;
 for (const x of freightPosts) {
   citadelSolids.push({ foot: { shape: "circle", x, z: freight.z, r: 0.26 }, bottom: 11, top: 55 });
+}
+for (const [x, y, z] of pathLamps) {
+  citadelSolids.push({ foot: { shape: "circle", x, z, r: 0.26 }, bottom: y, top: y + 2.16 });
 }
 for (const [x, y, z] of dockLamps) {
   citadelSolids.push({ foot: { shape: "circle", x, z, r: 0.16 }, bottom: y, top: y + 2.69 });

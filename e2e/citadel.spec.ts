@@ -199,3 +199,45 @@ test("go around the outside of the watchroom and walk the eaves down to the well
     [3, 15, 12],
   ]);
 });
+
+test("turn to face the wall-side camera, then walk in the new view direction", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openWorld(page, "citadel");
+  const view = () => page.evaluate(() => window.__kordi!.keepView!);
+  const initial = await view();
+  const canvas = (await page.locator("canvas").first().boundingBox())!;
+  async function turn(dx: number, dy = 0) {
+    const x = canvas.x + canvas.width / 2 - dx / 2;
+    const y = canvas.y + canvas.height / 2 - dy / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 12 });
+    await page.mouse.up();
+  }
+
+  await page.keyboard.down("w");
+  await page.waitForFunction(() => window.__kordi!.pos.z < 45.44);
+  await page.keyboard.up("w");
+  const atWall = await where(page);
+  await turn(-349);
+  await turn(-349);
+  await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI, 2);
+  const close = await view();
+  expect(close.distance).toBeLessThan(0.45);
+  expect(close.zoom).toBe(initial.zoom);
+  expect(close.scale).toBe(initial.scale);
+  expect(close.pitch).toBeCloseTo(initial.pitch);
+  expect((await where(page)).z).toBeCloseTo(atWall.z, 1);
+
+  await turn(349, -90);
+  await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI / 2, 2);
+  expect((await view()).pitch).toBeLessThan(0);
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction(() => window.__kordi!.pos.x < -1.1, null, { timeout: 10_000 });
+  } finally {
+    await page.keyboard.up("w");
+  }
+  expect((await where(page)).z).toBeCloseTo(atWall.z, 1);
+  expect(errors).toEqual([]);
+});

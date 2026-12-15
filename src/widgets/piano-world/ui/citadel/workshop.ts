@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { leafSpray } from "./foliage";
 import { lamplight } from "./lamplight";
 import { weathered } from "./weathering";
 import { softenShadows } from "./visibility";
@@ -26,7 +27,8 @@ export const rand = (n: number) => {
   return t - Math.floor(t);
 };
 
-type Form = "roof" | "stone" | "drum" | "box" | "post" | "spire" | "rock" | "glow" | "band" | "spire4";
+type Form =
+  "branch" | "leaves" | "roof" | "stone" | "drum" | "box" | "post" | "spire" | "rock" | "glow" | "band" | "spire4";
 type Stamp = { matrix: THREE.Matrix4; color: string };
 
 // All bays share this single mesh. Pitch around X so the boards run the
@@ -53,6 +55,8 @@ export function galleryRoof() {
 }
 
 const shapes = () => ({
+  leaves: leafSpray(),
+  branch: new THREE.CylinderGeometry(0.55, 1, 1, 7),
   drum: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
   stone: new THREE.BoxGeometry(),
   box: new THREE.BoxGeometry(),
@@ -102,6 +106,25 @@ export class Workshop {
   post(x: number, y: number, z: number, r: number, h: number, color: string, kind: Form = "post") {
     this.stamp(kind, [x, y, z], [r * 2, h, r * 2], color);
   }
+  spray(x: number, y: number, z: number, size: number, color: string, yaw: number, tilt = 0) {
+    this.stamp(
+      "leaves",
+      [x, y, z],
+      [size, size, size * 0.87],
+      color,
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, tilt, "YXZ")),
+    );
+  }
+  branch(a: Point, b: Point, radius: number, color: string) {
+    const delta = new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
+    this.stamp(
+      "branch",
+      [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
+      [radius, delta.length() + radius * 0.5, radius],
+      color,
+      new THREE.Quaternion().setFromUnitVectors(this.up, delta.normalize()),
+    );
+  }
   beam(a: Point, b: Point, w: number, color: string, depth = w) {
     const delta = new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
     const h = delta.length();
@@ -122,13 +145,22 @@ export class Workshop {
     const roof = patina && galleryRoof();
     const tiles = patina && softenShadows(weathered(patina, false));
     if (tiles) tiles.vertexColors = true;
+    const foliage = softenShadows(
+      new THREE.MeshStandardMaterial({
+        side: THREE.DoubleSide,
+        vertexColors: true,
+        roughness: 1,
+        flatShading: true,
+      }),
+    );
     const glow = softenShadows(new THREE.MeshStandardMaterial({ emissive: "#ff8f20", emissiveIntensity: 0.83 }));
     const group = new THREE.Group();
     const lamps: THREE.Matrix4[] = [];
     for (const { kind, parts } of this.stamps.values()) {
       const geometry = kind === "roof" ? roof : g[kind];
       let material: THREE.MeshStandardMaterial | undefined = plain;
-      if (kind === "roof") material = tiles;
+      if (kind === "leaves") material = foliage;
+      else if (kind === "roof") material = tiles;
       else if (kind === "stone" || kind === "drum") material = ashlar ?? plain;
       else if (kind === "glow") material = glow;
       if (!geometry || !material) throw new Error("Missing surface for " + kind);
@@ -155,6 +187,7 @@ export class Workshop {
         tiles?.dispose();
         roof?.dispose();
         plain.dispose();
+        foliage.dispose();
         glow.dispose();
         halos?.dispose();
       },

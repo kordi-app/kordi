@@ -3,9 +3,8 @@ import {
   Workshop,
   brass,
   ivory,
-  green,
+  type Point,
   iron,
-  leaf,
   charcoal,
   oak,
   rand,
@@ -16,6 +15,53 @@ import {
   slate,
   timber,
 } from "./workshop";
+
+function planterTree(b: Workshop, x: number, y: number, z: number) {
+  const seed = x * 71 + z * 13;
+  const angle = rand(seed) * tau;
+  const point = (a: number, radius: number, h: number): Point => [
+    x + Math.cos(a) * radius,
+    y + h,
+    z + Math.sin(a) * radius,
+  ];
+  const gold = rand(seed + 7) > 0.47;
+  const palette = gold ? ["#984f20", "#df802b", "#f0aa33", "#ffdb60"] : ["#526128", "#7b8d32", "#adab39", "#e8c44d"];
+
+  b.post(x, y + 0.47, z, 1.17, 0.84, stone, "band");
+  b.post(x, y + 0.14, z, 1.16, 0.19, limestone);
+  b.post(x, y + 0.82, z, 1.2, 0.08, brass);
+  b.post(x, y + 0.96, z, 1.25, 0.21, limestone);
+  b.post(x, y + 1.07, z, 1.08, 0.05, "#393528");
+  const base = point(angle, 0.04, 1.04);
+  const fork = point(angle, 0.24, 2.32);
+  const heart = point(angle + 1.9, 0.13, 3.64);
+  b.branch(base, fork, 0.38, "#52402e");
+  b.branch(fork, heart, 0.24, "#685039");
+  for (let j = 0; j < 9; j++) {
+    const a = angle + j * 2.4;
+    b.branch(point(a, 0.12, 1.41), point(a, 0.82, 1.08), 0.13, "#594634");
+    b.spray(...point(a, 0.82, 1.16), 0.54, j % 2 ? "#76803b" : "#959542", a, -0.34);
+    if (j % 2) {
+      b.spray(...point(a, 1.13, 1.02), 0.39, "#a99638", a, -1);
+      b.spray(...point(a, 1.21, 0.81), 0.25, "#968235", a, -1.22);
+    }
+    const t = j / 8;
+    const shoulder = point(a, 0.62 + rand(seed + j) * 0.36, 2.8 + t * 1.42);
+    const reach = (1.43 + rand(seed + j * 2) * 0.53) * (1 - t ** 4 * 0.6);
+    const height = 3.18 + t * 1.96 + rand(seed + j * 4) * 0.38;
+    const tip = point(a, reach, height);
+    b.branch(j < 4 ? fork : heart, shoulder, 0.14 - t * 0.054, "#5f4933");
+    b.branch(shoulder, tip, 0.086, "#775938");
+    for (let k = -2; k <= 2; k++) {
+      const u = rand(seed + 37 * j + k);
+      const end = point(a + k * 0.21, reach * (0.7 + u * 0.52), height + u * 0.63 - Math.abs(k) * 0.16);
+      b.branch(k % 2 ? tip : shoulder, end, 0.036, "#82663a");
+      const color = palette[Math.min(3, Math.floor(t * 1.4 + u * 2.8))];
+      b.spray(...end, 0.89 + u * 0.46, color, a + k, (u - 0.55) * 0.91);
+      if (!k) b.spray(...tip, 1.04, palette[1], a, -0.4);
+    }
+  }
+}
 
 // Broken waterline, hanging gardens and the tidal piers under the district.
 export function harbour(b: Workshop) {
@@ -30,28 +76,28 @@ export function harbour(b: Workshop) {
       z = rand(i * 2 + 1) * 130 - 65;
     b.box(x, -0.35, z, rand(i + 310) * 4 + 0.45, 0.021, 0.07, i % 3 ? "#748d82" : "#abaf90");
   }
-  for (const [x, z, y] of planters) {
-    b.post(x, y + 0.46, z, 1.17, 0.9, stone, "band");
-    b.post(x, y + 0.96, z, 1.25, 0.21, limestone);
-    b.post(x, y + 2, z, 0.27, 3, timber);
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.4,
-        r = rand(i) + 0.33;
-      b.stamp(
-        "rock",
-        [x + Math.sin(a) * r, y + 3 + rand(i + 32) * 1.74, z + Math.cos(a) * r],
-        [2.3, 2.34, 2.22],
-        i % 3 ? green : leaf,
-      );
-      b.stamp("rock", [x + Math.sin(a), y + 1.3, z + Math.cos(a)], [0.59, 0.52, 0.58], i % 3 ? leaf : madder);
-    }
-  }
+  for (const [x, z, y] of planters) planterTree(b, x, y, z);
   for (let i = 0; i < 18; i++) {
     const a = (i * tau) / 18;
     const x = well.x + Math.sin(a) * well.r,
       z = well.z + Math.cos(a) * well.r;
     b.stone(x, 6, z, 0.94, 13.4, 0.93, stone);
     b.box(x, 12.87, z, 0.91, 0.37, 0.81, i === 5 ? brass : limestone, a);
+  }
+  // The walkable collision surface spans the mouth. Show the ironwork
+  // under the player's feet while leaving the water visible below.
+  for (let i = -5; i <= 5; i++) {
+    const at = i * 0.38;
+    const span = 2 * Math.sqrt((well.r - 0.27) ** 2 - at ** 2);
+    b.box(well.x + at, 12.95, well.z, 0.089, 0.1, span, iron);
+    b.box(well.x, 12.91, well.z + at, span, 0.08, 0.085, charcoal);
+  }
+  for (let i = 0; i < 18; i++) {
+    const a = (i * tau) / 18;
+    const x = well.x + Math.sin(a) * 2.09,
+      z = well.z + Math.cos(a) * 2.09;
+    b.box(x, 12.99, z, 0.76, 0.1, 0.14, iron, a);
+    b.post(x, 13.04, z, 0.044, 0.04, brass);
   }
   for (const side of [-1, 1]) {
     const z = wheelCentre[2] + side * 1.8;
