@@ -151,6 +151,47 @@ describe.each(SPECIES)("specimen %s", (fish) => {
   });
 });
 
+it("cradles the manta by both wing roots with its tail hanging below the grip", async () => {
+  const file = new URL("../../../../../../public/world/fish/models/mantaRay.glb", import.meta.url);
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync(file)).buffer, "");
+  const mesh = scene.getObjectByName("mantaRay");
+  if (!(mesh instanceof Mesh)) throw new Error("Missing mantaRay mesh");
+  for (const geometry of [mesh.geometry, buildFishModel("mantaRay")]) {
+    const rest = geometry.getAttribute("position").clone();
+    const model = fitForHands("mantaRay", geometry);
+    const posed = geometry.getAttribute("position");
+    let tail = 0;
+    for (let i = 1; i < rest.count; i++) if (rest.getX(i) < rest.getX(tail)) tail = i;
+    for (const size of [.7, 1, 1.3]) {
+      const { grip, scale } = sizeCatch(model, "mantaRay", { mm: 4450 * size, grams: 970000 * size ** 3 });
+      const [left, right] = grip.support;
+      expect(left[0]).toBeCloseTo(-right[0], 3);
+      expect(right[0]).toBeGreaterThan(.28);
+      expect(right[0]).toBeLessThan(.41);
+      expect(posed.getY(tail) * scale).toBeLessThan(left[1] - .3);
+      // Match the palm contacts to the original, unposed anatomy. The narrow
+      // tail can also be close to a hand after it curves under the disc.
+      for (const palm of grip.support) {
+        const target = new Vector3(...palm).divideScalar(scale);
+        const vertex = new Vector3();
+        let index = -1;
+        for (let i = 0; i < posed.count; i++) {
+          if (vertex.fromBufferAttribute(posed, i).distanceToSquared(target) < 1e-10) {
+            index = i;
+            break;
+          }
+        }
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(rest.getX(index)).toBeGreaterThan(-.4);
+        expect(Math.abs(rest.getZ(index))).toBeGreaterThan(.25);
+        expect(Math.abs(rest.getZ(index))).toBeLessThan(.55);
+      }
+    }
+    geometry.dispose();
+  }
+  mesh.material.dispose();
+});
+
 it("preserves the distinct proportions of the manta, sunfish and oarfish", () => {
   const extent = (fish: "mantaRay" | "oceanSunfish" | "oarfish") => {
     const geometry = buildFishModel(fish);

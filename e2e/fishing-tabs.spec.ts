@@ -403,6 +403,13 @@ for (const [fish, name, price] of [["whaleShark", "고래상어", 180], ["mantaR
     await pier.getByRole("button", { name }).click();
     await expect(pier.getByText(/마라의 매입가/)).toBeVisible();
     await expect(pier.getByRole("img", { name: `${price} 노트` })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(pier).toBeHidden();
+    await page.keyboard.press("KeyB");
+    const guide = page.getByRole("dialog", { name: "도감" });
+    await expect(guide.getByRole("img", { name: `${name} 입체 모형` })).toBeVisible();
+    await expect(guide.getByText("누적 1마리")).toBeVisible();
+    await expect(guide.getByRole("button", { name: /기증|모형 만들기/ })).toHaveCount(0);
   });
 }
 

@@ -149,6 +149,12 @@ test.describe("touch joystick", () => {
     const rod = page.getByRole("button", { name: /피아노 앞바다 낚시/ });
     const jump = page.getByRole("button", { name: "점프", exact: true });
     await expect(rod).toBeVisible();
+    const guide = page.getByRole("button", { name: "도감", exact: true });
+    const [guideBox, jumpBox] = await Promise.all([guide.boundingBox(), jump.boundingBox()]);
+    expect(guideBox!.y + guideBox!.height).toBeLessThan(jumpBox!.y);
+    await guide.tap();
+    await page.getByRole("dialog", { name: "도감" }).getByRole("button", { name: "닫기" }).tap();
+    await expect(jump).toBeVisible();
     const a = await center(rod), b = await center(jump);
     expect(Math.abs(a.y - b.y)).toBeLessThan(2);
     expect(b.x - a.x).toBeGreaterThan(60);

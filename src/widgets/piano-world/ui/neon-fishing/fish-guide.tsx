@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { NoteAmount } from "../hud/note-balance";
+import { worldNow } from "../../world-clock";
 import { useFormatter, useTranslations } from "next-intl";
 import { catchWeight, FISH, FISH_BY_SITE, SPRING_FISH, fishPeriod, type Fish, type FishingLedger, type FishingSite } from "../../lib/neon-fishing";
 import { fishGrade, reelRange, type FishingFood, type FishingHabitat } from "../../lib/fishing-encounter";
@@ -20,7 +21,7 @@ export function FishGuide({ site, spring = false, ledger, initialFish, now, busy
 }) {
   const t = useTranslations("neonFishing");
   const format = useFormatter();
-  const [started] = useState(Date.now);
+  const [started] = useState(() => worldNow());
   const weightsAt = now ?? started;
   const species: readonly Fish[] = spring ? SPRING_FISH : FISH_BY_SITE[site];
   const known = (id: Fish) => !ledger || Boolean(ledger.discovered[id]);
@@ -71,14 +72,14 @@ export function FishGuide({ site, spring = false, ledger, initialFish, now, busy
         </div>
       )}
       {known(selected) && <p className="text-sm leading-relaxed text-[#40564b]">{t(`fieldNotes.${selected}`)}</p>}
-      {ledger && known(selected) && (
+      {ledger && known(selected) && onDonate && onModel && (
         <div className="flex flex-wrap gap-2 text-xs">
           <button type="button" disabled={busy || count < 1 || ledger.donated.includes(selected)}
             className={journal.secondary}
-            onClick={() => onDonate?.(selected)}>{t(ledger.donated.includes(selected) ? "donatedFish" : "donateFish")}</button>
+            onClick={() => onDonate(selected)}>{t(ledger.donated.includes(selected) ? "donatedFish" : "donateFish")}</button>
           <button type="button" disabled={busy || count < 3 || ledger.models.includes(selected)}
             className={journal.secondary}
-            onClick={() => onModel?.(selected)}>{t(ledger.models.includes(selected) ? "modeledFish" : "makeFishModel")}</button>
+            onClick={() => onModel(selected)}>{t(ledger.models.includes(selected) ? "modeledFish" : "makeFishModel")}</button>
         </div>
       )}
       <ul className="grid grid-cols-5 gap-1">

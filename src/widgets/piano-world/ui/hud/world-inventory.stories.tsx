@@ -45,3 +45,19 @@ export const Equipped: StoryObj<typeof meta> = {
     await expect(screen.queryByRole("tablist")).toBeNull();
   },
 };
+
+export const Shortcuts: StoryObj<typeof meta> = {
+  args: { open: null },
+  play: async ({ canvas }) => {
+    const guide = canvas.getByRole("button", { name: /도감|Guide/i });
+    await expect(guide).toHaveAttribute("aria-keyshortcuts", "B");
+    guide.focus();
+    await userEvent.keyboard("{Enter}");
+    const dialog = within(await screen.findByRole("dialog"));
+    const pond = await dialog.findByRole("tab", { name: /호수|Pond/i });
+    await userEvent.click(pond);
+    await expect(await dialog.findByRole("heading", { name: /폭포 정상 호수|Harp Falls Pond/i })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect(guide).toHaveFocus();
+  },
+};

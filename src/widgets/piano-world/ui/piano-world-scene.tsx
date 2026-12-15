@@ -605,12 +605,13 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
       <PlaceBanner banner={banner} />
       {!panel && <VenueGuide region={region.id} position={playerPos} />}
       <NoteDisplay store={audio.noteStore} />
-      {!atWater && <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy}>
+      {!atWater && <>
+        <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
         <WorldInventory owner={owner}
           open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
           guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
         />
-      </EmoteBar>}
+      </>}
       {!isMobile && <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />}
 
       <SpeechBubble text={interactions.speech} />

@@ -7,7 +7,12 @@ import { DirectionInput } from "../../engine/direction-input";
 
 const EMOTE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4"];
 
-export type InventoryWindow = "equipment" | "inventory";
+export const WORLD_SHORTCUTS = [
+  { kind: "inventory", key: "I" },
+  { kind: "equipment", key: "U" },
+  { kind: "guide", key: "B" },
+] as const;
+export type InventoryWindow = (typeof WORLD_SHORTCUTS)[number]["kind"];
 
 interface ControlHandlers {
   panelOpen: boolean;
@@ -78,9 +83,10 @@ export function useWorldControls(handlers: ControlHandlers) {
     // Fields keep their keys, and Space/Enter on a focused button or link activate it.
     if (!visibleRef.current || shouldIgnoreKey(e)) return;
     const inDialog = e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], dialog[open]');
-    if (e.code === "KeyI" && !e.repeat && !e.shiftKey && (inventoryOpen || (!handlers.panelOpen && !inDialog))) {
+    const shortcut = WORLD_SHORTCUTS.find(({ key }) => e.code === `Key${key}`);
+    if (shortcut && !e.repeat && !e.shiftKey && (inventoryOpen || (!handlers.panelOpen && !inDialog))) {
       e.preventDefault();
-      changeInventory(inventoryOpen ? null : "inventory");
+      changeInventory(inventoryOpen === shortcut.kind ? null : shortcut.kind);
       return;
     }
     if (inventoryOpen) return;

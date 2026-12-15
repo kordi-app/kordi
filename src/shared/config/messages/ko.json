@@ -111,6 +111,11 @@
     "mantaRay": "만타가오리",
     "sailfish": "돛새치",
     "whaleShark": "고래상어",
+    "guideSpots": "낚시터",
+    "guideBeachTab": "앞바다",
+    "guideNorthTab": "북쪽 바다",
+    "guideCreekTab": "개울",
+    "guidePondTab": "호수",
     "guideStream": "실로폰 개울 · {count}종",
     "guideSpring": "폭포 정상 호수 · {count}종",
     "unseenFish": "아직 잡지 못한 생물이에요.",
@@ -772,6 +777,7 @@
         "bossa": "보사노바로",
         "ballad": "발라드로"
       },
+      "guide": "도감",
       "equipmentWindow": "장비창",
       "inventoryOutfits": "의상",
       "inventoryItems": "아이템"

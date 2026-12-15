@@ -13,9 +13,7 @@ export function EmoteBar({
   emote,
   onToggle,
   copy,
-  children,
 }: {
-  children: ReactNode;
   emote: EmoteId | null;
   onToggle: (id: EmoteId) => void;
   copy: PianoWorldCopy;
@@ -50,7 +48,6 @@ export function EmoteBar({
           {EMOTE_ICON[id]}
         </button>
       ))}
-      {children}
     </div>
   );
 }
@@ -61,7 +58,7 @@ export function SpeechBubble({ text }: { text: string | null }) {
   return (
     <div
       role="status"
-      className="pointer-events-none absolute bottom-[5.25rem] pointer-coarse:bottom-[16.5rem] pointer-coarse:landscape:bottom-[5.25rem] left-1/2 w-max max-w-[min(26rem,calc(100%-2rem))] -translate-x-1/2"
+      className="pointer-events-none absolute bottom-[6.75rem] pointer-fine:max-[68rem]:bottom-[9.75rem] pointer-coarse:bottom-[16.5rem] pointer-coarse:landscape:bottom-[5.25rem] pointer-coarse:landscape:max-w-[clamp(10rem,100%-26rem,26rem)] left-1/2 w-max max-w-[min(26rem,calc(100%-2rem))] -translate-x-1/2"
     >
       {/* keyed by the line, so each new one arrives rather than swapping in place */}
       <div
@@ -99,7 +96,7 @@ function ActionPrompt({ onPress, children, fishing = false }: { onPress: () => v
         HUD_PRESSABLE,
         HUD_ENTER,
         fishing && "pointer-coarse:hidden",
-        "absolute bottom-6 pointer-coarse:bottom-[12.75rem] pointer-coarse:landscape:bottom-6 left-1/2 flex h-10 -translate-x-1/2 items-center gap-2 whitespace-nowrap pl-2.5 pr-4 text-sm font-semibold text-foreground pointer-coarse:h-11 pointer-coarse:pl-4",
+        "absolute bottom-6 pointer-fine:max-[68rem]:bottom-24 pointer-coarse:bottom-[12.75rem] pointer-coarse:landscape:bottom-6 left-1/2 flex h-10 -translate-x-1/2 items-center gap-2 whitespace-nowrap pl-2.5 pr-4 text-sm font-semibold text-foreground pointer-coarse:h-11 pointer-coarse:pl-4",
       )}
     >
       <kbd className="flex h-6 min-w-6 items-center justify-center rounded-md border border-control-border bg-background px-1.5 font-sans text-xs font-semibold text-muted-foreground shadow-[0_1px_0_var(--palette-gray-alpha-400)] pointer-coarse:hidden">

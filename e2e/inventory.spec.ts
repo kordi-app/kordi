@@ -180,3 +180,38 @@ test("equipping from the bag updates the independent equipment window", async ({
   await page.keyboard.press("KeyI");
   await expect(bag.getByRole("button", { name: "베레모 · 장착" })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("world shortcuts switch windows, preserve discovery clues and return control", async ({ page }) => {
+  await openWorld(page, "neon");
+  const shortcuts = [["I", "인벤토리"], ["U", "장비창"], ["B", "도감"]];
+  const buttons = shortcuts.map(([, name]) => page.getByRole("button", { name, exact: true }));
+  const boxes = await boundsOf(buttons);
+  const world = page.getByRole("region", { name: "네온 거리", exact: true });
+  const [[x, y, w, h]] = await boundsOf([world]);
+  for (const [i, [key, name]] of shortcuts.entries()) {
+    await expect(buttons[i]).toHaveAttribute("aria-keyshortcuts", key);
+    await expect(buttons[i]).toHaveText(key + name);
+    expect(boxes[i][0]).toBeGreaterThan(i ? boxes[i - 1][0] + boxes[i - 1][2] : x + w / 2);
+    expect(boxes[i][1]).toBe(boxes[0][1]);
+    expect(boxes[i][1]).toBeGreaterThan(y + h * .75);
+  }
+  await page.keyboard.press("Shift+KeyU");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  for (const [key, name] of shortcuts) {
+    await page.keyboard.press("Key" + key);
+    const dialog = page.getByRole("dialog", { name, exact: true });
+    await expect(dialog.getByRole("button", { name: "닫기" })).toBeFocused();
+  }
+  const guide = page.getByRole("dialog", { name: "도감" });
+  for (const spot of ["앞바다", "북쪽 바다", "개울", "호수"]) {
+    await guide.getByRole("tab", { name: spot }).click();
+    await expect(guide.getByRole("tabpanel", { name: spot }).locator("[data-fishing-clue]")).toBeVisible();
+  }
+  await page.keyboard.press("KeyB");
+  await expect(world).toBeFocused();
+  await expect(guide).toBeHidden();
+  await page.keyboard.press("KeyU");
+  await expect(page.getByRole("dialog", { name: "장비창" })).toBeVisible();
+  await page.keyboard.press("KeyU");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});

@@ -121,3 +121,15 @@
   .fishStack { display: flex; align-items: center; gap: 4px; text-align: start; }
   .basketSlot { flex: none; margin: 0; }
 }
+
+.guideTabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin: 8px 10px 0;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--field-mat);
+}
+.guideTabs .tab { padding-inline: 2px; }
+.guideTabs .tab:hover:not([aria-selected="true"]) { background: var(--field-paper); }

@@ -111,6 +111,11 @@
     "mantaRay": "Manta Ray",
     "sailfish": "Sailfish",
     "whaleShark": "Whale Shark",
+    "guideSpots": "Fishing spots",
+    "guideBeachTab": "Beach",
+    "guideNorthTab": "North",
+    "guideCreekTab": "Creek",
+    "guidePondTab": "Pond",
     "guideStream": "Xylophone Creek · {count} species",
     "guideSpring": "Harp Falls Pond · {count} species",
     "unseenFish": "You haven’t caught this species yet.",
@@ -772,6 +777,7 @@
         "bossa": "bossa nova",
         "ballad": "a ballad"
       },
+      "guide": "Guide",
       "equipmentWindow": "Equipment",
       "inventoryOutfits": "Outfits",
       "inventoryItems": "Items"

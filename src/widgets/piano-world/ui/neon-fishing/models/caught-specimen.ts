@@ -44,11 +44,40 @@ function movingExtents(geometry: BufferGeometry) {
   return { clearance: reach, sections };
 }
 
+// Carry the manta facing out. Its free tail hangs down and sweeps under one wing.
+// Pose only the catch copy, leaving the swimming and catalogue models untouched.
+function tuckMantaTail(geometry: BufferGeometry) {
+  const points = geometry.getAttribute("position");
+  // In the source sculpt the wings end at X ≈ -.36. The first tail ring
+  // beyond the hinge sits at -.71. Leave the root attached to the disc.
+  const hinge = new Vector3(-.42, -.12, 0);
+  const axis = new Vector3(0, -.8, .6);
+  const turn = new Matrix4();
+  const point = new Vector3();
+  const directions = [
+    geometry.getAttribute("normal"),
+    ...(geometry.morphAttributes.position ?? []),
+    ...(geometry.morphAttributes.normal ?? []),
+  ];
+  for (let i = 0; i < points.count; i++) {
+    const length = hinge.x - points.getX(i);
+    if (length < .06) continue;
+    turn.makeRotationAxis(axis, 1.68 + .46 * length);
+    point.fromBufferAttribute(points, i).sub(hinge).applyMatrix4(turn).add(hinge);
+    points.setXYZ(i, point.x, point.y, point.z);
+    for (const delta of directions) {
+      point.fromBufferAttribute(delta, i).applyMatrix4(turn);
+      delta.setXYZ(i, point.x, point.y, point.z);
+    }
+  }
+}
+
 /** Fit the actual specimen to the arms. Flat fish bank to show their wings and dorsal markings. */
 export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen {
   const mouth = new Vector3().fromArray(fishMeasurements[fish]);
+  if (fish === "mantaRay") tuckMantaTail(geometry);
   const upright = fish === "seahorse";
-  const bank = upright ? [0, 0] : fish === "mantaRay" ? [0.16, -1.24]
+  const bank = upright ? [0, 0] : fish === "mantaRay" ? [0.24, -Math.PI / 2]
     : fish === "stingray" ? [0.70, 0.38]
     : fish === "crayfish" || fish === "halibut" ? [0.76, 0.14]
     : fish === "hammerhead" ? [0.23, 0.06]
@@ -65,6 +94,9 @@ export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen 
   for (let i = 0; i < points.count; i++) box.expandByPoint(point.fromBufferAttribute(points, i));
   const size = box.getSize(new Vector3());
   const center = box.getCenter(new Vector3());
+  // Keep the wing roots level with the palms even when the hanging tail
+  // changes the bounding box. Both the GLB and fallback share this plane.
+  if (fish === "mantaRay") center.y = 0;
   // Keep cached morph offsets in a bounded reference frame.
   const scale = 1 / (upright ? size.y : size.x);
   geometry.translate(-center.x, -center.y, -center.z);
@@ -84,7 +116,7 @@ export function fitForHands(fish: Fish, geometry: BufferGeometry): HeldSpecimen 
 
 // A fin or cephalofoil can be far below or behind the actual belly.
 // Pick a separate rear-facing contact on each side of the trunk once at mount.
-function palmContact(geometry: BufferGeometry, scale: number, x: number, rear: number): [number, number, number] {
+function palmContact(geometry: BufferGeometry, scale: number, x: number, rear: number, palmY: number): [number, number, number] {
   const points = geometry.getAttribute("position");
   const offsets = geometry.morphAttributes.position ?? [];
   let best = Infinity, index = 0;
@@ -93,7 +125,7 @@ function palmContact(geometry: BufferGeometry, scale: number, x: number, rear: n
     const y = points.getY(i)*scale, z = points.getZ(i)*scale;
     // Prefer the lower curve of the belly over the moving tips of fins.
     const motion = offsets.reduce((sum, delta) => sum + Math.abs(delta.getZ(i)) + Math.abs(delta.getY(i)), 0);
-    const score = 1.8*dx*dx + (y + .19)**2 + 7*(z + rear)**2 + motion*scale*.5;
+    const score = 1.8*dx*dx + (y - palmY)**2 + 7*(z + rear)**2 + motion*scale*.5;
     if (score < best) { best = score; index = i; }
   }
   return [points.getX(index)*scale, points.getY(index)*scale, points.getZ(index)*scale];
@@ -110,7 +142,11 @@ export function sizeCatch(model: HeldSpecimen, fish: Fish, sample?: { mm: number
   for (const [x,z,w,,d] of sections ?? []) {
     if (Math.abs(x)-w < .68) rear = Math.max(rear, d-z);
   }
-  const support = [palmContact(model.geometry, scale, -palmSpan, rear), palmContact(model.geometry, scale, palmSpan, rear)] as const;
+  const palmY = fish === "mantaRay" ? 0 : -.19;
+  const support = [
+    palmContact(model.geometry, scale, -palmSpan, rear, palmY),
+    palmContact(model.geometry, scale, palmSpan, rear, palmY),
+  ] as const;
   const grip = {
     upright, mouth: scaled(mouth), clearance: scaled(clearance),
     effort: Math.min(1, Math.sqrt(kg / 110)),
