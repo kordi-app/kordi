@@ -11,6 +11,7 @@ import { cascadeProfile } from "./cascade-shape";
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
   uniform float uTime;
+  #include <clipping_planes_pars_vertex>
   #include <fog_pars_vertex>
   void main() {
     vUv = uv;
@@ -22,6 +23,7 @@ const VERTEX = /* glsl */ `
     #endif
     vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mvPosition;
+    #include <clipping_planes_vertex>
     #include <fog_vertex>
   }
 `;
@@ -40,9 +42,11 @@ const FALL = /* glsl */ `
   uniform vec3 uWater;
   uniform vec3 uFoam;
   varying vec2 vUv;
+  #include <clipping_planes_pars_fragment>
   #include <fog_pars_fragment>
   ${NOISE}
   void main() {
+    #include <clipping_planes_fragment>
     // The source stream shares a row of vertices with the lip. Blender maps the
     // upstream reach to v > 1, and the four free-falling ribbons to u >= 2.
     float upstream = max(vUv.y - 1.0, 0.0);
@@ -96,9 +100,11 @@ const IMPACT = /* glsl */ `
   uniform float uLight;
   uniform vec3 uFoam;
   varying vec2 vUv;
+  #include <clipping_planes_pars_fragment>
   #include <fog_pars_fragment>
   ${NOISE}
   void main() {
+    #include <clipping_planes_fragment>
     vec2 p = vUv * 2.0 - 1.0;
     float radius = length(vec2(p.x, p.y + 0.14));
     float grain = noise(vec2(p.x * 19.0, p.y * 15.0 - uTime * 2.7));
@@ -145,6 +151,7 @@ export function Cascade({ x, front, top, level, width, sheet, foam }: {
       uWater: { value: new THREE.Color("#288eae") }, uFoam: { value: new THREE.Color("#ecffff") },
     }]);
     return new THREE.ShaderMaterial({
+      clipping: true,
       uniforms, defines: { FLOW: 1 }, vertexShader: VERTEX, fragmentShader: FALL,
       transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
     });
@@ -154,6 +161,7 @@ export function Cascade({ x, front, top, level, width, sheet, foam }: {
       uTime: { value: 0 }, uLight: { value: 1 }, uFoam: { value: new THREE.Color("#daf9ef") },
     }]);
     return new THREE.ShaderMaterial({
+      clipping: true,
       uniforms, vertexShader: VERTEX, fragmentShader: IMPACT, transparent: true, depthWrite: false, fog: true,
     });
   });

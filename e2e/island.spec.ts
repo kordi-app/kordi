@@ -110,6 +110,35 @@ test("the island: the statue's music box, then through the illusory wall to the 
   expect(errors).toEqual([]);
 });
 
+test("walking behind trees and bell tower posts never pulls the camera in", async ({ page }) => {
+  await openWorld(page, "hall");
+  const start = await page.evaluate(() => window.__kordi!.walkView!);
+  expect(start.range).toBeCloseTo(14);
+  for (const [x, z] of [[-7.25, -27.5], [3.58, -59.6], [3.4, -34], [-2.75, -50.8]]) {
+    await teleport(page, { x, y: 0, z });
+    await page.waitForFunction(() => !window.__kordi!.teleport);
+    await page.keyboard.down("ArrowLeft");
+    try {
+      const frames = await page.evaluate(async () => {
+        const samples = [];
+        for (let i = 0; i < 12; i++) {
+          await new Promise(requestAnimationFrame);
+          samples.push(window.__kordi!.walkView!);
+        }
+        return samples;
+      });
+      for (const view of frames) {
+        expect(view.range).toBeCloseTo(start.range, 5);
+        expect(view.pitch).toBeCloseTo(start.pitch, 5);
+        expect(view.scale).toBeCloseTo(start.scale, 5);
+        expect(view.feet).toBeCloseTo(0, 5);
+      }
+    } finally {
+      await page.keyboard.up("ArrowLeft");
+    }
+  }
+});
+
 test("the face marker needs substantial cover", async ({ page }) => {
   await openWorld(page, "hall");
   const marker = () => page.evaluate(() => window.__kordi?.markerVisible);

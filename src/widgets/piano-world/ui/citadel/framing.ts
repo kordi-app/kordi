@@ -71,7 +71,7 @@ function clearDistance(
 }
 
 export function createKeepCamera() {
-  return { yaw: 0, height: 0, pitch: defaultPitch, distance: 0, localScale: 1, hold: 0, ready: false, x: 0, z: 0, ground: 0 };
+  return { yaw: 0, height: 0, pitch: defaultPitch, distance: 0, clearance: 0, hold: 0, ready: false, x: 0, z: 0, ground: 0 };
 }
 
 export function followKeep(
@@ -94,13 +94,14 @@ export function followKeep(
   state.height = state.ready
     ? Math.min(player.y + 0.38, ground + MathUtils.clamp((state.height - ground) * Math.exp(-dt * 12), -0.32, 0.32))
     : ground;
+  // When looking up, stop the orbit above the floor and continue turning
+  // the view about the eye. Never shorten the arm to clear the floor.
+  const arm = Math.hypot(offset.z, offset.y - focus);
+  const elevation = Math.max(state.pitch, Math.asin((0.45 - focus) / arm));
   const dx = Math.sin(state.yaw),
     dz = Math.cos(state.yaw),
-    dy = Math.tan(state.pitch);
-  // Sweep in horizontal map units, but damp the actual camera distance.
-  // Looking up and down in clear space must never trigger wall recovery.
-  const arm = Math.hypot(offset.z, offset.y - focus);
-  const horizontal = Math.cos(state.pitch);
+    dy = Math.tan(elevation);
+  const horizontal = Math.cos(elevation);
   const span = arm * horizontal;
   const reach = clearDistance(player, state.height, dx, dy, dz, span);
   // Check a short distance ahead along the walk, including a descent off
@@ -120,32 +121,32 @@ export function followKeep(
   state.x = player.x;
   state.z = player.z;
   state.ground = ground;
-  // Pull in before clipping. Wait for a continuous opening before extending
-  // so the gaps between posts cannot repeatedly kick the camera backwards.
+  // The orbit never follows a collision inward. Only limit the visible
+  // segment behind the player when there is a solid wall in the way.
   const limit = reach === span ? arm : reach / horizontal;
   const target = desired === span ? arm : desired / horizontal;
   if (!state.ready) {
-    state.distance = limit;
+    state.clearance = limit;
     state.hold = 0;
-  } else if (target < state.distance) {
-    state.distance = Math.min(limit, MathUtils.damp(state.distance, target, 10, dt));
+  } else if (target < state.clearance) {
+    state.clearance = Math.min(limit, MathUtils.damp(state.clearance, target, 10, dt));
     state.hold = releaseDelay;
   } else {
     state.hold = Math.max(0, state.hold - dt);
-    if (!state.hold) state.distance = MathUtils.damp(state.distance, target, 3.4, dt);
+    if (!state.hold) state.clearance = MathUtils.damp(state.clearance, target, 3.4, dt);
   }
   state.ready = true;
+  state.distance = arm;
   look.set(player.x, state.height + focus, player.z);
-  const distance = state.distance * horizontal;
-  eye.set(look.x + dx * distance, look.y + dy * distance, look.z + dz * distance);
-  // Match the free view's projection even when the eye has to stop at a wall.
-  // Keep a little depth in front of the near plane at very tight corners.
-  const depth = Math.max(0.3, state.distance);
-  state.localScale = depth / arm;
-  return depth - state.distance;
+  eye.set(look.x + dx * span, look.y + dy * span, look.z + dz * span);
+  if (elevation !== state.pitch) {
+    const reach = arm * Math.cos(state.pitch);
+    look.set(eye.x - dx * reach, eye.y - arm * Math.sin(state.pitch), eye.z - dz * reach);
+  }
+  return Math.max(0.1, arm - state.clearance + 0.1);
 }
 
-// Fixed per viewport. Collision changes only the length of the arm.
+// Fixed per viewport.
 export function keepZoom(aspect: number) {
   return MathUtils.clamp(0.94 * aspect, 0.46, 0.6);
 }

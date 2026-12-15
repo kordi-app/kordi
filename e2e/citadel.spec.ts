@@ -223,11 +223,11 @@ test("turn to face the wall-side camera, then walk in the new view direction", a
   await turn(-349);
   await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI, 2);
   const close = await view();
-  expect(close.distance).toBeLessThan(0.45);
+  expect(close.distance).toBeCloseTo(initial.distance, 5);
   expect(close.zoom).toBe(initial.zoom);
-  // Use the rendered feet and model scale, including any local near-plane correction.
-  expect(close.playerDistance).toBeGreaterThan(0);
-  expect(close.scale / close.playerDistance).toBeCloseTo(initial.scale / initial.playerDistance, 4);
+  expect(close.scale).toBe(initial.scale);
+  expect(close.playerDistance).toBeCloseTo(initial.playerDistance, 4);
+  expect(await page.evaluate(() => window.__kordi!.walkView!.feet)).toBe(0);
   expect(close.pitch).toBeCloseTo(initial.pitch);
   expect((await where(page)).z).toBeCloseTo(atWall.z, 1);
 

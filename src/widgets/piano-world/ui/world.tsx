@@ -3,14 +3,13 @@
 import type { Fish } from "../lib/neon-fishing";
 import type { FishCollection } from "../lib/world-harbor-view";
 
-import { lazy, memo, Suspense, useMemo, useRef, type RefObject } from "react";
+import { lazy, memo, Suspense, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BOUNDS, SPAWN } from "../engine/layout";
 import { nearSpring, SPRING } from "../engine/summit-water";
-import { SEA, STREAM_LEVEL, seaDistance } from "../engine/water";
+import { SEA, STREAM_LEVEL } from "../engine/water";
 import { createFootsteps, stepFootsteps } from "../engine/footsteps";
-import { HALL_FRONT_PIER } from "../engine/hall-pier";
 import { HALL_CAST_LENGTH, HALL_WALK_BOUNDS, hallFishingApproachAt, hallFishingCastAt, nearXylophoneWater, streamFishingDefault } from "../engine/hall-shore";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
@@ -24,14 +23,15 @@ import { skyAt } from "../engine/day-night";
 import { islandHits } from "../engine/island";
 import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from "../audio/island-ambience";
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
-import { clearHallCamera, createHallCamera } from "./island/hall-camera";
+import { followHall, createHallCamera } from "./island/hall-camera";
 import { cargo } from "../engine/citadel";
 import { createKeepCamera, defaultPitch, followKeep, keepZoom } from "./citadel/framing";
-import { clearRavineCamera, frameFalls, framePassage, passageWeight } from "./island/harp-camera";
+import { passageWeight } from "./island/harp-camera";
 import { useWorldMotion } from "./hooks/use-world-motion";
 import { quality } from "./quality";
 import { SKY_DRIFT, SKY_OPEN_SECONDS, openSky, skyNow, tickSky } from "../engine/sky-island";
 import { TERRAINS } from "../engine/terrains";
+import { createForeground, Foreground, updateForeground } from "./foreground";
 import { RegionScene } from "./region-scene";
 import { ballSpawns } from "../engine/ball";
 import { NoteBall } from "./note-ball";
@@ -200,6 +200,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const nightGlow = useRef(0);
   const island = region.island === true;
   const keep = region.id === "citadel";
+  const renderer = useThree((state) => state.gl);
+  const planes = useMemo(createForeground, []);
+  useLayoutEffect(() => {
+    if (!island && !keep) return;
+    const previous = renderer.localClippingEnabled;
+    renderer.localClippingEnabled = true;
+    return () => { renderer.localClippingEnabled = previous; };
+  }, [island, keep, renderer]);
   const shadowDistance = keep ? KEEP_SHADOW_DISTANCE : SHADOW_DISTANCE;
   /** solid ground beyond the keys (the island's, the dream sea's, the cave's) */
   const terrain = region.terrain ? TERRAINS[region.terrain] : null;
@@ -252,12 +260,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     if (keep) orbit.current = { yaw: 0, pitch: defaultPitch };
     camera.position.copy(s.pos).add(cameraOffset);
     lookTarget.current.set(s.pos.x, s.pos.y + 0.6, s.pos.z - 1.2);
-    if (island) {
-      framePassage(camera.position, lookTarget.current, s.pos, passageWeight(s.pos));
-      hallCamera.current.eye.copy(camera.position);
-      hallCamera.current.aim.copy(lookTarget.current);
-      hallCamera.current.distance = Infinity;
-    }
+    hallCamera.current.ready = false;
     enterBalls(frames.current.balls, region.id, spawns);
   }
 
@@ -276,6 +279,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       const { x, y, z } = debugSeam.teleport;
       debugSeam.teleport = null;
       placePlayer(s, x, y, z);
+      keepCamera.current.ready = hallCamera.current.ready = false;
       feet.current = createFootsteps();
     }
 
@@ -608,17 +612,6 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     wantCamera.set(s.pos.x + (cameraOffset.z * sin + cameraOffset.x * cos) * zoom, cameraY + cameraOffset.y * zoom,
       s.pos.z + (cameraOffset.z * cos - cameraOffset.x * sin) * zoom);
     look.set(s.pos.x - 1.2 * sin, cameraY + 0.6, s.pos.z - 1.2 * cos);
-    if (island) {
-      const beach = THREE.MathUtils.smoothstep(seaDistance(s.pos.x, s.pos.z), -12, 0);
-      wantCamera.y -= 4.5 * beach;
-      frameFalls(wantCamera, look, s.pos);
-      if (passage) framePassage(wantCamera, look, s.pos, passage);
-      // Keep a little foreground water visible on the south-facing pier.
-      if (s.pos.z > HALL_FRONT_PIER.approachZ) {
-        const shoreView = THREE.MathUtils.smoothstep(s.pos.z, HALL_FRONT_PIER.approachZ, HALL_FRONT_PIER.z - 1);
-        look.z += 2.4 * shoreView;
-      }
-    }
     const freshLevel = atSpring ? SPRING.level : STREAM_LEVEL;
     if (tackle) {
       const forward = streamFishing ? streamFishingDefault(s.pos.x, s.pos.y, s.pos.z, s.heading) : hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
@@ -681,18 +674,15 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         look.y = THREE.MathUtils.lerp(look.y, s.pos.y + (portrait ? 0.62 : 1.08 - .26 * presentation.load), weight);
       }
     }
-    let inset = 0;
+    let near = 0.1;
     if (keep) {
-      inset = followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt, orbit.current.pitch);
+      near = followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt, orbit.current.pitch);
+    } else if (island && !tackle) {
+      near = followHall(hallCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt);
     } else {
-      const cameraFollow = THREE.MathUtils.lerp(follow, 1 - Math.exp(-dt * 10), passage);
-      if (island) {
-        camera.position.copy(hallCamera.current.eye.lerp(wantCamera, cameraFollow));
-        lookTarget.current.copy(hallCamera.current.aim.lerp(look, cameraFollow));
-      } else {
-        camera.position.lerp(wantCamera, cameraFollow);
-        lookTarget.current.lerp(look, cameraFollow);
-      }
+      hallCamera.current.ready = false;
+      camera.position.lerp(wantCamera, follow);
+      lookTarget.current.lerp(look, follow);
     }
     if (camera instanceof THREE.PerspectiveCamera) {
       const lens = keep ? keepZoom(camera.aspect) : 1;
@@ -701,26 +691,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
         camera.updateProjectionMatrix();
       }
     }
-    if (island) {
-      clearRavineCamera(camera.position, lookTarget.current, s.pos, cameraY);
-      if (!tackle) inset = clearHallCamera(hallCamera.current, camera.position, lookTarget.current, s.pos, dt);
-      else hallCamera.current.distance = Infinity;
-    }
-    if (kordi.current) {
-      const localScale = keep ? keepCamera.current.localScale : island && !tackle ? hallCamera.current.localScale : 1;
-      const scale = KORDI_SCALE * localScale;
-      if (kordi.current.scale.x !== scale) kordi.current.scale.setScalar(scale);
-      if (localScale < 1) {
-        // Scale about the view target so screen position and apparent size stay fixed.
-        const pivot = keep ? lookTarget.current : hallCamera.current.chest;
-        kordi.current.position.lerp(pivot, 1 - localScale);
-      }
-    }
-    if (inset && kordi.current) {
-      // Only the local render group. Physics, contacts and presence use s.pos.
-      look.subVectors(lookTarget.current, camera.position).normalize();
-      kordi.current.position.addScaledVector(look, inset);
-    }
+    if (island || keep) updateForeground(planes, camera.position, lookTarget.current, s.pos.y, near);
     camera.lookAt(lookTarget.current);
     // A drum launches the character well above the ground the camera still sees.
     weatherCenter.set(s.pos.x, lookTarget.current.y - .6, s.pos.z);
@@ -740,6 +711,14 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     }
     if (debugSeam) {
       const flames = flameCrown ? kordi.current?.getObjectByName("crown-flames") : null;
+      debugSeam.walkView = (keep || (island && !tackle)) && kordi.current ? {
+        range: Math.hypot(camera.position.x - s.pos.x, camera.position.z - s.pos.z),
+        pitch: Math.atan2(camera.position.y - lookTarget.current.y, Math.hypot(
+          camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z,
+        )),
+        feet: kordi.current.position.distanceTo(s.pos),
+        scale: kordi.current.scale.x,
+      } : undefined;
       debugSeam.keepView = keep ? {
         yaw: keepCamera.current.yaw, pitch: keepCamera.current.pitch, distance: keepCamera.current.distance,
         zoom: camera.zoom, scale: kordi.current?.scale.x ?? 0,
@@ -787,25 +766,27 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
       {(island || keep) && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
 
-      <CastPreviewContext.Provider value={castPreview}>
-        <FishingSightContext.Provider value={fishingSight}>
-          <RegionScene
-            region={region}
-            player={playerPos}
-            pressed={pressed}
-            rewards={rewards}
-            caveLight={caveLight}
-            hasNecklace={hasNecklace}
-            cosmicCrown={cosmicCrown}
-            remotes={remotes}
-            awake={awake}
-            warpAwakening={warpAwakening}
-            skyFound={skyFound}
-            dreamFound={dreamFound}
-            fishCollection={fishCollection}
-          />
-        </FishingSightContext.Provider>
-      </CastPreviewContext.Provider>
+      <Foreground.Provider value={planes}>
+        <CastPreviewContext.Provider value={castPreview}>
+          <FishingSightContext.Provider value={fishingSight}>
+            <RegionScene
+              region={region}
+              player={playerPos}
+              pressed={pressed}
+              rewards={rewards}
+              caveLight={caveLight}
+              hasNecklace={hasNecklace}
+              cosmicCrown={cosmicCrown}
+              remotes={remotes}
+              awake={awake}
+              warpAwakening={warpAwakening}
+              skyFound={skyFound}
+              dreamFound={dreamFound}
+              fishCollection={fishCollection}
+            />
+          </FishingSightContext.Provider>
+        </CastPreviewContext.Provider>
+      </Foreground.Provider>
       <RegionDecor region={region.id} party={interaction.party} pressed={pressed} />
       {region.id === "neon" ? <NeonWorldDressing /> : null}
       {items.map((item) => {

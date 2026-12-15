@@ -425,7 +425,7 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
     ),
   ),
   { foot: { shape: "circle", x: BELL.x, z: BELL.z, r: BELL.radius }, top: BELL.y + BELL.height, bottom: BELL.y },
-  ...PIPES.map((pipe): Solid => ({ foot: { shape: "circle", x: pipe.x, z: pipe.z, r: pipe.r }, top: pipe.height, bottom: -1 })),
+  ...PIPES.map((pipe): Solid => ({ foot: { shape: "circle", x: pipe.x, z: pipe.z, r: pipe.r }, cameraContactOnly: true, top: pipe.height, bottom: -1 })),
   // the cliff, split by the cave mouth, and the cave's own walls
   ...WEST_OUTCROPS,
   {
@@ -443,7 +443,7 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   { foot: { shape: "box", x: (CAVE.x0 + CAVE.x1) / 2, z: CAVE.back - 1, w: CAVE.x1 - CAVE.x0 + 8, d: 2 }, top: CLIFF.top, bottom: -1 },
   ...CRYSTALS.map((c): Solid => ({ foot: { shape: "circle", x: c.x, z: c.z, r: 0.35 }, top: 1.3, bottom: -1 })),
   // warp stones are solid little monoliths
-  ...WARP_STONES.map((w): Solid => ({ foot: { shape: "circle", x: w.x, z: w.z, r: 0.55 }, top: 2.2, bottom: -1 })),
+  ...WARP_STONES.map((w): Solid => ({ foot: { shape: "circle", x: w.x, z: w.z, r: 0.55 }, cameraContactOnly: true, top: 2.2, bottom: -1 })),
 ];
 
 /**

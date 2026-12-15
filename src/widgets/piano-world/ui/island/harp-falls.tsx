@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { useForeground } from "../foreground";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CAVE, CLIFF, CRYSTALS, HARP, hash, islandHits } from "../../engine/island";
@@ -59,6 +60,7 @@ function shardMaterial() {
 
 export function HarpFalls() {
   const models = useHallFallsMeshes();
+  const foreground = useForeground(models);
   const poolGeometry = useMemo(() => {
     if (models) return models.Ravine_Pool;
     const geometry = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2);
@@ -109,7 +111,7 @@ export function HarpFalls() {
 
   const caveWidth = CAVE.x1 - CAVE.x0;
   return (
-    <group>
+    <group ref={foreground}>
       <RavineCliff models={models} />
       <FallsTrail />
       <CrystalPassage />

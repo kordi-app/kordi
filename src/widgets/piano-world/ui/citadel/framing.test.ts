@@ -38,19 +38,20 @@ function follow(
 ) {
   const eye = new Vector3(),
     look = new Vector3();
-  const inset = followKeep(state, eye, look, player, floor, yaw, offset, dt, tilt);
+  const near = followKeep(state, eye, look, player, floor, yaw, offset, dt, tilt);
   const direction = eye.clone().sub(look);
   const pitch = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
-  return { eye, look, pitch, inset, distance: state.distance };
+  const boundary = eye.clone().lerp(look, Math.min(1, near / state.distance));
+  return { eye, boundary, look, pitch, near, distance: state.distance, clearance: state.clearance };
 }
 
 it("starts in a low, forward view and respects the requested orbit", () => {
   const { x, y, z } = KEEP.entry;
   for (const yaw of [0, Math.PI / 2, -Math.PI / 2]) {
     const player = new Vector3(x, y, z);
-    const { eye, look, pitch, inset, distance } = follow(player, yaw);
+    const { eye, look, pitch, near, distance } = follow(player, yaw);
     expect(look.toArray()).toEqual([x, y + 1.55, z]);
-    expect(inset).toBe(0);
+    expect(near).toBeCloseTo(0.1);
     expect(Math.atan2(eye.x - x, eye.z - z)).toBeCloseTo(yaw);
     expect(pitch).toBeLessThan(Math.PI / 9);
     expect(distance).toBeGreaterThan(3);
@@ -99,7 +100,7 @@ it("damps touch rotation across the angle seam and settles while standing still"
   }
 });
 
-it("keeps the eye inside the furnished bays across the doorway, corners and the full orbit", () => {
+it("keeps the visible segment inside the furnished bays across the doorway, corners and the full orbit", () => {
   for (const bay of bays) {
     for (const [side, depth] of [
       [0, 0],
@@ -115,17 +116,17 @@ it("keeps the eye inside the furnished bays across the doorway, corners and the 
       if (side === 0 && depth >= 0) expect(occupied).toBe(false);
       if (occupied) continue;
       for (let i = 0; i < 16; i++) {
-        const { eye, distance, pitch } = follow(p, (i * Math.PI) / 8);
-        const at = JSON.stringify({ p, eye, i });
-        expect(Math.abs(eye.x - bay.x), at).toBeLessThan(2.6);
-        const front = (eye.z - bay.z) * bay.face;
+        const { boundary, clearance, pitch } = follow(p, (i * Math.PI) / 8);
+        const at = JSON.stringify({ p, boundary, i });
+        expect(Math.abs(boundary.x - bay.x), at).toBeLessThan(2.6);
+        const front = (boundary.z - bay.z) * bay.face;
         expect(front, at).toBeGreaterThan(-2.55);
         if (front > 2.45) {
-          expect(Math.abs(eye.x - bay.x), at).toBeLessThan(1.5);
-          expect(distance, at).toBeLessThanOrEqual(1.8);
+          expect(Math.abs(boundary.x - bay.x), at).toBeLessThan(1.5);
+          expect(clearance, at).toBeLessThanOrEqual(1.8);
         }
-        expect(eye.y - bay.y, at).toBeLessThan(4.6);
-        expect(eye.y - bay.y, at).toBeGreaterThan(0.1);
+        expect(boundary.y - bay.y, at).toBeLessThan(4.6);
+        expect(boundary.y - bay.y, at).toBeGreaterThan(0.1);
         expect(pitch, at).toBeLessThan(Math.PI / 9);
         const zoom = keepZoom(390 / 844);
         expect(zoom, at).toBeLessThan(0.65);
@@ -134,7 +135,7 @@ it("keeps the eye inside the furnished bays across the doorway, corners and the 
   }
 });
 
-it("keeps the camera inside each chamber, including both nave floors", () => {
+it("starts the visible segment inside each chamber, including both nave floors", () => {
   for (const room of chambers) {
     const { x1, x2, z1, z2, y, ceiling } = room;
     const sample = [
@@ -147,20 +148,20 @@ it("keeps the camera inside each chamber, including both nave floors", () => {
       if (terrainBlocked(TERRAINS.citadel, x, z, height)) continue;
       const p = new Vector3(x, height, z);
       for (let i = 0; i < 16; i++) {
-        const { eye } = follow(p, (i * Math.PI) / 8);
-        const at = JSON.stringify({ p, eye, i });
-        expect(eye.x, at).toBeGreaterThan(x1);
-        expect(eye.x, at).toBeLessThan(x2);
-        expect(eye.z, at).toBeGreaterThan(z1);
-        expect(eye.z, at).toBeLessThan(z2);
-        expect(eye.y, at).toBeLessThan(ceiling);
-        expect(eye.y, at).toBeGreaterThan(height + 0.1);
+        const { boundary } = follow(p, (i * Math.PI) / 8);
+        const at = JSON.stringify({ p, boundary, i });
+        expect(boundary.x, at).toBeGreaterThan(x1);
+        expect(boundary.x, at).toBeLessThan(x2);
+        expect(boundary.z, at).toBeGreaterThan(z1);
+        expect(boundary.z, at).toBeLessThan(z2);
+        expect(boundary.y, at).toBeLessThan(ceiling);
+        expect(boundary.y, at).toBeGreaterThan(height + 0.1);
       }
     }
   }
 });
 
-it("keeps the whole boom clear of the store, canopies, gallery floors and stairwells", () => {
+it("keeps the visible segment clear of the store, canopies, gallery floors and stairwells", () => {
   const samples = [
     [-8, 12, 36],
     [0, 12, 46],
@@ -181,12 +182,12 @@ it("keeps the whole boom clear of the store, canopies, gallery floors and stairw
   for (const [x, y, z] of samples) {
     const player = new Vector3(x, y, z);
     for (let i = 0; i < 12; i++) {
-      const { eye, look } = follow(player, (i * Math.PI) / 6);
+      const { boundary, look } = follow(player, (i * Math.PI) / 6);
       const point = new Vector3();
       for (let j = 1; j <= 24; j++) {
-        point.lerpVectors(look, eye, j / 24);
+        point.lerpVectors(look, boundary, j / 24);
         if (terrainCameraBlocked(TERRAINS.citadel, point.x, point.y, point.z, 0.1)) {
-          throw new Error(JSON.stringify({ player, eye, point, i }));
+          throw new Error(JSON.stringify({ player, boundary, point, i }));
         }
       }
     }
@@ -224,29 +225,30 @@ it("keeps the subject in front of the eye and waits for a sustained opening at a
     const dt = 1 / fps;
     const p = new Vector3(0, 12, 51);
     const tick = () => follow(p, Math.PI, state, dt);
-    const far = tick().distance;
+    const far = tick().clearance;
     p.z = 45.43;
     const close = tick();
-    expect(close.distance).toBeLessThan(0.4);
-    expect(close.distance + close.inset).toBeGreaterThan(0.1);
-    expect((close.distance + close.inset) / state.localScale).toBeCloseTo(Math.hypot(offset.z, offset.y - 1.55));
-    expect(close.eye.z).toBeGreaterThan(45);
+    expect(close.clearance).toBeLessThan(0.4);
+    const arm = Math.hypot(offset.z, offset.y - 1.55);
+    expect(close.distance).toBeCloseTo(arm);
+    expect(close.eye.distanceTo(close.look)).toBeCloseTo(arm);
+    expect(close.boundary.z).toBeGreaterThan(45);
     expect(close.pitch).toBeCloseTo(defaultPitch);
     expect(p.toArray()).toEqual([0, 12, 45.43]);
 
     p.z = 51;
-    for (let i = 0; i < Math.floor(fps * 0.17); i++) expect(tick().distance).toBeCloseTo(close.distance, 6);
-    let previous = close.distance;
+    for (let i = 0; i < Math.floor(fps * 0.17); i++) expect(tick().clearance).toBeCloseTo(close.clearance, 6);
+    let previous = close.clearance;
     for (let i = 0; i < fps * 3; i++) {
-      const { distance, inset } = tick();
-      expect((distance + inset) / state.localScale).toBeCloseTo(Math.hypot(offset.z, offset.y - 1.55));
+      const { clearance: distance, eye, look } = tick();
+      expect(eye.distanceTo(look)).toBeCloseTo(arm);
       expect(distance).toBeGreaterThanOrEqual(previous);
       expect(distance).toBeLessThanOrEqual(far);
       expect(distance - previous).toBeLessThan((far * 3.4) / fps);
       previous = distance;
     }
     expect(previous).toBeCloseTo(far, 2);
-    expect(tick().inset).toBe(0);
+    expect(tick().distance).toBeCloseTo(arm);
   }
 });
 

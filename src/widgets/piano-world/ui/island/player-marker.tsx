@@ -1,10 +1,27 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { TREES } from "../../engine/nature";
 import { debugSeam } from "../../lib/debug-seam";
 import { useBuilt } from "./shared";
 
 const CHECK_INTERVAL = 1 / 20;
+
+// One gap between leaves can pass ANY_SAMPLES_PASSED even though the crown
+// hides the character. The marker still depth-tests against the actual leaves.
+function insideCrown(player: THREE.Vector3, eye: THREE.Vector3) {
+  const y = player.y + 1.16;
+  if (y > 9 || eye.y <= y) return false;
+  for (const tree of TREES) {
+    const t = (3.85 * tree.scale - y) / (eye.y - y);
+    if (t <= 0 || t >= 1) continue;
+    const dx = player.x + (eye.x - player.x) * t - tree.x;
+    const dz = player.z + (eye.z - player.z) * t - tree.z;
+    const radius = (tree.kind === "pine" ? 0.88 : 1.12) * tree.scale;
+    if (dx * dx + dz * dz < radius * radius) return true;
+  }
+  return false;
+}
 
 /** Only mark a hidden player when the foreground covers the head and torso together. */
 export function PlayerMarker({ player }: { player: THREE.Vector3 }) {
@@ -16,6 +33,7 @@ export function PlayerMarker({ player }: { player: THREE.Vector3 }) {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const query = useRef<WebGLQuery | null>(null);
   const pending = useRef(false);
+  const foliage = useRef(false);
   const nextCheck = useRef(0);
   useEffect(() => {
     function reset() {
@@ -74,10 +92,16 @@ export function PlayerMarker({ player }: { player: THREE.Vector3 }) {
       pending.current = false;
     }
     const now = clock.elapsedTime;
+    if (now >= nextCheck.current) {
+      foliage.current = insideCrown(player, camera.position);
+      nextCheck.current = now + CHECK_INTERVAL;
+      probe.current.visible = !close && !pending.current;
+    } else {
+      probe.current.visible = !close && !pending.current && sprite.current.visible;
+    }
+    if (foliage.current) sprite.current.visible = true;
     if (close) sprite.current.visible = false;
     if (debugSeam) debugSeam.markerVisible = sprite.current.visible;
-    probe.current.visible = !close && !pending.current && (sprite.current.visible || now >= nextCheck.current);
-    if (probe.current.visible) nextCheck.current = now + CHECK_INTERVAL;
   });
   return (
     <group ref={marker}>
@@ -99,7 +123,7 @@ export function PlayerMarker({ player }: { player: THREE.Vector3 }) {
         <circleGeometry args={[1, 20]} />
         <meshBasicMaterial transparent colorWrite={false} depthWrite={false} />
       </mesh>
-      <sprite ref={sprite} visible={false} scale={[0.67, 0.67, 1]} renderOrder={5}>
+      <sprite ref={sprite} visible={false} scale={[0.84, 0.84, 1]} renderOrder={5}>
         <spriteMaterial map={face} transparent opacity={0.86} depthFunc={THREE.GreaterDepth}
           depthWrite={false} fog={false} toneMapped={false} />
       </sprite>

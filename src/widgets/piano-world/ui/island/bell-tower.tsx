@@ -2,6 +2,7 @@
 
 import { worldNow } from "../../world-clock";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useForeground } from "../foreground";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -323,6 +324,7 @@ function bellTrimGeometry() {
 }
 
 export function BellTower() {
+  const foreground = useForeground();
   const stone = useMemo(() => {
     const texture = makeStoneTexture();
     texture.repeat.set(2.5, 6);
@@ -369,7 +371,7 @@ export function BellTower() {
   const size = TOWER.half * 2;
   const roofY = TOWER.top;
   return (
-    <group>
+    <group ref={foreground}>
       <group position={[TOWER.x, 0, TOWER.z]}>
         <group>
           {/* A real recess in both plinth and tower shaft. */}
