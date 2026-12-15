@@ -1,12 +1,16 @@
 import { useEffect, useRef } from "react";
+import type { RegionId } from "../../engine/regions";
 import { defaultPitch, maxPitch, minPitch } from "../citadel/framing";
 
 /** Only a pointer that started on the scenery owns the view. A second thumb
  * can still operate the stick independently. Keep the island's orbit separate. */
-export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, keep: boolean) {
+export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, region: RegionId) {
+  const keep = region === "citadel";
+  const mouseOrbit = keep || region === "hall";
   const touch = useRef({ yaw: 0, pitch: defaultPitch });
+  const hall = useRef({ yaw: 0, pitch: defaultPitch });
   const citadel = useRef({ yaw: 0, pitch: defaultPitch });
-  const orbit = keep ? citadel : touch;
+  const orbit = keep ? citadel : region === "hall" ? hall : touch;
   useEffect(() => {
     if (!enabled) return;
     let drag: { id: number; x: number; y: number; travel: number } | null = null;
@@ -21,7 +25,7 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, keep:
     }
     function down(event: PointerEvent) {
       if (drag || locked()) return;
-      if (event.pointerType !== "touch" && (!keep || (event.button !== 0 && event.button !== 2))) return;
+      if (event.pointerType !== "touch" && (!mouseOrbit || (event.button !== 0 && event.button !== 2))) return;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, travel: 0 };
       canvas.setPointerCapture(event.pointerId);
     }
@@ -29,6 +33,8 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, keep:
       if (locked() || drag?.id !== event.pointerId) return;
       const dx = event.clientX - drag.x,
         dy = event.clientY - drag.y;
+      // Ignore small mouse movements during a click in the Hall.
+      if (!keep && event.pointerType === "mouse" && drag.travel === 0 && Math.abs(dx) < 4) return;
       drag.travel += Math.abs(dx) + Math.abs(dy);
       drag.x = event.clientX;
       drag.y = event.clientY;
@@ -73,12 +79,10 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, keep:
     canvas.addEventListener("pointerup", end);
     canvas.addEventListener("pointercancel", end);
     canvas.addEventListener("lostpointercapture", end);
-    if (keep) {
-      canvas.addEventListener("contextmenu", context);
-      document.addEventListener("mousemove", mouseMove);
-      document.addEventListener("keydown", escape);
-      document.addEventListener("visibilitychange", visibility);
-    }
+    if (mouseOrbit) canvas.addEventListener("contextmenu", context);
+    if (keep) document.addEventListener("mousemove", mouseMove);
+    document.addEventListener("keydown", escape);
+    document.addEventListener("visibilitychange", visibility);
     window.addEventListener("blur", reset);
     window.addEventListener("resize", reset);
     return () => {
@@ -95,6 +99,6 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, keep:
       window.removeEventListener("blur", reset);
       window.removeEventListener("resize", reset);
     };
-  }, [canvas, enabled, keep, orbit]);
+  }, [canvas, enabled, keep, mouseOrbit, orbit]);
   return orbit;
 }

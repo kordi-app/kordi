@@ -135,7 +135,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const camera = useThree((state) => state.camera);
   const scene = useThree((state) => state.scene);
   const canvas = useThree((state) => state.gl.domElement);
-  const orbit = useWorldOrbit(canvas, orbitMode === "active", region.id === "citadel");
+  const orbit = useWorldOrbit(canvas, orbitMode === "active", region.id);
   const hemi = useRef<THREE.HemisphereLight>(null);
 
   const kordi = useRef<THREE.Group>(null);
@@ -160,7 +160,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
-  const view = useRef({ skyAt: -Infinity, nearKeys: true, moving: false });
+  const view = useRef({ skyAt: -Infinity, nearKeys: true, onKeyboard: false, moving: false });
   /** where the sun light points (follows the sky on the island) */
   const sunAim = useRef(createSunAim());
   const weatherCenter = useMemo(() => new THREE.Vector3(), []);
@@ -243,7 +243,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     placedFor.current = arrival;
     feet.current = createFootsteps();
     const s = sim.current;
-    placePlayer(s, arrival.x, groundAt(region, arrival.x, arrival.z, arrival.y ?? 0).height, arrival.z);
+    const ground = groundAt(region, arrival.x, arrival.z, arrival.y ?? 0);
+    placePlayer(s, arrival.x, ground.height, arrival.z);
+    view.current.onKeyboard = !course && ground.midi !== null;
     resetAmbience(ambience.current, s.pos.x, ambienceEvents);
     if (island) {
       // a shimmer where you land (portal arrivals and warps alike)
@@ -258,8 +260,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     for (const frame of regionFrames.current.frames) frame.enter?.(clock.getElapsedTime());
     keepCamera.current.ready = false;
     if (keep) orbit.current = { yaw: 0, pitch: defaultPitch };
-    camera.position.copy(s.pos).add(cameraOffset);
-    lookTarget.current.set(s.pos.x, s.pos.y + 0.6, s.pos.z - 1.2);
+    const cameraY = view.current.onKeyboard ? 0 : s.pos.y;
+    camera.position.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
+    lookTarget.current.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2);
     hallCamera.current.ready = false;
     enterBalls(frames.current.balls, region.id, spawns);
   }
@@ -279,6 +282,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       const { x, y, z } = debugSeam.teleport;
       debugSeam.teleport = null;
       placePlayer(s, x, y, z);
+      view.current.onKeyboard = false;
       keepCamera.current.ready = hallCamera.current.ready = false;
       feet.current = createFootsteps();
     }
@@ -328,11 +332,11 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     walkEnv.island = terrain;
     walkEnv.props = solids;
     walkEnv.players = remotes.current.values();
-    if (orbitMode === "paused") {
+    if (orbitMode === "paused" && !fishingReady) {
       s.vx = 0;
       s.vz = 0;
     }
-    const viewYaw = orbitMode === "active" && (keep || keys.stickX || keys.stickZ)
+    const viewYaw = orbitMode === "active" && (keep || island || keys.stickX || keys.stickZ)
       ? Math.atan2(camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z)
       : 0;
     const { speed, steering, travelHeading, moving } = walk(s, keys, dt, walkEnv, motion.current, viewYaw);
@@ -355,6 +359,9 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     fall.island = terrain;
     fall.drift = island ? SKY_DRIFT : null;
     const landing = jumpAndFall(s, m, dt, ground, jump, fall);
+    // The piano belongs to the plaza floor. Remember the takeoff surface
+    // through jumps, including the black keys that launch players in Neon.
+    if (!s.airborne || landing) view.current.onKeyboard = !course && ground.midi !== null;
     const passage = island ? passageWeight(s.pos) : 0;
     if (contact.current) {
       const gap = Math.max(0, s.pos.y - ground.height);
@@ -594,7 +601,7 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     // The camera follows the ground you stand on (not your jumps); the course climbs with you
     const follow = 1 - Math.exp(-dt * 4);
     // …except a long drift down from the sky, which it rides along
-    const cameraY = course || s.drifting ? s.pos.y : terrain ? s.restY : 0;
+    const cameraY = course || s.drifting ? s.pos.y : terrain && !view.current.onKeyboard ? s.restY : 0;
     const { camera: wantCamera, look } = scratch.current;
     const yaw = orbitMode === "off" ? 0 : orbit.current.yaw;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -711,7 +718,10 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
     }
     if (debugSeam) {
       const flames = flameCrown ? kordi.current?.getObjectByName("crown-flames") : null;
-      debugSeam.walkView = (keep || (island && !tackle)) && kordi.current ? {
+      debugSeam.walkView = (keep || island || region.id === "neon") && !tackle && kordi.current ? {
+        height: camera.position.y,
+        targetY: lookTarget.current.y,
+        yaw: Math.atan2(camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z),
         range: Math.hypot(camera.position.x - s.pos.x, camera.position.z - s.pos.z),
         pitch: Math.atan2(camera.position.y - lookTarget.current.y, Math.hypot(
           camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z,

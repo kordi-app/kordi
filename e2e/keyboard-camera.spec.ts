@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+import { KEYS } from "../src/widgets/piano-world/engine/layout";
+import { openWorld, teleport, where } from "./world";
+
+const middleC = KEYS.find((key) => key.midi === 60)!;
+const cSharp = KEYS.find((key) => key.midi === 61)!;
+
+for (const region of ["hall", "neon"]) {
+  test(`${region} keeps the camera level from the plaza across white and black keys`, async ({ page }) => {
+    await openWorld(page, region);
+    const start = await page.evaluate(() => window.__kordi!.walkView!);
+    await teleport(page, { x: middleC.x, z: cSharp.z, y: 0 });
+    await page.waitForFunction(() => !window.__kordi!.teleport && window.__kordi!.pos.y > 0.35);
+    await page.keyboard.down("ArrowRight");
+    try {
+      await page.waitForFunction(() => window.__kordi!.pos.y > 0.45, undefined, { timeout: 5000 });
+    } finally {
+      await page.keyboard.up("ArrowRight");
+    }
+    const after = await page.evaluate(() => window.__kordi!.walkView!);
+    expect(after.height).toBeCloseTo(start.height, 6);
+    expect(after.targetY).toBeCloseTo(start.targetY, 6);
+    const steps = await page.evaluate(() => window.__kordi!.steps.map((s) => s.midi));
+    expect(steps).toEqual(expect.arrayContaining([60, 61]));
+  });
+}
+
+test("dragging the Grand Hall turns the view and walking follows it without changing elevation", async ({ page }) => {
+  await openWorld(page, "hall");
+  const view = () => page.evaluate(() => window.__kordi!.walkView!);
+  const initial = await view();
+  const canvas = (await page.locator("canvas").first().boundingBox())!;
+  const x = canvas.x + canvas.width / 2, y = canvas.y + canvas.height / 2;
+  await page.mouse.click(x, y);
+  await page.mouse.move(x + 175, y);
+  expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true);
+  expect((await view()).yaw).toBeCloseTo(initial.yaw, 6);
+  await page.mouse.down();
+  await page.mouse.move(x - 174, y + 60, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI / 2, 2);
+  const before = await where(page);
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction((x) => window.__kordi!.pos.x < x - 1, before.x, { timeout: 5000 });
+  } finally {
+    await page.keyboard.up("w");
+  }
+  expect((await where(page)).z).toBeCloseTo(before.z, 1);
+  const after = await view();
+  expect(after.height).toBeCloseTo(initial.height, 6);
+  expect(after.range).toBeCloseTo(initial.range, 6);
+  expect(after.pitch).toBeCloseTo(initial.pitch, 6);
+});
