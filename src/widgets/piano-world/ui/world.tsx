@@ -702,6 +702,12 @@ export function World({ region, arrival, playerPos, input, takeJump, presence, d
       if (!tackle) inset = clearHallCamera(hallCamera.current, camera.position, lookTarget.current, s.pos, dt);
       else hallCamera.current.distance = Infinity;
     }
+    if (kordi.current) {
+      const localScale = island && !tackle ? hallCamera.current.localScale : 1;
+      const scale = KORDI_SCALE * localScale;
+      if (kordi.current.scale.x !== scale) kordi.current.scale.setScalar(scale);
+      if (localScale < 1) kordi.current.position.lerp(hallCamera.current.chest, 1 - localScale);
+    }
     if (inset && kordi.current) {
       // Only the local render group. Physics, contacts and presence use s.pos.
       look.subVectors(lookTarget.current, camera.position).normalize();

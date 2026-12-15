@@ -363,8 +363,8 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   streamBarrier(STREAM.zMin, -BRIDGE_DEPTH / 2),
   streamBarrier(BRIDGE_DEPTH / 2, STREAM.zMax),
   ...LAMPS.flatMap(({ x, z }): Solid[] => [
-    { foot: { shape: "circle", x, z, r: 0.075, sidePadding: lampSidePadding }, bottom: 0, top: 2.5 },
-    { foot: { shape: "circle", x, z, r: 0.29, sidePadding: lampSidePadding }, bottom: 2.5, top: 3.35 },
+    { foot: { shape: "circle", x, z, r: 0.075, sidePadding: lampSidePadding }, cameraContactOnly: true, bottom: 0, top: 2.5 },
+    { foot: { shape: "circle", x, z, r: 0.29, sidePadding: lampSidePadding }, cameraContactOnly: true, bottom: 2.5, top: 3.35 },
   ]),
   ...XYLO_BARS.map(
     (bar, i): Solid => ({
@@ -398,6 +398,7 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   { foot: { shape: "box", x: TOWER.x, z: TOWER.z, w: 8, d: 8 }, top: TOWER.top, bottom: 4.5 },
   { foot: { shape: "box", x: 0, z: -47, w: 8, d: 6 }, top: 4.5, bottom: -1 },
   ...[-1, 1].map((side): Solid => ({
+    cameraContactOnly: true,
     foot: { shape: "box", x: side * 2.75, z: -43, w: 2.5, d: 2.2 }, top: 4.5, bottom: -1,
   })),
   ...STAIRS.map(
@@ -416,6 +417,7 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   ...[-1, 1].flatMap((sx) =>
     [-1, 1].map(
       (sz): Solid => ({
+        cameraContactOnly: true,
         foot: { shape: "circle", x: TOWER.x + sx * BELFRY.inset, z: TOWER.z + sz * BELFRY.inset, r: 0.32 },
         top: TOWER.top + BELFRY.height,
         bottom: TOWER.top - 0.1,

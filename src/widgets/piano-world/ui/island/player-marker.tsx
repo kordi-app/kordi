@@ -58,7 +58,11 @@ export function PlayerMarker({ player }: { player: THREE.Vector3 }) {
     const p = marker.current.position;
     // Move the camera-facing test plane ahead of Kordi so clothing and gestures cannot hide it.
     p.set(player.x, player.y + 1.16, player.z);
-    p.lerp(camera.position, Math.min(1, 1.48 / p.distanceTo(camera.position)));
+    // At very close range the probe would sit behind the near plane and
+    // report a hidden player even when the whole face is visible.
+    const distance = p.distanceTo(camera.position);
+    const close = distance <= 1.48 + camera.near;
+    if (!close) p.lerp(camera.position, 1.48 / distance);
     marker.current.quaternion.copy(camera.quaternion);
 
     const q = query.current;
@@ -70,8 +74,9 @@ export function PlayerMarker({ player }: { player: THREE.Vector3 }) {
       pending.current = false;
     }
     const now = clock.elapsedTime;
+    if (close) sprite.current.visible = false;
     if (debugSeam) debugSeam.markerVisible = sprite.current.visible;
-    probe.current.visible = !pending.current && (sprite.current.visible || now >= nextCheck.current);
+    probe.current.visible = !close && !pending.current && (sprite.current.visible || now >= nextCheck.current);
     if (probe.current.visible) nextCheck.current = now + CHECK_INTERVAL;
   });
   return (

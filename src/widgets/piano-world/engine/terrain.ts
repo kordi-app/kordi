@@ -25,6 +25,8 @@ export interface Solid {
   oneWay?: boolean;
   /** underside height (head bonks / walking beneath) */
   bottom: number;
+  /** An opaque post can pass in front of the player, but cannot contain the camera. */
+  cameraContactOnly?: boolean;
   /** sounded when you step onto it */
   sound?: { voice: TerrainVoice; midi: number };
   /** landing launches you back up at JUMP_SPEED × bounce */
@@ -174,10 +176,13 @@ export function terrainBlocked(t: Terrain, x: number, z: number, y: number) {
 }
 
 /** Check the camera's near plane against the same solids as the player. */
-export function terrainCameraBlocked(t: Terrain, x: number, y: number, z: number, radius: number) {
+export function terrainCameraBlocked(
+  t: Terrain, x: number, y: number, z: number, radius: number, probe: "eye" | "sightline" = "eye",
+) {
   for (const i of nearby(t, x, z, radius)) {
     const s = t.solids[i];
     if (s.bottom > y + radius || s.top < y - radius || absent(s)) continue;
+    if (s.cameraContactOnly && probe === "sightline") continue;
     if (overlaps(s.foot, x, z, radius) && surface(s, x, z) > y - radius) return true;
   }
   return false;
