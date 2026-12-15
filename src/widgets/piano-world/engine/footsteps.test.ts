@@ -81,3 +81,20 @@ describe("material footsteps", () => {
     expect(state.remotes.size).toBe(0);
   });
 });
+
+it("carries footsteps through the breach without connecting unrelated floors", () => {
+  function listen(x: number) {
+    const player = {x, y: 6, z: -14};
+    const heard: Footstep[] = [];
+    const state = createFootsteps();
+    const region = REGIONS.citadel;
+    for (let i=0;i<10;i++) {
+      const peer = {x: x + .2*i, y:32, z:-10};
+      stepFootsteps(state,i*.05,region,player,true,groundAt(region,x,-14,6),
+        new Map([["other",peer]]),hit=>heard.push(hit));
+    }
+    return heard;
+  }
+  expect(listen(-11)).toMatchObject([{local:false,material:"wood"}]);
+  expect(listen(-16)).toEqual([]);
+});

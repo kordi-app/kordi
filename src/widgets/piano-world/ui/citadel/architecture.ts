@@ -1,9 +1,9 @@
 import {
-  naveWall,
+  chambers,
+  portals,
   supports,
   parapets,
   bays,
-  climbs,
   freight,
   flights,
   masonry,
@@ -66,6 +66,18 @@ function ivy(b: Workshop, x: number, y: number, z: number, seed: number) {
 
 function pavingSlab(b: Workshop, p: Block) {
   const { x, z, top: y, w, d, h, style } = p;
+  // The grating carries feet but admits light and sightlines from the lamps below.
+  if (style === "iron") {
+    const bars = Math.ceil(w / 0.5);
+    for (let i = 0; i < bars; i++) {
+      b.box(x - w / 2 + (w * (i + 0.5)) / bars, y - 0.08, z, 0.11, 0.16, d, iron);
+    }
+    for (const side of [-1, 1]) {
+      b.box(x, y - 0.14, z + (side * (d - 0.18)) / 2, w, 0.28, 0.18, brass);
+      b.box(x + (side * (w - 0.14)) / 2, y - 0.2, z, 0.14, 0.4, d, timber);
+    }
+    return;
+  }
   if (style === "wood") {
     b.box(x, y - h / 2 - 0.05, z, w, h, d, timber);
     const count = Math.ceil(w / 0.61);
@@ -185,7 +197,15 @@ function interiors(b: Workshop) {
       for (let j = 0; j < 6; j++) b.box(x - 2.6 + j * 0.26, y + 2.1, front, 0.08, 4.2, 0.08, iron);
     } else if (i % 3 === 0) {
       for (let j = 0; j < 4; j++)
-        b.box(x - 2 + j * 0.25, y + 1.55, z - f * 1.54, 0.21, 0.7 + rand(j) * 0.25, 0.56, [slate, madder, oak, deep][j]);
+        b.box(
+          x - 2 + j * 0.25,
+          y + 1.55,
+          z - f * 1.54,
+          0.21,
+          0.7 + rand(j) * 0.25,
+          0.56,
+          [slate, madder, oak, deep][j],
+        );
     } else {
       b.post(x - 1.54, y + 1.51, z - f * 1.54, 0.4, 0.73, copper, "band");
       b.stamp("rock", [x - 1.54, y + 2.02, z - f * 1.54], [1.2, 1, 1.2], green);
@@ -228,108 +248,6 @@ function stairs(b: Workshop) {
     }
   }
 }
-// West clock and the eastern nave frame the dry dock. The central spans stay clear.
-function landmarks(b: Workshop) {
-  // Portcullis pocket and staggered keystones. Recessed iron behind the rounded crown.
-  for (let i = -6; i <= 6; i++) {
-    const h = 3.1 - Math.sqrt(9 - i * i * 0.23);
-    if (h > 0.025) b.box(i * 0.46, 18 - h * 0.5, 34, 0.48, h, 2.56, deep);
-  }
-  for (const z of [32.56, 35.44]) {
-    b.box(0, 21.91, z, 16, 0.5, 0.54, limestone);
-    b.box(0, 22.3, z, 16.35, 0.21, 0.88, ivory);
-    b.box(0, 18.94, z, 15.6, 0.2, 0.35, stone);
-    for (let i = -6; i <= 6; i++) b.box(i * 1.2, 21.4, z, 0.54, 0.66, 0.45, deep);
-    for (let i = -4; i <= 4; i++) b.box(i * 1.68, 22.92, z, 1, 1, 0.59, limestone);
-    b.box(0, 20.24, z, 2.25, 2.25, 0.39, brass, 0, 0.785);
-    b.box(0, 20.24, z, 1.89, 1.89, 0.51, charcoal, 0, 0.785);
-    b.box(0, 20.3, z, 0.18, 1.79, 0.64, ivory);
-    b.box(0, 20.67, z, 1.07, 0.15, 0.64, ivory);
-    for (const s of [-1, 1]) {
-      b.box(s * 0.43, 19.67, z, 0.98, 0.19, 0.64, ivory, 0, s * 0.55);
-      b.box(s * 3.69, 14.88, z, 0.98, 5.76, 0.88, limestone);
-      for (let k = 0; k < 8; k++) b.box(s * 3.69, 12.38 + k * 0.71, z, 1.14, 0.59, 1, k % 2 ? ivory : limestone);
-    }
-  }
-  arch(b, 0, 15, 35.37, 3.12, limestone);
-  arch(b, 0, 15, 32.62, 3.12, limestone);
-  for (const side of [-1, 1]) {
-    for (let j = 0; j < 10; j++) {
-      const x = side * (11 + 2.24 * j);
-      b.box(x, 22.59, 34, 1.4, 1.24, 2.65, limestone);
-      b.box(x, 23.27, 34, 1.58, 0.18, 2.86, ivory);
-      b.box(x, 17.9, 35.37, 0.46, 2.14, 0.22, deep);
-      if (j % 2 === 0) ivy(b, x, 22.16, 35.5, j);
-    }
-    for (const x of [12.8, 22]) {
-      b.stone(x * side, 16.8, 35.65, 1.16, 9.6, 0.89, limestone);
-      b.box((x + 2.5) * side, 18.22, 35.64, 1.92, 4.6, 0.1, madder);
-      b.box((x + 2.5) * side, 17.6, 35.72, 0.98, 0.98, 0.1, ivory, 0, 0.785);
-    }
-    // Wind catches the ochre leaves in the lee of the gate towers.
-    for (let i = 0; i < 64; i++) {
-      const seed = i + side * 64;
-      const x = 5.4 + rand(seed) * 10;
-      const z = 38.2 + rand(seed + 4) * 4.4;
-      if (side > 0 && x > 8.9) continue; // leave the canal stairwell clear
-      const size = 0.13 + rand(seed + 17) * 0.18;
-      b.box(side * x, 12.025, z, size, 0.035, size * 0.6, i % 3 ? leaf : copper, rand(i) * tau, 0.11);
-    }
-    for (let i = 0; i < 6; i++) lamp(b, side * (4 + i * 6), 12, 42);
-    for (let i = 0; i < 4; i++) lamp(b, side * 5, 12, 29 - i * 7);
-    // Buttresses beneath the high crossing.
-    for (const z of [-26.4, -21.6]) {
-      b.stone(side * 11, 22.2, z, 2.06, 44.4, 1.28, stone);
-      for (let j = 0; j < 6; j++) b.box(side * 11, 5 + j * 7, z, 2.64, 0.42, 1.71, limestone);
-    }
-    if (side > 0)
-      for (let i = 0; i < 4; i++) {
-        const z = -28 + i * 5;
-        b.stone(naveWall, 42, z, 1.18, 20, 1.18, limestone);
-        for (const h of [32.5, 40, 48.5]) b.box(naveWall, h, z, 1.84, 1, 1.84, ivory);
-        if (i < 3) {
-          b.box(naveWall + 0.85, 42, z + 2.5, 0.35, 19, 5.15, deep);
-          for (let j = 0; j < 5; j++)
-            b.box(
-              naveWall + 0.57,
-              42,
-              z + 0.93 + j * 0.78,
-              0.12,
-              12 - Math.abs(j - 2) * 2,
-              0.63,
-              [verdigris, "#9ca481", brass, slate, madder][j],
-            );
-        }
-      }
-    b.stone(side * 3.5, 13.4, 55.5, 1.3, 4.8, 2.7, stone);
-    lamp(b, side * 2.45, 12, 54.5);
-    b.box(side * 3, 14.5, 55, 0.82, 2, 0.25, verdigris);
-  }
-  arch(b, 0, 34, -21.6, 11, limestone, 1.21, 27);
-  arch(b, 0, 34, -26.4, 11, limestone, 1.21, 27);
-  for (const x of [-13, -5, 6, 14]) lamp(b, x, 45, -26);
-  // Bell tower return arch.
-  arch(b, 0, 15, 55.5, 3.52, limestone, 1.2);
-  for (const z of [-29.5, -12.5]) {
-    for (const x of [32, naveWall]) b.stone(x, 40, z, 0.93, 16, 1.06, limestone);
-    arch(b, 40, 46, z, 8, ivory, 0.93, 21);
-    for (const s of [-1, 1]) b.beam([40, 57, z], [40 + s * 9, 50, z], 0.46, timber);
-  }
-  for (const s of [-1, 1])
-    for (let i = 0; i < 9; i++) {
-      b.box(40 + s * (i + 0.5), 56.8 - i * 0.71, -21, 1.4, 0.35, 18.5, i % 2 ? slate : charcoal, 0, -s * 0.62);
-    }
-  // Clock hands, radial indices and raised rim.
-  b.box(-55, 40, -3.95, 6, 6, 0.53, deep);
-  for (let i = 0; i < 48; i++) {
-    const a = (i * tau) / 48;
-    b.box(-55 + Math.cos(a) * 3, 40 + Math.sin(a) * 3, -3.6, 0.34, 0.42, 0.55, brass, 0, a);
-    if (i % 4 === 0) b.box(-55 + Math.cos(a) * 2.4, 40 + Math.sin(a) * 2.4, -3.53, 0.55, 0.12, 0.14, ivory, 0, a);
-  }
-  b.beam([-55, 40, -3.48], [-56.5, 41.8, -3.48], 0.15, ivory);
-  b.beam([-55, 40, -3.48], [-53.62, 40.54, -3.48], 0.21, copper);
-}
-
 // Terraces have a finished underside. Corbels sit on the water-facing walls,
 // with larger voussoirs and pennants framing the last climb.
 function casemates(b: Workshop) {
@@ -359,18 +277,11 @@ function casemates(b: Workshop) {
       }
     }
   }
-  for (const x of [-24, -12, 0, 12, 24]) {
-    b.stone(x, 25, -43.7, 2.61, 52, 2.91, stone);
-    for (const y of [17, 34, 48.5]) b.box(x, y, -43.7, 3.5, 0.72, 3.7, ivory);
-    if (x < 24) arch(b, x + 6, 43, -43.7, 6, limestone, 2, 17);
-    b.box(x, 40, -42.14, 1.74, 8, 0.14, slate);
-    b.box(x, 37, -42.03, 1.14, 1.14, 0.14, ivory, 0, 0.785);
-  }
   // A compass rose on the summit and at the gate, visible from the high walks.
   for (const [x, y, z, r] of [
-    [0, 12, 45, 3.88],
-    [55, 60, -43, 6.43],
-    [0, 12, 16, 5.8],
+    [0, 12, 50, 2.98],
+    [21, 60, -49, 3.68],
+    [35.5, 28, -19, 3.55],
   ]) {
     b.post(x, y + 0.019, z, r, 0.033, deep);
     b.post(x, y + 0.04, z, r * 0.94, 0.023, brass);
@@ -408,16 +319,221 @@ function casemates(b: Workshop) {
 export function architecture(b: Workshop) {
   casemates(b);
   for (const p of paving) pavingSlab(b, p);
-  for (const { bottom: { x, y, z }, top } of climbs) {
-    const h = top - y;
-    for (const s of [-1, 1]) b.box(x + s * 0.62, y + h / 2, z - 0.76, 0.13, h + 2, 0.18, brass);
-    for (let i = 0; i < h * 2; i++) b.box(x, y + i * 0.5, z - 0.76, 1.24, 0.14, 0.15, oak);
-  }
   for (const side of [-1, 1]) {
-    b.post(freight.x + side * 1.8, (freight.low + freight.high) / 2, freight.z, 0.071, freight.high - freight.low, iron);
+    b.post(
+      freight.x + side * 1.8,
+      (freight.low + freight.high) / 2,
+      freight.z,
+      0.071,
+      freight.high - freight.low,
+      iron,
+    );
   }
   interiors(b);
   stairs(b);
   turrets.forEach((t, i) => tower(b, t, i));
-  landmarks(b);
+  entrances(b);
+  cathedral(b);
+  lighthouse(b);
+}
+
+function entrances(b: Workshop) {
+  for (const { x, z, w, h, acrossZ, y } of portals) {
+    const radius = w * 0.5;
+    const spring = y + h - radius;
+    const depth = 0.95;
+    for (const side of [-1, 1]) {
+      const px = x + (acrossZ ? 0 : side * radius);
+      const pz = z + (acrossZ ? side * radius : 0);
+      b.stone(px, (y + spring) / 2, pz, 0.8, spring - y, 0.8, limestone);
+      for (const level of [y + 0.22, spring]) b.box(px, level, pz, 1.05, 0.38, 1.05, ivory);
+      if (side > 0) lamp(b, px, y + 1, pz);
+    }
+    if (!acrossZ) arch(b, x, spring, z, radius, limestone, depth);
+    else {
+      for (let i = 0; i <= 12; i++) {
+        const a = ((i + 0.5) * Math.PI) / 13;
+        b.box(
+          x,
+          spring + radius * Math.sin(a),
+          z + radius * Math.cos(a),
+          radius * 0.24,
+          0.47,
+          depth,
+          i === 6 ? ivory : limestone,
+          -Math.PI / 2,
+          a - Math.PI / 2,
+        );
+      }
+    }
+  }
+  // A different pitch, verge and timber lining on each of the roofed passages.
+  for (const { x1, x2, z1, z2, ceiling: top } of chambers) {
+    const w = x2 - x1,
+      d = z2 - z1;
+    const mid = (x1 + x2) / 2,
+      z = (z1 + z2) / 2;
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < Math.ceil(w / 2); i++)
+        b.box(
+          mid + s * (i + 0.5),
+          top + 0.9 + (w / 2 - i - 0.5) * 0.57,
+          z,
+          1.32,
+          0.32,
+          d + 1.35,
+          i % 2 ? slate : charcoal,
+          0,
+          -s * 0.518,
+        );
+      for (const k of [z1, z2]) {
+        b.beam([mid, top + 0.9 + w * 0.285, k], [mid + s * (w * 0.5 + 0.7), top + 0.53, k], 0.35, copper);
+        for (let i = 0; i < w / 2; i++)
+          b.box(mid + s * (i + 0.5), top + 0.56 + (w / 2 - i) * 0.28, k, 1.02, 0.55 + (w / 2 - i) * 0.56, 0.5, timber);
+      }
+      b.box(mid, top + 0.18, z + (s * d) / 2, w + 1.6, 0.41, 1.11, limestone);
+      b.box(mid + (s * w) / 2, top + 0.26, z, 0.96, 0.6, d + 1.1, stone);
+    }
+    for (let at = z1 + 1.7; at < z2; at += 3.5) b.box(mid, top - 0.15, at, w, 0.36, 0.32, timber);
+    b.box(mid, top + 1 + w * 0.285, z, 0.37, 0.32, d + 1.6, brass);
+  }
+  // Salt store faces the arriving player. A weathered sail hangs to the left.
+  arch(b, 0, 18.5, 55.3, 3.95, limestone, 1.7);
+  arch(b, -8, 13.97, 32.85, 3.39, limestone, 1.59);
+  for (const x of [-4.55, 4.55]) lamp(b, x, 12, 54);
+  for (const x of [-4, 0, 4, 8, 10]) {
+    b.stone(x, 18, 45.17, 0.88, 12, 0.6, limestone);
+    for (const y of [12.42, 19.4, 23.6]) b.box(x, y, 45.35, 1.15, 0.39, 0.86, ivory);
+    ivy(b, x, 23.3, 45.65, x);
+  }
+  for (const x of [-2, 2, 6]) {
+    b.box(x, 18, 45.1, 2, 4.6, 0.3, deep);
+    for (const s of [-1, 1]) b.box(x + s * 0.46, 18, 45.29, 0.73, 4.12, 0.1, verdigris);
+    arch(b, x, 20.24, 45.28, 1, ivory, 0.45, 9);
+    b.box(x, 15.7, 45.29, 2.45, 0.28, 0.8, limestone);
+    b.box(x, 18, 45.45, 1.98, 0.15, 0.2, timber);
+  }
+  for (const y of [13.1, 22.4, 25]) b.stone(3, y, 39, 15.73, 0.45, 12.68, limestone);
+  for (let i = 0; i < 8; i++) b.stone(-3.7 + i * 1.92, 25.7, 45, 1.15, 1.12, 1.18, stone);
+  for (const x of [-4.6, -11.4]) {
+    b.stone(x, 15.6, 33, 0.84, 7.2, 1.8, limestone);
+    lamp(b, x, 12, 34.1);
+  }
+  for (let j = 0; j < 3; j++) {
+    const x = -30 + j * 1.3;
+    b.box(x, 26, 37.53, 1.31, 6.5 - j * 0.68, 0.16, j === 1 ? madder : ivory, 0, 0.06);
+    b.box(x, 26, 25.6, 1.32, 5.5 - j * 0.83, 0.13, j === 1 ? madder : ivory);
+  }
+  for (let j = 0; j < 6; j++) b.post(-28, 21.3 + j * 0.24, 30, 1.1, 0.23, j % 2 ? ivory : oak);
+  for (const [x, y, z] of [
+    [-38.5, 20, 34.2],
+    [-51, 26, 9],
+    [-46.2, 26, -17.6],
+    [-31.8, 32, -6],
+    [5.8, 12, 23],
+    [2, 12, 26],
+    [9, 45, -31.5],
+    [-26, 52, -44],
+    [18, 60, -43],
+    [24, 60, -43],
+  ])
+    lamp(b, x, y, z);
+  // Timber brackets follow the return around the watchroom's blind wall.
+  for (const x of [-64, -61, -58, -55]) {
+    b.beam([x, 18, -3.75], [x, 25.4, 2.4], 0.48, timber);
+    b.beam([x, 18, -3.75], [x, 25.4, -9.7], 0.48, timber);
+    b.box(x, 25.17, -3.75, 0.55, 0.69, 12.5, oak);
+    b.box(x, 31, -3.75, 1.2, 4.7, 3.1, limestone);
+  }
+  for (const [x, y, z] of [
+    [4, 32, 3],
+    [16.75, 28, 2],
+  ]) {
+    const offset = x === 4 ? 2.35 : 2.1;
+    for (const s of [-1, 1]) {
+      const at = x + s * offset;
+      b.box(at, y + 1, z, 0.14, 0.15, 15.5, brass);
+      for (let j = -3; j <= 3; j++) b.post(at, y + 0.35, z + j * 2.5, 0.11, 1.6, timber);
+    }
+  }
+  for (let i = 0; i < 90; i++) {
+    const x = rand(i) * 10 - 6,
+      z = 46 + rand(i + 33) * 8;
+    b.box(x, 12.026, z, 0.23, 0.03, 0.13, i % 2 ? leaf : copper, rand(i) * tau, 0.1);
+  }
+}
+
+function cathedral(b: Workshop) {
+  for (const x of [34, 41.5]) {
+    for (const z of [-25, -18, -11]) {
+      for (const y of [28.55, 29.1, 36, 37.2]) b.stone(x, y, z, 1.8, 0.45, 1.8, ivory);
+      for (const side of [-1, 1]) b.post(x + side * 0.68, 33, z, 0.19, 8, limestone);
+    }
+  }
+  for (const z of [-30, -23, -16, -9]) {
+    arch(b, 37.5, 40.1, z, 8.4, limestone, 0.63, 25);
+    for (const side of [-1, 1]) {
+      const x = 37.5 + side * 12;
+      // The west bays open at deck and bridge height. Carry the ribs
+      // on a lintel over each aperture instead of running a pier through it.
+      if (side < 0 && (z === -9 || z === -30)) {
+        const sill = z === -9 ? 35 : 46;
+        b.stone(x, (sill + 49) / 2, z, 1, 49 - sill, 1.2, limestone);
+        continue;
+      }
+      b.stone(x, 38.5, z, 1, 21, 1.2, limestone);
+      b.beam([x, 39, z], [37.5 + side * 8.4, 40.2, z], 0.7, ivory);
+      for (const h of [29, 37.7, 45.5]) b.box(x, h, z, 1.33, 0.51, 1.61, ivory);
+      if (z === -9 || (side < 0 && z === -30)) continue;
+      for (let j = -2; j <= 2; j++) {
+        const h = 11 - Math.abs(j) * 1.55;
+        b.box(
+          x + side * 0.13,
+          32 + h / 2,
+          z + 3.5 + j * 0.86,
+          0.32,
+          h,
+          0.78,
+          [slate, verdigris, brass, madder, verdigris][j + 2],
+        );
+        b.box(x + side * 0.13, 32 + h / 2, z + 3.5 + j * 0.86 + 0.41, 0.38, h, 0.11, deep);
+      }
+    }
+  }
+  // Rose window and ribbed surrounds, visible from both heights in the nave.
+  for (let j = 0; j < 24; j++) {
+    const a = (j * tau) / 24;
+    b.box(37.5 + Math.cos(a) * 4.5, 42.3 + Math.sin(a) * 4.5, -32.55, 1.18, 0.46, 0.62, limestone, 0, a + Math.PI / 2);
+    b.beam(
+      [37.5, 42.3, -32.43],
+      [37.5 + Math.cos(a) * 4.34, 42.3 + Math.sin(a) * 4.34, -32.43],
+      0.31,
+      [brass, madder, verdigris, ivory][j % 4],
+      0.14,
+    );
+  }
+  for (const x of [37, 41]) {
+    b.box(x, 38.03, -12, 0.1, 0.045, 18, brass);
+    for (let i = 0; i < 7; i++) b.box(x, 38.07, -4 - i * 2.5, 0.18, 0.065, 0.18, ivory, 0.785);
+  }
+  b.box(39, 38.014, -12, 3.8, 0.027, 17, madder);
+  for (const z of [-27, -19, -13, -6]) lamp(b, 41.6, 38, z);
+}
+
+function lighthouse(b: Workshop) {
+  for (let i = 0; i < 12; i++) {
+    const angle = (i * tau) / 12;
+    b.box(22 + 3.76 * Math.sin(angle), 71, -56 + 3.76 * Math.cos(angle), 1.56, 3.51, 0.27, "#ffd896", angle, 0, "glow");
+  }
+  for (const y of [69, 73]) b.post(22, y, -56, 4.3, 0.33, brass);
+  for (const s of [-1, 1]) {
+    b.beam([31 + s * 0.73, 53, -41.4], [31 + s * 0.73, 59, -41.4], 0.1, brass);
+    b.post(31 + s * 0.66, 53, -41.4, 0.55, 1.2, brass, "band");
+  }
+  for (let j = 0; j < 18; j++) {
+    const a = (j * tau) / 18;
+    b.box(31 + Math.cos(a) * 1.6, 55 + Math.sin(a) * 1.6, -40.47, 0.38, 0.53, 0.25, copper, 0, a);
+  }
+  b.beam([31, 55, -40.34], [31.8, 56.25, -40.34], 0.11, ivory);
+  b.beam([31, 55, -40.34], [30.1, 55.5, -40.34], 0.14, brass);
 }

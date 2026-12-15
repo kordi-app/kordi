@@ -1,15 +1,17 @@
 "use client";
 
 import type * as THREE from "three";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { millrace } from "../../audio/millrace";
+import { worldNow } from "../../world-clock";
 import { cargo, freight } from "../../engine/citadel";
 import { useBuilt } from "../island/shared";
 import { Headlands } from "./headlands";
 import { weatheringMap } from "./weathering";
 import { architecture } from "./architecture";
 import { harbour, vessel } from "./harbour";
-import { Workshop, brass, timber } from "./workshop";
+import { Workshop, brass, timber, oak, tau } from "./workshop";
 
 function Freight() {
   const deck = useRef<THREE.Group>(null);
@@ -30,7 +32,40 @@ function Freight() {
   );
 }
 
-export default function Citadel() {
+function Waterwheel({ player }: { player: THREE.Vector3 }) {
+  const sound = useRef<ReturnType<typeof millrace>>(null);
+  const nextCheck = useRef(0);
+  useEffect(
+    () => () => {
+      sound.current?.dispose();
+      sound.current = null;
+    },
+    [],
+  );
+  const wheel = useBuilt(() => {
+    const b = new Workshop();
+    for (let i = 0; i < 18; i++) {
+      const a = (i * tau) / 18;
+      const dx = Math.cos(a) * 3.8,
+        dy = Math.sin(a) * 3.8;
+      b.box(dx, dy, 0, 0.78, 1.5, 1.75, oak, 0, a);
+      if (i % 2 === 0) b.beam([0, 0, 0], [dx, dy, 0], 0.32, timber);
+      for (const s of [-1, 1]) b.box(dx * 0.88, dy * 0.88, s * 0.85, 0.18, 1.24, 0.14, brass, 0, a);
+    }
+    b.box(0, 0, 0, 1, 1, 4, brass);
+    return b.build();
+  });
+  useFrame(({ clock }) => {
+    wheel.group.rotation.z = (-(worldNow() % 18000) / 18000) * tau;
+    if (clock.elapsedTime < nextCheck.current) return;
+    nextCheck.current = clock.elapsedTime + 0.15;
+    sound.current ??= millrace();
+    sound.current?.update(player.x, player.y, player.z);
+  });
+  return <primitive object={wheel.group} position={[25, 4, 27]} />;
+}
+
+export default function Citadel({ player }: { player: THREE.Vector3 }) {
   const patina = useBuilt(weatheringMap);
   const built = useBuilt(() => {
     const b = new Workshop();
@@ -47,6 +82,7 @@ export default function Citadel() {
         <planeGeometry args={[320, 320]} />
         <meshStandardMaterial color="#3f5854" roughness={0.39} />
       </mesh>
+      <Waterwheel player={player} />
       <Freight />
     </group>
   );

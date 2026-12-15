@@ -26,7 +26,7 @@ async function walk(page: Page, axis: "x" | "z", target: number) {
   }
 }
 
-test("walk through the bell tower, reach the rampart on foot, and return through the entrance", async ({ page }) => {
+test("walk through the bell tower, find the sail loft and return through the entrance", async ({ page }) => {
   const errors = collectErrors(page);
   await openWorld(page, "hall");
   await teleport(page, { x: 0, z: -37, y: 0 });
@@ -34,22 +34,16 @@ test("walk through the bell tower, reach the rampart on foot, and return through
   await page.keyboard.down("ArrowUp");
   await waitForRegion(page, "citadel");
   await page.keyboard.up("ArrowUp");
-  const route: [number, number, number][] = [
-    [-40, 51, 12],
-    [-40, 14, 22],
-    [-40, -17, 32],
-    [-46, -17, 32],
-    [-46, -24, 32],
-    [0, -24, 45],
-    [0, -47, 52],
-    [50, -47, 60],
-  ];
-  for (const [x, z, y] of route) {
-    const pos = await where(page);
-    if (Math.abs(pos.x - x) > 0.65) await walk(page, "x", x);
-    if (Math.abs(pos.z - z) > 0.65) await walk(page, "z", z);
-    await expect.poll(async () => (await where(page)).y, { timeout: 3000 }).toBeCloseTo(y, 1);
-  }
+  await follow(page, [
+    [-8, 51, 12],
+    [-8, 36, 12],
+    [-14, 36, 12],
+    [-14, 41, 12],
+    [-33, 41, 20],
+    [-33, 31, 20],
+    [-42, 31, 20],
+    [-42, 10, 26],
+  ]);
   await teleport(page, { x: 0, y: 12, z: 51 });
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(12);
   await page.keyboard.down("ArrowDown");
@@ -59,42 +53,100 @@ test("walk through the bell tower, reach the rampart on foot, and return through
   expect(errors).toEqual([]);
 });
 
-test("the canal leads up through the prison to the main gate", async ({ page }) => {
+// Walk from the previous corner with keyboard input. Teleports are only
+// used to choose a starting point for an independent stretch of the map.
+async function follow(page: Page, route: [number, number, number][]) {
+  for (const [x, z, y] of route) {
+    const pos = await where(page);
+    if (Math.abs(pos.x - x) > 0.65) await walk(page, "x", x);
+    if (Math.abs(pos.z - z) > 0.65) await walk(page, "z", z);
+    await expect.poll(async () => (await where(page)).y, { timeout: 8000 }).toBeCloseTo(y, 1);
+  }
+}
+
+async function startAt(page: Page, x: number, y: number, z: number) {
   await openWorld(page, "citadel");
-  await walk(page, "x", 12);
-  await walk(page, "z", 13);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
-  await walk(page, "x", -18);
-  await walk(page, "z", -6);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(6);
-  await walk(page, "x", 11);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(12);
-  await walk(page, "z", 20);
-  await walk(page, "x", 0);
-  await walk(page, "z", 40);
+  await teleport(page, { x, y, z });
+  await expect.poll(async () => (await where(page)).x).toBeCloseTo(x);
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(y);
+}
+
+test("circle the waterwheel and come back through the jail window", async ({ page }) => {
+  await startAt(page, 3, 12, 15);
+  await follow(page, [
+    [3, 21, 12],
+    [29, 21, 7],
+    [29, 33, 3],
+    [19, 33, 0],
+    [19, 21, 0],
+    [34, 21, 0],
+    [34, 4, 0],
+    [18, 4, 6],
+    [18, -3, 6],
+    [13, -3, 6],
+    [13, 12, 12],
+    [3, 12, 12],
+  ]);
 });
 
-test("cross the ship into the cathedral, then descend the awnings", async ({ page }) => {
-  await openWorld(page, "citadel");
-  await teleport(page, { x: -39, y: 32, z: -15 });
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(32);
-  // Turn in the middle of the opening, clear of the pier on the right.
-  await walk(page, "x", 47.1);
-  await walk(page, "z", -4.5);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(27);
-  await walk(page, "z", 6);
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(22);
+test("cross the broken ship and enter through the cathedral window", async ({ page }) => {
+  await startAt(page, -29, 32, -5);
+  await follow(page, [
+    [-20, -5, 32],
+    [-20, -10, 32],
+    [4, -10, 32],
+    [4, 13, 32],
+    [17, 13, 28],
+    [17, -9, 28],
+    [26, -9, 28],
+  ]);
+});
+
+test("climb inside the nave then descend the four awnings to the barracks", async ({ page }) => {
+  await startAt(page, 26, 28, -9);
+  await follow(page, [
+    [26, -7, 28],
+    [45, -7, 28],
+    [45, -30.5, 38],
+    [39, -30.5, 38],
+    [39, 0, 38],
+    [46, 0, 34],
+    [51, 0, 30],
+    [55, 0, 26],
+    [55, 9, 22],
+    [40, 9, 22],
+    [40, -1, 22],
+    [17, -1, 22],
+    [17, -16, 22],
+  ]);
+});
+
+test("reach the beacon through the lighthouse works and descend to the garden", async ({ page }) => {
+  await startAt(page, 12, 45, -29);
+  await follow(page, [
+    [12, -38, 45],
+    [48, -38, 55],
+    [48, -50, 55],
+    [21, -50, 60],
+    [-29, -50, 52],
+    [-29, -39, 52],
+  ]);
 });
 
 test("the front gate is open on arrival without collecting or operating anything", async ({ page }) => {
   await openWorld(page, "citadel");
-  await walk(page, "z", 24);
+  await follow(page, [
+    [-8, 51, 12],
+    [-8, 28, 12],
+    [3, 28, 12],
+    [3, 15, 12],
+  ]);
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(12);
   await expect(page.getByText(/◆|호박석|발판을 밟아|안쪽에서 열려요/)).toHaveCount(0);
-  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes("world.citadel-")))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("world.citadel-")))).toEqual([]);
 });
 
-test("old saves cannot lock the ladders or reactivate collectibles", async ({ page }) => {
+test("old saves cannot lock the lower passage or reactivate collectibles", async ({ page }) => {
   const previous = {
     "kordi:v1:world.citadel-ways": '["plank"]',
     "kordi:v1:world.citadel-seals": "[1,2,7]",
@@ -104,19 +156,46 @@ test("old saves cannot lock the ladders or reactivate collectibles", async ({ pa
     for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
   }, previous);
   await openWorld(page, "citadel");
-  await walk(page, "z", 24);
-  for (const [x, z, low, high] of [[-6, 18, 0, 12], [36, -6, 6, 22]]) {
-    await teleport(page, { x: x + 2.5, y: low, z });
-    await expect.poll(async () => (await where(page)).y).toBeCloseTo(low);
-    await walk(page, "x", x + 0.65);
-    await expect.poll(async () => (await where(page)).y).toBeCloseTo(high);
-    await walk(page, "x", x + 2.5);
-    await walk(page, "x", x + 0.65);
-    await expect.poll(async () => (await where(page)).y).toBeCloseTo(low);
-  }
-  await teleport(page, { x: 48, y: 27, z: -4.5 });
-  await expect.poll(async () => (await where(page)).y).toBeCloseTo(27);
+  await teleport(page, { x: -6, y: 6, z: -14 });
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(6);
+  await follow(page, [
+    [-21, -14, 6],
+    [-21, -37, 12],
+  ]);
+  const startedAt = await page.evaluate(() => window.__kordi!.lift?.startedAt);
+  expect(startedAt).toBeGreaterThan(0);
+  expect(startedAt).toBeLessThan(Date.now() + 1000);
   await expect(page.getByText(/◆|호박석|발판을 밟아/)).toHaveCount(0);
-  const saved = await page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)])), Object.keys(previous));
+  const saved = await page.evaluate(
+    (keys) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)])),
+    Object.keys(previous),
+  );
   expect(saved).toEqual(previous);
+});
+
+test("go around the outside of the watchroom and walk the eaves down to the well", async ({ page }) => {
+  await startAt(page, -42, 26, 10);
+  await follow(page, [
+    [-49, 10, 26],
+    [-49, 0, 26],
+    [-64, 0, 26],
+    [-64, -7.5, 26],
+    [-55, -7.5, 26],
+    [-55, -15, 26],
+    [-45, -15, 26],
+    [-45, -19, 26],
+    [-29, -19, 32],
+    [-29, -5, 32],
+    [-29, 6, 28],
+    [-24, 6, 28],
+    [-24, 10, 24],
+    [-19, 10, 24],
+    [-19, 14, 20],
+    [-15, 14, 20],
+    [-15, 19, 16],
+    [-9, 19, 16],
+    [-9, 23, 12],
+    [-9, 15, 12],
+    [3, 15, 12],
+  ]);
 });

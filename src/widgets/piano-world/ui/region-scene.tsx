@@ -73,7 +73,7 @@ function RegionGround({ region, player, pressed, rewards, caveLight, hasNecklace
   }
   switch (region.feature) {
     case "citadel":
-      return <Citadel />;
+      return <Citadel player={player} />;
     case "dream":
       return <DreamSea player={player} />;
     case "cave":

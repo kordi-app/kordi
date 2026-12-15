@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bays, cargo, citadelSolids, climbs, flights, freight, freightTrip } from "./citadel";
+import { bays, cargo, citadelSolids, chambers, flights, freight, freightTrip } from "./citadel";
 import { terrainBlocked, terrainGround } from "./terrain";
 import { TERRAINS } from "./terrains";
 import { REGIONS, arrivalPoint } from "./regions";
@@ -17,13 +17,7 @@ it("lands at both thresholds and leaves headroom for the climb", () => {
   for (let z = -38; z >= -42.7; z -= 0.1) expect(terrainBlocked(TERRAINS.island, 0, z, 0)).toBe(false);
   expect(terrainBlocked(TERRAINS.island, 2.1, -42.5, 0)).toBe(true);
   expect(map.solids).toBe(citadelSolids);
-  expect(bays.length).toBe(40);
-});
-it("keeps both ends of each ladder on reachable ground", () => {
-  for (const p of climbs.flatMap(({ bottom, top }) => [bottom, { ...bottom, y: top }])) {
-    expect(terrainBlocked(map, p.x, p.z, p.y), JSON.stringify(p)).toBe(false);
-    expect(terrainGround(map, p.x, p.z, p.y).height, JSON.stringify(p)).toBeCloseTo(p.y);
-  }
+  expect(chambers.length).toBe(8);
 });
 it("keeps all gallery entrances wide enough to enter and the floor solid behind them", () => {
   for (const { x, y, z, face } of bays) {
@@ -55,12 +49,22 @@ it("walks all flights on a continuous grade without head or rail collisions", ()
     }
   }
 });
-it("opens the gate, bridge, gangplank and postern on first entry", () => {
-  for (const x of [-5, 5]) expect(terrainBlocked(map, x, 34, 12)).toBe(true);
-  for (const x of [-2, 0, 2]) expect(terrainBlocked(map, x, 34, 12)).toBe(false);
-  expect(terrainGround(map, 0, 10, 22).height).toBe(22);
-  expect(terrainGround(map, 26, -15, 32).height).toBe(32);
-  expect(terrainGround(map, -15, -33, 48).height).toBeGreaterThan(45);
+it("turns the approach around the salt store and keeps both lanes open", () => {
+  expect(terrainBlocked(map, 0, 44, 12)).toBe(true);
+  for (const x of [-9, -8, -7]) {
+    for (let z = 28; z <= 51; z += 0.2) expect(terrainBlocked(map, x, z, 12)).toBe(false);
+  }
+  for (const [x, z, y] of [
+    [-14, 36, 12],
+    [-8, 28, 12],
+    [-11, -10, 32],
+    [-6, -14, 6],
+    [26, -9, 28],
+    [39, -23, 38],
+  ]) {
+    expect(terrainGround(map, x, z, y).height).toBe(y);
+    expect(terrainBlocked(map, x, z, y)).toBe(false);
+  }
 });
 
 it("runs the freight lift on world time without calls, including jumps and late arrivals", () => {
@@ -77,7 +81,12 @@ it("runs the freight lift on world time without calls, including jumps and late 
   expect(cargo.fallsLift.y).toBe(32);
   // Correct an ahead-of-server local clock as soon as the channel joins.
   cargo.enterFallsTrail(true, undefined, middle + leg * 4);
-  const channel = { trip: freightTrip(start), request: () => { throw new Error("Unexpected call"); } };
+  const channel = {
+    trip: freightTrip(start),
+    request: () => {
+      throw new Error("Unexpected call");
+    },
+  };
   cargo.advanceFallsLift(channel, middle);
   expect(cargo.fallsLift.y).toBe(32);
   expect(cargo.fallsLift.trip).toEqual({ startedAt: start, toTop: true });
@@ -90,16 +99,20 @@ it("runs the freight lift on world time without calls, including jumps and late 
   expect(cargo.fallsLift.direction).toBe(-1);
 });
 
-it("keeps the masts and nave piers solid and the south descent clear", () => {
-  expect(terrainBlocked(map, 0, -17.62, 32)).toBe(true);
-  expect(terrainBlocked(map, 32, -12.5, 32)).toBe(true);
-  expect(terrainBlocked(map, 49.65, -13, 32)).toBe(true);
-  expect(terrainBlocked(map, 49.1, -14, 32)).toBe(true);
-  for (const x of [46.4, 47.1, 48, 48.2]) {
-    for (let z = -15; z <= -12; z += 0.1) expect(terrainBlocked(map, x, z, 32)).toBe(false);
-    for (const [z, y] of [[-10, 30], [-4.5, 27], [0, 24.5], [6, 22]]) {
-      expect(terrainGround(map, x, z, 32).height).toBe(y);
-      expect(terrainBlocked(map, x, z, y)).toBe(false);
-    }
+it("keeps the masts and nave piers solid and the stairwell open", () => {
+  expect(terrainBlocked(map, -8, -7.66, 32)).toBe(true);
+  expect(terrainBlocked(map, -8, -15.7, 6)).toBe(true);
+  expect(terrainBlocked(map, 34, -18, 28)).toBe(true);
+  expect(terrainBlocked(map, 50, -15, 38)).toBe(true);
+  for (const [x, z, y] of [
+    [30.5, -16, 25],
+    [39, 0, 38],
+    [46, 0, 34],
+    [51, 0, 30],
+    [55, 0, 26],
+    [55, 9, 22],
+  ]) {
+    expect(terrainGround(map, x, z, 40).height).toBe(y);
+    expect(terrainBlocked(map, x, z, y)).toBe(false);
   }
 });

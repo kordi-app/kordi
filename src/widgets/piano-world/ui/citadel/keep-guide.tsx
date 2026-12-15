@@ -4,15 +4,25 @@ import { useEffect, useState } from "react";
 import type { Vector3 } from "three";
 
 function area({ x, y, z }: Vector3) {
-  if (y < 4) return "water";
-  if (y < 10) return "prison";
   if (y > 56) return "top";
+  if (x > 20 && z < -33 && y >= 47) return "works";
   if (y > 49) return "garden";
-  if (y > 42 && Math.abs(x) < 19) return "span";
-  if (y >= 31 && Math.abs(x) < 29 && z > -20) return "ship";
-  if (y >= 31) return x > 0 ? "church" : "clock";
+  if (y > 42) return "span";
+  if (x < -12 && z < -23 && y < 49) return "dock";
+  if (y < 5) return "water";
+  if (x < 9 && z < -8 && y < 14) return "hull";
+  if (y < 10) return "prison";
+  if (x > 23 && z < -2 && y >= 25) {
+    if (y > 36) return "gallery";
+    return x < 29 && z > -13 ? "window" : "church";
+  }
+  if (x > 13 && z < -4 && y < 26) return "cargo";
+  if (y >= 31 && x >= -21 && x <= 6) return "ship";
+  if (x < -22 && y >= 30) return "clock";
+  if (x < -20 && z > 23) return "loft";
   if (y >= 17) return x > 0 ? "east" : "west";
-  return z >= 34 ? "entry" : "yard";
+  if (z >= 45) return "entry";
+  return z >= 27 ? "gate" : "yard";
 }
 
 export function KeepGuide({ position }: { position: Vector3 }) {

@@ -19,6 +19,14 @@ const onPlaza = (x: number, z: number) => Math.abs(x) < 34 && z > -9 && z < 15;
 
 export function footMaterial(region: RegionDef, x: number, z: number, ground: Ground): FootMaterial {
   if (ground.midi !== null) return "key";
+  if (region.id === "citadel") {
+    if (ground.height < .5) return "water";
+    if (ground.height === 52 && x < -13) return "grass";
+    if (ground.height === 32 && x >= -21 && x < 7) return "wood";
+    if (ground.height === 12 && z < -31) return "wood";
+    if (ground.height === 38 && z > -20 && x >= 37 && x <= 41) return "cloth";
+    return "stone";
+  }
   if (region.island) {
     if (onHallPierDeck(x, z)) return "wood";
     if (ground.solid !== null) return ground.height < 0.75 && Math.abs(z) < 2 && x > 35 && x < 60 ? "wood" : "stone";
@@ -63,6 +71,12 @@ function contact(t: Track, p: Point, now: number, grounded: boolean) {
 }
 
 const EARSHOT = 14;
+// A shaft through the broken deck conducts footsteps to the walkway
+// below. Other stacked routes retain the normal 3D hearing distance.
+function atBreach(p: Point) {
+  return p.x >= -14 && p.x <= -2 && p.z >= -17 && p.z <= -8;
+}
+
 export const REMOTE_FOOT_VOICES = 3;
 const REMOTE_WINDOW = 0.26;
 
@@ -84,7 +98,9 @@ export function stepFootsteps(state: ReturnType<typeof createFootsteps>, now: nu
   const candidates: { distance: number; material: FootMaterial; landing: boolean; lateral: number }[] = [];
   for (const [id, p] of remotes) {
     const dx = p.x - own.x, dz = p.z - own.z;
-    const distance = Math.hypot(dx, dz, (p.y ?? 0) - (own.y ?? 0));
+    const dy = Math.abs((p.y ?? 0) - (own.y ?? 0));
+    const throughHull = region.id === "citadel" && dy > 24 && dy < 28 && atBreach(own) && atBreach(p);
+    const distance = Math.hypot(dx, dz, throughHull ? dy * .2 : dy);
     if (distance >= EARSHOT) { state.remotes.delete(id); continue; }
     const t = state.remotes.get(id);
     if (t && t.x === p.x && t.z === p.z && t.y === (p.y ?? 0)) continue;
