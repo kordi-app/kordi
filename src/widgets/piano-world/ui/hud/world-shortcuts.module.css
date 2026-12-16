@@ -21,11 +21,13 @@
   min-height: 2.75rem;
   padding-inline: .625rem;
   color: var(--background);
-  font-size: .875rem;
-  font-weight: 500;
+  font-size: .9375rem;
+  font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
-  text-shadow: 0 0 1px var(--foreground), 0 1px 2px var(--foreground), 0 0 4px var(--foreground);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2px rgb(16 19 22 / .68);
+  text-shadow: 0 1px 2px var(--foreground), 0 0 3px var(--bg-overlay);
   pointer-events: auto;
   touch-action: manipulation;
 }
@@ -34,10 +36,11 @@
   place-items: center;
   width: 1.25rem;
   height: 1.25rem;
-  border: 1px solid color-mix(in srgb, currentColor 64%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 80%, transparent);
+  background: var(--bg-overlay);
   border-radius: .2rem;
   box-shadow: 0 1px 2px var(--bg-overlay), inset 0 0 2px var(--bg-overlay);
-  font: 500 .75rem/1 var(--font-mono);
+  font: 600 .8125rem/1 var(--font-mono);
 }
 .button::after {
   content: "";
@@ -73,7 +76,7 @@
 }
 @media (max-width: 68rem), (pointer: coarse) {
   .bar { --edge: calc(1rem + env(safe-area-inset-right)); gap: .125rem; }
-  .button { gap: .375rem; padding-inline: .5rem; font-size: .8125rem; }
+  .button { gap: .375rem; padding-inline: .5rem; font-size: .875rem; }
 }
 /* Match the E prompt on touch screens. Leave the bottom row for the rod and jump. */
 @media (pointer: coarse) {

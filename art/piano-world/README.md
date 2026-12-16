@@ -129,13 +129,25 @@ workshop to keep hand edits. Reset the review display offsets before exporting.
 
 ## Creek and coastal expansion
 
-Open `fish-expansion.blend` to inspect the eight additional models. The top row
-holds the four creek species. The bottom row holds two northern and two front
-shore species. Each model includes vertex colors and the TailSweep and FinFlex
+Open `fish-expansion.blend` to inspect the nine additional models, including
+the bell trout. Each model includes vertex colors and the TailSweep and FinFlex
 shape keys. From the client root, use a fresh Blender 4.5 session to regenerate
 the expansion scene, GLBs and transparent guide posters.
 
 ```sh
 node scripts/export-fish-models.mjs
 blender -b --factory-startup --python-exit-code 1 --python scripts/model-fish-expansion.py
+```
+
+The other guide batches use the same lighting. Run these from the client
+after generating the bases and the three giant-catch GLBs. The giants pass
+only renders posters from those rigged GLBs. Finish by updating the lip
+positions and the relief atlas used on the water.
+
+```sh
+for batch in residents collection giants; do
+  blender -b --factory-startup --python-exit-code 1 --python-expr "import runpy; runpy.run_path('scripts/model-fish-expansion.py', init_globals=dict(batch='$batch'))"
+done
+blender -b --factory-startup --python-exit-code 1 --python scripts/measure-fish.py
+node scripts/bake-fish-relief.mjs
 ```

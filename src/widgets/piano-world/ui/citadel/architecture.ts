@@ -295,36 +295,7 @@ function casemates(b: Workshop) {
     [21, 60, -49, 3.68],
     [35.5, 28, -19, 3.55],
   ]) {
-    b.post(x, y + 0.019, z, r, 0.033, deep);
-    b.post(x, y + 0.04, z, r * 0.94, 0.023, brass);
-    b.post(x, y + 0.056, z, r * 0.91, 0.018, charcoal);
-    for (let j = 0; j < 16; j++) {
-      const a = (j * tau) / 16,
-        scale = j % 2 ? 0.56 : 0.84;
-      b.box(
-        x + Math.sin(a) * r * 0.82,
-        y + 0.085,
-        z + Math.cos(a) * r * 0.82,
-        0.09,
-        0.045,
-        0.19,
-        a % 2 ? brass : limestone,
-        a,
-      );
-      if (j % 2 === 0)
-        b.box(
-          x + Math.sin(a) * r * 0.34,
-          y + 0.078,
-          z + Math.cos(a) * r * 0.34,
-          0.16,
-          0.029,
-          r * scale,
-          j % 4 ? verdigris : ivory,
-          a,
-        );
-    }
-    b.box(x, y + 0.105, z, r * 0.43, 0.037, r * 0.43, copper, 0.785);
-    b.box(x, y + 0.131, z, r * 0.29, 0.037, r * 0.29, slate, 0.785);
+    b.stamp("compass", [x, y, z], [r, 1, r], "#ffffff");
   }
 }
 
@@ -502,7 +473,9 @@ function entrances(b: Workshop) {
   for (let i = 0; i < 90; i++) {
     const x = rand(i) * 10 - 6,
       z = 46 + rand(i + 33) * 8;
-    b.box(x, 12.026, z, 0.23, 0.03, 0.13, i % 2 ? leaf : copper, rand(i) * tau, 0.1);
+    if (Math.hypot(x, z - 50) < 3) continue;
+    const size = .17 + .12 * rand(i + 53);
+    b.box(x, 12.018, z, size, size, size, i % 2 ? leaf : copper, rand(i + 77) * tau, 0, "fallen");
   }
 }
 

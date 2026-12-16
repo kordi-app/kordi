@@ -31,6 +31,29 @@ describe("fish sculpt detail", () => {
     }
   });
 
+  it("follows a curved barbel through each knot and closes the final ring", () => {
+    const sculpt = new FishSculpt();
+    const knots: Point[] = [[0, 0, 0], [.1, -.03, .06], [.02, -.1, .13]];
+    const sides = 6;
+    sculpt.tube(knots, [.009, .006, .001], "#634d32", sides);
+    const mesh = sculpt.finish();
+    try {
+      const pos = mesh.getAttribute("position");
+      const centers: Vector3[] = [];
+      for (let i = 0; i < pos.count; i += sides) {
+        const center = new Vector3();
+        for (let j = 0; j < sides; j++) center.add(new Vector3().fromBufferAttribute(pos, i + j));
+        centers.push(center.divideScalar(sides));
+      }
+      expect(centers.length).toBeGreaterThan(knots.length);
+      for (const p of knots) expect(centers.some(c => c.distanceTo(new Vector3(...p)) < 1e-6)).toBe(true);
+      const cap = mesh.index!.array.slice(-3);
+      expect(cap.every(i => i >= pos.count - sides)).toBe(true);
+    } finally {
+      mesh.dispose();
+    }
+  });
+
   it("rounds a forked fin while keeping the pointed lobes and notch at the rim", () => {
     const outline: Point[] = [
       [0, -.06, 0], [-.41, -.25, 0], [-.26, 0, 0],

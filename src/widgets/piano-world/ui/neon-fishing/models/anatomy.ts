@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute } from "three";
+import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, Vector3 } from "three";
 import { FishSculpt, sampleBodyRing, type Point, type Ring } from "./sculpt";
 
 export type XY = [number, number];
@@ -21,14 +21,16 @@ function paint(s: FishSculpt, vertices: Point[], indices: number[], color: strin
 
 /** Flat pigment follows the body curvature, including around the gill plate. */
 export function flankLine(s: FishSculpt, rings: Ring[], points: XY[], color: string, width: number) {
-  const track: XY[] = [];
-  for (let i = 1; i < points.length; i++) {
-    const [x, y] = points[i - 1],
-      [endX, endY] = points[i];
-    const steps = Math.max(1, Math.ceil(Math.hypot(endX - x, endY - y) / 0.055));
-    for (let j = 0; j < steps; j++) track.push([x + ((endX - x) * j) / steps, y + ((endY - y) * j) / steps]);
+  const knots = points.map(([x, y]) => new Vector3(x, y, 0));
+  const curve = new CatmullRomCurve3(knots);
+  const track: XY[] = [points[0]];
+  for (let i = 1; i < knots.length; i++) {
+    const steps = Math.max(2, Math.ceil(knots[i - 1].distanceTo(knots[i]) / .024));
+    for (let j = 1; j <= steps; j++) {
+      const { x, y } = curve.getPoint((i - 1 + j / steps) / (knots.length - 1));
+      track.push([x, y]);
+    }
   }
-  track.push(points[points.length - 1]);
   for (const side of sides) {
     const vertices: Point[] = [],
       indices: number[] = [];
@@ -164,19 +166,24 @@ export function forkTail(
   ray: string,
   notch = 0.43,
 ) {
+  const inner = root - (notch + .28 * (1 - notch)) * length;
   const shape: XY[] = [
     [root + 0.05, 0.04],
-    [root - 0.47 * length, 0.55 * height],
+    [root - .32 * length, .46 * height],
+    [root - .72 * length, .88 * height],
     [root - length, height],
     [root - 0.92 * length, 0.73 * height],
+    [inner, .34 * height],
     [root - notch * length, 0],
+    [inner, -.34 * height],
     [root - 0.93 * length, -0.75 * height],
     [root - length, -height],
-    [root - 0.45 * length, -0.55 * height],
+    [root - .71 * length, -.86 * height],
+    [root - .32 * length, -.45 * height],
     [root + 0.05, -0.04],
   ];
   midFin(s, shape, color, ray);
-  finRays(s, [root, 0], [shape[2], shape[3], shape[4], shape[5], shape[6]], ray);
+  finRays(s, [root, 0], [shape[3], shape[4], shape[5], shape[6], shape[7], shape[8], shape[9]], ray);
 }
 
 /** Short keel-like fins along a tuna or mackerel's caudal peduncle. */

@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 export type Point = readonly [number, number, number];
 /** An elliptical cross section along the spine from tail to head. */
 export type Ring = readonly [x: number, y: number, height: number, breadth: number, z?: number];
-type Tint = (x: number, y: number, z: number, up: number, angle: number) => string | THREE.Color | undefined;
+type Tint = (x: number, y: number, z: number, up: number, angle: number, base: THREE.Color) => string | THREE.Color | undefined;
 
 function stationSlope(prev: Ring, station: Ring, next: Ring, axis: number) {
   const spanA = station[0] - prev[0], spanB = next[0] - station[0];
@@ -99,7 +99,7 @@ export class FishSculpt {
             z = cz + rz * Math.cos(angle);
           positions.push(x, y, z);
           col.copy(side).lerp(up > 0 ? dorsal : ventral, Math.abs(up) ** 1.4);
-          const mark = tint?.(x, y, z, up, angle);
+          const mark = tint?.(x, y, z, up, angle, col);
           if (mark) col.set(mark);
           colors.push(col.r, col.g, col.b);
         }
@@ -129,7 +129,20 @@ export class FishSculpt {
 
   tube(points: readonly Point[], radii: readonly number[], color: string, sides = 9) {
     if (points.length < 2) return;
-    const path = points.map((p) => new THREE.Vector3(...p));
+    const knots = points.map((p) => new THREE.Vector3(...p));
+    const curve = new THREE.CatmullRomCurve3(knots);
+    const path = [knots[0]], widths = [radii[0]];
+    for (let i = 1; i < knots.length; i++) {
+      const length = knots[i - 1].distanceTo(knots[i]);
+      // Keep straight rays cheap. Sample bends on longer barbels and gill covers.
+      const steps = knots.length === 2 || sides <= 5 ? 1 : Math.min(5, Math.ceil(length / .034));
+      const from = radii[Math.min(i - 1, radii.length - 1)];
+      const to = radii[Math.min(i, radii.length - 1)];
+      for (let j = 1; j <= steps; j++) {
+        path.push(j === steps ? knots[i] : curve.getPoint((i - 1 + j / steps) / (knots.length - 1)));
+        widths.push(THREE.MathUtils.lerp(from, to, j / steps));
+      }
+    }
     const positions: number[] = [],
       indices: number[] = [];
     const tangent = new THREE.Vector3(),
@@ -141,7 +154,7 @@ export class FishSculpt {
       if (Math.abs(normal.dot(tangent)) > 0.98) normal.set(0, 0, 1);
       normal.addScaledVector(tangent, -normal.dot(tangent)).normalize();
       binormal.crossVectors(normal, tangent).normalize();
-      const radius = radii[j] ?? radii[radii.length - 1];
+      const radius = widths[j];
       for (let i = 0; i < sides; i++) {
         const theta = (i / sides) * Math.PI * 2;
         const p = path[j]
@@ -153,7 +166,7 @@ export class FishSculpt {
       if (j) connectRings(indices, j - 1, sides);
     }
     for (let i = 1; i < sides - 1; i++) {
-      const last = (points.length - 1) * sides;
+      const last = (path.length - 1) * sides;
       indices.push(0, i, i + 1, last, last + i + 1, last + i);
     }
     this.add(geometry(positions, indices), color);
@@ -167,11 +180,19 @@ export class FishSculpt {
     const points = corners.flatMap((p, i) => {
       const prev = corners[(i + corners.length - 1) % corners.length];
       const next = corners[(i + 1) % corners.length];
-      const cut = Math.min(.043, .33 * p.distanceTo(prev), .33 * p.distanceTo(next));
-      if (cut < .003) return [p];
-      const a = p.clone().lerp(prev, cut / p.distanceTo(prev));
-      const b = p.clone().lerp(next, cut / p.distanceTo(next));
-      return [a, p.clone().multiplyScalar(.5).addScaledVector(a,.25).addScaledVector(b,.25), b];
+      const enter = prev.clone().sub(p), leave = next.clone().sub(p);
+      const span = Math.min(enter.length(), leave.length());
+      if (span < .007) return [p];
+      enter.normalize();
+      leave.normalize();
+      // The midpoint moves cut * sin(turn / 2) / 2 from the control point.
+      // Allow a broad arc on shallow bends, limiting tip and fork retreat to .023.
+      const bend = Math.sqrt(Math.max(0, (1 + enter.dot(leave)) / 2));
+      const cut = Math.min(.46 * span, .046 / Math.max(bend, .01));
+      const a = p.clone().addScaledVector(enter, cut);
+      const b = p.clone().addScaledVector(leave, cut);
+      const steps = cut < .012 || bend < .15 ? 2 : bend > .8 ? 6 : 4;
+      return new THREE.QuadraticBezierCurve3(a, p, b).getPoints(steps);
     });
     const normal = new THREE.Vector3();
     points.forEach((p, i) => normal.add(new THREE.Vector3().crossVectors(p, points[(i + 1) % points.length])));

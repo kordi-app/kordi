@@ -74,6 +74,7 @@ export default function Citadel({ player }: { player: THREE.Vector3 }) {
     vessel(b);
     return b.build(patina);
   });
+  useFrame(({ camera }) => built.updateDetail(camera.position));
   return (
     <group name="Windanchor Keep">
       <Headlands texture={patina} />

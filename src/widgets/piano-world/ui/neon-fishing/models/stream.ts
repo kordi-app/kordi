@@ -1,7 +1,9 @@
+import { Color, MathUtils } from "three";
 import { residents } from "./residents";
 import { bitterling, crucian, catfish, mandarinFish } from "./coast-and-creek";
 import type { StreamFish } from "../../../lib/neon-fishing";
-import { FishSculpt, type Point, type Ring } from "./sculpt";
+import { sides, speckle } from "./anatomy";
+import { FishSculpt, sampleBodyRing, type Point, type Ring } from "./sculpt";
 
 const troutBody: Ring[] = [
   [-.67, 0, .045, .037], [-.52, .003, .067, .052], [-.32, .012, .123, .083],
@@ -14,36 +16,33 @@ const minnowBody: Ring[] = [
   [.48, -.007, .050, .040], [.55, .002, .020, .026],
 ];
 
-// Stable, staggered markings on the skin rather than raised dots on the mesh.
-function skin(trout: boolean, x: number, up: number) {
-  if (x < -.49 || x > .34) return;
-  const row = Math.round((up + .10) * 8);
-  const column = Math.round((x + .62) * 31 + (row % 2) * .5);
-  const dx = (x + .62) * 31 + (row % 2) * .5 - column;
-  const dy = (up + .10) * 8 - row;
-  const grain = Math.sin(column * 17.13 + row * 37.51);
-  if (trout) {
-    if (up > -.28 && grain > .38 && dx * dx * .7 + dy * dy < .15)
-      return up < .18 && grain > .67 ? "#763b31" : "#273931";
-    const blush = up + Math.sin(x * 7) * .07;
-    if (Math.abs(blush) < .21) return Math.abs(blush) < .09 ? "#c88c83" : "#ad8278";
-    if (up < -.24 && dx * dx + dy * dy < .12) return "#cfc0a2";
-  } else {
-    const stripe = up - Math.sin(x * 5) * .035;
-    if (Math.abs(stripe) < .14) return grain > .38 ? "#374c43" : "#475c4c";
-    if (up < -.16 && up > -.67 && dx * dx + dy * dy < .25)
-      return grain > 0 ? "#b7c4ad" : "#a0b29f";
-    if (up > .26 && grain > .45 && dx * dx + dy * dy < .16) return "#626d4d";
-  }
-}
-
 function buildFreshwaterFish(s: FishSculpt, trout: boolean, bell = false) {
-  s.body(trout ? troutBody : minnowBody, bell ? "#145767" : trout ? "#3d5240" : "#58654a", "#eee0be",
-    bell ? "#4ca99c" : trout ? "#9eaa86" : "#a3b7a8", (x, _y, _z, up) => {
-      if (!bell) return skin(trout, x, up);
-      if (Math.abs(up - .07 * Math.sin(x * 15)) < .12) return "#f6c360";
-      if (up > .12 && skin(true, x, up)) return "#ffe3a1";
+  const rings = trout ? troutBody : minnowBody;
+  const stripe = new Color(bell ? "#ffcb54" : trout ? "#d2847c" : "#475c4c");
+  const spread = trout && !bell ? .34 : .23;
+  s.body(rings, bell ? "#145767" : trout ? "#3d5240" : "#58654a", "#eee0be",
+    bell ? "#4ca99c" : trout ? "#9eaa86" : "#a3b7a8", (x, _y, _z, up, _angle, base) => {
+      const center = bell ? .07 * Math.sin(x * 15) : trout ? -.07 * Math.sin(x * 7) : .035 * Math.sin(x * 5);
+      const fade = MathUtils.smoothstep(x, -.56, -.42) * (1 - MathUtils.smoothstep(x, .23, .34));
+      const band = 1 - MathUtils.smoothstep(Math.abs(up - center), .03, spread);
+      return base.lerp(stripe, band * fade);
     });
+  // Tiny spots are narrower than the body grid. Fit each mark to the skin.
+  for (const side of sides) {
+    for (let row = 0; row < 5; row++) {
+      for (let column = 0; column < 17; column++) {
+        const seed = column * 17.13 + row * 37.51 + side;
+        const grain = Math.sin(723.7 * Math.sin(seed));
+        if (grain < .18 || (!trout && row < 3) || (bell && row < 2)) continue;
+        const x = -.49 + .047 * (column + (row % 2) * .5 + .31 * Math.cos(seed * 21));
+        const [, cy, ry] = sampleBodyRing(rings, x);
+        const y = cy + ry * (-.14 + .215 * row + .078 * Math.sin(seed * 3));
+        const size = Math.min(ry * .075, .005 + .005 * grain);
+        const tint = bell ? "#ffe3a1" : !trout ? "#626d4d" : row < 2 ? "#763b31" : "#273931";
+        speckle(s, rings, x, y, size * 1.22, size, tint, side, Math.cos(seed));
+      }
+    }
+  }
   const h = trout ? .175 : .119;
   const root = trout ? -.63 : -.58;
   const tip = trout ? -.88 : -.85;
@@ -51,8 +50,10 @@ function buildFreshwaterFish(s: FishSculpt, trout: boolean, bell = false) {
   const fin = bell ? "#ca772f" : trout ? "#8f7762" : "#839582";
   const ray = trout ? "#66594a" : "#5a7165";
   const rim = trout ? "#ba977e" : "#acba9d";
-  s.fin([[root, .04, 0], [tip + .036, h * .92, 0], [tip, h, 0], [fork, .006, 0],
-    [tip + .01, -h, 0], [tip + .063, -h * .9, 0], [root, -.04, 0]], fin, .017, rim);
+  const sweep = (tip - root) * .55;
+  s.fin([[root, .04, 0], [root + sweep, h * .76, 0], [tip + .012, h, 0], [tip, h * .82, 0],
+    [fork, .006, 0], [tip + .007, -h * .84, 0], [tip + .022, -h, 0],
+    [root + sweep, -h * .74, 0], [root, -.04, 0]], fin, .017, rim);
   const dorsal: Point[] = trout
     ? [[-.20, .17, 0], [-.23, .30, 0], [-.16, .295, 0], [-.05, .254, 0], [.075, .178, 0]]
     : [[-.28, .075, 0], [-.16, .185, 0], [-.095, .161, 0], [-.034, .106, 0]];

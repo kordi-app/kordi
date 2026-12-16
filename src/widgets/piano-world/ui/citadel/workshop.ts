@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { leafSpray } from "./foliage";
+import { compassRose, planter } from "./craft";
+import { leafSpray, limb } from "./foliage";
 import { lamplight } from "./lamplight";
 import { weathered } from "./weathering";
 import { softenShadows } from "./visibility";
@@ -27,8 +28,7 @@ export const rand = (n: number) => {
   return t - Math.floor(t);
 };
 
-type Form =
-  "branch" | "leaves" | "roof" | "stone" | "drum" | "box" | "post" | "spire" | "rock" | "glow" | "band" | "spire4";
+type Form = keyof typeof shapes | "roof";
 type Stamp = { matrix: THREE.Matrix4; color: string };
 
 // All bays share this single mesh. Pitch around X so the boards run the
@@ -54,25 +54,41 @@ export function galleryRoof() {
   return mergeGeometries(pieces);
 }
 
-const shapes = () => ({
-  leaves: leafSpray(),
-  branch: new THREE.CylinderGeometry(0.55, 1, 1, 7),
-  drum: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
-  stone: new THREE.BoxGeometry(),
-  box: new THREE.BoxGeometry(),
-  post: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
-  spire: new THREE.CylinderGeometry(0.045, 0.5, 1, 12),
-  rock: new THREE.DodecahedronGeometry(0.5),
-  glow: new THREE.BoxGeometry(),
-  band: new THREE.CylinderGeometry(0.5, 0.45, 1, 12),
-  spire4: new THREE.CylinderGeometry(0.02, 0.707, 1, 4).rotateY(Math.PI / 4),
-});
+const shapes = {
+  leaves: () => leafSpray(),
+  fallen: () => leafSpray("fallen"),
+  compass: () => compassRose(),
+  planter: () => planter(),
+  branch: limb,
+  twig: () => new THREE.CylinderGeometry(.55, 1, 1, 6),
+  drum: () => new THREE.CylinderGeometry(.5, .5, 1, 12),
+  stone: () => new THREE.BoxGeometry(),
+  box: () => new THREE.BoxGeometry(),
+  post: () => new THREE.CylinderGeometry(.5, .5, 1, 12),
+  spire: () => new THREE.CylinderGeometry(.045, .5, 1, 12),
+  rock: () => new THREE.DodecahedronGeometry(.5),
+  glow: () => new THREE.BoxGeometry(),
+  band: () => new THREE.CylinderGeometry(.5, .45, 1, 12),
+  spire4: () => new THREE.CylinderGeometry(.02, .707, 1, 4).rotateY(Math.PI / 4),
+};
+
+const distant: Partial<Record<Form, () => THREE.BufferGeometry>> = {
+  leaves: () => leafSpray("distant"),
+  branch: shapes.twig,
+  compass: () => compassRose(32),
+  planter: () => planter(16),
+};
 
 export class Workshop {
   private stamps = new Map<string, { kind: Form; parts: Stamp[] }>();
   private up = new THREE.Vector3(0, 1, 0);
   stamp(kind: Form, p: Point, size: Point, color: string, rotation: THREE.Quaternion = new THREE.Quaternion()) {
-    const name = kind + "-" + Math.floor((p[0] + 20) / 48) + "-" + Math.floor((p[2] + 24) / 48);
+    // Keep the upper gardens in separate batches even when their trees
+    // share a courtyard with ivy many floors below.
+    const garden = kind === "leaves" || kind === "planter" || kind === "branch" || kind === "twig";
+    const name = garden
+      ? [kind, Math.floor(p[0] / 32), Math.floor(p[1] / 24), Math.floor(p[2] / 32)].join("/")
+      : kind + "-" + Math.floor((p[0] + 20) / 48) + "-" + Math.floor((p[2] + 24) / 48);
     const batch = this.stamps.get(name) ?? { kind, parts: [] };
     batch.parts.push({
       matrix: new THREE.Matrix4().compose(new THREE.Vector3(...p), rotation, new THREE.Vector3(...size)),
@@ -118,7 +134,7 @@ export class Workshop {
   branch(a: Point, b: Point, radius: number, color: string) {
     const delta = new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
     this.stamp(
-      "branch",
+      radius < .11 ? "twig" : "branch",
       [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
       [radius, delta.length() + radius * 0.5, radius],
       color,
@@ -137,42 +153,57 @@ export class Workshop {
     );
   }
   build(patina?: THREE.Texture) {
-    const g = shapes();
+    // Only allocate shapes used by this workshop (the waterwheel just uses boxes).
+    const shapesInUse = new Map<() => THREE.BufferGeometry, THREE.BufferGeometry>();
+    function shared(make: () => THREE.BufferGeometry) {
+      const existing = shapesInUse.get(make);
+      if (existing) return existing;
+      const geometry = make();
+      shapesInUse.set(make, geometry);
+      return geometry;
+    }
+    const detail: { mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[] = [];
+    const lastEye = new THREE.Vector3(Infinity, Infinity, Infinity);
     const plain = softenShadows(
       patina ? weathered(patina, false) : new THREE.MeshStandardMaterial({ roughness: 0.79, flatShading: true }),
     );
     const ashlar = patina && softenShadows(weathered(patina, true));
-    const roof = patina && galleryRoof();
     const tiles = patina && softenShadows(weathered(patina, false));
     if (tiles) tiles.vertexColors = true;
+    const bark = softenShadows(patina ? weathered(patina, false) : new THREE.MeshStandardMaterial({ roughness: .9 }));
+    bark.flatShading = false;
+    const inlay = softenShadows(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .67, metalness: .17 }));
     const foliage = softenShadows(
       new THREE.MeshStandardMaterial({
         side: THREE.DoubleSide,
         vertexColors: true,
         roughness: 1,
-        flatShading: true,
       }),
     );
     const glow = softenShadows(new THREE.MeshStandardMaterial({ emissive: "#ff8f20", emissiveIntensity: 0.83 }));
     const group = new THREE.Group();
     const lamps: THREE.Matrix4[] = [];
     for (const { kind, parts } of this.stamps.values()) {
-      const geometry = kind === "roof" ? roof : g[kind];
+      const geometry = shared(kind === "roof" ? galleryRoof : shapes[kind]);
       let material: THREE.MeshStandardMaterial | undefined = plain;
-      if (kind === "leaves") material = foliage;
+      if (kind === "leaves" || kind === "fallen") material = foliage;
+      else if (kind === "branch" || kind === "twig") material = bark;
+      else if (kind === "compass" || kind === "planter") material = inlay;
       else if (kind === "roof") material = tiles;
       else if (kind === "stone" || kind === "drum") material = ashlar ?? plain;
       else if (kind === "glow") material = glow;
-      if (!geometry || !material) throw new Error("Missing surface for " + kind);
+      if (!material) throw new Error("Missing surface for " + kind);
       const mesh = new THREE.InstancedMesh(geometry, material, parts.length);
       parts.forEach(({ matrix, color }, i) => {
         mesh.setMatrixAt(i, matrix);
         if (kind === "glow") lamps.push(matrix);
         mesh.setColorAt(i, new THREE.Color(color));
       });
-      mesh.castShadow = kind !== "glow";
-      mesh.receiveShadow = mesh.castShadow;
+      mesh.receiveShadow = kind !== "glow";
+      mesh.castShadow = mesh.receiveShadow && kind !== "compass" && kind !== "fallen" && kind !== "twig";
       mesh.computeBoundingSphere();
+      const coarse = distant[kind];
+      if (coarse) detail.push({ mesh, near: geometry, far: shared(coarse) });
       group.add(mesh);
     }
     const halos = lamps.length ? lamplight(lamps) : null;
@@ -180,14 +211,26 @@ export class Workshop {
     this.stamps.clear();
     return {
       group,
+      updateDetail(eye: THREE.Vector3) {
+        if (lastEye.distanceToSquared(eye) < .25) return;
+        lastEye.copy(eye);
+        for (const { mesh, near, far } of detail) {
+          const sphere = mesh.boundingSphere!;
+          // Use the nearest edge of the entire batch. A dead band avoids
+          // alternating levels when the camera settles near a threshold.
+          const distance = sphere.radius + (mesh.geometry === near ? 20 : 17);
+          mesh.geometry = eye.distanceToSquared(sphere.center) < distance ** 2 ? near : far;
+        }
+      },
       dispose() {
         group.children.forEach((child) => (child as THREE.InstancedMesh).dispose());
-        Object.values(g).forEach((shape) => shape.dispose());
+        shapesInUse.forEach((shape) => shape.dispose());
         ashlar?.dispose();
         tiles?.dispose();
-        roof?.dispose();
         plain.dispose();
         foliage.dispose();
+        bark.dispose();
+        inlay.dispose();
         glow.dispose();
         halos?.dispose();
       },

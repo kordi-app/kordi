@@ -13,12 +13,12 @@ from mathutils import Vector
 FISH_CLIENT = Path.cwd()
 FISH_BASE = Path("/tmp/kordi-fish-bases")
 FISH_HEROES = {"hammerhead", "mantaRay", "whaleShark"}
-FISH_EXPANSION = ("crucian", "bitterling", "catfish", "mandarinFish", "arcticChar", "pollock", "moorishIdol", "cardinalfish")
+FISH_EXPANSION = ("crucian", "bitterling", "catfish", "mandarinFish", "arcticChar", "pollock", "moorishIdol", "cardinalfish", "bellTrout")
 FISH_RESIDENTS = ('stripedShiner', 'darkChub', 'ayu', 'lenok', 'cherrySalmon', 'carp', 'koi', 'grassCarp', 'silverCarp', 'loach', 'spinedLoach', 'gudgeon', 'perch', 'bluegill', 'bass', 'snakehead', 'riverEel', 'bullhead', 'icefish', 'shiner', 'capelin', 'atkaMackerel', 'sablefish', 'lumpfish', 'bonito', 'yellowTang', 'emperorAngel', 'sergeantMajor', 'squirrelfish', 'barracuda')
 FISH_FLAT = {"stingray", "flyingfish", "seaRobin", "halibut", "butterflyfish"}
 FISH_EELS = {"oarfish", "morayEel", "needlefish", "wolffish"}
 FISH_ROAM = {"amberjack", "bluefinTuna", "herring", "mackerel", "sardine", "smelt", "swordfish", "sailfish",
-             "atlanticSalmon", "mahiMahi", "minnow", "trout"}
+             "atlanticSalmon", "mahiMahi", "minnow", "trout", "bellTrout"}
 FISH_STILL = {"seahorse", "crayfish", "pufferfish"}
 
 

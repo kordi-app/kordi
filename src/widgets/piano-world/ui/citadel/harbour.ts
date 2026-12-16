@@ -27,11 +27,7 @@ function planterTree(b: Workshop, x: number, y: number, z: number) {
   const gold = rand(seed + 7) > 0.47;
   const palette = gold ? ["#984f20", "#df802b", "#f0aa33", "#ffdb60"] : ["#526128", "#7b8d32", "#adab39", "#e8c44d"];
 
-  b.post(x, y + 0.47, z, 1.17, 0.84, stone, "band");
-  b.post(x, y + 0.14, z, 1.16, 0.19, limestone);
-  b.post(x, y + 0.82, z, 1.2, 0.08, brass);
-  b.post(x, y + 0.96, z, 1.25, 0.21, limestone);
-  b.post(x, y + 1.07, z, 1.08, 0.05, "#393528");
+  b.stamp("planter", [x, y, z], [1, 1, 1], "#ffffff");
   const base = point(angle, 0.04, 1.04);
   const fork = point(angle, 0.24, 2.32);
   const heart = point(angle + 1.9, 0.13, 3.64);
