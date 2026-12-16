@@ -216,7 +216,10 @@ it("never pulls in or eases back out when crossing the cathedral pillar or the s
       for (let i = 0; i <= 3 * fps; i++) {
         p.x = 37 - 3 * Math.min(2, i / fps);
         const { eye, distance } = tick();
-        expect(eye.sub(p).distanceTo(initial)).toBeLessThan(1e-6);
+        // The camera may turn round a persistent wall after the crossing.
+        if (i <= 2 * fps) expect(eye.clone().sub(p).distanceTo(initial)).toBeLessThan(1e-6);
+        expect(eye.distanceTo(p)).toBeCloseTo(initial.length(), 6);
+        expect(eye.y - p.y).toBeCloseTo(initial.y, 6);
         expect(distance).toBeCloseTo(arm, 6);
       }
     }
@@ -229,6 +232,62 @@ it("never pulls in or eases back out when crossing the cathedral pillar or the s
       }
     }
   }
+});
+
+it("waits behind a pillar, moves along one arc and holds the clear side at every frame rate", () => {
+  const p = new Vector3(34, 28, -22);
+  for (const fps of [30, 60, 120]) {
+    const state = createKeepCamera();
+    let previous = 0;
+    for (let i = 0; i <= 2 * fps; i++) {
+      const { eye, distance } = follow(p, 0, state, 1 / fps);
+      if (i / fps < 0.35) expect(state.yaw).toBe(0);
+      expect(Math.abs(state.yaw - previous)).toBeLessThan(3 / fps);
+      expect(Math.abs(state.yaw)).toBeGreaterThanOrEqual(Math.abs(previous));
+      expect(eye.distanceTo(p)).toBeCloseTo(offset.length(), 6);
+      expect(distance).toBeCloseTo(arm, 6);
+      previous = state.yaw;
+    }
+    expect(Math.abs(state.yaw)).toBeGreaterThan(0.2);
+    expect(Math.abs(state.yaw)).toBeLessThan(Math.PI / 4);
+    expect(state.sight.turn).toBe(0);
+  }
+});
+
+it("keeps the chosen heading on a slow crossing and stops correcting as soon as walking resumes", () => {
+  const state = createKeepCamera();
+  const p = new Vector3(34.3, 28, -22);
+  for (let i = 0; i <= 120; i++) {
+    p.x = 34.3 - i / 400;
+    follow(p, 0, state);
+    expect(state.yaw).toBe(0);
+  }
+  for (let i = 0; i < 32; i++) follow(p, 0, state);
+  const mid = state.yaw;
+  expect(state.sight.turn).not.toBe(0);
+  for (let i = 0; i < 60; i++) {
+    p.x -= 0.06;
+    follow(p, 0, state);
+    expect(state.yaw).toBeCloseTo(mid, 8);
+  }
+  expect(state.sight.turn).toBe(0);
+});
+
+it("yields to manual input during recovery and clears the correction on re-entry", () => {
+  const p = new Vector3(34, 28, -22);
+  const state = createKeepCamera();
+  for (let i = 0; i < 32; i++) follow(p, 0, state);
+  const mid = state.yaw;
+  expect(state.sight.turn).not.toBe(0);
+  const input = -0.15 * Math.sign(mid);
+  follow(p, input, state);
+  expect(state.sight.turn).toBe(0);
+  expect(Math.abs(state.yaw)).toBeLessThan(Math.abs(mid));
+  expect(Math.abs(state.yaw - mid)).toBeLessThan(0.05);
+  state.ready = false;
+  follow(p, 0, state);
+  expect(state.yaw).toBe(0);
+  expect(state.sight.bias).toBe(0);
 });
 
 it("clamps manual pitch without changing the orbit radius when looking down in the open", () => {

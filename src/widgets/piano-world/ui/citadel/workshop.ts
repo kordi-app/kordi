@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { leafSpray } from "./foliage";
 import { lamplight } from "./lamplight";
 import { weathered } from "./weathering";
-import { keepSurface } from "./visibility";
+import { softenShadows } from "./visibility";
 
 export type Point = [number, number, number];
 export const limestone = "#97988d",
@@ -136,16 +136,16 @@ export class Workshop {
       new THREE.Quaternion().setFromUnitVectors(this.up, delta.normalize()),
     );
   }
-  build(patina?: THREE.Texture, player = new THREE.Vector3()) {
+  build(patina?: THREE.Texture) {
     const g = shapes();
-    const plain = keepSurface(player,
+    const plain = softenShadows(
       patina ? weathered(patina, false) : new THREE.MeshStandardMaterial({ roughness: 0.79, flatShading: true }),
     );
-    const ashlar = patina && keepSurface(player, weathered(patina, true));
+    const ashlar = patina && softenShadows(weathered(patina, true));
     const roof = patina && galleryRoof();
-    const tiles = patina && keepSurface(player, weathered(patina, false));
+    const tiles = patina && softenShadows(weathered(patina, false));
     if (tiles) tiles.vertexColors = true;
-    const foliage = keepSurface(player,
+    const foliage = softenShadows(
       new THREE.MeshStandardMaterial({
         side: THREE.DoubleSide,
         vertexColors: true,
@@ -153,7 +153,7 @@ export class Workshop {
         flatShading: true,
       }),
     );
-    const glow = keepSurface(player, new THREE.MeshStandardMaterial({ emissive: "#ff8f20", emissiveIntensity: 0.83 }));
+    const glow = softenShadows(new THREE.MeshStandardMaterial({ emissive: "#ff8f20", emissiveIntensity: 0.83 }));
     const group = new THREE.Group();
     const lamps: THREE.Matrix4[] = [];
     for (const { kind, parts } of this.stamps.values()) {
@@ -175,7 +175,7 @@ export class Workshop {
       mesh.computeBoundingSphere();
       group.add(mesh);
     }
-    const halos = lamps.length ? lamplight(lamps, player) : null;
+    const halos = lamps.length ? lamplight(lamps) : null;
     if (halos) group.add(halos.mesh);
     this.stamps.clear();
     return {

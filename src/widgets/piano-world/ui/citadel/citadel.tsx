@@ -53,7 +53,7 @@ function Waterwheel({ player }: { player: THREE.Vector3 }) {
       for (const s of [-1, 1]) b.box(dx * 0.88, dy * 0.88, s * 0.85, 0.18, 1.24, 0.14, brass, 0, a);
     }
     b.box(0, 0, 0, 1, 1, 4, brass);
-    return b.build(undefined, player);
+    return b.build();
   });
   useFrame(({ clock }) => {
     wheel.group.rotation.z = (-(worldNow() % 18000) / 18000) * tau;
@@ -72,7 +72,7 @@ export default function Citadel({ player }: { player: THREE.Vector3 }) {
     architecture(b);
     harbour(b);
     vessel(b);
-    return b.build(patina, player);
+    return b.build(patina);
   });
   return (
     <group name="Windanchor Keep">

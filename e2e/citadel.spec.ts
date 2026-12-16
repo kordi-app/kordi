@@ -225,6 +225,8 @@ test("crossing behind a cathedral pillar never changes framing, even for one fra
         // The pillar is at (34, -18), between the camera and this lane.
         if (Math.abs(pos.x - 34) < 0.65) crossed = true;
         drift = Math.max(drift,
+          Math.abs(pos.z + 22),
+          Math.abs(keepView!.yaw - before.yaw),
           Math.abs(keepView!.distance - before.distance),
           Math.abs(keepView!.playerDistance - before.playerDistance),
           Math.abs(keepView!.zoom - before.zoom),
@@ -243,11 +245,24 @@ test("crossing behind a cathedral pillar never changes framing, even for one fra
   }
 });
 
-test("the sail loft keeps the full orbit against its back wall", async ({ page }) => {
+test("a persistent obstruction turns the view around the pillar without zooming", async ({ page }) => {
+  await startAt(page, 34, 28, -22);
+  await page.waitForFunction(() => Math.abs(window.__kordi!.keepView!.yaw) > 0.4);
+  const { keepView, walkView } = await page.evaluate(() => {
+    const { keepView, walkView } = window.__kordi!;
+    return { keepView, walkView };
+  });
+  expect(Math.abs(keepView!.yaw)).toBeLessThan(Math.PI / 4);
+  expect(keepView!.distance).toBeCloseTo(Math.hypot(8, 2.4), 5);
+  expect(walkView!.range).toBeCloseTo(8, 5);
+  expect(walkView!.feet).toBe(0);
+});
+
+test("the sail loft finds an open side at full distance against its back wall", async ({ page }) => {
   await startAt(page, -45.22, 20, 54.42);
   await expect(page.getByText("돛 수선소", { exact: true })).toBeVisible();
+  await page.waitForFunction(() => Math.abs(window.__kordi!.walkView!.yaw) > 1.2);
   const view = await page.evaluate(() => window.__kordi!.walkView!);
-  expect(view.yaw).toBeCloseTo(0);
   expect(view.range).toBeCloseTo(8, 5);
   expect(view.height).toBeCloseTo(23.95, 5);
 });

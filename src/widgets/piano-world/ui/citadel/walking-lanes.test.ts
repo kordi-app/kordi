@@ -1,7 +1,7 @@
 import { createKeepCamera, followKeep } from "./framing";
 import { REGIONS } from "../../engine/regions";
 import { it, expect } from "vitest";
-import { Raycaster, Vector3, Texture } from "three";
+import { type Mesh, Raycaster, Vector3, Texture } from "three";
 import { Workshop } from "./workshop";
 import { architecture } from "./architecture";
 import { vessel, harbour } from "./harbour";
@@ -133,7 +133,20 @@ it("keeps the orbit rigid even when the actual scenery crosses the line of sight
         ray.set(eye, target.sub(eye).normalize());
         const hits = ray.intersectObjects(meshes);
         if (x === -32.15) expect(hits.length, at).toBe(0);
-        if (x === 34 && i === 0) expect(hits.length, "cathedral pillar").toBeGreaterThan(0);
+        if ((x === 34 || x === -45.22) && i === 0) {
+          expect(hits.length, "solid pillar or sail loft wall").toBeGreaterThan(0);
+          for (const hit of hits) {
+            const mesh = hit.object as Mesh;
+            for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+              expect(mat.transparent).toBe(false);
+              expect(mat.opacity).toBe(1);
+              expect(mat.clippingPlanes).toBeNull();
+            }
+          }
+          for (let frame = 0; frame < 120; frame++) followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
+          ray.set(eye, target.sub(eye).normalize());
+          expect(ray.intersectObjects(meshes), at).toHaveLength(0);
+        }
         if (hits.length) obstructed++;
       }
     }
