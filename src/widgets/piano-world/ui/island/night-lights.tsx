@@ -5,56 +5,29 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { skyAt } from "../../engine/day-night";
 import { LAMPS, hash } from "../../engine/island";
-import { mergeParts, useBuilt } from "./shared";
+import { mergeParts, paint, useBuilt } from "./shared";
 
 const lathe = (points: number[][], segments: number) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments);
 
-/**
- * The cast-iron lamp, everything but the glass as one geometry (still one
- * instanced draw call): a stepped foot, a slender shaft with a collar, a
- * four-bar lantern cage and a little roof with a finial.
- */
-function lampIronGeometry() {
-  const parts: THREE.BufferGeometry[] = [
-    lathe(
-      [
-        [0.2, 0],
-        [0.2, 0.08],
-        [0.15, 0.12],
-        [0.13, 0.26],
-        [0.09, 0.32],
-        [0, 0.32],
-      ],
-      8,
-    ),
-    new THREE.CylinderGeometry(0.055, 0.075, 2.2, 8).translate(0, 1.4, 0),
-    new THREE.CylinderGeometry(0.1, 0.1, 0.05, 8).translate(0, 1.9, 0),
-    lathe(
-      [
-        [0.07, 2.42],
-        [0.16, 2.5],
-        [0.2, 2.52],
-        [0.2, 2.56],
-        [0, 2.56],
-      ],
-      8,
-    ),
-    // the roof: a flared cap and a finial ball
-    lathe(
-      [
-        [0.29, 3.0],
-        [0.27, 3.04],
-        [0.12, 3.2],
-        [0.04, 3.26],
-        [0.0, 3.26],
-      ],
-      8,
-    ),
-    new THREE.SphereGeometry(0.05, 8, 6).translate(0, 3.3, 0),
+/** Cast iron, brass bands and a fluted verdigris hood in one instanced draw. */
+export function lampIronGeometry() {
+  const iron = "#243c43", brass = "#e5af56";
+  const parts = [
+    paint(lathe([[.22, 0], [.22, .075], [.16, .12], [.125, .34], [.08, .42],
+      [.056, 2.24], [.086, 2.38], [.175, 2.49], [.23, 2.52], [.23, 2.56], [0, 2.56]], 10), iron),
+    paint(lathe([[.32, 3.02], [.30, 3.08], [.17, 3.14], [.082, 3.27], [0, 3.27]], 8), "#28736c"),
+    paint(lathe([[.056, 3.22], [.079, 3.3], [.042, 3.37], [0, 3.44]], 8), brass),
   ];
+  for (const [y, radius, height] of [[.11, .19, .042], [.38, .116, .06], [1.9, .095, .064],
+    [2.365, .11, .065], [2.55, .237, .047], [3.017, .322, .038]]) {
+    parts.push(paint(new THREE.CylinderGeometry(radius, radius, height, 10, 1, true).translate(0, y, 0), brass));
+  }
   for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-    parts.push(new THREE.BoxGeometry(0.03, 0.46, 0.03).translate(Math.cos(a) * 0.2, 2.78, Math.sin(a) * 0.2));
+    const a = k * Math.PI / 2 + Math.PI / 4;
+    parts.push(paint(new THREE.BoxGeometry(.035, .48, .035)
+      .rotateX(.117).translate(0, 2.78, .221).rotateY(a), iron));
+    parts.push(paint(new THREE.BoxGeometry(.019, .027, .32)
+      .rotateX(.68).translate(0, 3.15, .177).rotateY(a), brass));
   }
   return mergeParts(parts);
 }
@@ -158,7 +131,7 @@ export function NightLights() {
   return (
     <group>
       <instancedMesh ref={posts} args={[iron, undefined, LAMPS.length]} castShadow>
-        <meshStandardMaterial color="#2f2b27" roughness={0.5} metalness={0.45} />
+        <meshStandardMaterial vertexColors roughness={0.4} metalness={0.24} />
       </instancedMesh>
       <instancedMesh ref={bulbs} args={[glass, undefined, LAMPS.length]}>
         <meshStandardMaterial ref={bulbMaterial} color="#fff4d6" emissive="#ffcf7a" emissiveIntensity={0.1} />

@@ -11,6 +11,7 @@ import { BEACH_SHORE_GLSL } from "./beach-shore";
 import { SEA_MESH, SEA_SURFACE_GLSL } from "./sea-surface";
 import { PIANO_SURF_PHASE_GLSL } from "./piano-surf";
 import { PaintedMaterial, SAND, roundedRect } from "./shared";
+import { flagstones, pathStones } from "./flagstones";
 import { Water } from "./water";
 
 /**
@@ -221,37 +222,15 @@ function paintGround() {
     }
     ragged(edge, "#ad9869", 0.9, 5);
     softRect(path.x - path.w / 2, path.x + path.w / 2, path.z - path.d / 2, path.z + path.d / 2, "#c4ae82", 1.2, 3);
-    let course = 0;
-    for (let t = -length / 2 + 0.35; t < length / 2 - 0.9; course++) {
-      const k = p * 1000 + course;
-      const run = 0.95 + hash(k, 433) * 0.75;
-      const split = (hash(k, 434) - 0.5) * 0.5;
-      const lanes = [
-        [-across / 2 + 0.16, split - 0.07],
-        [split + 0.07, across / 2 - 0.16],
-      ];
-      lanes.forEach(([s0, s1], lane) => {
-        const j = k * 2 + lane;
-        if (hash(j, 435) < 0.08) return; // a stone gone missing here and there
-        const [cx, cz] = at(t + run / 2, (s0 + s1) / 2);
-        const w = (along ? run : s1 - s0) - 0.06;
-        const d = (along ? s1 - s0 : run) - 0.06;
-        const tone = 200 + Math.floor(hash(j, 436) * 20);
-        ctx.save();
-        ctx.translate(px(cx), pz(cz));
-        ctx.rotate((hash(j, 437) - 0.5) * 0.12);
-        // a dark lower edge first: the stone stands a finger proud of the earth
-        ctx.fillStyle = "rgba(128, 108, 76, 0.55)";
-        ctx.beginPath();
-        ctx.roundRect((-w / 2) * U + 1, (-d / 2) * U + 2, w * U, d * U, 0.24 * U);
-        ctx.fill();
-        ctx.fillStyle = `rgb(${tone + 12}, ${tone + 4}, ${tone - 14})`;
-        ctx.beginPath();
-        ctx.roundRect((-w / 2) * U, (-d / 2) * U, w * U, d * U, 0.24 * U);
-        ctx.fill();
-        ctx.restore();
-      });
-      t += run + 0.1;
+    ctx.fillStyle = "rgba(111, 88, 63, .55)";
+    for (const { x, z, w, d, angle } of pathStones(p)) {
+      ctx.save();
+      ctx.translate(px(x), pz(z));
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 * U + .45, -d / 2 * U + .6, w * U, d * U, .14 * U);
+      ctx.fill();
+      ctx.restore();
     }
   }
   // gravel specks between the stones
@@ -444,6 +423,7 @@ export function Ground({ surfAtlas }: { surfAtlas?: THREE.DataTexture } = {}) {
       grass: roundedRect(GROUND.x0, GROUND.x1, GROUND.z0, GROUND.z1, GRASS_RADIUS),
       sea: new THREE.PlaneGeometry(SEA_MESH.width, SEA_MESH.depth, SEA_MESH.width / SEA_MESH.step, SEA_MESH.depth / SEA_MESH.step).rotateX(-Math.PI / 2),
       stream: streamSurface(),
+      stones: flagstones(),
       sand: beachMaterial(),
     };
   }, []);
@@ -453,6 +433,9 @@ export function Ground({ surfAtlas }: { surfAtlas?: THREE.DataTexture } = {}) {
   return (
     <group>
       <ConcertGarden />
+      <mesh geometry={assets.stones} receiveShadow>
+        <meshStandardMaterial vertexColors flatShading roughness={.92} />
+      </mesh>
       <Water kind="sea" geometry={assets.sea} shore={SEA_SHORE} position={[0, SEA.level, 0]} surfAtlas={surfAtlas} />
       <mesh position={[0, -0.02, 0]} geometry={assets.beach} material={assets.sand.material} receiveShadow />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} geometry={assets.grass} receiveShadow>

@@ -11,37 +11,29 @@ import { lerpAngle } from "../../engine/physics";
 import { COLLECTION_BY_SITE, type Fish, type FishingSite } from "../../lib/fishing-catalog";
 import { SHADOW_PROFILES } from "../../fishing-water";
 import { debugSeam } from "../../lib/debug-seam";
-import { mergeParts, paint, useBuilt } from "../island/shared";
+import { useBuilt } from "../island/shared";
+import { HABITATS, aquariumBeds, aquariumCabinet, aquariumGlass } from "./aquarium-geometry";
 import { buildFishModel } from "./models/specimen";
 
-const { x, z, width, depth } = HALL_AQUARIUM;
+const { x, z } = HALL_AQUARIUM;
 const BRASS = "#9a7751";
-const FRAME = "#334745";
 const FISH_SKIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .66 });
-const HABITATS = [
-  { site: "stream", x: -2.27, gravel: "#9e9475", water: "#7cbba7", stone: "#6e8a80" },
-  { site: "front", x: 0, gravel: "#c8ab7e", water: "#75cbc8", stone: "#ad7d69" },
-  { site: "north", x: 2.27, gravel: "#8d8f9b", water: "#81b4c9", stone: "#668095" },
-] as const;
-
-type XYZ = [number, number, number];
-const beam = (position: XYZ, size: XYZ, color: string) =>
-  paint(new THREE.BoxGeometry(...size).translate(...position), color);
 
 function Cabinet() {
-  const solid = useBuilt(() => mergeParts([
-    beam([0, .28, 0], [width + .18, .56, depth + .24], "#58594a"),
-    beam([0, 2.27, 0], [width, .16, depth + .03], FRAME),
-    ...[-3.42, -1.135, 1.135, 3.42].flatMap(dx => [-.86, .86].map(dz =>
-      beam([dx, 1.42, dz], [.10, 1.68, .095], FRAME))),
-  ]));
-  const trim = useBuilt(() => mergeParts([
-    beam([0, .57, 0], [width, .12, depth + .08], BRASS),
-    beam([0, 2.36, 0], [width + .08, .042, depth + .09], BRASS),
-  ]));
+  const cabinet = useBuilt(aquariumCabinet);
+  const beds = useBuilt(aquariumBeds);
+  const glass = useBuilt(aquariumGlass);
   return <>
-    <mesh geometry={solid} receiveShadow><meshStandardMaterial vertexColors roughness={.63} /></mesh>
-    <mesh geometry={trim} receiveShadow><meshStandardMaterial vertexColors roughness={.63} metalness={.36} /></mesh>
+    <mesh geometry={cabinet} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={.47} metalness={.17} />
+    </mesh>
+    <mesh geometry={beds}>
+      <meshStandardMaterial vertexColors roughness={.79} side={THREE.DoubleSide} />
+    </mesh>
+    <mesh geometry={glass} renderOrder={3}>
+      <meshStandardMaterial vertexColors transparent opacity={.29} depthWrite={false}
+        side={THREE.DoubleSide} forceSinglePass roughness={.28} />
+    </mesh>
   </>;
 }
 
@@ -81,31 +73,7 @@ function ExhibitFish({ fish, replica = false, displayX = 0, join }: {
 
 function Habitat({ theme, donated, join }: { theme: typeof HABITATS[number]; donated: readonly Fish[]; join: SwimRegistration }) {
   const species = COLLECTION_BY_SITE[theme.site] as readonly Fish[];
-  const bed = useBuilt(() => mergeParts([-.72, -.14, .57].flatMap((dx, i) => {
-    const pose = new THREE.Matrix4().makeRotationY(i * .9).setPosition(dx, .78, -.34 + i * .13);
-    const rock = new THREE.DodecahedronGeometry(1, 0).scale(.29 - i * .039, .19 + i * .042, .25);
-    rock.computeVertexNormals();
-    const sprouts = [0, 1, 2].map((j) => paint(new THREE.SphereGeometry(1, 6, 6)
-      .scale(.053, .25 + j * .078, .032).rotateZ((j - 1) * .24).rotateX(.12)
-      .translate(j * .073 - .03, .14 + j * .06, 0),
-    theme.site === "front" && i === 1 ? "#db927d" : i % 2 ? "#548e65" : "#507a70"));
-    return [paint(rock, theme.stone), ...sprouts].map(part => part.applyMatrix4(pose));
-  })));
   return <group position={[theme.x, 0, 0]} name={`aquarium-${theme.site}`}>
-    <mesh position={[0, .66, 0]} receiveShadow>
-      <boxGeometry args={[2.17, .15, 1.6]} /><meshStandardMaterial color={theme.gravel} roughness={.63} />
-    </mesh>
-    {[-1.073, 1.073].map(dx => (
-      <mesh key={dx} position={[dx, 1.45, 0]} rotation={[0, Math.PI / 2, 0]} renderOrder={3}>
-        <planeGeometry args={[1.68, 1.48]} />
-        <meshStandardMaterial color={theme.water} side={THREE.DoubleSide} transparent opacity={.21} depthWrite={false} roughness={.45} />
-      </mesh>
-    ))}
-    <mesh geometry={bed}><meshStandardMaterial vertexColors roughness={.9} /></mesh>
-    <mesh position={[0, 2.09, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
-      <planeGeometry args={[2.13, 1.51]} />
-      <meshStandardMaterial color={theme.water} transparent opacity={.24} depthWrite={false} roughness={.32} />
-    </mesh>
     {donated.filter(fish => species.includes(fish)).map(fish => <ExhibitFish key={fish} fish={fish} join={join} />)}
   </group>;
 }
@@ -145,16 +113,10 @@ export function HallAquarium({ donated, models }: { donated: readonly Fish[]; mo
   }, []);
   return <group ref={root} position={[x, 0, z]} name="hall-aquarium">
     <Cabinet />
-    {[-.855, .855].map((dz, i) => (
-      <mesh key={dz} position={[0, 1.42, dz]} renderOrder={i === 0 ? 1 : 4}>
-        <planeGeometry args={[6.87, 1.65]} />
-        <meshStandardMaterial color={i === 0 ? "#74aaa4" : "#b2e2de"} side={THREE.DoubleSide} transparent opacity={i === 0 ? .3 : .11} roughness={.3} depthWrite={false} />
-      </mesh>
-    ))}
     {HABITATS.map(theme => <Habitat key={theme.site} theme={theme} donated={donated} join={join} />)}
     {models.map((fish, i) => <ExhibitFish key={fish} fish={fish} replica
       displayX={(i - (models.length - 1) / 2) * Math.min(.55, 6.25 / Math.max(1, models.length - 1))} />)}
-    <Html position={[0, 2.79, 0]} center distanceFactor={11} pointerEvents="none" zIndexRange={[20, 0]}>
+    <Html position={[0, 3.02, 0]} center distanceFactor={11} pointerEvents="none" zIndexRange={[20, 0]}>
       <span className="block rounded border border-[#c3a674] bg-[#233d40]/92 px-3 py-1 text-sm font-semibold whitespace-nowrap text-[#ffedc9]">
         {t("aquarium")}
       </span>

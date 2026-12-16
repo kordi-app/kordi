@@ -86,3 +86,61 @@ export function shrubSprigs(detail: boolean) {
   }
   return plant.build();
 }
+
+/** Six cupped petals, each with a lighter lip and a crease down the middle. */
+export function flowerPetals() {
+  const plant = new Sprigs();
+  const head = .56;
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    const c = Math.cos(a), s = Math.sin(a);
+    const first = plant.positions.length / 3;
+    const lift = .016 * Math.cos(a + .6);
+    const point = (r: number, w: number, h: number, shade: number) => {
+      plant.positions.push(c * r - s * w, head + h + lift * r / .14, s * r + c * w);
+      plant.colors.push(shade, shade, shade);
+    };
+    point(.015, 0, 0, .54);
+    point(.076, -.049, .036, .94);
+    point(.088, 0, .02, .83);
+    point(.076, .049, .036, 1.02);
+    point(.13, -.027, .052, 1.24);
+    point(.13, .027, .052, 1.19);
+    const n = first;
+    plant.indices.push(n, n+2, n+1, n, n+3, n+2, n+1, n+2, n+4, n+2, n+5, n+4, n+2, n+3, n+5);
+  }
+  return plant.build();
+}
+
+/** The seed head stays gold across all petal colours. */
+export function flowerStem() {
+  const plant = new Sprigs();
+  for (let i = 0; i < 2; i++) {
+    plant.blade(0, .14 + i * .13, 0, i * 2.6, .095, .155, .046, false, .9);
+  }
+  for (let i = 0; i < plant.colors.length; i += 3) {
+    plant.colors[i] *= .21;
+    plant.colors[i + 1] *= .53;
+    plant.colors[i + 2] *= .085;
+  }
+  const stem = plant.positions.length / 3;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    for (const y of [-.02, .565]) {
+      plant.positions.push(.018 * Math.cos(a), y, .018 * Math.sin(a));
+      plant.colors.push(.14, .36, .065);
+    }
+    const n = stem + i * 2, next = stem + (i + 1) % 4 * 2;
+    plant.indices.push(n, n+1, next, next, n+1, next+1);
+  }
+  const pollen = plant.positions.length / 3;
+  plant.positions.push(0, .622, 0);
+  plant.colors.push(1, .81, .15);
+  for (let i = 0; i < 7; i++) {
+    const a = i * Math.PI * 2 / 7;
+    plant.positions.push(.052 * Math.cos(a), .572, .052 * Math.sin(a));
+    plant.colors.push(.98, .4, .022);
+    plant.indices.push(pollen, pollen + 1 + (i+1) % 7, pollen + 1 + i);
+  }
+  return plant.build();
+}

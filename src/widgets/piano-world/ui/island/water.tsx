@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { quality } from "../quality";
 import { skyAt } from "../../engine/day-night";
 import { SEA, STREAM_ROCKS, WATER_RIPPLES, WATER_RIPPLE_SECONDS, waterRipples } from "../../engine/water";
+import { waterInView } from "./reflection-budget";
 import { excludeFromWaterReflection, reflectionUniforms } from "./water-reflection";
 import { CastPreviewContext } from "../neon-fishing/cast-preview";
 
@@ -488,9 +489,16 @@ export function Water({
   }, [kind, shore, opacity, surfAtlas, castPreview]);
   useEffect(() => () => material.dispose(), [material]);
 
-  useFrame(({ clock }) => {
-    const m = mesh.current?.material as THREE.ShaderMaterial | undefined;
-    if (!m) return;
+  const seaView = useMemo(() => kind === "sea" ? { frustum: new THREE.Frustum(), matrix: new THREE.Matrix4() } : null, [kind]);
+  useFrame(({ clock, camera }) => {
+    if (!mesh.current) return;
+    if (seaView) {
+      camera.updateMatrixWorld();
+      seaView.frustum.setFromProjectionMatrix(seaView.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      mesh.current.visible = waterInView(seaView.frustum, "sea");
+      if (!mesh.current.visible) return;
+    }
+    const m = mesh.current.material as THREE.ShaderMaterial;
     const now = clock.elapsedTime;
     m.uniforms.uTime.value = now;
     if (now - last.current < 0.25) return;

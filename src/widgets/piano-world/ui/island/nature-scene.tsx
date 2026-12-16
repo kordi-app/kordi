@@ -9,24 +9,24 @@ import { useWorldMotion } from "../hooks/use-world-motion";
 import { weatherAt, worldNow } from "../../world-clock";
 import { makeSceneMeshesHook } from "../scene-mesh-kit";
 import { blocksFishingSight, FishingSightContext } from "../neon-fishing/fishing-sight";
-import { grassTuft, shrubSprigs } from "./ground-plants";
+import { flowerPetals, flowerStem, grassTuft, shrubSprigs } from "./ground-plants";
 import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
+import { fillMeadow, MeadowView, type PlantInstance } from "./meadow-view";
+import { excludeFromWaterReflection } from "./water-reflection";
 import { weatheredStone } from "./weathered-stone";
 import { hash } from "../../engine/island";
+import { HALL_AQUARIUM } from "../../engine/hall-aquarium";
 import { spatialBatches } from "../../engine/spatial-batches";
 import { BED_FLOWERS, BLOSSOMS, BUSHES, GRASS as ALL_GRASS, WILD_FLOWERS, ROCKS, TREES, woodland, type Tree } from "../../engine/nature";
 
 /**
- * Woods and grass share models and wind, but their local instance batches
- * also let the main, shadow and mirror cameras reject offscreen plants.
+ * Trees use spatial batches for shadows and reflections. Small plants share
+ * a few visible instance lists that only change when the camera moves.
  */
 
 /** Lighter devices draw every n-th tuft and flower */
 const thin = <T,>(items: readonly T[]) => items.filter((_, i) => i % quality.undergrowthStride === 0);
 const GRASS = thin(ALL_GRASS);
-const GRASS_CELLS = spatialBatches(GRASS, 24);
-// A single island-wide shrub batch intersects every shadow and reflection camera.
-const BUSH_CELLS = spatialBatches(BUSHES, 48);
 // the plaza's beds are planted to look full: a bed thinned like the meadow would be bare soil
 const FLOWERS = [...thin(WILD_FLOWERS), ...BED_FLOWERS.filter((_, i) => i % Math.min(2, quality.undergrowthStride) === 0)];
 
@@ -211,42 +211,22 @@ const upright: Poser = (_, __, out) => {
   out.sx = out.sy = out.sz = 1;
 };
 
-function useInstances(
-  ref: React.RefObject<THREE.InstancedMesh | null>,
-  items: readonly Placed[],
-  color?: (i: number, out: THREE.Color) => void,
-  pose: Poser = upright,
-  indices?: readonly number[],
-) {
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const matrix = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const euler = new THREE.Euler(0, 0, 0, "YXZ");
-    const at = new THREE.Vector3();
-    const size = new THREE.Vector3();
-    const tone = new THREE.Color();
-    const p: Pose = { sink: 0, tiltX: 0, tiltZ: 0, sx: 1, sy: 1, sz: 1 };
-    items.forEach((item, i) => {
-      upright(item, i, p);
-      const seed = indices?.[i] ?? i;
-      pose(item, seed, p);
-      q.setFromEuler(euler.set(p.tiltX, item.turn, p.tiltZ));
-      at.set(item.x, -p.sink, item.z);
-      size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
-      mesh.setMatrixAt(i, matrix.compose(at, q, size));
-      if (color) {
-        color(seed, tone);
-        mesh.setColorAt(i, tone);
-      }
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    // Vertex shader sway can move tips just outside the rest-pose bounds.
-    if (mesh.boundingSphere) mesh.boundingSphere.radius += .5;
-  }, [ref, items, color, pose, indices]);
+/** Pose and colour depend on the planting index, never on camera order. */
+function plantInstances(items: readonly Placed[], tint: (i: number, out: THREE.Color) => void, pose: Poser): PlantInstance[] {
+  const q = new THREE.Quaternion();
+  const euler = new THREE.Euler(0, 0, 0, "YXZ");
+  const at = new THREE.Vector3(), size = new THREE.Vector3();
+  const p: Pose = { sink: 0, tiltX: 0, tiltZ: 0, sx: 1, sy: 1, sz: 1 };
+  return items.map((item, i) => {
+    upright(item, i, p);
+    pose(item, i, p);
+    q.setFromEuler(euler.set(p.tiltX, item.turn, p.tiltZ));
+    at.set(item.x, -p.sink, item.z);
+    size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
+    const color = new THREE.Color();
+    tint(i, color);
+    return { centre: new THREE.Vector3(item.x, .45, item.z), matrix: new THREE.Matrix4().compose(at, q, size), color };
+  });
 }
 
 /** Blend smoothly along a palette at `t` (0–1). */
@@ -336,7 +316,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
   const camera = useThree((state) => state.camera);
   const sight = useContext(FishingSightContext);
   const occlusion = useRef({ sampledAt: -Infinity, active: false, hit: new THREE.Vector3() });
-  const last = useRef(new THREE.Vector2(Infinity, Infinity));
+  const view = useMemo(() => new MeadowView(), []);
   const [lowTrunk, lowLeaf] = low;
   const [highTrunk, highLeaf] = high ?? [];
   const batches = useMemo(() => {
@@ -364,7 +344,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
         color(i, tone);
         const leaf = tone.clone();
         trunkColor(i, tone);
-        return { matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z, bounds: treeBounds, hidden: false };
+        return { matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z, bounds: treeBounds, hidden: false, level: -1 };
       });
       return {
         key,
@@ -384,16 +364,28 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
       const farA = meshes[0].current, farB = meshes[1].current;
       const nearA = meshes[2].current, nearB = meshes[3].current;
       if (!farA || !farB) continue;
+      // Offscreen trees still cast shadows and appear in the water. Keep
+      // their light versions beyond a buffer around the visible crowns.
+      let changed = false;
+      for (const item of cells) {
+        const distance = (item.x - x) ** 2 + (item.z - z) ** 2;
+        const visible = !item.hidden && (!shortRange || distance <= 68 ** 2);
+        const detailedTree = nearA && nearB && distance < range ** 2 && (inspect || view.frustum.intersectsBox(item.bounds));
+        const level = !visible ? 0 : detailedTree ? 2 : 1;
+        if (level !== item.level) {
+          changed = true;
+          item.level = level;
+        }
+      }
+      if (!changed) continue;
       // A far tree on the other side of a cell shouldn't keep the entire
       // detailed batch in the camera, shadow map or reflection.
       nearBounds.makeEmpty();
       farBounds.makeEmpty();
       let nearCount = 0, farCount = 0;
       for (const item of cells) {
-        if (item.hidden) continue;
-        const distance = (item.x - x) ** 2 + (item.z - z) ** 2;
-        if (shortRange && distance > 68 ** 2) continue; // beyond the minimal-tier Hall fog
-        const near = nearA && nearB && distance < range ** 2;
+        if (!item.level) continue;
+        const near = item.level === 2;
         const trunk = near ? nearA! : farA, leaf = near ? nearB! : farB;
         (near ? nearBounds : farBounds).union(item.bounds);
         const i = near ? nearCount++ : farCount++;
@@ -416,32 +408,32 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     }
-    last.current.set(x, z);
   };
   useLayoutEffect(() => {
+    view.refresh(camera, 6);
     update(camera.position);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, batches, shortRange]);
+  }, [camera, batches, shortRange, inspect, view]);
   useFrame(({ camera, clock }) => {
-    const view = occlusion.current;
+    const occluder = occlusion.current;
     const fishing = !inspect && !!sight?.active;
     const time = clock.elapsedTime;
     let hiddenChanged = false;
-    if (fishing !== view.active || (fishing && time - view.sampledAt >= 0.075)) {
-      view.sampledAt = time;
-      view.active = fishing;
+    if (fishing !== occluder.active || (fishing && time - occluder.sampledAt >= 0.075)) {
+      occluder.sampledAt = time;
+      occluder.active = fishing;
       // Skip only trees on the finite camera-to-angler or camera-to-float lines.
       // Physics keeps the trees solid. The normal batches restore them when fishing ends.
       for (const { cells } of batches) {
         for (const tree of cells) {
-          const hidden = fishing && sight ? blocksFishingSight(sight, tree.bounds, view.hit) : false;
+          const hidden = fishing && sight ? blocksFishingSight(sight, tree.bounds, occluder.hit) : false;
           if (hidden === tree.hidden) continue;
           tree.hidden = hidden;
           hiddenChanged = true;
         }
       }
     }
-    if (hiddenChanged || (detailed || shortRange) && (camera.position.x - last.current.x) ** 2 + (camera.position.z - last.current.y) ** 2 > 16) {
+    if (((detailed || shortRange) && view.refresh(camera, 6)) || hiddenChanged) {
       update(camera.position);
     }
   });
@@ -484,23 +476,30 @@ function Trees({ inspect }: { inspect: boolean }) {
   );
 }
 
-function Undergrowth() {
+// Clear the cabinet and its shelf after posing, so the other plants keep their seeds.
+function outsideCabinet({ centre }: PlantInstance) {
+  return Math.abs(centre.x - HALL_AQUARIUM.x) > HALL_AQUARIUM.width / 2 + .35 ||
+    Math.abs(centre.z - HALL_AQUARIUM.z) > HALL_AQUARIUM.depth / 2 + .55;
+}
+
+function Undergrowth({ inspect }: { inspect: boolean }) {
   const models = useHallFallsMeshes();
-  return <UndergrowthBatch key={models ? "blender" : "fallback"} models={models} />;
+  const instances = useMemo(() => ({
+    grass: plantInstances(GRASS, grassColor, grassPose).filter(outsideCabinet),
+    bushes: plantInstances(BUSHES, bushColor, bushPose),
+    flowers: plantInstances(FLOWERS, petalColor, flowerPose).filter(outsideCabinet),
+    rocks: plantInstances(ROCKS, rockColor, rockPose),
+  }), []);
+  return <UndergrowthBatch key={`${models ? "blender" : "fallback"}-${inspect}`} models={models} instances={instances} inspect={inspect} />;
 }
 
-function PlantBatch({ cell, geometry, material, bush = false }: {
-  cell: typeof GRASS_CELLS[number] | typeof BUSH_CELLS[number];
-  geometry: THREE.BufferGeometry;
-  material: THREE.Material;
-  bush?: boolean;
+function UndergrowthBatch({ models, instances, inspect }: {
+  models: HallFallsMeshes | null;
+  instances: Record<"grass" | "bushes" | "flowers" | "rocks", PlantInstance[]>;
+  inspect: boolean;
 }) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  useInstances(mesh, cell.items, bush ? bushColor : grassColor, bush ? bushPose : grassPose, cell.indices);
-  return <instancedMesh ref={mesh} args={[geometry, material, cell.items.length]} castShadow={bush} receiveShadow />;
-}
-
-function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
+  const grass = useRef<THREE.InstancedMesh>(null);
+  const bushes = useRef<THREE.InstancedMesh>(null);
   const rocks = useRef<THREE.InstancedMesh>(null);
   const stems = useRef<THREE.InstancedMesh>(null);
   const petals = useRef<THREE.InstancedMesh>(null);
@@ -517,33 +516,50 @@ function UndergrowthBatch({ models }: { models: HallFallsMeshes | null }) {
   }, [models, plants]);
   const assets = useMemo(
     () => ({
-      stem: new THREE.CylinderGeometry(0.018, 0.022, 0.55, 4).translate(0, 0.275, 0),
-      bloom: new THREE.IcosahedronGeometry(0.11, 0).scale(1, 0.6, 1).translate(0, 0.57, 0),
+      stem: flowerStem(),
+      bloom: flowerPetals(),
       bushMaterial: swaying({ roughness: 0.87, vertexColors: true, side: THREE.DoubleSide }, 0.03, [0, 1, 0.74, 1.08]),
       rockMaterial: swaying({ roughness: 0.95, vertexColors: true, flatShading: true }, 0, [0, 0.9, 0.8, 1.05]),
       // roots only a little darker than the painted ground they grow from, so a tuft reads as
       // part of the lawn rather than a dark weed on it
       grassMaterial: swaying({ roughness: 0.9, vertexColors: true, side: THREE.DoubleSide }, 0.16, [0, 0.50, 0.91, 1.15]),
-      stemMaterial: swaying({ color: "#6f9f52", roughness: 0.9 }, 0.2),
-      petalMaterial: swaying({ roughness: 0.6, emissive: "#222222" }, 0.2),
+      stemMaterial: swaying({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }, 0.2),
+      petalMaterial: swaying({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, emissive: "#222222" }, 0.2),
     }),
     [],
   );
   useEffect(() => () => Object.values(assets).forEach((a) => a.dispose()), [assets]);
-  useInstances(rocks, ROCKS, rockColor, rockPose);
-  useInstances(stems, FLOWERS, undefined, flowerPose);
-  useInstances(petals, FLOWERS, petalColor, flowerPose);
+  const view = useMemo(() => new MeadowView(), []);
+  useLayoutEffect(() => {
+    // Fishing raycasts rely on the full, stable rock list, even outside the shot.
+    fillMeadow(instances.rocks, null, rocks.current!);
+    rocks.current!.computeBoundingSphere();
+    if (inspect) {
+      fillMeadow(instances.grass, null, grass.current!);
+      fillMeadow(instances.flowers, null, petals.current!, stems.current!);
+      fillMeadow(instances.bushes, null, bushes.current!);
+    } else {
+      // The mirror can render before the first main-camera update.
+      bushes.current!.visible = false;
+    }
+  }, [instances, inspect]);
+  useFrame(({ camera }) => {
+    if (inspect || !view.refresh(camera, 3)) return;
+    fillMeadow(instances.grass, view.frustum, grass.current!);
+    fillMeadow(instances.flowers, view.frustum, petals.current!, stems.current!);
+    // Leave space for bushes just beyond the image to cast shadows onto it.
+    view.expand(4);
+    fillMeadow(instances.bushes, view.frustum, bushes.current!);
+  });
   return (
     <group name={models ? "Blender meadow and shrubs" : "Fallback meadow and shrubs"}>
-      {BUSH_CELLS.map((cell) => <PlantBatch key={cell.key} cell={cell} bush
-        geometry={plants.bush}
-        material={assets.bushMaterial} />)}
+      <instancedMesh ref={bushes} args={[plants.bush, assets.bushMaterial, instances.bushes.length]} frustumCulled={false} castShadow receiveShadow />
       <instancedMesh name="nature-rocks" ref={rocks} args={[plants.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
-      {GRASS_CELLS.map((cell) => <PlantBatch key={cell.key} cell={cell}
-        geometry={plants.tuft}
-        material={assets.grassMaterial} />)}
-      <instancedMesh ref={stems} args={[assets.stem, assets.stemMaterial, FLOWERS.length]} />
-      <instancedMesh ref={petals} args={[assets.bloom, assets.petalMaterial, FLOWERS.length]} />
+      <group ref={excludeFromWaterReflection}>
+        <instancedMesh ref={grass} args={[plants.tuft, assets.grassMaterial, instances.grass.length]} frustumCulled={false} receiveShadow />
+        <instancedMesh ref={stems} args={[assets.stem, assets.stemMaterial, instances.flowers.length]} frustumCulled={false} />
+        <instancedMesh ref={petals} args={[assets.bloom, assets.petalMaterial, instances.flowers.length]} frustumCulled={false} />
+      </group>
     </group>
   );
 }
@@ -559,7 +575,7 @@ export const NatureScene = memo(function NatureScene({ inspect = false }: { insp
   return (
     <group>
       <Trees inspect={inspect} />
-      <Undergrowth />
+      <Undergrowth inspect={inspect} />
     </group>
   );
 });

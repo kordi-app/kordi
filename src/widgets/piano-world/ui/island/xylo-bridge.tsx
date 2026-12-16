@@ -4,8 +4,10 @@ import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BRIDGE_DEPTH, XYLO_BARS, XYLO_BAR_WIDTH, XYLO_SHARPS, XYLO_SHARP_WIDTH, type XyloBar } from "../../engine/island";
-import { GOLD, WOOD, mergeParts, paint, sinceHit, useBuilt } from "./shared";
+import { GOLD, WOOD, hash, mergeParts, paint, sinceHit, useBuilt } from "./shared";
 
+const BAR_TAGS = XYLO_BARS.map((_, i) => `xylo:${i}`);
+const SHARP_TAGS = XYLO_SHARPS.map((_, i) => `xylo-sharp:${i}`);
 const BAR_THICKNESS = 0.14;
 const BEVEL = 0.035;
 /** The two rails each bar rests on, this far either side of the deck's centre line */
@@ -44,7 +46,61 @@ function barGeometry(width: number, depth: number) {
   // extruded along +z: stand it up so the thickness runs along y, centred
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, -(BAR_THICKNESS - BEVEL * 2) / 2, 0);
+  const { position, uv } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, .5 + position.getX(i) / width, .5 - position.getZ(i) / depth);
+  }
   return geometry;
+}
+
+/** One greyscale lacquer map lets each key keep its own colour and strike glow. */
+function lacquer() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  const satin = ctx.createLinearGradient(0, 0, 128, 0);
+  for (const [t, c] of [[0, "#8c7065"], [.06, "#ffffff"], [.75, "#f5eee1"], [.94, "#ffffff"], [1, "#85665b"]] as const) {
+    satin.addColorStop(t, c);
+  }
+  ctx.fillStyle = satin;
+  ctx.fillRect(0, 0, 128, 512);
+  for (let i = 0; i < 57; i++) {
+    const x = hash(i, 61) * 128, y = hash(i, 62) * 640 - 240;
+    ctx.strokeStyle = i % 3 ? "#6d36241f" : "#ffffffa0";
+    ctx.lineWidth = 1 + hash(i, 63) * 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x + 10, y + 90, x - 8, y + 140, x + 2, y + 250);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#83513999";
+  ctx.beginPath();
+  ctx.roundRect(11, 16, 106, 480, 14);
+  ctx.stroke();
+  // A pair of carved diamonds echo the inlay along the piano.
+  for (const y of [92, 420]) {
+    ctx.beginPath();
+    ctx.moveTo(35, y);
+    ctx.lineTo(64, y - 12);
+    ctx.lineTo(93, y);
+    ctx.lineTo(64, y + 12);
+    ctx.closePath();
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function pinGeometry() {
+  return mergeParts([
+    paint(new THREE.CylinderGeometry(.106, .116, .014, 12).translate(0, -.005, 0), "#70472a"),
+    paint(new THREE.CylinderGeometry(.087, .098, .018, 12), "#f1cb79"),
+    paint(new THREE.CylinderGeometry(.042, .059, .028, 6).translate(0, .016, 0), "#be883a"),
+  ]);
 }
 
 /** Rope handrails sagging between the end posts on each side of the deck. */
@@ -95,10 +151,20 @@ function postGeometry() {
     [0.075, POST_HEIGHT - 0.02],
     [0.0, POST_HEIGHT],
   ].map(([r, y]) => new THREE.Vector2(r, y));
-  return new THREE.LatheGeometry(profile, 10);
+  const parts = [paint(new THREE.LatheGeometry(profile, 10), "#795139")];
+  for (const y of [.12, .89, 1.03]) {
+    parts.push(paint(new THREE.CylinderGeometry(.112, .121, .055, 10).translate(0, y, 0), "#efc676"));
+  }
+  for (let k = 0; k < 3; k++) {
+    parts.push(paint(new THREE.TorusGeometry(.087, .022, 4, 10).rotateX(Math.PI / 2)
+      .translate(0, 1.07 + k * .043, 0), k === 1 ? "#b58b5d" : "#efdbaf"));
+  }
+  return mergeParts(parts);
 }
 
 export function XyloBridge() {
+  const grain = useBuilt(lacquer);
+  const pin = useBuilt(pinGeometry);
   const bar = useBuilt(() => barGeometry(XYLO_BAR_WIDTH, BRIDGE_DEPTH));
   const sharpBar = useBuilt(() => barGeometry(XYLO_SHARP_WIDTH, XYLO_SHARPS[0].depth));
   const sharps = useRef<(THREE.Mesh | null)[]>([]);
@@ -118,8 +184,10 @@ export function XyloBridge() {
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
     XYLO_BARS.forEach((b, i) => {
+      pinOffsets.current[i] = 0;
       const railHeight = Math.max(0.05, b.top - BAR_THICKNESS);
       [-1, 1].forEach((side, k) => {
+        pins.current?.setMatrixAt(i * 2 + k, m.makeTranslation(b.x, b.top + .012, side * PIN_Z));
         rails.current?.setMatrixAt(i * 2 + k, m.makeScale(XYLO_BAR_WIDTH + 0.12, railHeight, 0.18).setPosition(b.x, railHeight / 2, side * RAIL_Z));
         // a felt pad between rail and bar, so the bar can ring
         pads.current?.setMatrixAt(i * 2 + k, m.makeScale(XYLO_BAR_WIDTH * 0.55, 0.025, 0.22).setPosition(b.x, b.top - BAR_THICKNESS - 0.005, side * RAIL_Z));
@@ -141,20 +209,21 @@ export function XyloBridge() {
         k++;
       }
     }
-    for (const mesh of [rails.current, pads.current, sharpPads.current, posts.current, knobs.current]) {
+    for (const mesh of [pins.current, rails.current, pads.current, sharpPads.current, posts.current, knobs.current]) {
       if (!mesh) continue;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
+      if (mesh === pins.current && mesh.boundingSphere) mesh.boundingSphere.radius += .15;
     }
   }, []);
 
   useFrame(({ clock }) => {
-    const now = clock.getElapsedTime();
+    const now = clock.elapsedTime;
     let movedPins = false;
     XYLO_BARS.forEach((b, i) => {
       const mesh = bars.current[i];
       if (!mesh) return;
-      const t = sinceHit(`xylo:${i}`, now);
+      const t = sinceHit(BAR_TAGS[i], now);
       // struck: dips and rings back up
       const dip = barDip(t);
       mesh.position.y = b.top - BAR_THICKNESS / 2 + dip;
@@ -171,7 +240,7 @@ export function XyloBridge() {
     XYLO_SHARPS.forEach((b, i) => {
       const mesh = sharps.current[i];
       if (!mesh) return;
-      const t = sinceHit(`xylo-sharp:${i}`, now);
+      const t = sinceHit(SHARP_TAGS[i], now);
       const dip = barDip(t);
       mesh.position.y = b.top - BAR_THICKNESS / 2 + dip;
       (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = t < 1 ? 0.6 * Math.exp(-t * 3) : 0;
@@ -183,9 +252,8 @@ export function XyloBridge() {
       <mesh geometry={frame} castShadow receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.65} />
       </mesh>
-      <instancedMesh ref={pins} args={[undefined, undefined, XYLO_BARS.length * 2]} frustumCulled={false}>
-        <cylinderGeometry args={[0.049, 0.061, 0.035, 12]} />
-        <meshStandardMaterial color="#f1cb79" roughness={0.32} metalness={0.4} />
+      <instancedMesh ref={pins} args={[pin, undefined, XYLO_BARS.length * 2]}>
+        <meshStandardMaterial vertexColors roughness={0.32} metalness={0.4} />
       </instancedMesh>
       {XYLO_BARS.map((b, i) => (
         <mesh
@@ -199,7 +267,7 @@ export function XyloBridge() {
           receiveShadow
         >
           {/* lacquered wood: a satin sheen, a touch of clearcoat-like gloss */}
-          <meshStandardMaterial color={b.color} emissive={b.color} emissiveIntensity={0} roughness={0.28} metalness={0.04} />
+          <meshStandardMaterial map={grain} color={b.color} emissive={b.color} emissiveIntensity={0} roughness={0.28} metalness={0.04} />
         </mesh>
       ))}
       {/* the upper row: the sharps, raised on their own rail over the deck's far side */}
@@ -214,7 +282,7 @@ export function XyloBridge() {
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial color={sharpColor(b)} emissive={b.color} emissiveIntensity={0} roughness={0.26} metalness={0.06} />
+          <meshStandardMaterial map={grain} color={sharpColor(b)} emissive={b.color} emissiveIntensity={0} roughness={0.26} metalness={0.06} />
         </mesh>
       ))}
       <instancedMesh ref={sharpPads} args={[undefined, undefined, XYLO_SHARPS.length * 2]}>
@@ -230,7 +298,7 @@ export function XyloBridge() {
         <meshStandardMaterial color="#7a2f3a" roughness={1} />
       </instancedMesh>
       <instancedMesh ref={posts} args={[post, undefined, 4]} castShadow>
-        <meshStandardMaterial color="#7a5b3d" roughness={0.65} />
+        <meshStandardMaterial vertexColors roughness={0.52} />
       </instancedMesh>
       <instancedMesh ref={knobs} args={[undefined, undefined, 4]}>
         <sphereGeometry args={[0.1, 12, 8]} />

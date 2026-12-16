@@ -30,3 +30,13 @@ it("refreshes visible reflections immediately after a resize and budgets normal 
   expect(mirrorTick(.001, 0, true, true)).toBe(true);
   expect(mirrorTick(1, 0, false, true)).toBe(false);
 });
+
+it("does not render a second scene for the dry view from the aquarium", () => {
+  const camera = new PerspectiveCamera(45, 1492 / 954, .1, 150);
+  camera.position.set(11.8, 12, 46.5);
+  camera.lookAt(11.8, .6, 31.3);
+  camera.updateMatrixWorld();
+  const view = new Frustum().setFromProjectionMatrix(new Matrix4()
+    .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  expect(waterInView(view)).toBe(false);
+});
