@@ -245,23 +245,40 @@ test("crossing behind a cathedral pillar never changes framing, even for one fra
   }
 });
 
-test("a persistent obstruction turns the view around the pillar without zooming", async ({ page }) => {
-  await startAt(page, 34, 28, -22);
-  await page.waitForFunction(() => Math.abs(window.__kordi!.keepView!.yaw) > 0.4);
-  const { keepView, walkView } = await page.evaluate(() => {
-    const { keepView, walkView } = window.__kordi!;
-    return { keepView, walkView };
+async function expectStationaryView(page: Page) {
+  const drift = await page.evaluate(async () => {
+    const { distance, zoom, playerDistance } = window.__kordi!.keepView!;
+    let maxDrift = 0;
+    // Sample every rendered frame, including the old delayed turn and its entire arc.
+    for (let i = 0; i < 90; i++) {
+      await new Promise(requestAnimationFrame);
+      const view = window.__kordi!.keepView!;
+      maxDrift = Math.max(maxDrift, Math.abs(view.yaw), Math.abs(view.distance - distance),
+        Math.abs(view.playerDistance - playerDistance), Math.abs(view.zoom - zoom));
+    }
+    return maxDrift;
   });
-  expect(Math.abs(keepView!.yaw)).toBeLessThan(Math.PI / 4);
-  expect(keepView!.distance).toBeCloseTo(Math.hypot(8, 2.4), 5);
-  expect(walkView!.range).toBeCloseTo(8, 5);
-  expect(walkView!.feet).toBe(0);
+  expect(drift).toBeLessThan(0.0001);
+}
+
+test("standing behind the pillar keeps the view until a manual turn", async ({ page }) => {
+  await startAt(page, 34, 28, -22);
+  await expectStationaryView(page);
+  const canvas = (await page.locator("canvas").first().boundingBox())!;
+  const x = canvas.x + canvas.width / 2, y = canvas.y + canvas.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 120, y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__kordi!.keepView!.yaw)).toBeCloseTo(0.54, 2);
+  const view = await page.evaluate(() => window.__kordi!.keepView!);
+  expect(view.distance).toBeCloseTo(Math.hypot(8, 2.4), 5);
 });
 
-test("the sail loft finds an open side at full distance against its back wall", async ({ page }) => {
+test("the sail loft back wall never turns or retracts the camera", async ({ page }) => {
   await startAt(page, -45.22, 20, 54.42);
   await expect(page.getByText("돛 수선소", { exact: true })).toBeVisible();
-  await page.waitForFunction(() => Math.abs(window.__kordi!.walkView!.yaw) > 1.2);
+  await expectStationaryView(page);
   const view = await page.evaluate(() => window.__kordi!.walkView!);
   expect(view.range).toBeCloseTo(8, 5);
   expect(view.height).toBeCloseTo(23.95, 5);

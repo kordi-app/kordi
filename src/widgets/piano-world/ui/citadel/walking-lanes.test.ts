@@ -143,7 +143,11 @@ it("keeps the orbit rigid even when the actual scenery crosses the line of sight
               expect(mat.clippingPlanes).toBeNull();
             }
           }
+          // Keep the obstruction until the player looks around it.
           for (let frame = 0; frame < 120; frame++) followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
+          expect(camera.yaw).toBe(yaw);
+          const manualYaw = x === 34 ? Math.PI / 6 : Math.PI / 2;
+          for (let frame = 0; frame < 120; frame++) followKeep(camera, eye, target, p, y, manualYaw, offset, 1 / 60);
           ray.set(eye, target.sub(eye).normalize());
           expect(ray.intersectObjects(meshes), at).toHaveLength(0);
         }

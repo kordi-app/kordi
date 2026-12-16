@@ -1,5 +1,4 @@
 import { MathUtils, type Vector3, type Vector3Like } from "three";
-import { createKeepSight, keepHeading } from "./sight";
 
 export const defaultPitch = Math.atan(0.3);
 export const minPitch = -Math.PI / 6;
@@ -7,10 +6,10 @@ export const maxPitch = Math.PI / 4;
 const focus = 1.55;
 
 export function createKeepCamera() {
-  return { sight: createKeepSight(), yaw: 0, height: 0, pitch: defaultPitch, distance: 0, ready: false };
+  return { yaw: 0, height: 0, pitch: defaultPitch, distance: 0, ready: false };
 }
 
-/** Only the horizontal heading can respond to a sustained obstruction. */
+/** Keep the player's chosen heading even when scenery blocks the view. */
 export function followKeep(
   state: ReturnType<typeof createKeepCamera>,
   eye: Vector3,
@@ -24,6 +23,9 @@ export function followKeep(
 ) {
   const ground = Math.min(floor, player.y + 0.3);
   const blend = state.ready ? 1 - Math.exp(-dt * 16) : 1;
+  // Follow input through the shortest arc across the ±π seam.
+  const turn = Math.atan2(Math.sin(yaw - state.yaw), Math.cos(yaw - state.yaw));
+  state.yaw = state.ready ? state.yaw + turn * blend : yaw;
   state.pitch = MathUtils.lerp(state.pitch, MathUtils.clamp(pitch, minPitch, maxPitch), blend);
   state.height = state.ready
     ? Math.min(player.y + 0.38, ground + MathUtils.clamp((state.height - ground) * Math.exp(-dt * 12), -0.32, 0.32))
@@ -34,7 +36,6 @@ export function followKeep(
   const elevation = Math.max(state.pitch, Math.asin((0.45 - focus) / arm));
   const span = arm * Math.cos(elevation), rise = arm * Math.sin(elevation);
   look.set(player.x, state.height + focus, player.z);
-  state.yaw = keepHeading(state.sight, look, span, rise, yaw, pitch, state.yaw, state.ready, dt);
   const dx = Math.sin(state.yaw), dz = Math.cos(state.yaw);
   eye.set(player.x + dx * span, look.y + rise, player.z + dz * span);
   if (elevation !== state.pitch) {

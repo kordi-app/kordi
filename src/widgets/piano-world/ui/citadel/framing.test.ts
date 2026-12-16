@@ -216,10 +216,7 @@ it("never pulls in or eases back out when crossing the cathedral pillar or the s
       for (let i = 0; i <= 3 * fps; i++) {
         p.x = 37 - 3 * Math.min(2, i / fps);
         const { eye, distance } = tick();
-        // The camera may turn round a persistent wall after the crossing.
-        if (i <= 2 * fps) expect(eye.clone().sub(p).distanceTo(initial)).toBeLessThan(1e-6);
-        expect(eye.distanceTo(p)).toBeCloseTo(initial.length(), 6);
-        expect(eye.y - p.y).toBeCloseTo(initial.y, 6);
+        expect(eye.sub(p).distanceTo(initial)).toBeLessThan(1e-6);
         expect(distance).toBeCloseTo(arm, 6);
       }
     }
@@ -234,60 +231,43 @@ it("never pulls in or eases back out when crossing the cathedral pillar or the s
   }
 });
 
-it("waits behind a pillar, moves along one arc and holds the clear side at every frame rate", () => {
-  const p = new Vector3(34, 28, -22);
-  for (const fps of [30, 60, 120]) {
-    const state = createKeepCamera();
-    let previous = 0;
-    for (let i = 0; i <= 2 * fps; i++) {
-      const { eye, distance } = follow(p, 0, state, 1 / fps);
-      if (i / fps < 0.35) expect(state.yaw).toBe(0);
-      expect(Math.abs(state.yaw - previous)).toBeLessThan(3 / fps);
-      expect(Math.abs(state.yaw)).toBeGreaterThanOrEqual(Math.abs(previous));
-      expect(eye.distanceTo(p)).toBeCloseTo(offset.length(), 6);
-      expect(distance).toBeCloseTo(arm, 6);
-      previous = state.yaw;
+it("holds the chosen angle through a long stop behind a pillar or wall at every frame rate", () => {
+  for (const p of [new Vector3(34, 28, -22), new Vector3(-45.22, 20, 54.42)]) {
+    for (const fps of [30, 60, 120]) {
+      const state = createKeepCamera();
+      const initial = follow(p, 0, state, 1 / fps);
+      for (let i = 0; i < 5 * fps; i++) {
+        const { eye, distance } = follow(p, 0, state, 1 / fps);
+        expect(eye.distanceTo(initial.eye)).toBeLessThan(1e-6);
+        expect(distance).toBeCloseTo(arm, 6);
+      }
     }
-    expect(Math.abs(state.yaw)).toBeGreaterThan(0.2);
-    expect(Math.abs(state.yaw)).toBeLessThan(Math.PI / 4);
-    expect(state.sight.turn).toBe(0);
   }
 });
 
-it("keeps the chosen heading on a slow crossing and stops correcting as soon as walking resumes", () => {
+it("preserves a slow crossing, a stop behind the post and the direction of the next step", () => {
   const state = createKeepCamera();
   const p = new Vector3(34.3, 28, -22);
-  for (let i = 0; i <= 120; i++) {
-    p.x = 34.3 - i / 400;
+  for (let i = 0; i <= 300; i++) {
+    p.x = 34.3 - Math.min(i, 120) / 400 - Math.max(0, i - 240) * 0.06;
     follow(p, 0, state);
     expect(state.yaw).toBe(0);
   }
-  for (let i = 0; i < 32; i++) follow(p, 0, state);
-  const mid = state.yaw;
-  expect(state.sight.turn).not.toBe(0);
-  for (let i = 0; i < 60; i++) {
-    p.x -= 0.06;
-    follow(p, 0, state);
-    expect(state.yaw).toBeCloseTo(mid, 8);
-  }
-  expect(state.sight.turn).toBe(0);
 });
 
-it("yields to manual input during recovery and clears the correction on re-entry", () => {
+it("allows a manual turn from behind the pillar without adding an angle on re-entry", () => {
   const p = new Vector3(34, 28, -22);
   const state = createKeepCamera();
-  for (let i = 0; i < 32; i++) follow(p, 0, state);
-  const mid = state.yaw;
-  expect(state.sight.turn).not.toBe(0);
-  const input = -0.15 * Math.sign(mid);
+  for (let i = 0; i < 120; i++) follow(p, 0, state);
+  const input = -Math.PI / 4;
   follow(p, input, state);
-  expect(state.sight.turn).toBe(0);
-  expect(Math.abs(state.yaw)).toBeLessThan(Math.abs(mid));
-  expect(Math.abs(state.yaw - mid)).toBeLessThan(0.05);
+  expect(state.yaw).toBeLessThan(0);
+  expect(state.yaw).toBeGreaterThan(input);
+  for (let i = 0; i < 120; i++) follow(p, input, state);
+  expect(state.yaw).toBeCloseTo(input, 6);
   state.ready = false;
   follow(p, 0, state);
   expect(state.yaw).toBe(0);
-  expect(state.sight.bias).toBe(0);
 });
 
 it("clamps manual pitch without changing the orbit radius when looking down in the open", () => {
