@@ -25,6 +25,9 @@ export interface Block {
 }
 export const paving: Block[] = [];
 export const masonry: Block[] = [];
+// Only continuous walls enclose the camera. A post, railing or lintel can
+// block the player without changing the framing.
+export const cameraWalls: Block[] = [];
 export const flights: { treads: Block[]; railCount: number; dx: number; dz: number }[] = [];
 export const turrets: { x: number; z: number; base: number; r: number; height: number; cap: number }[] = [];
 
@@ -46,6 +49,10 @@ function wall(x: number, z: number, w: number, d: number, y: number, h: number, 
   const b = { x, z, w, d, top: y + h, h, style };
   masonry.push(b);
   solid(b);
+  return b;
+}
+function structuralWall(...args: Parameters<typeof wall>) {
+  cameraWalls.push(wall(...args));
 }
 function tower(x: number, z: number, base: number, r: number, height: number, cap: number) {
   turrets.push({ x, z, base, r, height, cap });
@@ -162,14 +169,14 @@ function gallery(x: number, entranceZ: number, y: number, count: number, face: n
     const deskZ = rear + face * (depth === 6 ? 1.06 : 1.46);
     deck(cx - 3, cx + 3, z - half, z + half, y, style);
     bays.push({ x: cx, z, y, face, style, depth, deskZ, next });
-    wall(cx, rear + face * 0.2, 6, 0.4, y, height, style);
-    if (i === 0) wall(cx - 2.87, z, 0.26, depth - 0.4, y, height, style);
+    structuralWall(cx, rear + face * 0.2, 6, 0.4, y, height, style);
+    if (i === 0) structuralWall(cx - 2.87, z, 0.26, depth - 0.4, y, height, style);
     if (next) {
       for (const end of [entranceZ - face * 0.48, rear + face * 0.8])
         wall(cx + 3, end, 0.64, 0.96, y, height, style);
       wall(cx + 3, z, 0.42, depth, y + 4.85, height - 4.85, "wood");
     } else {
-      wall(cx + 2.87, z, 0.26, depth - 0.4, y, height, style);
+      structuralWall(cx + 2.87, z, 0.26, depth - 0.4, y, height, style);
     }
     for (const side of [-1, 1]) wall(cx + side * 2.5, entranceZ - face * 0.36, 1, 0.38, y, height, style);
     wall(cx, entranceZ - face * 0.36, 4, 0.38, y + 4.85, height - 4.85, style);
@@ -225,7 +232,7 @@ function chamber(
     const piece = (a: number, b: number, low: number, high: number) => {
       if (b <= a || high <= low) return;
       const at = (a + b) / 2;
-      wall(
+      structuralWall(
         acrossZ ? fixed : at,
         acrossZ ? at : fixed,
         acrossZ ? 0.6 : b - a,
@@ -259,11 +266,11 @@ deck(1.5, 8, 16.5, 21.5, 12);
 deck(-12, 8, 21.5, 25, 12);
 export const well = { x: -1, z: 19, r: 2.5 };
 citadelSolids.push({ foot: { shape: "circle", ...well }, bottom: -4, top: 13 });
-wall(3, 39, 15, 12, 12, 13);
-wall(-12, 44, 1, 11, 12, 8);
-wall(-12, 30, 1, 8, 12, 9);
-wall(-6, 24.5, 12, 1, 12, 10);
-wall(7, 29, 1, 8, 12, 5);
+structuralWall(3, 39, 15, 12, 12, 13);
+structuralWall(-12, 44, 1, 11, 12, 8);
+structuralWall(-12, 30, 1, 8, 12, 9);
+structuralWall(-6, 24.5, 12, 1, 12, 10);
+structuralWall(7, 29, 1, 8, 12, 5);
 wall(-8, 32.8, 7.5, 1.3, 17, 4);
 wall(0, 55.4, 8.2, 1.4, 22, 2);
 for (const side of [-1, 1]) wall(side * 4.55, 55.4, 1.4, 2.6, 12, 12);
@@ -281,12 +288,12 @@ steps(-42, 29, 20, 0, -1, 6, 4.5);
 deck(-52, -36, 6, 17, 26);
 tower(-41.6, 3, -5, 4.8, 42, 9);
 tower(-48, 29, -4, 3, 34, 8);
-wall(-45, 6, 4, 2.5, 26, 6);
+structuralWall(-45, 6, 4, 2.5, 26, 6);
 deck(-52, -46, -3, 6, 26, "roof");
 deck(-66.5, -52, -2.5, 2.5, 26, "wood");
 deck(-66.5, -61.5, -5, -2.5, 26, "wood");
 deck(-66.5, -52, -10, -5, 26, "wood");
-wall(-58, -3.75, 7, 2.5, -6, 39);
+structuralWall(-58, -3.75, 7, 2.5, -6, 39);
 deck(-63, -43, -23, -10, 26);
 chamber(-62.5, -46.5, -22, -10.5, 26, 35, {
   north: [[-56, 5.2, 26, 6], [-50, 5, 26, 6]],
@@ -424,7 +431,7 @@ steps(45, -9, 28, 0, -1, 10, 4.4);
 for (const x of [34, 41.5]) {
   for (const z of [-25, -18, -11]) wall(x, z, 1.35, 1.35, 28, 10);
 }
-wall(42.1, -18, 1, 13, 28, 9);
+structuralWall(42.1, -18, 1, 13, 28, 9);
 wall(33, -14, 4.5, 0.85, 28, 6);
 deck(29, 31, -32, -26, 38);
 steps(29, -29, 38, -1, 0, 7, 4.3);
@@ -514,7 +521,11 @@ export const supports = [
   [0, -37, -6, 3, 44.4, 4],
   [12, -36, -6, 3, 44.4, 4],
 ] as const;
-for (const [x, z, base, w, top, d] of supports) wall(x, z, w, d, base, top - base);
+for (const [x, z, base, w, top, d] of supports) {
+  const support = wall(x, z, w, d, base, top - base);
+  // Long retaining walls, not the individual piers under the walkways.
+  if (Math.max(w, d) >= 12) cameraWalls.push(support);
+}
 tower(-34, -37, -6, 3.1, 62, 9);
 tower(53, -30, -6, 3, 58, 11);
 tower(51, -7, -6, 2.4, 55, 9);

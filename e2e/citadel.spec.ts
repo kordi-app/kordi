@@ -275,13 +275,14 @@ test("standing behind the pillar keeps the view until a manual turn", async ({ p
   expect(view.distance).toBeCloseTo(Math.hypot(8, 2.4), 5);
 });
 
-test("the sail loft back wall never turns or retracts the camera", async ({ page }) => {
+test("the camera stays inside the sail loft without turning away from its back wall", async ({ page }) => {
   await startAt(page, -45.22, 20, 54.42);
   await expect(page.getByText("돛 수선소", { exact: true })).toBeVisible();
   await expectStationaryView(page);
   const view = await page.evaluate(() => window.__kordi!.walkView!);
-  expect(view.range).toBeCloseTo(8, 5);
-  expect(view.height).toBeCloseTo(23.95, 5);
+  expect(view.range).toBeCloseTo(2, 2);
+  expect(view.height).toBeGreaterThan(22.4);
+  expect(view.pitch).toBeCloseTo(Math.atan(0.3), 5);
 });
 
 test("jumping up the west bastion stairs follows the slope without landing jolts", async ({ page }) => {
@@ -315,7 +316,7 @@ test("jumping up the west bastion stairs follows the slope without landing jolts
   }
 });
 
-test("turn 180 degrees against the wall without zooming, then walk in the new view direction", async ({ page }) => {
+test("turn 180 degrees at the store, clear the wall and walk in the new view direction", async ({ page }) => {
   const errors = collectErrors(page);
   await openWorld(page, "citadel");
   const view = () => page.evaluate(() => window.__kordi!.keepView!);
@@ -334,12 +335,12 @@ test("turn 180 degrees against the wall without zooming, then walk in the new vi
   try {
     // A blocked movement step is discarded. On a slow renderer the final
     // gap can be a few centimetres wider than the collision radius.
-    await page.waitForFunction(async () => {
+    await page.waitForFunction(() => window.__kordi!.pos.z <= 45.51);
+    await expect.poll(() => page.evaluate(async () => {
       const z = window.__kordi!.pos.z;
-      if (z > 45.51) return false;
       await new Promise(requestAnimationFrame);
       return window.__kordi!.pos.z === z;
-    });
+    })).toBe(true);
   } finally {
     await page.keyboard.up("w");
   }
@@ -348,18 +349,21 @@ test("turn 180 degrees against the wall without zooming, then walk in the new vi
   await turn(-349);
   await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI, 2);
   const close = await view();
-  expect(close.distance).toBeCloseTo(initial.distance, 5);
+  expect(close.distance).toBeLessThan(0.5);
   expect(close.zoom).toBe(initial.zoom);
   expect(close.scale).toBe(initial.scale);
-  expect(close.playerDistance).toBeCloseTo(initial.playerDistance, 5);
-  expect(await page.evaluate(() => window.__kordi!.walkView!.range)).toBeCloseTo(8, 5);
-  expect(await page.evaluate(() => window.__kordi!.walkView!.feet)).toBe(0);
+  const walk = await page.evaluate(() => window.__kordi!.walkView!);
+  expect(atWall.z - walk.range).toBeCloseTo(45.18, 2);
+  expect(walk.height).toBeGreaterThan(atWall.y + 2.5);
+  expect(walk.feet).toBe(0);
   expect(close.pitch).toBeCloseTo(initial.pitch);
   expect((await where(page)).z).toBeCloseTo(atWall.z, 1);
 
   await turn(349, -90);
   await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI / 2, 2);
   expect((await view()).pitch).toBeLessThan(0);
+  await expect.poll(async () => (await view()).distance).toBeCloseTo(initial.distance, 4);
+  expect((await view()).zoom).toBe(initial.zoom);
   await page.keyboard.down("w");
   try {
     await page.waitForFunction(() => window.__kordi!.pos.x < -1.1, null, { timeout: 10_000 });

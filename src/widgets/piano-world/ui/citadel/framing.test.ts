@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { Raycaster, Vector3 } from "three";
-import { bays, chambers, flights, KEEP } from "../../engine/citadel";
+import { Box3, Ray, Raycaster, Vector3 } from "three";
+import { bays, cameraWalls, chambers, flights, KEEP } from "../../engine/citadel";
 import { terrainBlocked, terrainCameraBlocked } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
 import { REGIONS } from "../../engine/regions";
@@ -98,21 +98,33 @@ it("damps touch rotation across the angle seam and settles while standing still"
   }
 });
 
-// Compare the rendered eye against the player's pivot, including every
-// intermediate angle. A constant zoom alone would miss a retracted camera.
+// Test against the actual masonry without the camera's safety margin.
+// This also catches a camera which crossed a thin wall and emerged behind it.
+const masonry = cameraWalls.map(({ x, z, w, d, top, h }) => new Box3(
+  new Vector3(x - w / 2, top - h, z - d / 2),
+  new Vector3(x + w / 2, top, z + d / 2),
+));
+
 function checkOrbit(player: Vector3) {
   if (terrainBlocked(TERRAINS.citadel, player.x, player.z, player.y)) return;
-  const pivot = player.clone().add(new Vector3(0, 1.55, 0));
   const state = createKeepCamera();
+  const hit = new Vector3();
   for (let i = 0; i < 64; i++) {
-    const { eye, look, pitch } = follow(player, i * Math.PI / 32, state);
-    expect(eye.distanceTo(pivot)).toBeCloseTo(arm, 6);
-    expect(look.distanceTo(pivot)).toBeCloseTo(0, 6);
+    const { eye, look, pitch, distance } = follow(player, i * Math.PI / 32, state);
+    const sight = new Ray(look, eye.clone().sub(look).normalize());
+    const throughWall = masonry.some(box => sight.intersectBox(box, hit) && hit.distanceTo(look) < distance);
+    expect(throughWall, JSON.stringify({ player, eye, look })).toBe(false);
+    expect(distance).toBeGreaterThan(0);
+    expect(distance).toBeLessThanOrEqual(arm + 1e-6);
+    expect(look.x).toBeCloseTo(player.x, 6);
+    expect(look.z).toBeCloseTo(player.z, 6);
+    expect(sight.direction.x).toBeCloseTo(Math.sin(state.yaw) * Math.cos(defaultPitch), 6);
+    expect(sight.direction.z).toBeCloseTo(Math.cos(state.yaw) * Math.cos(defaultPitch), 6);
     expect(pitch).toBeCloseTo(defaultPitch, 6);
   }
 }
 
-it("holds the orbit at the back, sides and threshold of every gallery", () => {
+it("stays inside the enclosing walls while orbiting in every gallery", () => {
   expect(keepZoom(390 / 844)).toBeLessThan(0.65);
   for (const { x, y, z, face, depth } of bays) {
     for (const side of [-2.1, 0, 2.1]) {
@@ -122,15 +134,16 @@ it("holds the orbit at the back, sides and threshold of every gallery", () => {
   }
 });
 
-it("holds the full orbit during a half-turn beside the sail loft desk", () => {
+it("stops just inside the sail loft back wall during a half-turn beside the desk", () => {
   const player = new Vector3(-45.22, 20, 54.42);
   for (const fps of [30, 60, 120]) {
     const state = createKeepCamera();
     for (let frame = 0; frame <= fps * 2; frame++) {
       const yaw = Math.PI * Math.max(0, 1 - frame / fps);
       const { eye, pitch, distance } = follow(player, yaw, state, 1 / fps);
-      expect(distance).toBeCloseTo(arm, 6);
-      expect(eye.distanceTo(player)).toBeCloseTo(offset.length(), 6);
+      expect(eye.z).toBeLessThan(56.6);
+      if (frame === 0) expect(distance).toBeCloseTo(arm, 6);
+      if (frame === fps * 2) expect(eye.z).toBeCloseTo(56.42, 2);
       expect(pitch).toBeCloseTo(defaultPitch, 6);
     }
   }
@@ -158,7 +171,7 @@ it("leaves the camera unobstructed through arches and at the customs turning poi
   for (let i = 0; i < 16; i++) expect(follow(centre, i * Math.PI / 8).distance).toBeCloseTo(arm, 6);
 });
 
-it("keeps a fixed radius by the store, canopies, gallery floors and stairwells", () => {
+it("keeps the chosen angle clear of walls at the store, canopies, gallery floors and stairwells", () => {
   const samples = [
     [-8, 12, 36],
     [0, 12, 46],
@@ -204,7 +217,7 @@ it("keeps the view across the deck level with the rest of the walk", () => {
   }
 });
 
-it("never pulls in or eases back out when crossing the cathedral pillar or the salt store wall", () => {
+it("never pulls in or eases back out when crossing the cathedral pillar", () => {
   // The pillar at (34, -18) is directly between the camera and the player.
   expect(terrainCameraBlocked(TERRAINS.citadel, 34, 30.75, -18, 0.1)).toBe(true);
   for (const fps of [30, 60, 120]) {
@@ -220,15 +233,85 @@ it("never pulls in or eases back out when crossing the cathedral pillar or the s
         expect(distance).toBeCloseTo(arm, 6);
       }
     }
+  }
+});
+
+it("ignores the mast, railings and lamps even when they intersect the camera arm", () => {
+  for (const [x, y, z, yaw, pitch] of [
+    [-8, 32, -10, 0, defaultPitch],
+    [3, 32, -8, Math.PI / 2, minPitch],
+    [5.8, 12, 22, 0, defaultPitch],
+  ]) {
+    const view = follow(new Vector3(x, y, z), yaw, createKeepCamera(), 1 / 60, y, pitch);
+    expect(view.distance).toBeCloseTo(arm, 6);
+  }
+});
+
+it("respects the round wall of the gate tower and the open space beside it", () => {
+  const across = follow(new Vector3(11, 12, 46), Math.PI / 2);
+  expect(across.eye.x).toBeCloseTo(15 - 2.6 - 0.25, 5);
+  const beside = follow(new Vector3(11, 12, 49), Math.PI / 2);
+  expect(beside.distance).toBeCloseTo(arm, 6);
+});
+
+it("softens a sideways crossing at the edge of the store without changing the heading", () => {
+  for (const fps of [30, 60, 120]) {
     const state = createKeepCamera();
-    for (const z of [51, 45.43, 51]) {
-      const p = new Vector3(0, 12, z);
-      for (let i = 0; i < fps; i++) {
-        const { eye } = follow(p, Math.PI, state, 1 / fps);
-        expect(eye.distanceTo(p)).toBeCloseTo(offset.length(), 6);
-      }
+    const player = new Vector3(-7, 12, 45.43);
+    let previous = arm;
+    for (let i = 0; i <= fps; i++) {
+      player.x = -7 + 4.4 * i / fps;
+      const { eye, distance } = follow(player, Math.PI, state, 1 / fps);
+      expect(previous - distance).toBeLessThan(arm / 2);
+      expect(state.yaw).toBe(Math.PI);
+      if (player.x > -4.5) expect(eye.z).toBeGreaterThan(45.1);
+      previous = distance;
     }
   }
+});
+
+it("tracks only the approaching store wall and eases back to full distance after clearing it", () => {
+  for (const fps of [30, 60, 120]) {
+    const state = createKeepCamera();
+    const player = new Vector3(0, 12, 54);
+    const tick = () => follow(player, Math.PI, state, 1 / fps);
+    expect(tick().distance).toBeCloseTo(arm, 6);
+    for (let i = 1; i <= 2 * fps; i++) {
+      player.z = 54 - 8.57 * i / (2 * fps);
+      const { eye, pitch } = tick();
+      expect(eye.z).toBeGreaterThan(45.1);
+      expect(eye.z).toBeCloseTo(Math.max(45.18, player.z - 8), 2);
+      expect(pitch).toBeCloseTo(defaultPitch, 6);
+    }
+    expect(tick().eye.y).toBeGreaterThan(player.y + 2.5);
+    let previous = state.distance;
+    player.z = 54;
+    for (let i = 1; i <= 2 * fps; i++) {
+      const { distance } = tick();
+      expect(distance).toBeGreaterThanOrEqual(previous);
+      expect(distance).toBeLessThanOrEqual(arm + 1e-6);
+      if (i === fps / 10) {
+        expect(distance).toBeGreaterThan(arm / 4);
+        expect(distance).toBeLessThan(arm / 2);
+      }
+      previous = distance;
+    }
+    expect(previous).toBeCloseTo(arm, 5);
+  }
+});
+
+it("resets the shortened arm on entry and keeps the lens above a jump against the wall", () => {
+  const state = createKeepCamera();
+  const p = new Vector3(0, 13, 45.43);
+  for (const pitch of [minPitch, defaultPitch, maxPitch]) {
+    state.ready = false;
+    const view = follow(p, Math.PI, state, 1 / 60, 12, pitch);
+    expect(view.eye.z).toBeCloseTo(45.18, 4);
+    expect(view.eye.y).toBeGreaterThan(p.y + 2.4);
+    expect(view.pitch).toBeCloseTo(pitch, 6);
+  }
+  state.ready = false;
+  expect(follow(new Vector3(0, 12, 51), 0, state).distance).toBeCloseTo(arm, 6);
 });
 
 it("holds the chosen angle through a long stop behind a pillar or wall at every frame rate", () => {
@@ -239,7 +322,7 @@ it("holds the chosen angle through a long stop behind a pillar or wall at every 
       for (let i = 0; i < 5 * fps; i++) {
         const { eye, distance } = follow(p, 0, state, 1 / fps);
         expect(eye.distanceTo(initial.eye)).toBeLessThan(1e-6);
-        expect(distance).toBeCloseTo(arm, 6);
+        expect(distance).toBeCloseTo(initial.distance, 6);
       }
     }
   }

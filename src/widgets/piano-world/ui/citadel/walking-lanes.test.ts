@@ -1,4 +1,6 @@
 import { createKeepCamera, followKeep } from "./framing";
+import { terrainCameraBlocked } from "../../engine/terrain";
+import { TERRAINS } from "../../engine/terrains";
 import { REGIONS } from "../../engine/regions";
 import { it, expect } from "vitest";
 import { type Mesh, Raycaster, Vector3, Texture } from "three";
@@ -89,7 +91,7 @@ it("keeps trim, rigging and architecture out of the walking lanes", () => {
   }
 });
 
-it("keeps the orbit rigid even when the actual scenery crosses the line of sight", () => {
+it("keeps pillars opaque in front of the eye and the sail loft wall opaque behind it", () => {
   const b = new Workshop();
   architecture(b);
   harbour(b);
@@ -127,15 +129,32 @@ it("keeps the orbit rigid even when the actual scenery crosses the line of sight
         const camera = createKeepCamera();
         followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
         const at = JSON.stringify({ x, y, z, i });
-        expect(eye.distanceTo(p), at).toBeCloseTo(offset.length(), 6);
-        expect(target.distanceTo(p), at).toBeCloseTo(1.55, 6);
+        const arm = Math.hypot(offset.z, offset.y - 1.55);
+        const full = camera.distance >= arm - 1e-6;
+        if (full) {
+          expect(eye.distanceTo(p), at).toBeCloseTo(offset.length(), 6);
+          expect(target.distanceTo(p), at).toBeCloseTo(1.55, 6);
+        } else {
+          expect(terrainCameraBlocked(TERRAINS.citadel, eye.x, eye.y, eye.z, 0.4), at).toBe(true);
+        }
+        expect(eye.x - x, at).toBeCloseTo(Math.sin(yaw) * camera.distance * offset.z / arm, 6);
+        expect(eye.z - z, at).toBeCloseTo(Math.cos(yaw) * camera.distance * offset.z / arm, 6);
         ray.far = eye.distanceTo(target) - 0.04;
-        ray.set(eye, target.sub(eye).normalize());
+        ray.set(eye, target.clone().sub(eye).normalize());
         const hits = ray.intersectObjects(meshes);
         if (x === -32.15) expect(hits.length, at).toBe(0);
         if ((x === 34 || x === -45.22) && i === 0) {
-          expect(hits.length, "solid pillar or sail loft wall").toBeGreaterThan(0);
-          for (const hit of hits) {
+          expect(full).toBe(x === 34);
+          // At the loft, trace back from the lens to the room's rear wall.
+          let solid = hits;
+          if (x === -45.22) {
+            expect(eye.z).toBeLessThan(56.6);
+            ray.set(eye, new Vector3(0, 0, 1));
+            ray.far = 0.4;
+            solid = ray.intersectObjects(meshes);
+          }
+          expect(solid.length, "solid pillar or sail loft wall").toBeGreaterThan(0);
+          for (const hit of solid) {
             const mesh = hit.object as Mesh;
             for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
               expect(mat.transparent).toBe(false);
@@ -143,12 +162,15 @@ it("keeps the orbit rigid even when the actual scenery crosses the line of sight
               expect(mat.clippingPlanes).toBeNull();
             }
           }
-          // Keep the obstruction until the player looks around it.
+          const stationary = eye.clone();
           for (let frame = 0; frame < 120; frame++) followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
           expect(camera.yaw).toBe(yaw);
+          expect(eye.distanceTo(stationary)).toBeLessThan(1e-6);
           const manualYaw = x === 34 ? Math.PI / 6 : Math.PI / 2;
           for (let frame = 0; frame < 120; frame++) followKeep(camera, eye, target, p, y, manualYaw, offset, 1 / 60);
-          ray.set(eye, target.sub(eye).normalize());
+          expect(camera.distance).toBeCloseTo(arm, 6);
+          ray.far = eye.distanceTo(target) - 0.04;
+          ray.set(eye, target.clone().sub(eye).normalize());
           expect(ray.intersectObjects(meshes), at).toHaveLength(0);
         }
         if (hits.length) obstructed++;
