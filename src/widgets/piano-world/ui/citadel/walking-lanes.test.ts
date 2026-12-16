@@ -1,5 +1,4 @@
 import { createKeepCamera, followKeep } from "./framing";
-import { keepScenery, trackKeepScenery } from "./scenery";
 import { REGIONS } from "../../engine/regions";
 import { it, expect } from "vitest";
 import { Raycaster, Vector3, Texture } from "three";
@@ -90,7 +89,7 @@ it("keeps trim, rigging and architecture out of the walking lanes", () => {
   }
 });
 
-it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without cutting walls", () => {
+it("keeps the orbit rigid even when the actual scenery crosses the line of sight", () => {
   const b = new Workshop();
   architecture(b);
   harbour(b);
@@ -101,9 +100,10 @@ it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without 
   const ray = new Raycaster();
   const offset = new Vector3(...REGIONS.citadel.camera);
   const p = new Vector3();
-  const release = trackKeepScenery(p, region.group);
+  let obstructed = 0;
   try {
     for (const [x, y, z] of [
+      [34, 28, -22], [-45.22, 20, 54.42],
       [-32.15, 32, -7.25], [-29, 32, -5], [-26, 32, -8.57], [-29, 32, -14],
       [-43, 20, 51], [-40, 20, 51], [-56, 26, -22.4], [30, 22, -1], [38, 0, 12],
       [25.05, 0, 21.08],
@@ -126,107 +126,83 @@ it("keeps the avatar visible past the wheel, arch ribs, roofs and trees without 
           target = new Vector3();
         const camera = createKeepCamera();
         followKeep(camera, eye, target, p, y, yaw, offset, 1 / 60);
-        if (x === -32.15) expect(camera.distance, "customs centre, heading " + i).toBeCloseTo(Math.hypot(8, 2.4), 6);
-        target.set(x, y + 1.55, z);
+        const at = JSON.stringify({ x, y, z, i });
+        expect(eye.distanceTo(p), at).toBeCloseTo(offset.length(), 6);
+        expect(target.distanceTo(p), at).toBeCloseTo(1.55, 6);
         ray.far = eye.distanceTo(target) - 0.04;
         ray.set(eye, target.sub(eye).normalize());
-        const at = JSON.stringify({ x, y, z, i });
-        expect(ray.far, at).toBeGreaterThan(0);
-        expect(ray.intersectObjects(meshes).length, at).toBe(0);
+        const hits = ray.intersectObjects(meshes);
+        if (x === -32.15) expect(hits.length, at).toBe(0);
+        if (x === 34 && i === 0) expect(hits.length, "cathedral pillar").toBeGreaterThan(0);
+        if (hits.length) obstructed++;
       }
     }
   } finally {
-    release();
     region.dispose();
     texture.dispose();
   }
-  expect(keepScenery(p)).toBeUndefined();
+  expect(obstructed).toBeGreaterThan(0);
 });
 
 it("holds the view steady past the lights after dropping from the broken deck", () => {
-  const workshop = new Workshop();
-  architecture(workshop);
-  harbour(workshop);
-  vessel(workshop);
-  const texture = new Texture();
-  const built = workshop.build(texture);
   const p = new Vector3(-6, 32, -10);
-  const release = trackKeepScenery(p, built.group);
   const eye = new Vector3(),
     look = new Vector3();
   const offset = new Vector3(...REGIONS.citadel.camera);
-  try {
-    for (const fps of [30, 60, 120]) {
-      const camera = createKeepCamera();
-      const step = (floor: number) => {
-        followKeep(camera, eye, look, p, floor, 0, offset, 1 / fps);
-        expect(eye.x).toBeCloseTo(look.x);
-        expect(eye.y - look.y).toBeCloseTo((eye.z - look.z) * 0.3);
-      };
-      for (let i = 0; i < 2 * fps; i++) {
-        const t = i / fps;
-        p.set(-6, Math.max(6, 32 - 11 * t * t), Math.max(-14.49, -12.6 - t * 3.4));
-        step(p.y > 6 ? 32 : 6);
-      }
-      for (let i = 0; i < 2 * fps; i++) step(6);
-      const stableEye = eye.clone().sub(p);
-      const stablePitch = camera.pitch;
-      for (const [x, z] of [
-        [-10.53, -14.49],
-        [-10.53, -16.36],
-        [-10.53, -14.02],
-        [-6, -14.02],
-      ]) {
-        const start = p.clone(),
-          end = new Vector3(x, 6, z);
-        const steps = Math.ceil((start.distanceTo(end) * fps) / 4.2);
-        for (let i = 1; i <= steps; i++) {
-          p.lerpVectors(start, end, i / steps);
-          step(6);
-          expect(eye.clone().sub(p).distanceTo(stableEye)).toBeLessThan(0.01);
-          expect(camera.pitch).toBe(stablePitch);
-        }
+  for (const fps of [30, 60, 120]) {
+    const camera = createKeepCamera();
+    const step = (floor: number) => {
+      followKeep(camera, eye, look, p, floor, 0, offset, 1 / fps);
+      expect(eye.x).toBeCloseTo(look.x);
+      expect(eye.y - look.y).toBeCloseTo((eye.z - look.z) * 0.3);
+    };
+    for (let i = 0; i < 2 * fps; i++) {
+      const t = i / fps;
+      p.set(-6, Math.max(6, 32 - 11 * t * t), Math.max(-14.49, -12.6 - t * 3.4));
+      step(p.y > 6 ? 32 : 6);
+    }
+    for (let i = 0; i < 2 * fps; i++) step(6);
+    const stableEye = eye.clone().sub(p);
+    const stablePitch = camera.pitch;
+    for (const [x, z] of [
+      [-10.53, -14.49],
+      [-10.53, -16.36],
+      [-10.53, -14.02],
+      [-6, -14.02],
+    ]) {
+      const start = p.clone(),
+        end = new Vector3(x, 6, z);
+      const steps = Math.ceil((start.distanceTo(end) * fps) / 4.2);
+      for (let i = 1; i <= steps; i++) {
+        p.lerpVectors(start, end, i / steps);
+        step(6);
+        expect(eye.clone().sub(p).distanceTo(stableEye)).toBeLessThan(0.01);
+        expect(camera.pitch).toBe(stablePitch);
       }
     }
-  } finally {
-    release();
-    built.dispose();
-    texture.dispose();
   }
 });
 
 it("keeps the full camera distance across the bent gate stair, including both handrails", () => {
-  const workshop = new Workshop();
-  architecture(workshop);
-  harbour(workshop);
-  const texture = new Texture();
-  const built = workshop.build(texture);
   const p = new Vector3();
-  const release = trackKeepScenery(p, built.group);
   const eye = new Vector3(), look = new Vector3();
   const offset = new Vector3(...REGIONS.citadel.camera);
   const arm = Math.hypot(offset.z, offset.y - 1.55);
-  try {
-    expect(arm).toBeGreaterThan(8);
-    for (const fps of [30, 60, 120]) {
-      for (const z of [39.2, 41, 42.8]) {
-        const state = createKeepCamera();
-        const frames = Math.ceil((18 * fps) / 4.2);
-        for (let i = 0; i <= 2 * frames; i++) {
-          // Approach from the turn, climb west from x=-16, then come back down.
-          const x = -32 + (18 * Math.abs(i - frames)) / frames;
-          const y = 12 + Math.max(0, Math.min(8, (-16 - x) / 2 + 0.125));
-          p.set(x, y, z);
-          followKeep(state, eye, look, p, y, 0, offset, 1 / fps);
-          if (Math.abs(eye.distanceTo(look) - arm) > 0.001) {
-            throw new Error(JSON.stringify({ fps, i, p, arm, eye, look, state }));
-          }
+  expect(arm).toBeGreaterThan(8);
+  for (const fps of [30, 60, 120]) {
+    for (const z of [39.2, 41, 42.8]) {
+      const state = createKeepCamera();
+      const frames = Math.ceil((18 * fps) / 4.2);
+      for (let i = 0; i <= 2 * frames; i++) {
+        // Approach from the turn, climb west from x=-16, then come back down.
+        const x = -32 + (18 * Math.abs(i - frames)) / frames;
+        const y = 12 + Math.max(0, Math.min(8, (-16 - x) / 2 + 0.125));
+        p.set(x, y, z);
+        followKeep(state, eye, look, p, y, 0, offset, 1 / fps);
+        if (Math.abs(eye.distanceTo(look) - arm) > 0.001) {
+          throw new Error(JSON.stringify({ fps, i, p, arm, eye, look, state }));
         }
       }
     }
-  } finally {
-    release();
-    built.dispose();
-    texture.dispose();
   }
 });

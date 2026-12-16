@@ -212,15 +212,44 @@ test("go around the outside of the watchroom and walk the eaves down to the well
   ]);
 });
 
-test("the sail loft camera stays inside the back wall beside the books", async ({ page }) => {
+test("crossing behind a cathedral pillar never changes framing, even for one frame", async ({ page }) => {
+  await startAt(page, 37, 28, -22);
+  const initial = await page.evaluate(() => window.__kordi!.keepView!);
+  await page.keyboard.down("ArrowLeft");
+  try {
+    const result = await page.evaluate((before) => new Promise<{ crossed: boolean; drift: number }>((resolve) => {
+      let crossed = false;
+      let drift = 0;
+      function sample() {
+        const { pos, keepView, walkView } = window.__kordi!;
+        // The pillar is at (34, -18), between the camera and this lane.
+        if (Math.abs(pos.x - 34) < 0.65) crossed = true;
+        drift = Math.max(drift,
+          Math.abs(keepView!.distance - before.distance),
+          Math.abs(keepView!.playerDistance - before.playerDistance),
+          Math.abs(keepView!.zoom - before.zoom),
+          Math.abs(keepView!.scale - before.scale),
+          Math.abs(walkView!.range - 8),
+        );
+        if (pos.x > 31.5) requestAnimationFrame(sample);
+        else resolve({ crossed, drift });
+      }
+      sample();
+    }), initial);
+    expect(result.crossed).toBe(true);
+    expect(result.drift).toBeLessThan(0.0001);
+  } finally {
+    await page.keyboard.up("ArrowLeft");
+  }
+});
+
+test("the sail loft keeps the full orbit against its back wall", async ({ page }) => {
   await startAt(page, -45.22, 20, 54.42);
   await expect(page.getByText("돛 수선소", { exact: true })).toBeVisible();
   const view = await page.evaluate(() => window.__kordi!.walkView!);
-  // This bay faces north. Its rear wall begins at z = 56.6.
   expect(view.yaw).toBeCloseTo(0);
-  expect(54.42 + view.range).toBeLessThan(56.6);
-  expect(view.height).toBeGreaterThan(22.5);
-  expect(view.height).toBeLessThan(25.6);
+  expect(view.range).toBeCloseTo(8, 5);
+  expect(view.height).toBeCloseTo(23.95, 5);
 });
 
 test("jumping up the west bastion stairs follows the slope without landing jolts", async ({ page }) => {
@@ -254,7 +283,7 @@ test("jumping up the west bastion stairs follows the slope without landing jolts
   }
 });
 
-test("turn to face the wall-side camera, then walk in the new view direction", async ({ page }) => {
+test("turn 180 degrees against the wall without zooming, then walk in the new view direction", async ({ page }) => {
   const errors = collectErrors(page);
   await openWorld(page, "citadel");
   const view = () => page.evaluate(() => window.__kordi!.keepView!);
@@ -287,12 +316,11 @@ test("turn to face the wall-side camera, then walk in the new view direction", a
   await turn(-349);
   await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI, 2);
   const close = await view();
-  expect(close.distance).toBeLessThan(atWall.z - 45);
+  expect(close.distance).toBeCloseTo(initial.distance, 5);
   expect(close.zoom).toBe(initial.zoom);
   expect(close.scale).toBe(initial.scale);
-  expect(close.playerDistance).toBeLessThan(initial.playerDistance);
-  expect(close.playerDistance).toBeGreaterThan(2.5);
-  expect(await page.evaluate(() => window.__kordi!.walkView!.range)).toBeLessThan(atWall.z - 45);
+  expect(close.playerDistance).toBeCloseTo(initial.playerDistance, 5);
+  expect(await page.evaluate(() => window.__kordi!.walkView!.range)).toBeCloseTo(8, 5);
   expect(await page.evaluate(() => window.__kordi!.walkView!.feet)).toBe(0);
   expect(close.pitch).toBeCloseTo(initial.pitch);
   expect((await where(page)).z).toBeCloseTo(atWall.z, 1);

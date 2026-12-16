@@ -188,43 +188,6 @@ export function terrainCameraBlocked(
   return false;
 }
 
-/** Horizontal clearance with less influence from the floor and overhead trim.
- * The camera can start easing in before a corner reaches the sightline. */
-export function terrainCameraClearance(t: Terrain, x: number, y: number, z: number, search: number, dx: number, dz: number, radius: number) {
-  let gap = search;
-  for (const i of nearby(t, x, z, search)) {
-    const s = t.solids[i];
-    if (absent(s) || s.bottom - y >= gap || y - s.top >= gap) continue;
-    const vertical = Math.max(s.bottom - y, y - surface(s, x, z), 0);
-    const f = s.foot;
-    const side = f.shape === "strip" ? stripSection(f, z) : null;
-    const horizontal = f.shape === "circle"
-      ? Math.hypot(x - f.x, z - f.z) - f.r
-      : Math.max(Math.abs(x - (side?.x ?? f.x)) - (side?.halfWidth ?? f.w / 2), Math.abs(z - f.z) - f.d / 2);
-    // A prop behind the pivot cannot obstruct the camera. Fade its
-    // influence out along the arm so passing a lamp does not pump the lens.
-    const behind = (x - f.x) * dx + (z - f.z) * dz - (f.shape === "circle"
-      ? f.r
-      : (Math.abs(dx) * f.w + Math.abs(dz) * f.d) / 2);
-    const clearance = Math.max(horizontal, vertical, 3 * vertical - 0.4, 1.4 * behind - 0.08);
-    // A nearby higher tread's railing is outside the camera's path.
-    // Keep the physical sweep but skip anticipation for these thin solids.
-    if (!s.cameraContactOnly || clearance < radius) gap = Math.min(gap, clearance);
-  }
-  return gap;
-}
-
-/** Space above a point on the camera arm before it meets a ceiling or lintel. */
-export function cameraHeadroom(t: Terrain, x: number, y: number, z: number, radius: number, rise: number) {
-  for (const i of nearby(t, x, z, radius)) {
-    const s = t.solids[i];
-    const gap = s.bottom - y;
-    if (gap <= 0 || gap >= rise + radius || absent(s) || !overlaps(s.foot, x, z, radius)) continue;
-    rise = Math.max(0, gap - radius);
-  }
-  return rise;
-}
-
 /** Rising from fromY to toY: the highest feet height before the head hits an underside, or null. */
 export function terrainCeiling(t: Terrain, x: number, z: number, fromY: number, toY: number) {
   let limit: number | null = null;

@@ -42,7 +42,7 @@ function follow(
   followKeep(state, eye, look, player, floor, yaw, offset, dt, tilt);
   const direction = eye.clone().sub(look);
   const pitch = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
-  return { eye, look, pitch, distance: state.distance };
+  return { eye, look, pitch, distance: eye.distanceTo(look) };
 }
 
 it("starts in a low, forward view and respects the requested orbit", () => {
@@ -98,25 +98,21 @@ it("damps touch rotation across the angle seam and settles while standing still"
   }
 });
 
-// Check all the way to the actual eye, including corners beside openings.
+// Compare the rendered eye against the player's pivot, including every
+// intermediate angle. A constant zoom alone would miss a retracted camera.
 function checkOrbit(player: Vector3) {
   if (terrainBlocked(TERRAINS.citadel, player.x, player.z, player.y)) return;
-  const sample = new Vector3();
   const pivot = player.clone().add(new Vector3(0, 1.55, 0));
-  for (let i = 0; i < 16; i++) {
-    const { eye, pitch, distance } = follow(player, (i * Math.PI) / 8);
-    expect(distance).toBeGreaterThan(0);
-    expect(distance).toBeLessThanOrEqual(arm);
+  const state = createKeepCamera();
+  for (let i = 0; i < 64; i++) {
+    const { eye, look, pitch } = follow(player, i * Math.PI / 32, state);
+    expect(eye.distanceTo(pivot)).toBeCloseTo(arm, 6);
+    expect(look.distanceTo(pivot)).toBeCloseTo(0, 6);
     expect(pitch).toBeCloseTo(defaultPitch, 6);
-    for (let j = 1; j <= 48; j++) {
-      sample.lerpVectors(pivot, eye, j / 48);
-      if (terrainCameraBlocked(TERRAINS.citadel, sample.x, sample.y, sample.z, 0.08))
-        throw new Error(JSON.stringify({ player, sample, eye, i }));
-    }
   }
 }
 
-it("keeps walls solid at the back, sides and threshold of every gallery", () => {
+it("holds the orbit at the back, sides and threshold of every gallery", () => {
   expect(keepZoom(390 / 844)).toBeLessThan(0.65);
   for (const { x, y, z, face, depth } of bays) {
     for (const side of [-2.1, 0, 2.1]) {
@@ -126,17 +122,15 @@ it("keeps walls solid at the back, sides and threshold of every gallery", () => 
   }
 });
 
-it("stays inside the sail loft throughout a half-turn beside the rear desk", () => {
+it("holds the full orbit during a half-turn beside the sail loft desk", () => {
   const player = new Vector3(-45.22, 20, 54.42);
   for (const fps of [30, 60, 120]) {
     const state = createKeepCamera();
     for (let frame = 0; frame <= fps * 2; frame++) {
       const yaw = Math.PI * Math.max(0, 1 - frame / fps);
-      const { eye, pitch } = follow(player, yaw, state, 1 / fps);
-      expect(eye.x).toBeGreaterThan(-45.74);
-      expect(eye.z).toBeLessThan(56.6);
-      expect(eye.y).toBeLessThan(25.63);
-      expect(terrainCameraBlocked(TERRAINS.citadel, eye.x, eye.y, eye.z, 0.1)).toBe(false);
+      const { eye, pitch, distance } = follow(player, yaw, state, 1 / fps);
+      expect(distance).toBeCloseTo(arm, 6);
+      expect(eye.distanceTo(player)).toBeCloseTo(offset.length(), 6);
       expect(pitch).toBeCloseTo(defaultPitch, 6);
     }
   }
@@ -164,7 +158,7 @@ it("leaves the camera unobstructed through arches and at the customs turning poi
   for (let i = 0; i < 16; i++) expect(follow(centre, i * Math.PI / 8).distance).toBeCloseTo(arm, 6);
 });
 
-it("keeps the visible segment clear of the store, canopies, gallery floors and stairwells", () => {
+it("keeps a fixed radius by the store, canopies, gallery floors and stairwells", () => {
   const samples = [
     [-8, 12, 36],
     [0, 12, 46],
@@ -182,20 +176,7 @@ it("keeps the visible segment clear of the store, canopies, gallery floors and s
     for (const { x, z, top } of [treads[0], treads[Math.floor(treads.length / 2)], treads.at(-1)!])
       samples.push([x, top, z]);
   }
-  for (const [x, y, z] of samples) {
-    const player = new Vector3(x, y, z);
-    for (let i = 0; i < 12; i++) {
-      const { eye } = follow(player, (i * Math.PI) / 6);
-      const pivot = new Vector3(x, y + 1.55, z);
-      const point = new Vector3();
-      for (let j = 1; j <= 24; j++) {
-        point.lerpVectors(pivot, eye, j / 24);
-        if (terrainCameraBlocked(TERRAINS.citadel, point.x, point.y, point.z, 0.1)) {
-          throw new Error(JSON.stringify({ player, eye, point, i }));
-        }
-      }
-    }
-  }
+  for (const [x, y, z] of samples) checkOrbit(new Vector3(x, y, z));
 });
 
 it("keeps each pair of roof slopes on its own bay with a continuous ridge", () => {
@@ -223,34 +204,30 @@ it("keeps the view across the deck level with the rest of the walk", () => {
   }
 });
 
-it("keeps the subject in front of the eye and waits for a sustained opening at any frame rate", () => {
+it("never pulls in or eases back out when crossing the cathedral pillar or the salt store wall", () => {
+  // The pillar at (34, -18) is directly between the camera and the player.
+  expect(terrainCameraBlocked(TERRAINS.citadel, 34, 30.75, -18, 0.1)).toBe(true);
   for (const fps of [30, 60, 120]) {
-    const state = createKeepCamera();
-    const dt = 1 / fps;
-    const p = new Vector3(0, 12, 51);
-    const tick = () => follow(p, Math.PI, state, dt);
-    const far = tick().distance;
-    p.z = 45.43;
-    const close = tick();
-    expect(close.distance).toBeLessThan(0.4);
-    expect(close.eye.z).toBeGreaterThan(45.1);
-    expect(close.eye.y).toBeGreaterThan(p.y + 2.5);
-    expect(close.pitch).toBeCloseTo(defaultPitch);
-    expect(p.toArray()).toEqual([0, 12, 45.43]);
-
-    p.z = 51;
-    for (let i = 0; i < Math.floor(fps * 0.17); i++) expect(tick().distance).toBeCloseTo(close.distance, 6);
-    let previous = close.distance;
-    for (let i = 0; i < fps * 3; i++) {
-      const { distance, eye, look } = tick();
-      expect(eye.distanceTo(look)).toBeCloseTo(distance);
-      expect(distance).toBeGreaterThanOrEqual(previous);
-      expect(distance).toBeLessThanOrEqual(far);
-      expect(distance - previous).toBeLessThan((far * 3.4) / fps);
-      previous = distance;
+    for (const pitch of [minPitch, defaultPitch, maxPitch]) {
+      const state = createKeepCamera();
+      const p = new Vector3(37, 28, -22);
+      const tick = () => follow(p, 0, state, 1 / fps, p.y, pitch);
+      const initial = tick().eye.sub(p);
+      for (let i = 0; i <= 3 * fps; i++) {
+        p.x = 37 - 3 * Math.min(2, i / fps);
+        const { eye, distance } = tick();
+        expect(eye.sub(p).distanceTo(initial)).toBeLessThan(1e-6);
+        expect(distance).toBeCloseTo(arm, 6);
+      }
     }
-    expect(previous).toBeCloseTo(far, 2);
-    expect(tick().distance).toBeCloseTo(far);
+    const state = createKeepCamera();
+    for (const z of [51, 45.43, 51]) {
+      const p = new Vector3(0, 12, z);
+      for (let i = 0; i < fps; i++) {
+        const { eye } = follow(p, Math.PI, state, 1 / fps);
+        expect(eye.distanceTo(p)).toBeCloseTo(offset.length(), 6);
+      }
+    }
   }
 });
 
@@ -262,7 +239,6 @@ it("clamps manual pitch without changing the orbit radius when looking down in t
     for (let i = 0; i < 90; i++) {
       const { eye, look } = follow(p, 0, state, 1 / 60, p.y, input);
       expect(eye.distanceTo(look)).toBeCloseTo(start.distance, 5);
-      expect(state.hold).toBe(0);
     }
     expect(state.pitch).toBeCloseTo(Math.min(input, maxPitch));
   }
