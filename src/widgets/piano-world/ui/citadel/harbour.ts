@@ -1,19 +1,16 @@
 import { reefs, seaLevel } from "./shore";
-import { planters, mastX, mastZ, well, freight, dockLamps, freightPosts, wheelCentre } from "../../engine/citadel";
+import { paving, planters, mastX, mastZ, well, freight, dockLamps, freightPosts, wheelCentre } from "../../engine/citadel";
 import {
   Workshop,
   brass,
-  ivory,
   type Point,
   iron,
   charcoal,
   oak,
   rand,
   limestone,
-  madder,
   stone,
   tau,
-  slate,
   timber,
 } from "./workshop";
 
@@ -129,11 +126,10 @@ export function harbour(b: Workshop) {
       b.box(bx, y - 2.15, z - 1.9, 0.25, 4.25, 0.3, oak);
       b.box(x, y - 0.29, z + s * 1.82, w, 0.36, 0.3, timber);
     }
-    for (let i = 0; i < 8; i++) {
-      const dx = x - w / 2 + (w * (i + 0.5)) / 8;
-      b.box(dx, y + 0.015, z, w / 8, 0.042, 4, i % 2 ? madder : "#c5a579");
-      b.box(dx, y - 0.24, z + 1.98, w / 8, 0.54, 0.13, i % 2 ? madder : "#c5a579");
-    }
+    // The cloth wraps over the actual front edge of each landing.
+    const ledge = paving.find(p => p.top === y && Math.abs(p.x - x) < p.w / 2 && Math.abs(p.z - z) < p.d / 2);
+    if (!ledge) throw new Error("Missing canopy landing at " + [x, y, z]);
+    b.stamp("awning", [ledge.x, y + .032, ledge.z], [ledge.w - .16, 1, ledge.d + .27], "#ffffff");
   }
 }
 
@@ -190,25 +186,14 @@ export function vessel(b: Workshop) {
       h = x === -8 ? 16 : 11;
 
     b.post(x, 32 + h, z, 0.4, 0.56, brass);
-    b.box(x, 32 + h - 2, z, 11.95, 0.22, 0.23, oak);
-    for (let i = 0; i < 15; i++) {
-      const dx = (i - 7) * 0.72;
-      const drop = 4.2 + 1.52 * Math.cos(dx * 0.315) - (i === 4 || i === 6 ? 2.3 : rand(i));
-      const front = z + 1.26 * Math.cos(dx * 0.26);
-      b.box(
-        x + dx,
-        30 + h - drop * 0.5,
-        front,
-        0.76,
-        drop,
-        0.24,
-        i === 0 || i === 14 ? madder : i % 2 ? ivory : "#c6a775",
-      );
-      b.box(x + dx, 30 + h - drop, front, 0.76, 0.2, 0.27, brass);
-    }
-    b.box(x, 26.6 + h, z + 1.57, 2.27, 2.27, 0.14, ivory, 0, 0.785);
-    b.box(x, 26.6 + h, z + 1.68, 1.45, 1.45, 0.12, slate, 0, 0.785);
-    b.box(x, 31.7 + h, z, 3, 0.66, 0.12, madder);
+    const width = x === -8 ? 9.2 : x === 0 ? 6.7 : 7.7;
+    const yard = 30 + h;
+    b.box(x, yard, z, width + .7, .21, .23, oak);
+    for (let i = 0; i <= 8; i++) b.box(x + width * (i / 8 - .5), yard - .09, z + .1, .081, .43, .135, brass);
+    const panel = x === -8 ? "sail" : x === 0 ? "foresail" : "aftsail";
+    b.stamp(panel, [x, yard - .09, z + .13], [width, x === -8 ? 5.9 : 5.4, 1], "#ffffff");
+    b.post(x, yard + 2.65, z, .079, 1.55, brass);
+    b.stamp("pennant", [x + .07, yard + 2.88, z], [2.48, .84, 1], "#c4462e");
     for (const s of [-1, 1]) b.beam([x, 32 + h, z], [x + s * 5, 34.5, z], 0.063, iron);
   }
   b.beam([-9, 27, -10], [-8, 23, -10], 0.24, iron);

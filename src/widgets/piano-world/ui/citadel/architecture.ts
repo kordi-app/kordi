@@ -140,16 +140,8 @@ function tower(b: Workshop, t: (typeof turrets)[number], index: number) {
     b.post(x, y + cap * (1 - q), z, q * r * 1.04, 0.12, i === 0 ? brass : charcoal);
   }
   b.post(x, y + cap + 0.47, z, 0.086, 1.98, brass);
-  for (let i = 0; i < 6; i++)
-    b.box(
-      x + 0.14 + i * 0.27,
-      y + cap + 1 + 0.12 * Math.sin(i),
-      z,
-      0.31,
-      0.68 - i * 0.09,
-      0.07,
-      index % 2 ? verdigris : madder,
-    );
+  b.post(x, y + cap + 1.5, z, .13, .14, brass);
+  b.stamp("pennant", [x + .07, y + cap + 1, z], [2.24, .83, 1], index % 2 ? "#56a69d" : "#bf4930");
 }
 
 function interiors(b: Workshop) {
@@ -181,26 +173,41 @@ function interiors(b: Workshop) {
         b.beam([x + 3, y + 3.6, end], [x + 3, y + 4.96, end + inward * 1.55], 0.21, timber);
       }
     }
-    b.box(x, y + 2, back, 1.41, 2.75, 0.18, charcoal);
-    for (const s of [-1, 1])
-      b.box(x + s * 0.3, y + 2, back + 0.11 * f, 0.49, 2.41, 0.055, i % 3 ? "#73857c" : "#e69f48");
-    b.box(x, y + 2, back + 0.15 * f, 1.4, 0.12, 0.1, timber);
+    // Recess the two panes between jambs, with a round transom above.
+    const frame = back + .155 * f;
+    const glass = i % 3 ? "#86a79d" : "#ebac56";
+    b.box(x, y + 2, back, 1.41, 2.75, .18, charcoal);
+    for (const s of [-1, 1]) {
+      b.box(x + s * .3, y + 2, back + .11 * f, .49, 2.41, .055, glass);
+      b.box(x + s * .67, y + 2, frame, .13, 2.74, .15, oak);
+      b.box(x, y + 2 + .62 * s, frame, 1.26, .055, .08, copper);
+    }
+    b.box(x, y + 2, frame, 1.4, .12, .1, timber);
+    b.box(x, y + .63, frame, 1.78, .15, .33, oak);
+    b.box(x, y + 3.35, frame, 1.6, .12, .2, timber);
+    // The lower halves of both discs sit behind the jambs and panes.
+    b.box(x, y + 3.35, back + .025 * f, 1.44, .06, 1.44, oak, Math.PI / 2, Math.PI / 2, "post");
+    b.box(x, y + 3.35, back + .069 * f, 1.13, .026, 1.13, glass, Math.PI / 2, Math.PI / 2, "post");
+    for (const sign of [-1, 1]) b.beam([x, y + 3.35, frame], [x + sign * .4, y + 3.78, frame], .062, copper);
     b.box(x - 1.54, y + 1.13, deskZ, 1.96, 0.16, 1.25, timber);
     if (style === "canal") {
       for (let j = 0; j < 6; j++) b.box(x - 2.88 + j * 0.145, y + 2.6, front, 0.08, 5.2, 0.08, iron);
     } else if (i % 3 === 0) {
-      for (let j = 0; j < 4; j++)
-        b.box(
-          x - 2 + j * 0.25,
-          y + 1.55,
-          deskZ,
-          0.21,
-          0.7 + rand(j) * 0.25,
-          0.56,
-          [slate, madder, oak, deep][j],
-        );
+      // Leather bindings face the aisle. Let the pages show above and at the fore edge.
+      for (let j = 0; j < 4; j++) {
+        const bx = x - 2 + j * .24, h = .66 + rand(j + i) * .29;
+        const cover = ["#3f6e72", "#984836", "#ac7438", "#454054"][(j + i) % 4];
+        const cy = y + 1.21 + h / 2, spine = deskZ + .245 * f;
+        b.box(bx, cy, deskZ - f * .02, .16, h - .052, .465, "#d7bd8d");
+        for (const side of [-1, 1]) b.box(bx + side * .091, cy, deskZ, .026, h, .54, cover);
+        b.stamp("post", [bx, cy, spine], [.21, h, .14], cover);
+        for (const dy of [.1, .74, .84]) b.box(bx, y + 1.21 + h * dy, spine + .064 * f, .145, .021, .025, brass);
+        b.box(bx, cy + .07, spine + .07 * f, .074, .074, .014, "#e1bb70", 0, Math.PI / 4);
+      }
     } else {
-      b.post(x - 1.54, y + 1.51, deskZ, 0.4, 0.73, copper, "band");
+      b.post(x - 1.54, y + 1.55, deskZ, .38, .68, copper, "band");
+      b.post(x - 1.54, y + 1.843, deskZ, .405, .086, brass);
+      b.post(x - 1.54, y + 1.89, deskZ, .329, .022, "#403525");
       for (let j = 0; j < 3; j++) b.spray(x - 1.54, y + 1.88 + j * .16, deskZ,
         .82 - j * .12, j === 2 ? "#a4a14a" : green, j * 2.4, .5);
     }
@@ -215,8 +222,7 @@ function interiors(b: Workshop) {
     }
     b.box(x, y + 5.35, back + f * 0.18, 5.44, 0.28, 0.27, timber);
     if (i % 4 === 1 || style === "canal") {
-      for (const h of [0.19, 0.76, 1.22]) b.post(x + 2.05, y + h, deskZ + f * 0.9, 0.51, 0.12, iron);
-      b.post(x + 2.05, y + 0.71, deskZ + f * 0.9, 0.49, 1.24, oak, "band");
+      b.stamp("cask", [x + 2.05, y, deskZ + f * .9], [1, 1, 1], "#ffffff");
     }
     lamp(b, x + 2.53, y, front + 0.36 * f);
   });
@@ -416,12 +422,42 @@ function entrances(b: Workshop) {
     b.stone(x, 15.6, 33, 0.84, 7.2, 1.8, limestone);
     lamp(b, x, 12, 34.1);
   }
-  for (let j = 0; j < 3; j++) {
-    const x = -30 + j * 1.3;
-    b.box(x, 26, 37.63, 1.31, 6.5 - j * 0.68, 0.16, j === 1 ? madder : ivory, 0, 0.06);
-    b.box(x, 26, 25.1, 1.32, 5.5 - j * 0.83, 0.13, j === 1 ? madder : ivory);
+  // Tie the timber storey to the door jambs. The braces stop above the arch.
+  for (const x of [-38.6, -36.75, -29.35, -25.12]) {
+    b.box(x, 25, 37.51, .26, 10, .33, timber);
+    b.box(x, 20.52, 37.56, .43, 1, .42, limestone);
+    for (const y of [21.09, 26.72, 29.42]) b.box(x, y, 37.56, .36, .14, .38, copper);
   }
-  for (let j = 0; j < 6; j++) b.post(-28, 21.3 + j * 0.24, 30, 1.1, 0.23, j % 2 ? ivory : oak);
+  b.box(-31.8, 29.62, 37.56, 15.36, .28, .38, timber);
+  for (const side of [-1, 1]) {
+    b.beam([-33 + side * 3.61, 27.02, 37.54], [-33 + side * 1.54, 29.54, 37.54], .18, oak);
+  }
+  // Hang the two pieces on spars, with a clear view through the left window pane.
+  for (const [x, y, z, w, h] of [[-27.5, 29.1, 37.96, 3.66, 6.08], [-27.7, 28.66, 25.16, 3.65, 5.24]]) {
+    b.beam([x - w / 2 - .3, y, z], [x + w / 2 + .3, y, z], .13, oak);
+    for (const side of [-1, 1]) {
+      const end = x + side * (w / 2 + .19);
+      b.box(end, y, z - .29, .15, .22, .73, copper);
+    }
+    for (let i = 0; i <= 8; i++) b.box(x + (i / 8 - .5) * w, y - .07, z + .07, .067, .34, .1, brass);
+    b.stamp("hanging", [x, y - .06, z + .07], [w, h, 1], "#ffffff");
+  }
+  // Mending bench. Keep the drawers, bolt and bobbins over the solid plinth.
+  for (let i = 0; i < 5; i++) b.box(-29.24 + i * .52, 21.27, 30, .502, .15, 5.63, i % 2 ? oak : "#936d46");
+  for (const side of [-1, 1]) {
+    for (const z of [28.18, 30, 31.82]) {
+      b.box(-28.2 + side * 1.26, 20.68, z, .08, .77, 1.71, timber);
+      b.box(-28.2 + side * 1.31, 20.73, z, .05, .075, .49, brass);
+    }
+    b.box(-28.2, 20.14, 30 + side * 2.69, 2.58, .22, .19, timber);
+  }
+  b.stamp("spool", [-28.02, 21.345, 30.26], [1, 1, 1], "#ffffff");
+  b.stamp("spool", [-28.93, 21.345, 31.54], [.47, .5, .47], "#d7a477");
+  b.stamp("spool", [-28.23, 21.345, 31.94], [.38, .49, .38], "#fdf1d7");
+  b.box(-28.38, 21.37, 28.65, 1.92, .05, 1.61, madder);
+  for (const side of [-1, 1]) b.box(-28.38 + side * .83, 21.402, 28.65, .057, .015, 1.61, ivory);
+  b.box(-28.38, 21.63, 28.16, .5, 1.96, .5, "#ad5340", 0, Math.PI / 2, "cornice");
+  b.box(-28.38, 21.63, 28.16, .14, 2.07, .14, oak, 0, Math.PI / 2, "post");
   for (const [x, y, z] of pathLamps) lamp(b, x, y, z);
   // Timber brackets follow the return around the watchroom's blind wall.
   for (const x of [-64, -61, -58, -55]) {

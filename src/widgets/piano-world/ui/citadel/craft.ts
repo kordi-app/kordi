@@ -40,6 +40,47 @@ function turned(segments: number, profile: Profile[]) {
   return { vertex, indices, finish };
 }
 
+export function cask(segments = 24) {
+  const hoop = "#363833", lid = "#9c7649", dark = "#593b25";
+  const barrel = turned(segments, [
+    [0, 1.21, ""], [.388, 1.21, lid], [.392, 1.27, dark], [.426, 1.28, lid],
+    [.45, 1.25, hoop], [.456, 1.17, hoop], [.44, 1.16, bronze], [.489, .75, dark],
+    [.514, .74, hoop], [.518, .65, hoop], [.493, .63, bronze], [.452, .18, dark],
+    [.47, .16, hoop], [.462, .076, hoop], [.435, .069, bronze], [.418, 0, dark],
+  ]);
+  // Slightly separated staves over a dark core, recessed below the hoops.
+  if (segments < 16) return barrel.finish();
+  for (let i = 0; i < 16; i++) {
+    const wood = ["#ad7b45", "#8b613c", "#96683d", "#9f784c", "#92603a"][i % 5];
+    const a = (i + .018) * Math.PI / 8, b = (i + .982) * Math.PI / 8;
+    for (const [r, y, endR, endY] of [[.453, 1.165, .508, .745], [.51, .637, .465, .17]]) {
+      const start = barrel.vertex(a, r, y, wood);
+      barrel.vertex(a, endR, endY, wood);
+      barrel.vertex(b, r, y, wood);
+      barrel.vertex(b, endR, endY, wood);
+      barrel.indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3);
+    }
+  }
+  return barrel.finish();
+}
+
+export function spool(segments = 28) {
+  const wood = "#975e35", cord = "#d2b076", dark = "#6d4a2b";
+  const profile: Profile[] = [
+    [0, 1.26, ""], [.12, 1.26, dark], [.13, 1.29, gold], [.21, 1.29, bronze],
+    [.22, 1.18, dark], [.63, 1.18, wood], [.67, 1.14, bronze], [.67, 1.06, dark], [.52, 1.04, wood],
+  ];
+  if (segments < 16) profile.push([.55, 1.03, cord], [.55, .116, cord]);
+  else {
+    for (let i = 0; i < 11; i++) {
+      const y = 1.04 - i * .084;
+      profile.push([.561, y - .02, cord], [.561, y - .055, "#bd985d"], [.52, y - .084, "#9c774a"]);
+    }
+  }
+  profile.push([.67, .11, wood], [.67, .032, dark], [.635, 0, bronze]);
+  return turned(segments, profile).finish();
+}
+
 export function planter(segments = 48) {
   const stone = "#99978a", recess = "#514e43";
   return turned(segments, [

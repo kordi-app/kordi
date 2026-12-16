@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { archStones, compassRose, planter } from "./craft";
+import { archStones, cask, compassRose, planter, spool } from "./craft";
 import { leafSpray, limb } from "./foliage";
 import { lamplight } from "./lamplight";
 import { wornRock } from "../worn-rock";
 import { seaRock, weathered } from "./weathering";
+import { rigging, sailcloth } from "./sailcloth";
 import { softenShadows } from "./visibility";
 
 export type Point = [number, number, number];
@@ -56,6 +57,13 @@ export function galleryRoof() {
 }
 
 const shapes = {
+  cask, spool,
+  hanging: () => sailcloth("hanging"),
+  sail: () => sailcloth("sail"),
+  foresail: () => sailcloth("sail", false, "fore"),
+  aftsail: () => sailcloth("sail", false, "aft"),
+  pennant: () => sailcloth("pennant"),
+  awning: () => sailcloth("awning"),
   leaves: () => leafSpray(),
   fallen: () => leafSpray("fallen"),
   compass: () => compassRose(),
@@ -78,6 +86,13 @@ const shapes = {
 };
 
 const distant: Partial<Record<Form, () => THREE.BufferGeometry>> = {
+  cask: () => cask(10),
+  spool: () => spool(12),
+  hanging: () => sailcloth("hanging", true),
+  sail: () => sailcloth("sail", true),
+  foresail: () => sailcloth("sail", true, "fore"),
+  aftsail: () => sailcloth("sail", true, "aft"),
+  awning: () => sailcloth("awning", true),
   leaves: () => leafSpray("distant"),
   branch: shapes.twig,
   twig: () => new THREE.CylinderGeometry(.55, 1, 1, 5, 1, true),
@@ -94,7 +109,7 @@ const distant: Partial<Record<Form, () => THREE.BufferGeometry>> = {
 
 function batchName(kind: Form, [x, y, z]: Point) {
   // Small, sparse details cost more to submit by district than to draw together.
-  if (kind === "glow" || kind === "spire4" || kind === "band") return kind;
+  if (kind === "glow" || kind === "spire4" || kind === "band" || kind === "pennant") return kind;
   if (kind === "stack" || kind === "rock") {
     // Keep neighbouring rocks in the same slice of the coast.
     return [kind, Math.floor(Math.atan2(z, x) * 8 / tau)].join("/");
@@ -207,19 +222,22 @@ export class Workshop {
     const glow = softenShadows(new THREE.MeshStandardMaterial({ emissive: "#ff8f20", emissiveIntensity: 0.83 }));
     const group = new THREE.Group();
     const lamps: THREE.Matrix4[] = [];
+    let cloth: ReturnType<typeof rigging> | undefined;
     for (const { kind, parts } of this.stamps.values()) {
       const geometry = shared(kind === "roof" ? galleryRoof : shapes[kind]);
       let material: THREE.MeshStandardMaterial | undefined = plain;
-      if (kind === "stack" || kind === "rock") material = cliff ?? plain;
+      if (geometry.hasAttribute("wind")) material = (cloth ??= rigging()).material;
+      else if (kind === "stack" || kind === "rock") material = cliff ?? plain;
       else if (kind === "leaves" || kind === "fallen") material = foliage;
       else if (kind === "stringcourse" || kind === "branch" || kind === "twig" || kind === "cornice" || kind === "spire" ||
         kind === "band" || kind === "post") material = bark;
-      else if (kind === "compass" || kind === "planter") material = inlay;
+      else if (kind === "compass" || kind === "planter" || kind === "spool" || kind === "cask") material = inlay;
       else if (kind === "roof" || kind === "arch") material = tiles ?? inlay;
       else if (kind === "stone" || kind === "drum") material = ashlar ?? plain;
       else if (kind === "glow") material = glow;
       if (!material) throw new Error("Missing surface for " + kind);
       const mesh = new THREE.InstancedMesh(geometry, material, parts.length);
+      if (cloth && material === cloth.material) mesh.customDepthMaterial = cloth.depth;
       parts.forEach(({ matrix, color }, i) => {
         mesh.setMatrixAt(i, matrix);
         if (kind === "glow") lamps.push(matrix);
@@ -234,6 +252,7 @@ export class Workshop {
       mesh.computeBoundingSphere();
       const bounds = mesh.boundingBox!.getBoundingSphere(new THREE.Sphere());
       if (bounds.radius < mesh.boundingSphere!.radius) mesh.boundingSphere = bounds;
+      if (mesh.customDepthMaterial) mesh.boundingSphere!.radius += .32;
       const coarse = distant[kind];
       if (coarse) detail.push({ mesh, near: geometry, far: shared(coarse) });
       group.add(mesh);
@@ -243,7 +262,8 @@ export class Workshop {
     this.stamps.clear();
     return {
       group,
-      updateDetail(eye: THREE.Vector3) {
+      updateDetail(eye: THREE.Vector3, elapsedTime = 0) {
+        if (cloth) cloth.time.value = elapsedTime;
         if (lastEye.distanceToSquared(eye) < .25) return;
         lastEye.copy(eye);
         for (const { mesh, near, far } of detail) {
@@ -264,6 +284,7 @@ export class Workshop {
         bark.dispose();
         inlay.dispose();
         glow.dispose();
+        cloth?.dispose();
         halos?.dispose();
       },
     };
