@@ -36,6 +36,7 @@ import type { RefObject } from "react";
 import { fishingSite, type MarketStop } from "../../engine/neon-stops";
 import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
+import { createFishingReel } from "../../audio/fishing-reel";
 import { playFishingBite, playRareApproach } from "../../audio/fishing-bite";
 import { FishingArt } from "./art";
 import { TouchStick } from "../hud/touch-controls";
@@ -254,6 +255,19 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     return () => window.clearTimeout(timer);
   }, [boundary]);
 
+  const reelAudio = useRef<ReturnType<typeof createFishingReel> | null>(null);
+  useEffect(() => {
+    if (!site || suspended) return;
+    const audio = createFishingReel();
+    reelAudio.current = audio;
+    document.addEventListener("visibilitychange", audio.stop);
+    return () => {
+      document.removeEventListener("visibilitychange", audio.stop);
+      audio.stop();
+      reelAudio.current = null;
+    };
+  }, [site, suspended]);
+
   useEffect(() => {
     if (phase === "bite") playFishingBite();
   }, [phase, cast?.id]);
@@ -321,14 +335,10 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
         !change.ledger.cast &&
         (change.receipt?.type === "caught" || change.receipt?.type === "early" || change.receipt?.type === "late" || change.receipt?.type === "stolen" || change.receipt?.type === "retracted")
       ) {
-        onRod?.(
-          {
-            ...castRod(cast),
-            reelAt: action.at, reelInputAt: action.at,
-            caught: change.receipt.type === "caught",
-          },
-          change.receipt.type === "caught" ? change.receipt.fish : undefined,
-        );
+        const rod = castRod(cast);
+        const fish = change.receipt.type === "caught" ? change.receipt.fish : undefined;
+        onRod?.({ ...rod, reelAt: action.at, reelInputAt: action.at, caught: !!fish }, fish);
+        if (fish) reelAudio.current?.play(rod.sample?.grams ?? FISH[fish].grams);
       } else if (site) {
         onRod?.(restoredRod(change.ledger.cast, site));
       }

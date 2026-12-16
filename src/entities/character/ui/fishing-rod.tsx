@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "reac
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { catchPose, placeCatch, rodPose, type FishingMotion } from "../model/fishing-motion";
+import { catchPose, placeCatch, REEL_TUGS, rodPose, type FishingMotion } from "../model/fishing-motion";
 
 type P = [number, number, number];
 const tip: P = [0.042, 1.53, 0.13];
@@ -99,6 +99,31 @@ const rippleMat = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
 });
 
+// One batch, rooted in the water plane even when Kordi rocks backwards.
+const droplet = new THREE.SphereGeometry(1, 8, 6);
+const foam = new THREE.MeshBasicMaterial({ color: "#d7f8ff", transparent: true, opacity: .8, depthWrite: false });
+const drops = Array.from({ length: 12 }, (_, i) => ({
+  x: Math.cos(i * 2.4), z: Math.sin(i * 2.4),
+  delay: (i % 4) * .016, flight: .21 + (i % 5) * .036,
+}));
+const dropMatrix = new THREE.Matrix4();
+
+function splash(mesh: THREE.InstancedMesh, time: number, strength: number) {
+  mesh.visible = strength > 0 && time > 0 && time < .41;
+  if (!mesh.visible) return;
+  for (let i = 0; i < drops.length; i++) {
+    const { x, z, delay, flight } = drops[i];
+    const age = THREE.MathUtils.clamp(time - delay, 0, flight);
+    const arc = age * (flight - age);
+    const radius = (.07 + age * 1.4) * strength;
+    const size = .022 * strength * Math.min(1, arc * 200);
+    dropMatrix.makeScale(size, size * (1 + 4 * Math.abs(flight - 2 * age)), size);
+    dropMatrix.setPosition(x * radius, 12 * arc * strength, z * radius);
+    mesh.setMatrixAt(i, dropMatrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
 type Arm = RefObject<THREE.Mesh | null>;
 const down = new THREE.Vector3(0, -1, 0);
 const direction = new THREE.Vector3();
@@ -135,6 +160,7 @@ export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
     float = useRef<THREE.Mesh>(null),
     ring = useRef<THREE.Mesh>(null),
     wake = useRef<THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>>(null);
+  const spray = useRef<THREE.InstancedMesh>(null);
   const food = useRef<THREE.Group>(null);
   const thread = useRef<THREE.Line>(null);
   const hook = useRef<THREE.Group>(null);
@@ -151,13 +177,14 @@ export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
     thread.name = "fishing-line";
     return thread;
   }, []);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const batch = spray.current;
+    return () => {
+      batch?.dispose();
       line.geometry.dispose();
       line.material.dispose();
-    },
-    [line],
-  );
+    };
+  }, [line]);
   useFrame((_, dt) => {
     if (!shaft.current || !float.current || !ring.current || !thread.current) return;
     const now = Date.now(),
@@ -274,9 +301,15 @@ export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
       wake.current.scale.setScalar(.105 + (m.caught ? .66 : .43) * (1 - p.splash ** 2));
       wake.current.material.opacity = .68 * p.splash;
     }
-    // The initial splash stays at the bite. A second smaller wake travels
-    // with the fish while its head is still close to the water.
-    const churn = !m.reduced && show && show.load > 0 && p.pulling && p.progress > .62;
+    if (spray.current) {
+      splash(spray.current, p.reel - REEL_TUGS[1] + .06, p.drag);
+      if (spray.current.visible) {
+        spray.current.position.copy(point);
+        spray.current.quaternion.copy(rotation);
+      }
+    }
+    // The initial splash stays at the bite. A smaller wake follows the fish.
+    const churn = p.drag > 0 && p.progress > .62;
     ring.current.visible = (p.cast && p.progress >= 1) || Boolean(churn);
     ring.current.quaternion.copy(rotation);
     if (churn) {
@@ -286,7 +319,7 @@ export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
       ? 0.2 + 0.065 * Math.sin(now * 0.013)
       : 0.119 + .06 * p.nibble + 0.014 * Math.sin(clock * 0.003);
     if (churn) {
-      ring.current.scale.setScalar((.12 + .23 * show.load + .055 * Math.sin(32 * p.reel)) * THREE.MathUtils.smoothstep(p.progress, .62, .86));
+      ring.current.scale.setScalar((.12 + .2 * p.drag + .13 * p.surge) * THREE.MathUtils.smoothstep(p.progress, .62, .86));
     } else ring.current.scale.setScalar(m.reduced ? 0.14 : size);
   });
   return (
@@ -305,6 +338,7 @@ export function FishingRod({ state, catchModel, leftArm, rightArm, body }: {
       <mesh ref={wake} visible={false} geometry={rippleGeometry}>
         <meshBasicMaterial color="#d9faff" transparent depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
+      <instancedMesh ref={spray} args={[droplet, foam, drops.length]} visible={false} frustumCulled={false} />
       <mesh ref={ring} geometry={rippleGeometry} material={rippleMat} />
     </group>
   );

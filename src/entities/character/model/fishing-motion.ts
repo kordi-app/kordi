@@ -56,6 +56,23 @@ const smooth = (value: number, start: number, end: number) => {
   return x * x * (3 - 2 * x);
 };
 
+// Spread a few grams through 100 kg across the rod's usable bend. The hand
+// pose uses a separate scale so a trout still fits comfortably in the mittens.
+export function reelLoad(grams: number) {
+  return Math.min(1, Math.log1p(grams / 100) / Math.log(1001));
+}
+
+export function reelDrag(load: number) {
+  return smooth(load, .4, .82);
+}
+
+// Seconds after confirmation. The drag sound and the rod share these peaks.
+export const REEL_TUGS = [.11, .31] as const;
+
+function reelSurge(t: number) {
+  return smooth(t, .18, REEL_TUGS[1]) * (1 - smooth(t, .33, .51));
+}
+
 /** One clock for the transfer from the hook, two-handed display and pocketing the catch. */
 export function catchPose(state: FishingMotion, now: number) {
   const elapsed = now - (state.catchShownAt ?? state.reelAt);
@@ -85,7 +102,8 @@ export function catchPose(state: FishingMotion, now: number) {
     framing,
     // Bank slightly through the turn and settle under the load.
     bank: state.reduced ? 0 : .075 * Math.sin(Math.PI * turn) * (1 - stow),
-    pull: state.reduced ? 0 : effort * smooth(elapsed, 60, 380) * (1 - smooth(elapsed, 480, 970)),
+    pull: state.reduced ? 0 : effort * smooth(elapsed, 60, 380) * (1 - smooth(elapsed, 480, 970))
+      + .57 * load * reelSurge((now - state.reelAt) / 1000),
     x: .02 - .50 * stow,
     y: centerY * (1 - stow) + .23 * stow,
     z: CATCH_BODY_FRONT + grip.clearance[2] * (1 - pocket),
@@ -214,20 +232,24 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   pitch += (idle - pitch) * expired;
   // A heavy fish resists near the surface before breaking water. Keep the
   // entire retrieve inside the 940 ms line lifetime, even at maximum range.
-  const effort = state.catchGrip?.effort ?? Math.min(1, Math.sqrt((state.sample?.grams ?? 0) / 110000));
-  const load = pulling && state.caught && !reduced ? effort : 0;
-  const drag = smooth(load, .55, 1);
-  // A second pull loads the tip before the fish breaks the surface. Compress
-  // the free part of the return so the lift still meets the hands on time.
-  const resistance = drag * smooth(reel, .16, .31) * (1 - smooth(reel, .32, .52));
-  pitch += .23 * resistance;
+  const load = pulling && state.caught && !reduced
+    ? state.sample ? reelLoad(state.sample.grams) : state.catchGrip?.effort ?? 0
+    : 0;
+  const drag = reelDrag(load);
+  const surge = drag * reelSurge(reel);
+  pitch += .25 * surge;
   const retrieve = ease((reel - .36 * drag) / (.49 + .20 * reach + .025 * load - .14 * drag));
   const biteFlex = biting ? .12 * ease((now - state.biteAt) / 85) : 0;
-  const flex = reduced ? 0 : pulling && state.caught
-    ? (.12 * ease(((input ?? state.reelAt) - state.biteAt) / 85) + (.18 + .70 * load) * ease(reel / .16))
-      * (1 - ease((reel - .22 - .21 * drag) / .42))
-      * (1 - .32 * drag * smooth(reel, .12, .2) * (1 - smooth(reel, .2, .31)))
-    : biteFlex + .045 * nibble;
+  let flex = reduced ? 0 : biteFlex + .045 * nibble;
+  if (!reduced && pulling && state.caught) {
+    const initial = .12 * ease(((input ?? state.reelAt) - state.biteAt) / 85);
+    const strike = smooth(reel, 0, REEL_TUGS[0]);
+    const give = smooth(reel, REEL_TUGS[0], .2) * (1 - smooth(reel, .2, REEL_TUGS[1]));
+    const release = 1 - smooth(reel, .18 + .25 * drag, .54 + .31 * drag);
+    // A light tip springs back quickly. Under load the spool gives, then catches again.
+    const flick = .052 * (1 - load) * Math.sin(54 * reel) * Math.exp(-6 * reel);
+    flex = (initial + strike * (.16 + .72 * load + flick)) * (1 - .35 * drag * give) * release;
+  }
   const progress = pulling ? releaseAtReel * (1 - retrieve) : cast ? landed * (1 - expired) : 0;
   // A distant float skims towards the angler before lifting. Blend the
   // outgoing arc into an interrupted cast without snapping to the water.
@@ -246,5 +268,5 @@ export function rodPose(state: FishingMotion, now: number, reduced = false) {
   const dipped = biting || (pulling && state.caught);
   const dip = dipped ? (reduced ? 1 : ease(biteAge / 105)) * (pulling ? 1 - ease(reel / .14) : 1) : 0;
   const depth = .09 * dip;
-  return { flex, height, sweep, tilt, depth, nibble, pitch, lift: reduced ? 0 : lift + (deployed ? .16 * tension : 0), progress, biting, pulling, toss, cast, splash, reel };
+  return { flex, drag, surge, height, sweep, tilt, depth, nibble, pitch, lift: reduced ? 0 : lift + (deployed ? .16 * tension : 0), progress, biting, pulling, toss, cast, splash, reel };
 }

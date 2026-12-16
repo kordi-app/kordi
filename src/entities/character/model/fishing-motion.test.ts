@@ -171,3 +171,25 @@ it("keeps tension until the first mitten takes the load and delays the heavy ret
     }
   }
 });
+
+it("varies the strike by specimen even before the fish mesh loads, with no extra input or time", () => {
+  const reelAt = 12400;
+  const pose = (grams: number, t: number, reduced = false, caught = true) =>
+    rodPose({ ...cast, reelAt, caught, sample: { mm: 500, grams } }, reelAt + t, reduced);
+  const weights = [20, 950, 7300, 160000];
+  const [small, trout, amberjack, shark] = weights.map(grams => pose(grams, 310));
+  expect(small.flex).toBeLessThan(trout.flex);
+  expect(trout.flex).toBeLessThan(amberjack.flex);
+  expect(amberjack.flex).toBeLessThan(shark.flex);
+  expect(small.drag).toBe(0);
+  expect(trout.drag).toBe(0);
+  expect(amberjack.surge).toBeGreaterThan(0);
+  expect(shark.surge).toBe(1);
+  expect(pose(160000, 110).flex).toBeGreaterThan(pose(160000, 200).flex);
+  expect(pose(160000, 310, true)).toMatchObject({ flex: 0, drag: 0, surge: 0, splash: 0 });
+  expect(pose(160000, 310, false, false)).toMatchObject({ flex: 0, drag: 0, surge: 0 });
+  for (const grams of weights) {
+    expect(pose(grams, 939)).toMatchObject({ flex: 0, progress: 0 });
+    expect(pose(grams, 940).pulling).toBe(false);
+  }
+});
