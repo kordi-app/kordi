@@ -40,8 +40,12 @@ export function NoteDisplay({ store }: { store: ValueStore<string | null> }) {
   );
 }
 
+type StatusCopy = Pick<PianoWorldCopy,
+  "channel" | "online" | "connecting" | "full" | "offline" | "soundOn" | "soundOff" | "soundLoading"
+>;
+
 /** Who else is here: my channel and how many of us are in it (me included). */
-function PresencePanel({ info, copy }: { info: PresenceInfo; copy: PianoWorldCopy }) {
+function PresencePanel({ info, copy }: { info: PresenceInfo; copy: StatusCopy }) {
   if (info.status === "disabled") return null;
   if (info.status !== "online") {
     const label =
@@ -68,12 +72,12 @@ export function StatusStack({
 }: {
   info: PresenceInfo;
   audio: AudioState;
-  copy: PianoWorldCopy;
+  copy: StatusCopy;
 }) {
   const audioLabel = audio === "on" ? copy.soundOn : audio === "loading" ? copy.soundLoading : copy.soundOff;
   const AudioIcon = audio === "on" ? Volume2 : VolumeX;
   return (
-    <div className={overlay.status}>
+    <div className={overlay.status} data-world-status="">
       <PresencePanel info={info} copy={copy} />
       <div className={overlay.statusLine}>
         <AudioIcon aria-hidden />

@@ -465,7 +465,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const equipGuest = (next: Appearance) => setGuestChoices({ ...guestChoices, ...changedOutfitSlots(appearance, next) });
   const hasNecklace = cave.hasNecklace;
 
-  const target = region.feature === "melody" ? melody.target : null;
+  // Keep the opening tune free of prompts, including the beam over middle C.
+  const showMelodyGuide = region.feature === "melody" && melody.melody.key !== "twinkle";
+  const target = showMelodyGuide ? melody.target : null;
   const interactionScene = interactions.scene;
   const { dreamFound } = dream;
   const { skyFound } = sky;
@@ -534,6 +536,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const site = panel?.kind === "neonMarket" ? fishingSite(panel.stop) : null;
   const atStream = site === "stream";
   const atWater = site !== null && !stowing;
+  const drawing = drawnRegion !== region.id;
   return (
     <section
       ref={containerRef}
@@ -541,6 +544,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
       inert={menuOpen}
       tabIndex={0}
       aria-label={copy.regions[region.id]}
+      aria-busy={drawing}
       className="relative h-full w-full touch-none select-none overscroll-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [-webkit-touch-callout:none]"
       // a touch pointerdown is not a user activation on iOS: unlock on the release/click too
       onPointerDown={startAudio}
@@ -589,12 +593,85 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
         </Suspense>
       </Canvas>
 
-      {atWater && catchCard && (
-        <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[12%] z-[60] -translate-x-1/2 whitespace-nowrap rounded-full border border-[#e7ca8a] bg-[#182932]/95 px-4 py-1.5 text-center text-sm text-[#ffe1a3] shadow-lg" aria-hidden>
-          <strong>{fishingCopy("caught", { fish: fishingCopy(catchCard) })}</strong>
-        </div>
-      )}
-      <WorldLoading drawing={drawnRegion !== region.id} label={copy.worldDrawing} />
+      {/* Wait for the first painted frame before mounting the HUD and its corner shadows. */}
+      {!drawing && <>
+        {atWater && catchCard && (
+          <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[12%] z-[60] -translate-x-1/2 whitespace-nowrap rounded-full border border-[#e7ca8a] bg-[#182932]/95 px-4 py-1.5 text-center text-sm text-[#ffe1a3] shadow-lg" aria-hidden>
+            <strong>{fishingCopy("caught", { fish: fishingCopy(catchCard) })}</strong>
+          </div>
+        )}
+        <WorldShortcuts moving={moving && !inventoryOpen && !panel}>
+          {region.id === "citadel" && <KeepGuide position={playerPos} />}
+          {!isMobile && <RegionLabel region={region} copy={copy} />}
+          {!isMobile && <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />}
+          {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
+          {!atWater && <>
+            <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
+            <WorldInventory owner={owner}
+              open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
+              guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
+            />
+          </>}
+        </WorldShortcuts>
+        {!isMobile && showMelodyGuide && nearKeys ? (
+          <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
+        ) : null}
+        {region.feature === "course" ? <CourseCard run={course.run} copy={copy} /> : null}
+        {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
+        <PlaceBanner banner={banner} />
+        {!panel && <VenueGuide region={region.id} position={playerPos} />}
+        <NoteDisplay store={audio.noteStore} />
+
+        <SpeechBubble text={interactions.speech} />
+        {panel ? null : interactions.nearby ? (
+          <InteractPrompt
+            nearby={interactions.nearby}
+            onInteract={interact}
+            copy={copy}
+          />
+        ) : warpNearby && region.island ? (
+          <WarpPrompt onUse={openWarp} copy={copy} />
+        ) : null}
+        {panel?.kind === "salonMirror" && <AppearanceMirror tailoring={tailoring}
+          guest={isGuest ? { appearance, save: equipGuest } : undefined} onClose={() => setPanel(null)} />}
+        {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
+        <Suspense fallback={<WorldLoading drawing label={a11y("loading")} />}>
+          {panel?.kind === "tailor" && (
+            <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />
+          )}
+          {panel?.kind === "neonMarket" && (!site || !stowing) ? (
+            <NeonFishingPanel
+              handheld={isMobile}
+              suspended={menuOpen}
+              onGuestFishing={isGuest ? reportGuestAction : undefined}
+              onAimReadyChange={atWater ? setFishingReady : undefined}
+              aim={atWater ? aim : undefined}
+              onRod={updateRod}
+              kind={panel.stop}
+              owner={owner}
+              onClose={closePanel}
+            />
+          ) : null}
+        </Suspense>
+        {panel?.kind === "chordCard" ? (
+          <ChordCardPanel
+            card={panel.card}
+            copy={copy}
+            onClose={() => setPanel(null)}
+            onPlay={() => interactions.strum(panel.card.midi)}
+          />
+        ) : null}
+        {panel?.kind === "warp" ? (
+          <WarpPanel from={panel.from} awake={awake} copy={copy} onClose={() => setPanel(null)} onWarp={warpTo} />
+        ) : null}
+        {panel?.kind === "wish" ? (
+          <WishPanel copy={copy} onClose={() => setPanel(null)} onSend={interactions.sendWish} />
+        ) : null}
+
+        {visible && !menuOpen && !inventoryOpen && !panel && <TouchControls onMove={moveStick} onJump={pressJump} />}
+      </>}
+
+      <WorldLoading drawing={drawing} label={copy.worldDrawing} />
 
       {/* region transition */}
       <div
@@ -604,76 +681,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
           fading ? "opacity-100" : "opacity-0",
         )}
       />
-
-      <WorldShortcuts moving={moving && !inventoryOpen && !panel}>
-        {region.id === "citadel" && <KeepGuide position={playerPos} />}
-        {!isMobile && <RegionLabel region={region} copy={copy} />}
-        {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
-        {!atWater && <>
-          <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
-          <WorldInventory owner={owner}
-            open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
-            guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
-          />
-        </>}
-      </WorldShortcuts>
-      {!isMobile && region.feature === "melody" && nearKeys ? (
-        <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
-      ) : null}
-      {region.feature === "course" ? <CourseCard run={course.run} copy={copy} /> : null}
-      {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
-      <PlaceBanner banner={banner} />
-      {!panel && <VenueGuide region={region.id} position={playerPos} />}
-      <NoteDisplay store={audio.noteStore} />
-      {!isMobile && <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />}
-
-      <SpeechBubble text={interactions.speech} />
-      {panel ? null : interactions.nearby ? (
-        <InteractPrompt
-          nearby={interactions.nearby}
-          onInteract={interact}
-          copy={copy}
-        />
-      ) : warpNearby && region.island ? (
-        <WarpPrompt onUse={openWarp} copy={copy} />
-      ) : null}
-      {panel?.kind === "salonMirror" && <AppearanceMirror tailoring={tailoring}
-        guest={isGuest ? { appearance, save: equipGuest } : undefined} onClose={() => setPanel(null)} />}
-      {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
-      <Suspense fallback={<WorldLoading drawing label={a11y("loading")} />}>
-        {panel?.kind === "tailor" && (
-          <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />
-        )}
-        {panel?.kind === "neonMarket" && (!site || !stowing) ? (
-          <NeonFishingPanel
-            handheld={isMobile}
-            suspended={menuOpen}
-            onGuestFishing={isGuest ? reportGuestAction : undefined}
-            onAimReadyChange={atWater ? setFishingReady : undefined}
-            aim={atWater ? aim : undefined}
-            onRod={updateRod}
-            kind={panel.stop}
-            owner={owner}
-            onClose={closePanel}
-          />
-        ) : null}
-      </Suspense>
-      {panel?.kind === "chordCard" ? (
-        <ChordCardPanel
-          card={panel.card}
-          copy={copy}
-          onClose={() => setPanel(null)}
-          onPlay={() => interactions.strum(panel.card.midi)}
-        />
-      ) : null}
-      {panel?.kind === "warp" ? (
-        <WarpPanel from={panel.from} awake={awake} copy={copy} onClose={() => setPanel(null)} onWarp={warpTo} />
-      ) : null}
-      {panel?.kind === "wish" ? (
-        <WishPanel copy={copy} onClose={() => setPanel(null)} onSend={interactions.sendWish} />
-      ) : null}
-
-      {visible && !menuOpen && !inventoryOpen && !panel && <TouchControls onMove={moveStick} onJump={pressJump} />}
     </section>
   );
 }

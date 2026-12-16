@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { useMessages } from "next-intl";
 import { useRef, useState } from "react";
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 import { DEFAULT_APPEARANCE, type Appearance } from "@/entities/character";
+import { StatusStack } from "./status";
 import { WorldInventory } from "./world-inventory";
 import { WorldShortcuts } from "./world-shortcuts";
 
@@ -67,5 +69,12 @@ export const Shortcuts: StoryObj<typeof meta> = {
 
 export const Walking: StoryObj<typeof meta> = {
   args: { open: null },
-  render: args => <WorldShortcuts moving><InventoryDemo {...args} /></WorldShortcuts>,
+  render: function WalkingDemo(args) {
+    const { home } = useMessages();
+    return <WorldShortcuts moving>
+      <StatusStack info={{ status: "online", channel: 1, online: 1, others: [], regionCounts: {} }}
+        audio="on" copy={home.world} />
+      <InventoryDemo {...args} />
+    </WorldShortcuts>;
+  },
 };

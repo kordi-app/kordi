@@ -11,6 +11,27 @@ test("Space jumps immediately after entering the world from the sidebar", async 
   await jumpUntilUp(page);
 });
 
+test("the hall waits for the scene before showing the HUD and starts without a song prompt", async ({ page }) => {
+  // A warm GPU can finish drawing before the first assertion runs.
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const loading = document.querySelector('section[aria-busy="true"]');
+      if (!loading) return;
+      performance.mark("hall-loading", { detail: !!loading.querySelector("[data-hud-motion]") });
+      observer.disconnect();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await openWorld(page, "hall");
+  const hall = page.getByRole("region", { name: "그랜드 홀", exact: true });
+  await expect(hall).toHaveAttribute("aria-busy", "false");
+  const hudDuringLoad = await page.evaluate(() => performance.getEntriesByName("hall-loading").map(mark => (mark as PerformanceMark).detail));
+  expect(hudDuringLoad).toEqual([false]);
+  await expect(hall.locator("[data-world-status]")).toBeVisible();
+  await expect(hall.getByText("작은별", { exact: true })).toHaveCount(0);
+  await expect(hall.getByRole("progressbar")).toHaveCount(0);
+});
+
 test("the hall label and emotes share the right edge and react to shortcuts", async ({ page }) => {
   await openWorld(page, "hall");
   const world = page.getByRole("region", { name: "그랜드 홀", exact: true });
@@ -42,20 +63,25 @@ test("Space still jumps after clicking an on-screen button", async ({ page }) =>
   await jumpUntilUp(page);
 });
 
-test("walking dims the region, emotes and shortcuts together until hover, focus or rest", async ({ page }) => {
+test("walking dims the region, channel, audio, emotes and shortcuts together until hover, focus or rest", async ({ page }) => {
   await seedGuest(page, { dreamFound: true });
   await openWorld(page, "whale");
   const group = page.locator("[data-hud-motion]");
   const bar = group.locator("[data-inventory-shortcuts]");
+  const status = group.locator("[data-world-status]");
   const emotes = group.locator(":scope > div").filter({ has: page.getByRole("button", { name: "박수", exact: true }) });
   const label = group.locator(":scope > div").filter({ hasText: "달고래의 바다" });
   const guide = bar.getByRole("button", { name: "도감" });
-  const opacity = (value: string) => Promise.all([bar, emotes, label].map(el => expect(el).toHaveCSS("opacity", value)));
+  const opacity = (value: string) => Promise.all([bar, emotes, label, status].map(el => expect(el).toHaveCSS("opacity", value)));
   await opacity("1");
   await page.keyboard.down("ArrowRight");
   try {
     await opacity("0.2");
     await expect(page.getByRole("progressbar")).toHaveCSS("opacity", "1");
+    await status.locator(":scope > div").first().hover();
+    await opacity("1");
+    await page.mouse.move(0, 0);
+    await opacity("0.2");
     await guide.hover();
     await opacity("1");
     await label.getByText("달고래의 바다", { exact: true }).hover();
