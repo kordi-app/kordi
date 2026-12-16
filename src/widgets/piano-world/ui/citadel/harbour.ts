@@ -1,3 +1,4 @@
+import { reefs, seaLevel } from "./shore";
 import { planters, mastX, mastZ, well, freight, dockLamps, freightPosts, wheelCentre } from "../../engine/citadel";
 import {
   Workshop,
@@ -61,17 +62,10 @@ function planterTree(b: Workshop, x: number, y: number, z: number) {
 
 // Broken waterline, hanging gardens and the tidal piers under the district.
 export function harbour(b: Workshop) {
-  for (let i = 0; i < 88; i++) {
-    const a = (i * tau) / 88;
-    const h = 3 + rand(i) * 23,
-      r = 81 + rand(i + 17) * 22;
-    b.stamp("rock", [Math.cos(a) * r, h * 0.13 - 3, Math.sin(a) * r], [16, h, 19], i % 3 ? "#515a57" : "#6a7064");
-  }
-  for (let i = 0; i < 230; i++) {
-    const x = rand(i * 2) * 156 - 78,
-      z = rand(i * 2 + 1) * 130 - 65;
-    b.box(x, -0.35, z, rand(i + 310) * 4 + 0.45, 0.021, 0.07, i % 3 ? "#748d82" : "#abaf90");
-  }
+  const colours = ["#606660", "#777464", "#636967", "#565b56"];
+  reefs.forEach(({ x, z, rx, rz, height, yaw }, i) => {
+    b.box(x, seaLevel, z, rx, height, rz, colours[i % colours.length], yaw, 0, height > 4 ? "stack" : "rock");
+  });
   for (const [x, z, y] of planters) planterTree(b, x, y, z);
   for (let i = 0; i < 18; i++) {
     const a = (i * tau) / 18;

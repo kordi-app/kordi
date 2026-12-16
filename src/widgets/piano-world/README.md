@@ -125,3 +125,11 @@ PNG에는 현재 조명과 시점이 반영되고, 파일 이름에 모델·동�
 - `ui/island/flagstones.ts`의 돌판은 바닥에 그리는 그늘과 위치를 공유해요. `ui/neon-fishing/aquarium-geometry.ts`의 수족관 고정 구조는 진열장·수조 바닥·유리로 묶어 그려요. 기증한 물고기의 유영과 모형 전시는 기존 수조별로 처리해요.
 
 같은 화면 크기와 그래픽 설정에서 `scripts/profile-world-render.mjs`로 광장·수족관·앞바다의 프레임당 삼각형 수와 그리기 호출 수를 비교할 수 있어요. 그림자와 물 반사도 집계에 들어가요.
+
+### 바람닻 성채의 해안과 원경
+
+- `ui/citadel/shore.ts`에서 수면과 만나는 성벽·부두·탑·암초로 해안선 지도를 한 번 만들어요. `tide.tsx`에서 얕은 물빛과 포말에 같은 지도를 사용해요. 고화질은 768×768 지도와 72×72 수면 격자, 저사양과 최소 품질은 384×384 지도와 40×40 격자를 써요. 맨 바깥 한 줄은 안개 너머까지 늘려요.
+- `ui/citadel/workshop.ts`에서 바위는 해안 방향에 따라 묶고, 지붕과 아래층의 장식은 따로 묶어요. 카메라에서 묶음의 가장 가까운 지점까지의 거리가 20 이상이면 단순한 모델로 바꾸고 17 안으로 돌아오면 세밀한 모델을 복원해요. 이때 이동 판정과 카메라 거리는 그대로예요.
+- `NEXT_PUBLIC_DEBUG_SEAM=1`로 클라이언트를 실행한 뒤 `node scripts/profile-world-render.mjs http://localhost:3456 high citadel`로 종탑 문·등대·물레 수로·정원을 비교할 수 있어요. 실행한 포트에 맞춰 주소를 바꾸고, 같은 시각대와 그래픽 설정에서 비교해요.
+
+그랜드 홀의 물가 바위 모양을 바꾸면 `BAKE_FISHING_ROCKS=1 pnpm exec vitest run src/widgets/piano-world/ui/island/shore-dressing.test.ts`로 낚시 충돌 범위를 다시 계산해요. 생성된 `engine/fishing-rocks.json`을 서버의 `src/main/resources/fishing-rocks.json`에 복사해요. `KORDI_SERVER_DIR`에 서버 저장소 경로를 지정하고 같은 테스트를 다시 실행하면 두 파일과 실제 모델이 일치하는지 확인할 수 있어요.

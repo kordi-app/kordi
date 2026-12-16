@@ -57,6 +57,9 @@ class Surface:
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.vertices, [], self.faces)
         mesh.update()
+        for face in mesh.polygons:
+            face.use_smooth = True
+        mesh.set_sharp_from_angle(angle=.66)
         colors = mesh.color_attributes.new(name="Finish", type="BYTE_COLOR", domain="POINT")
         for entry, value in zip(colors.data, self.colors):
             entry.color_srgb = value

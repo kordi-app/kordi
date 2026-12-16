@@ -1,5 +1,6 @@
 "use client";
 
+import { wornRock } from "./worn-rock";
 import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -188,20 +189,16 @@ function boulder(
   base: THREE.Color,
   { rough = 0.2, lit = [0, 4] as [from: number, to: number] } = {},
 ) {
-  // Give the large silhouettes more planes, without spending them on rubble.
-  const g = kind === "rock"
-    ? new THREE.IcosahedronGeometry(1, Math.max(...size) >= 1.3 ? 1 : 0)
-    : new THREE.OctahedronGeometry(1, 0);
+  const sides = kind === "stone" ? 6 : Math.max(...size) >= 1.3 ? 12 : 8;
+  const g = wornRock(seed, sides);
   const position = g.attributes.position;
   for (let v = 0; v < position.count; v++) {
-    const x = position.getX(v);
-    const y = position.getY(v);
-    const z = position.getZ(v);
-    // the same corner belongs to several faces: move them together, or the rock splits open
-    const corner = Math.round(x * 50) * 7 + Math.round(y * 50) * 131 + Math.round(z * 50) * 1013 + seed * 17;
-    const push = 1 + (hash(corner, 3) - 0.5) * 2 * rough;
+    const x = position.getX(v), y = position.getY(v), z = position.getZ(v);
+    const seam = Math.sin(2.3 * x + 3.5 * y + seed) * Math.cos(2.4 * z - seed);
+    const push = 1 + seam * rough * .64;
     position.setXYZ(v, x * push, y * push, z * push);
   }
+  g.computeVertexNormals();
   g.scale(...size)
     .rotateX((hash(seed, 4) - 0.5) * 0.7)
     .rotateZ((hash(seed, 5) - 0.5) * 0.7)
@@ -631,7 +628,7 @@ function caveRock() {
 
 function CaveRock() {
   const rock = useBuilt(caveRock);
-  const material = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.94 }));
+  const material = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }));
   return (
     <>
       {rock.geometries.map((geometry, i) => (

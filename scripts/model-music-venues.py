@@ -14,7 +14,7 @@ TAU=2*pi
 def ring(mesh, center, major, minor, color, n=28, side=7, vertical=False, arc=TAU, start=0):
     x,y,z=center
     rows=[]
-    for j in range(n+1):
+    for j in range(n if arc==TAU else n+1):
         a=start+j*arc/n
         row=[]
         for k in range(side):
@@ -22,8 +22,12 @@ def ring(mesh, center, major, minor, color, n=28, side=7, vertical=False, arc=TA
             p=(x+r*cos(a),y+height,z+r*sin(a)) if vertical else (x+r*cos(a),y+r*sin(a),z+height)
             row.append(mesh.v(p,color))
         rows.append(row)
+    if arc==TAU:
+        rows.append(rows[0])
     for a,b in zip(rows,rows[1:]):
-        mesh.f.extend((a[i],a[(i+1)%side],b[(i+1)%side],b[i]) for i in range(side))
+        for i in range(side):
+            face = (a[i],a[(i+1)%side],b[(i+1)%side],b[i])
+            mesh.f.append(face if vertical else tuple(reversed(face)))
 
 def lathe(mesh, center, profile, colors, sides=24, grooves=0):
     x,y,z=center
@@ -46,7 +50,7 @@ def bar(mesh,start,end,r,color):
     w=(b-a).normalized()
     u=w.cross(Vector((0,1,0)) if abs(w.y)<.86 else Vector((1,0,0))).normalized()
     v=w.cross(u)
-    sides=7; rings=[]
+    sides=10 if r >= .045 else 8; rings=[]
     for p in (a,b):
         rings.append([mesh.v(p+(u*cos(i*TAU/sides)+v*sin(i*TAU/sides))*r,color) for i in range(sides)])
     low,high=rings
@@ -307,6 +311,7 @@ for venue,prefix in [("neon","Neon_"),("cathedral","Chapel_"),("lounge","Jazz_")
     bpy.ops.object.select_all(action="DESELECT")
     for obj in bpy.context.scene.objects:
         if obj.name.startswith(prefix):
+            shared["smooth_curves"](obj)
             obj.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(ROOT/f"public/world/models/music-{venue}.glb"),export_format="GLB",
         use_selection=True, export_materials="NONE",export_vertex_color="ACTIVE",export_all_vertex_colors=False)

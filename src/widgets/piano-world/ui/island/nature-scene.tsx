@@ -519,7 +519,7 @@ function UndergrowthBatch({ models, instances, inspect }: {
       stem: flowerStem(),
       bloom: flowerPetals(),
       bushMaterial: swaying({ roughness: 0.87, vertexColors: true, side: THREE.DoubleSide }, 0.03, [0, 1, 0.74, 1.08]),
-      rockMaterial: swaying({ roughness: 0.95, vertexColors: true, flatShading: true }, 0, [0, 0.9, 0.8, 1.05]),
+      rockMaterial: swaying({ roughness: 0.95, vertexColors: true }, 0, [0, 0.9, 0.8, 1.05]),
       // roots only a little darker than the painted ground they grow from, so a tuft reads as
       // part of the lawn rather than a dark weed on it
       grassMaterial: swaying({ roughness: 0.9, vertexColors: true, side: THREE.DoubleSide }, 0.16, [0, 0.50, 0.91, 1.15]),

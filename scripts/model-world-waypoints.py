@@ -12,7 +12,7 @@ TAU=2*pi
 
 def block(mesh, at, size, tone): mesh.box(at,size,rgb(tone))
 def boulder(mesh, at, size, seed, colors):
-    mesh.block(at,size,seed,[rgb(c) for c in colors],8)
+    mesh.block(at,size,seed,[rgb(c) for c in colors],12,worn=True)
 
 def needle(mesh, a, b, radius, tone):
     start,end=Vector(a),Vector(b)
@@ -109,6 +109,8 @@ def coasts():
 
 sky();coasts()
 bpy.context.preferences.filepaths.save_version=0
+for obj in bpy.context.scene.objects:
+    shared["smooth_curves"](obj)
 bpy.ops.export_scene.gltf(filepath=str(ROOT/"public/world/models/world-waypoints.glb"),export_format="GLB",
     export_materials="NONE",export_vertex_color="ACTIVE",export_all_vertex_colors=False)
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"art/piano-world/world-waypoints.blend"),compress=True)

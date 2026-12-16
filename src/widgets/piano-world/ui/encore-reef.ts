@@ -1,3 +1,4 @@
+import { wornRock } from "./worn-rock";
 import * as THREE from "three";
 import { mergeParts, paint } from "./island/shared";
 
@@ -5,7 +6,7 @@ import { mergeParts, paint } from "./island/shared";
 export function reefGeometry(coral: boolean) {
   const parts: THREE.BufferGeometry[] = [];
   function pebble(x: number, y: number, z: number, size: number, color: string, height = size) {
-    const stone = new THREE.SphereGeometry(1, 9, 6).scale(size, height, size * .88);
+    const stone = (size > .4 ? wornRock(x * 23, 12) : new THREE.SphereGeometry(1, 9, 6)).scale(size, height, size * .88);
     parts.push(paint(stone.translate(x, y, z), color));
   }
   pebble(0, .03, 0, 1.12, "#14466a", .22);
@@ -14,6 +15,13 @@ export function reefGeometry(coral: boolean) {
   for (let i = 0; i < 12; i++) {
     const length = (coral ? .34 : .65) + .27 * (1 + Math.sin(i * 5.2));
     const blade = new THREE.SphereGeometry(1, 7, 8).scale(.115, length * .65, .055);
+    const pos = blade.getAttribute("position");
+    for (let j = 0; j < pos.count; j++) {
+      const t = pos.getY(j) / length + .65;
+      pos.setZ(j, pos.getZ(j) + .14 * t * Math.sin(3.1 * t + i));
+      pos.setX(j, pos.getX(j) + .13 * t * t * Math.cos(i * 7));
+    }
+    blade.computeVertexNormals();
     blade.translate(0, length * .46, 0).rotateZ(.83 * Math.cos(i * 2.5)).rotateY(i * 2.4);
     blade.translate((i % 2 ? 1 : -1) * (coral ? .68 : .32), .25, -.27);
     parts.push(paint(blade, ["#00bbac", "#1e888f", "#59ead5"][i % 3]));

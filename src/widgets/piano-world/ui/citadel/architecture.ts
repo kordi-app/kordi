@@ -92,21 +92,8 @@ function pavingSlab(b: Workshop, p: Block) {
     b.box(x - w / 2 + ((i + 0.5) * w) / count, y - 0.64, z, 0.27, 0.28, d - 0.05, style === "wood" ? timber : stone);
 }
 
-function arch(b: Workshop, x: number, y: number, z: number, r: number, c: string, depth = 0.64, n = 13) {
-  for (let i = 0; i < n; i++) {
-    const a = ((i + 0.5) * Math.PI) / n;
-    b.box(
-      x + Math.cos(a) * r,
-      y + Math.sin(a) * r,
-      z,
-      ((Math.PI * r) / n) * 0.98,
-      r * 0.21 + 0.09,
-      depth,
-      i === (n - 1) / 2 ? ivory : c,
-      0,
-      a - Math.PI / 2,
-    );
-  }
+function arch(b: Workshop, x: number, y: number, z: number, r: number, color: string, depth: number, acrossZ = false) {
+  b.box(x, y, z, r, r, depth, color, acrossZ ? -Math.PI / 2 : 0, 0, "arch");
 }
 function tower(b: Workshop, t: (typeof turrets)[number], index: number) {
   const { x, z, base, r, height, cap } = t;
@@ -114,12 +101,12 @@ function tower(b: Workshop, t: (typeof turrets)[number], index: number) {
   const capShade = index % 3 === 2 ? charcoal : slate;
   b.post(x, base + height * 0.5, z, r, height, index % 2 ? "#778083" : "#7d8181", "drum");
   for (let j = 0; j < height - 1; j += 5.8) {
-    b.post(x, base + j + 0.22, z, r + 0.17, 0.44, stone, "band");
+    b.post(x, base + j + 0.22, z, r + 0.17, 0.44, stone, "stringcourse");
     b.post(x, base + j + 0.48, z, r + 0.22, 0.1, limestone);
     for (let k = 0; k < 12; k++) {
       const a = ((k + 0.5) * tau) / 12;
-      const xx = x + r * 0.967 * Math.sin(a),
-        zz = z + r * 0.967 * Math.cos(a);
+      const xx = x + r * 0.997 * Math.sin(a),
+        zz = z + r * 0.997 * Math.cos(a);
       if (j + 4 < height && k % 2 === 0) {
         b.box(xx, base + j + 2.7, zz, 0.89, 2, 0.18, deep, a);
         b.box(xx, base + j + 1.64, zz, 1.25, 0.22, 0.37, ivory, a);
@@ -182,7 +169,7 @@ function interiors(b: Workshop) {
       b.box(x + s * 2.08, y + 1.6, front, 0.25, 3.2, 0.3, limestone);
       for (const m of [0.2, 2.96]) b.box(x + s * 2.08, y + m, front, 0.46, 0.4, 0.47, ivory);
     }
-    arch(b, x, y + 2.96, front, 2.08, limestone, 0.4, 13);
+    arch(b, x, y + 2.96, front, 2.08, limestone, 0.4);
     b.stamp("roof", [x, y + galleryRise, z], [1, 1, depth / 6], "#ffffff");
     for (const s of [-1, 1]) b.box(x, y + 4.15 + galleryRise, z + s * depth / 2, 6, 0.21, 0.17, oak);
     if (i % 2 === 0) ivy(b, x + 2.48, y + 4.61 + galleryRise, front + 0.35 * f, i);
@@ -374,23 +361,7 @@ function entrances(b: Workshop) {
       for (const level of [y + 0.22, spring]) b.box(px, level, pz, 1.05, 0.38, 1.05, ivory);
       if (side > 0) lamp(b, px, y + 1, pz);
     }
-    if (!acrossZ) arch(b, x, spring, z, radius, limestone, depth);
-    else {
-      for (let i = 0; i <= 12; i++) {
-        const a = ((i + 0.5) * Math.PI) / 13;
-        b.box(
-          x,
-          spring + radius * Math.sin(a),
-          z + radius * Math.cos(a),
-          radius * 0.24,
-          0.47,
-          depth,
-          i === 6 ? ivory : limestone,
-          -Math.PI / 2,
-          a - Math.PI / 2,
-        );
-      }
-    }
+    arch(b, x, spring, z, radius, limestone, depth, acrossZ);
   }
   // A different pitch, verge and timber lining on each of the roofed passages.
   for (const { x1, x2, z1, z2, ceiling: top, roof } of chambers) {
@@ -435,7 +406,7 @@ function entrances(b: Workshop) {
   for (const x of [-2, 2, 6]) {
     b.box(x, 18, 45.1, 2, 4.6, 0.3, deep);
     for (const s of [-1, 1]) b.box(x + s * 0.46, 18, 45.29, 0.73, 4.12, 0.1, verdigris);
-    arch(b, x, 20.24, 45.28, 1, ivory, 0.45, 9);
+    arch(b, x, 20.24, 45.28, 1, ivory, 0.45);
     b.box(x, 15.7, 45.29, 2.45, 0.28, 0.8, limestone);
     b.box(x, 18, 45.45, 1.98, 0.15, 0.2, timber);
   }
@@ -487,7 +458,7 @@ function cathedral(b: Workshop) {
     }
   }
   for (const z of [-30, -23, -16, -9]) {
-    arch(b, 37.5, 42.25, z, 6.25, limestone, 0.63, 25);
+    arch(b, 37.5, 42.25, z, 6.25, limestone, 0.63);
     for (const side of [-1, 1]) {
       const x = 37.5 + side * 12;
       // The west bays open at deck and bridge height. Carry the ribs

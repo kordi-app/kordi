@@ -1,5 +1,6 @@
 "use client";
 
+import { wornRock } from "../worn-rock";
 import * as THREE from "three";
 import { CAVE, CAVE_PORTAL, CLIFF, CRYSTALS, hash } from "../../engine/island";
 import { mergeParts, paint, useBuilt } from "./shared";
@@ -56,7 +57,8 @@ function geode() {
       const z = CLIFF.front - .38 - i * .44;
       const x = CAVE_PORTAL.x + side * (width / 2 + .15);
       const n = i + side * 30;
-      const rock = new THREE.DodecahedronGeometry(.46 + .19 * hash(n, 3))
+      const size = .46 + .19 * hash(n, 3);
+      const rock = wornRock(n, 10).scale(size, size, size)
         .scale(1, 1 + hash(n, 1) * 2, 1).rotateY(i).translate(x, .1, z);
       stone.push(paint(rock, i % 3 ? "#353356" : "#494368"));
       if (i > 2) {
@@ -136,7 +138,7 @@ export function CrystalPassage() {
       <meshStandardMaterial map={map} emissiveMap={map} emissive="white" emissiveIntensity={.54} roughness={.31} />
     </mesh>
     <mesh geometry={rocks}>
-      <meshStandardMaterial vertexColors roughness={.36} emissive="#211836" flatShading />
+      <meshStandardMaterial vertexColors roughness={.36} emissive="#211836" />
     </mesh>
   </>;
 }

@@ -7,6 +7,7 @@ import { millrace } from "../../audio/millrace";
 import { worldNow } from "../../world-clock";
 import { cargo, freight, wheelCentre } from "../../engine/citadel";
 import { useBuilt } from "../island/shared";
+import { Tide } from "./tide";
 import { Headlands } from "./headlands";
 import { weatheringMap } from "./weathering";
 import { architecture } from "./architecture";
@@ -79,10 +80,7 @@ export default function Citadel({ player }: { player: THREE.Vector3 }) {
     <group name="Windanchor Keep">
       <Headlands texture={patina} />
       <primitive object={built.group} />
-      <mesh position-y={-0.38} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[320, 320]} />
-        <meshStandardMaterial color="#3f5854" roughness={0.39} />
-      </mesh>
+      <Tide texture={patina} />
       <Waterwheel player={player} />
       <Freight />
     </group>

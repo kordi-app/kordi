@@ -1,5 +1,6 @@
 "use client";
 
+import { wornRock } from "../worn-rock";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { ILLUSORY_WALL } from "../../engine/cave";
@@ -56,7 +57,7 @@ function caveMouth(x: number) {
   ];
   const stone = (seed: number, size: number, px: number, py: number, pz: number, squash = 1) =>
     paint(
-      new THREE.DodecahedronGeometry(size, 0)
+      wornRock(seed, 11).scale(size, size, size)
         .scale(1, squash, 0.8)
         .rotateY(hash(seed, 92) * 3)
         .rotateZ((hash(seed, 93) - 0.5) * 0.6)
@@ -212,7 +213,7 @@ function FallbackCliff() {
       <meshStandardMaterial color="#4a4560" roughness={1} />
     </mesh>
     <mesh geometry={dressing} castShadow receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.95} flatShading />
+      <meshStandardMaterial vertexColors roughness={0.95} />
     </mesh>
   </>;
 }
@@ -277,7 +278,7 @@ export function RavineCliff({ models }: { models: HallFallsMeshes | null }) {
       ? <mesh geometry={models.Ravine_Cliff} material={strata} position={[POOL.x, 0, CLIFF.front]} castShadow receiveShadow />
       : <FallbackCliff />}
     <instancedMesh ref={rocks} args={[stone, undefined, ROCKS.length]} castShadow receiveShadow>
-      <meshStandardMaterial roughness={0.86} flatShading vertexColors />
+      <meshStandardMaterial roughness={0.86} vertexColors />
     </instancedMesh>
   </>;
 }

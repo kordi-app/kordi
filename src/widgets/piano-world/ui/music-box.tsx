@@ -442,7 +442,7 @@ function velvetGeometry() {
   }
   parts.push(paint(new THREE.PlaneGeometry(WALL_X * 2, 0.5).rotateX(-Math.PI / 2).translate(0, 0.004, WALL_BACK + 0.25), VELVET_DEEP));
   // a little cushion of it under the ballerina's turntable
-  parts.push(paint(new THREE.CylinderGeometry(BALLERINA.r * 0.84, BALLERINA.r * 0.88, 0.06, 20).translate(BALLERINA.x, BALLERINA.top + 0.01, BALLERINA.z), VELVET_DEEP));
+  parts.push(paint(new THREE.CylinderGeometry(BALLERINA.r * 0.84, BALLERINA.r * 0.88, 0.06, 48).translate(BALLERINA.x, BALLERINA.top + 0.01, BALLERINA.z), VELVET_DEEP));
   return mergeParts(parts);
 }
 
@@ -576,7 +576,7 @@ function brassGeometry() {
     parts.push(metal(new THREE.BoxGeometry(1.5, 0.22, 2.8).translate(x, 0.11, CYLINDER.z), BRASS_DARK));
     parts.push(metal(new THREE.BoxGeometry(1.1, CYLINDER.y - 0.2, 1.9).translate(x, 0.2 + (CYLINDER.y - 0.2) / 2, CYLINDER.z), BRASS_DARK));
     parts.push(metal(new THREE.CylinderGeometry(0.95, 0.95, 1.1, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(x, CYLINDER.y, CYLINDER.z), BRASS_DARK));
-    parts.push(metal(new THREE.CylinderGeometry(0.55, 0.55, 1.3, 14).rotateZ(Math.PI / 2).translate(x, CYLINDER.y, CYLINDER.z), BRASS));
+    parts.push(metal(new THREE.CylinderGeometry(0.55, 0.55, 1.3, 28).rotateZ(Math.PI / 2).translate(x, CYLINDER.y, CYLINDER.z), BRASS));
     for (const end of [-1, 1]) parts.push(...screw(x, 0.22, CYLINDER.z + end * 1.15, 0.16, side * 3 + end));
   }
   // the fly: the little fan that keeps the tune from running away, in its bracket by the west bearing
@@ -617,8 +617,8 @@ function brassGeometry() {
 
   // the winding key's escutcheon on the east wall: a round plate, four screws
   const onEastWall = (g: THREE.BufferGeometry) => g.rotateZ(Math.PI / 2).translate(WALL_X, WINDING_KEY.y, WINDING_KEY.z);
-  parts.push(metal(onEastWall(new THREE.CylinderGeometry(0.95, 1.0, 0.1, 24).translate(0, 0.05, 0)), BRASS_DARK));
-  parts.push(metal(onEastWall(new THREE.TorusGeometry(0.82, 0.035, 6, 24).rotateX(Math.PI / 2).translate(0, 0.11, 0)), BRASS));
+  parts.push(metal(onEastWall(new THREE.CylinderGeometry(0.95, 1.0, 0.1, 42).translate(0, 0.05, 0)), BRASS_DARK));
+  parts.push(metal(onEastWall(new THREE.TorusGeometry(0.82, 0.035, 8, 42).rotateX(Math.PI / 2).translate(0, 0.11, 0)), BRASS));
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
     for (const piece of screw(Math.cos(a) * 0.68, 0.1, Math.sin(a) * 0.68, 0.09, 40 + k)) parts.push(onEastWall(piece));
@@ -831,8 +831,8 @@ function cylinderGeometry() {
     }
   }
   // the great wheel: a toothed rim on five spokes
-  parts.push(metal(along(new THREE.TorusGeometry(WHEEL.r - 0.1, 0.13, 6, 32).rotateX(Math.PI / 2)).translate(WHEEL.x, 0, 0), BRASS));
-  parts.push(metal(along(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12)).translate(WHEEL.x, 0, 0), BRASS_DARK));
+  parts.push(metal(along(new THREE.TorusGeometry(WHEEL.r - 0.1, 0.13, 9, 56).rotateX(Math.PI / 2)).translate(WHEEL.x, 0, 0), BRASS));
+  parts.push(metal(along(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 28)).translate(WHEEL.x, 0, 0), BRASS_DARK));
   for (let k = 0; k < 5; k++) {
     parts.push(metal(new THREE.BoxGeometry(0.14, WHEEL.r - 0.15, 0.2).translate(0, (WHEEL.r - 0.15) / 2 + 0.1, 0).rotateX((k / 5) * Math.PI * 2).translate(WHEEL.x, 0, 0), BRASS_DARK));
   }
@@ -841,7 +841,7 @@ function cylinderGeometry() {
   }
   // the worm: a few turns of thread
   for (let k = -2; k <= 2; k++) {
-    parts.push(metal(along(new THREE.TorusGeometry(0.36, 0.07, 5, 14).rotateX(Math.PI / 2)).rotateZ(0.12).translate(WORM_X + k * 0.2, 0, 0), BRASS));
+    parts.push(metal(along(new THREE.TorusGeometry(0.36, 0.07, 7, 26).rotateX(Math.PI / 2)).rotateZ(0.12).translate(WORM_X + k * 0.2, 0, 0), BRASS));
   }
   const pin = (x: number, angle: number, color: string) => {
     // a pin stands out of the surface; angle 0 is the one facing the comb's tips at rest
@@ -933,7 +933,7 @@ function ballerinaGeometry() {
   parts.push(paint(new THREE.TorusGeometry(0.16, 0.025, 5, 14).rotateX(Math.PI / 2).translate(0, 1.56, 0), "#f0cc78"));
   parts.push(paint(new THREE.SphereGeometry(0.2, 12, 6, 0, Math.PI * 2, Math.PI / 2 - 0.2, 0.5).translate(0, 2.06, 0), SKIN));
   parts.push(paint(new THREE.CylinderGeometry(0.06, 0.07, 0.16, 8).translate(0, 2.16, 0), SKIN));
-  parts.push(paint(new THREE.SphereGeometry(0.21, 14, 12).translate(0, 2.4, 0), SKIN));
+  parts.push(paint(new THREE.SphereGeometry(0.21, 24, 16).translate(0, 2.4, 0), SKIN));
   // a painted face: two dark eyes, a blush on each cheek
   for (const side of [-1, 1]) {
     parts.push(paint(new THREE.SphereGeometry(0.024, 6, 5).translate(side * 0.075, 2.42, 0.195), "#3a2a22"));

@@ -96,10 +96,15 @@ class Sculpt:
                    for i in (0, 1, 3, 4)]
             self.faces.extend([(ids[0],ids[1],ids[2]), (ids[0],ids[2],ids[3])])
             return
-        ids = [self.point(v, max(.25, min(1, shade * (1.12 if i == 6 else
-                 .77 if i in (1, 2) else 1)))) for i, v in enumerate(points)]
-        for i in range(6):
-            self.faces.append((ids[i], ids[(i + 1) % 6], ids[6]))
+        # A curled eight-point contour with the same six triangles per oak leaf.
+        outline = [(0,0),(.2,-.73),(.43,-1),(.72,-.66),(1,0),(.74,.61),(.46,.94),(.19,.66)]
+        ids = []
+        for t, side in outline:
+            curl = .31*sin(pi*t) + .21*t*t + side*.13*sin(twist + 2*t)
+            p = base + d*(t*length) + cross*(side*width) + up*(curl*width)
+            ids.append(self.point(p, max(.25, min(1, shade*(.73 + .37*t + .09*side)))))
+        for face in ((0,1,7),(7,1,2),(7,2,6),(6,2,3),(6,3,5),(5,3,4)):
+            self.faces.append(tuple(ids[i] for i in face))
 
     def make(self, name, preview_tint):
         mesh = bpy.data.meshes.new(name)
@@ -154,7 +159,7 @@ def make_oak():
     trunk = [(0, 0, -.14, .39), (0, 0, .22, .32), (.04, -.04, .7, .255), (.10, -.06, 1.38, .218),
              (.04, .07, 2, .188), (-.13, .03, 2.75, .153), (.05, -.12, 3.44, .097),
              (.26, -.19, 4.30, .055), (.05, -.38, 4.94, .013)]
-    bark.limb(trunk, 13, .4)
+    bark.limb(trunk, 17, .4)
     bark.grain([(x, y, z, r+.004) for x,y,z,r in trunk[1:7]], .4, 15)
     for i in range(6):
         a = TAU * i / 6 + rng.uniform(-.20, .20)
@@ -205,7 +210,7 @@ def make_pine():
     bark, needles, low = Sculpt(), Sculpt(), Sculpt()
     trunk = [(0,0,-.13,.29), (0,0,.18,.245), (-.04,-.02,.65,.19), (.03,.015,1.5,.147),
              (.07,-.035,2.57,.103), (.11,.01,3.61,.071), (.14,.04,5.7,.024), (.14,.03,5.91,.004)]
-    bark.limb(trunk, 11, 1.5)
+    bark.limb(trunk, 15, 1.5)
     bark.grain([(x,y,z,r+.005) for x,y,z,r in trunk[1:6]], 1.5, 12)
     for i in range(5):
         a = TAU * i / 5 + .47

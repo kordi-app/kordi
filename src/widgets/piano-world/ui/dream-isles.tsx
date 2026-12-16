@@ -1,5 +1,6 @@
 "use client";
 
+import { wornRock } from "./worn-rock";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -155,10 +156,11 @@ function isleBody(kit: Kit, i: DreamIsle) {
     v.set(i.x + Math.cos(a) * reach, upper ? i.top : i.top - drip, i.z + Math.sin(a) * reach);
   });
   shade(skirt, (_x, y, _z, out) => mix(MOSS, LAWN_PALE, y > i.top - 0.01 ? 1 : 0, out));
+  skirt.computeVertexNormals();
   kit.matte.push(skirt);
 
   // the rock: lumpier the further down, in bands like strata
-  const rock = warp(new THREE.CylinderGeometry(1, 1, 1, 16, 5, true), (v) => {
+  const rock = warp(new THREE.CylinderGeometry(1, 1, 1, 36, 8, true), (v) => {
     const a = Math.atan2(v.z, v.x);
     const down = 0.5 - v.y;
     const lump = 1 + down * (0.16 * Math.sin(3 * a + s) + 0.1 * Math.sin(7 * a + s * 2));
@@ -201,7 +203,7 @@ function isleRim(kit: Kit, i: DreamIsle) {
       const size = 0.2 + hash(k, s + 4) * 0.22;
       put(
         kit.matte,
-        new THREE.IcosahedronGeometry(1, 0),
+        wornRock(k + s, 7),
         `#${mix(ROCK, ROCK_PALE, hash(k, s + 5)).getHexString()}`,
         [x, i.top + size * 0.2, z],
         [hash(k, s + 6), hash(k, s + 7) * 6, 0],
@@ -298,7 +300,7 @@ function isleDrift(kit: Kit, i: DreamIsle) {
     const reach = i.r + 0.7 + hash(k, s + 1) * 1.3;
     const size = 0.16 + hash(k, s + 2) * 0.2;
     const at: Triple = [i.x + Math.cos(a) * reach, i.top - 1 - hash(k, s + 3) * 1.6, i.z + Math.sin(a) * reach];
-    put(kit.matte, new THREE.IcosahedronGeometry(1, 0), ROCK, at, [hash(k, s + 4) * 3, hash(k, s + 5) * 6, 0], [size * 1.2, size * 0.8, size]);
+    put(kit.matte, wornRock(k + s, 7), ROCK, at, [hash(k, s + 4) * 3, hash(k, s + 5) * 6, 0], [size * 1.2, size * 0.8, size]);
     if (k % 2 === 0) put(kit.glow, standing(new THREE.ConeGeometry(0.05, 0.3, 4), 0.3), k % 4 ? VIOLET : AQUA, [at[0], at[1] + size * 0.5, at[2]], [0.2, 0, -0.2]);
   }
 }
@@ -438,7 +440,7 @@ function moonThings(kit: Kit) {
     put(kit.glow, new THREE.OctahedronGeometry(0.11, 0), "#fff2b8", [at[0], at[1] + h + 0.12, at[2]], [0, a, 0], [1, 1.5, 0.5]);
   }
   [0.3, 0.22, 0.14].reduce((y, size, k) => {
-    put(kit.matte, new THREE.IcosahedronGeometry(1, 0), k % 2 ? STONE : "#9aa0e0", on(1.3, y + size * 0.6, -1.3), [0, k * 1.3, 0], [size, size * 0.65, size]);
+    put(kit.matte, wornRock(k, 8), k % 2 ? STONE : "#9aa0e0", on(1.3, y + size * 0.6, -1.3), [0, k * 1.3, 0], [size, size * 0.65, size]);
     return y + size * 1.2;
   }, 0);
 }
@@ -583,7 +585,7 @@ function buildKit() {
  * is one colour for the whole mesh, and this mesh is every colour.)
  */
 function dreamMatter() {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 });
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",

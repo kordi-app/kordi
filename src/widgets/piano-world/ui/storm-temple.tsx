@@ -1,5 +1,6 @@
 "use client";
 
+import { wornRock } from "./worn-rock";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -175,7 +176,7 @@ function fallenSlab() {
   return mergeParts([
     paint(new RoundedBoxGeometry(2.9, 0.38, 2.1, 2, 0.09), STONE_DARK),
     paint(new RoundedBoxGeometry(2.42, 0.17, 1.7, 2, 0.05).rotateY(0.05).translate(0.05, 0.22, 0), "#95838a"),
-    paint(new THREE.DodecahedronGeometry(0.66, 0).scale(1.2, 0.49, 0.9).translate(-0.58, 0.4, 0.14), STONE),
+    paint(wornRock(42, 14).scale(.66, .66, .66).scale(1.2, 0.49, 0.9).translate(-0.58, 0.4, 0.14), STONE),
   ]);
 }
 

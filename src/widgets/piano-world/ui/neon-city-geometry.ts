@@ -23,7 +23,7 @@ class Block {
     const start = new THREE.Vector3(...a),
       end = new THREE.Vector3(...b);
     const span = end.sub(start);
-    const g = new THREE.CylinderGeometry(endRadius, radius, span.length(), 7);
+    const g = new THREE.CylinderGeometry(endRadius, radius, span.length(), radius > .075 ? 16 : 9);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, span.clone().normalize()));
     g.translate(start.x + span.x / 2, start.y + span.y / 2, start.z + span.z / 2);
     this.add(g, color, glow);
@@ -189,7 +189,7 @@ export function streetGeometry() {
     b.box(shore + 0.43, -0.29, z, 0.43, 1.05, 0.43, "#725f6b");
     b.box(shore + 0.43, 0.2, z, 0.51, 0.16, 0.51, "#a29791");
     b.add(
-      new THREE.TorusGeometry(0.255, 0.08, 5, 13).rotateY(Math.PI / 2).translate(shore + 0.54, -0.045, z + 0.66),
+      new THREE.TorusGeometry(0.255, 0.08, 8, 24).rotateY(Math.PI / 2).translate(shore + 0.54, -0.045, z + 0.66),
       "#41455a",
     );
   }
@@ -203,7 +203,7 @@ export function streetGeometry() {
     [29.8, 0.0, -0.11],
     [32.9, -17.0, 0.15],
   ]) {
-    b.add(new THREE.SphereGeometry(1, 14, 7).scale(0.91, 0.42, 2.13).rotateY(angle).translate(x, -0.12, z), "#d5b5ac");
+    b.add(new THREE.SphereGeometry(1, 24, 12).scale(0.91, 0.42, 2.13).rotateY(angle).translate(x, -0.12, z), "#d5b5ac");
     b.box(x, 0.18, z + 0.12, 1.31, 0.17, 2.4, "#495a72");
     b.box(x, 0.44, z + 0.18, 1.13, 0.46, 1.01, "#9c9da5");
     b.box(x, 0.52, z + 0.7, 0.92, 0.23, 0.025, "#668b9d", true);

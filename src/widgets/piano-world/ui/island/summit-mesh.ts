@@ -1,3 +1,4 @@
+import { wornRock } from "../worn-rock";
 import * as THREE from "three";
 import { SUMMIT } from "../../engine/falls-trail";
 import { BANK, SUMMIT_RAILS } from "../../engine/summit";
@@ -16,23 +17,28 @@ function rails(b: Joinery, spans: typeof SUMMIT_RAILS) {
   for (const [x, z, u, v, y] of spans) b.rail([x, y, z], [u, y, v], Math.ceil(Math.hypot(x - u, z - v) / 2.5));
 }
 function rock(b: Joinery, p: Point, scale: Point, color: string, angle = 0) {
-  const stone = new THREE.DodecahedronGeometry(1, 0)
+  const stone = wornRock(p[0] + p[2] * 3, Math.max(...scale) > 1 ? 12 : 7)
     .scale(...scale)
     .rotateY(angle)
     .translate(...p);
   b.parts.push(paint(stone, color));
 }
 function pine(b: Joinery, x: number, y: number, z: number, s: number) {
-  b.turned([x, y + s, z], 0.11 * s, 0.21 * s, 2.35 * s, WOOD, 6);
-  for (let j = 0; j < 4; j++)
-    b.turned(
-      [x, y + (1.15 + 0.56 * j) * s, z],
-      0.035 * s,
-      (1.21 - j * 0.21) * s,
-      1.61 * s,
-      ["#174c49", "#226257", "#357b63", "#519673"][j],
-      7,
-    );
+  b.turned([x, y + s, z], .11 * s, .21 * s, 2.35 * s, WOOD, 10);
+  for (let j = 0; j < 4; j++) {
+    const radius = (1.21 - j * .21) * s;
+    const crown = new THREE.CylinderGeometry(.035 * s, radius, 1.61 * s, 16, 3);
+    const pos = crown.getAttribute("position");
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i), v = pos.getZ(i);
+      const a = Math.atan2(u, v);
+      const t = Math.hypot(u, v) / radius;
+      const spread = 1 + .12 * Math.cos(5 * a + x + j) + .06 * Math.sin(7 * a + z);
+      pos.setXYZ(i, u * spread, pos.getY(i) + radius * t * (.2 * (t - 1) + .12 * Math.sin(6 * a + j)), v * spread);
+    }
+    crown.computeVertexNormals();
+    b.parts.push(paint(crown.translate(x, y + (1.15 + .56 * j) * s, z), ["#174c49", "#226257", "#357b63", "#519673"][j]));
+  }
 }
 function blossom(b: Joinery, x: number, y: number, z: number, scale: number, color: string) {
   for (let j = 0; j < 6; j++) {

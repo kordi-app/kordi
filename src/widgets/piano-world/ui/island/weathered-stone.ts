@@ -2,9 +2,9 @@ import { BufferGeometry, Float32BufferAttribute } from "three";
 
 /** A broad buried foot, chipped shoulders, and tilted strata instead of a regular polyhedron. */
 export function weatheredStone(seed: number, wet = false) {
-  const sides = 9;
+  const sides = 14;
   const rows = [
-    { y: -0.60, r: 0.69, shade: 0.59 },
+    { y: -0.60, r: 0.69, shade: wet ? 0.46 : 0.59 },
     { y: -0.25, r: 0.94, shade: wet ? 0.65 : 0.80 },
     { y: 0.13, r: 1.0, shade: wet ? 0.74 : 0.94 },
     { y: 0.54, r: 0.81, shade: wet ? 0.99 : 1.03 },
@@ -35,8 +35,6 @@ export function weatheredStone(seed: number, wet = false) {
   indexed.setAttribute("position", new Float32BufferAttribute(points, 3));
   indexed.setAttribute("color", new Float32BufferAttribute(colors, 3));
   indexed.setIndex(faces);
-  const stone = indexed.toNonIndexed();
-  indexed.dispose();
-  stone.computeVertexNormals();
-  return stone;
+  indexed.computeVertexNormals();
+  return indexed;
 }

@@ -1,4 +1,5 @@
-import { BufferGeometry, Color, Float32BufferAttribute } from "three";
+import { BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, Shape } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type Profile = [radius: number, height: number, finish: string];
 const gold = "#daaf62", bronze = "#966533", ivory = "#f1e1b5", jade = "#65988c", slate = "#354e55";
@@ -78,4 +79,30 @@ export function compassRose(segments = 96) {
     indices.push(tip, vertex(a - w, .874, .055, color), vertex(a + w, .874, .055, color));
   }
   return finish();
+}
+
+// Radially cut stones meet all the way through the arch. The slight gaps
+// follow the curve so the soffit has no protruding square corners.
+export function archStones(curveSegments = 2) {
+  const blocks: BufferGeometry[] = [];
+  const count = 13, step = Math.PI / count;
+  for (let j = 0; j < count; j++) {
+    const key = j === 6;
+    const from = step * j + .002, to = step * (j + 1) - .002;
+    const outline = new Shape();
+    outline.absarc(0, 0, key ? 1.16 : 1.118, from, to, false);
+    outline.absarc(0, 0, key ? .871 : .885, to, from, true);
+    outline.closePath();
+    const depth = key ? 1.13 : 1;
+    const block = new ExtrudeGeometry(outline, { depth, curveSegments, bevelEnabled: false })
+      .translate(0, 0, -depth / 2);
+    const tint = key ? new Color(1.47, 1.36, 1.17) : new Color().setScalar(.87 + (j % 3) * .1);
+    const colors = new Float32Array(block.getAttribute("position").count * 3);
+    for (let i = 0; i < colors.length; i += 3) tint.toArray(colors, i);
+    block.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    blocks.push(block);
+  }
+  const arch = mergeGeometries(blocks);
+  blocks.forEach(block => block.dispose());
+  return arch;
 }

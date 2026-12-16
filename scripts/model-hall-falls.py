@@ -57,19 +57,26 @@ class Mesh:
         path = [origin + axis*bend*t**1.74 + Vector((0,0,height*(t+.40*sin(pi*t))))
                 for t in ([0,.25,.56,.82,1] if high else [0,.48,.77,1])]
         self.leaf(path,width,angle,(shade,shade,shade),high)
-    def block(self, center, radii, seed, palette, sides=9, bands=None):
+    def block(self, center, radii, seed, palette, sides=9, bands=None, worn=False):
         rng = Random(seed)
         angles = [TAU*i/sides+rng.uniform(-.12,.12) for i in range(sides)]
         weights = [rng.uniform(.82,1.13) for _ in angles]
+        if worn:
+            # Sample the same broad shoulders around the contour, keeping small
+            # undulations without independent spikes at each corner.
+            angles = [TAU*i/sides + .036*sin(5*i+seed) for i in range(sides)]
+            weights = [1+.11*sin(3*a+seed)+.052*cos(5*a-seed) for a in angles]
         bands = bands or [(-.62,.71),(-.22,1),(.19,1.02),(.51,.79),(.69,.44)]
         loops = []
         for j,(z,r) in enumerate(bands):
             loop = []
             for i,a in enumerate(angles):
                 c,s = cos(a),sin(a)
-                rad = r*weights[i]*(1+.065*sin(j*2+i*2.3))
+                ridge = sin(4*a+.64*j+seed) if worn else sin(j*2+i*2.3)
+                swell = cos(3*a+seed+j*.62) if worn else sin(i*2.6+j)
+                rad = r*weights[i]*(1+.065*ridge)
                 p = (center[0]+radii[0]*(rad*c+j*.035),center[1]+radii[1]*rad*s,
-                     center[2]+radii[2]*(z+.12*c-.08*s+.08*sin(i*2.6+j)))
+                     center[2]+radii[2]*(z+.12*c-.08*s+.08*swell))
                 shade = .88 + rng.random()*.22
                 col = palette[min(j,len(palette)-1)]
                 loop.append(self.v(p,tuple(k*shade for k in col)))
@@ -137,15 +144,21 @@ def plants():
         grass.object("Meadow_Grass"+suffix,"86ab61")
         bramble.object("Bramble"+suffix,"729751")
 
+def smooth_curves(obj, limit=.85):
+    for face in obj.data.polygons:
+        face.use_smooth = True
+    obj.data.set_sharp_from_angle(angle=limit)
+
+
 def stones():
     for i,name in enumerate(("Slate_Boulder","Shore_Stone","Rubble_Chip")):
         stone=Mesh()
         scale=.92 if i==2 else 1
         shades=[.56,.69,.87,.99,1.04] if i==1 else [.70,.84,.93,.99,1.07]
         palette=[(n*.94,n,n*(1.04 if i==1 else .93)) for n in shades]
-        stone.block((0,0,0),(1,.79,scale),47+i*16,palette,sides=7 if i==2 else 10,
+        stone.block((0,0,0),(1,.79,scale),47+i*16,palette,sides=9 if i==2 else 14, worn=True,
                     bands=[(-.57,.72),(-.26,1),(.12,1.06),(.47,.81),(.69,.46)])
-        stone.object(name,("969486","83918c","918a79")[i])
+        smooth_curves(stone.object(name,("969486","83918c","918a79")[i]), 1.18)
 
 def stream_and_coast():
     # Closed, asymmetrical shells. Large parts have rounded facets, small gravel keeps a low triangle count.
@@ -166,11 +179,9 @@ def stream_and_coast():
             palette=[(.37,.43,.44),(.50,.54,.52),(.64,.67,.62),(.76,.77,.70),(.85,.84,.77),(.90,.89,.82)]
         else:
             palette=[(.55,.52,.48),(.63,.59,.53),(.78,.73,.66),(.90,.86,.76),(.96,.92,.81)]
-        rock.block((0,0,0),(1,.81+.06*sin(i),1),142+i*67,palette,sides=(12,11,9,8,7,9)[i],bands=profile)
+        rock.block((0,0,0),(1,.81+.06*sin(i),1),142+i*67,palette,sides=(12,11,12,11,9,16)[i],bands=profile,worn=True)
         obj=rock.object(name,("879691","a09988","aa9f87","969c94","cebea0","777e81")[i])
-        if i<5:
-            for polygon in obj.data.polygons:
-                polygon.use_smooth=True
+        smooth_curves(obj, 1.24)
 
     shell=Mesh()
     ridges=17
@@ -219,7 +230,7 @@ def stream_and_coast():
     log.f.extend((tuple(reversed(rows[0])),tuple(rows[-1])))
     for i,(x,y,z) in enumerate(((-.49,.14,.16),(.41,-.095,.19))):
         log.block((x,y,z),(.082,.087,.18),981+i,colors,6)
-    log.object("Coast_Driftwood","a89475")
+    smooth_curves(log.object("Coast_Driftwood","a89475"))
 
 def carved_strata(mesh, name, rings, color, seed, sides=11, shoreline=False, vein=None):
     """Sculpt a distinct silhouette from hand-placed sections, with chipped mineral faces."""

@@ -1,5 +1,6 @@
 "use client";
 
+import { wornRock } from "../worn-rock";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { ISLAND_BOUNDS, STREAM, hash, streamBankX } from "../../engine/island";
@@ -67,7 +68,7 @@ function stone(x: number, y: number, z: number, size: number, n: number, colours
   const scale: [number, number, number] = [1 + hash(n, 301) * 0.4, 0.5 + hash(n, 302) * 0.25, 0.85 + hash(n, 303) * 0.3];
   const yaw = hash(n, 304) * 6.28;
   if (source) return bakePart(source, color, x, y + size * 0.12, z, scale[0]*size, scale[1]*size, scale[2]*size, yaw);
-  return paint(new THREE.DodecahedronGeometry(size, 0)
+  return paint(wornRock(n, size > .5 ? 11 : 7).scale(size, size, size)
     .scale(...scale).rotateY(yaw).translate(x, y + size * 0.12, z), color);
 }
 
@@ -82,7 +83,7 @@ function riverStone(x: number, z: number, size: number, seed: number, boulder = 
     return bakePart(source, boulder ? "#f3eee2" : "#e6e1d4", x, STREAM_LEVEL + size * (boulder ? 0.12 : 0.18), z,
       size * spread, size * vertical, size * 0.94, hash(seed, 304) * Math.PI * 2);
   }
-  const geometry = new THREE.IcosahedronGeometry(1, boulder ? 2 : 1);
+  const geometry = wornRock(seed, boulder ? 14 : 8);
   const positions = geometry.getAttribute("position");
   const colour = new THREE.Color(STONES[seed % STONES.length]);
   const colors = new Float32Array(positions.count * 3);
@@ -97,6 +98,7 @@ function riverStone(x: number, z: number, size: number, seed: number, boulder = 
     const value = (0.46 + 0.54 * dry) * grain;
     colors.set([colour.r * value, colour.g * value, colour.b * value], i * 3);
   }
+  geometry.computeVertexNormals();
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   return geometry.scale(size * (boulder ? 1 : 1.22), size * (boulder ? 0.70 : 0.44), size * 0.87)
     .rotateY(yaw).translate(x, STREAM_LEVEL + size * 0.10, z);
@@ -314,7 +316,7 @@ export function IslandDressing() {
   const bands = useMemo(() => buildIslandDressing(models), [models]);
   const stones = useMemo(() => buildStreamStones(models), [models]);
   useEffect(() => () => stones.dispose(), [stones]);
-  const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }), []);
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), []);
   const surfMaterial = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), []);
   useEffect(
     () => () => {

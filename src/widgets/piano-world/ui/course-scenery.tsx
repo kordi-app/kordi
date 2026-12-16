@@ -1,5 +1,6 @@
 "use client";
 
+import { wornRock } from "./worn-rock";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -130,12 +131,12 @@ export function TempleCourt() {
 function gardens() {
   const parts: THREE.BufferGeometry[] = [];
   for (const [x, y, z, size] of [[-13, 1.5, -10, 2.1], [-3, .48, -13, 1.65], [8, 3, -12, 2.3], [16, 8, -7, 2], [-12, 13, -10, 2.8]]) {
-    parts.push(paint(new THREE.CylinderGeometry(size, .22, size, 8).translate(x, y - size / 2, z), "#7188b4"));
-    parts.push(paint(new THREE.CylinderGeometry(size, size * .94, .15, 8).translate(x, y - .21, z), "#ffd181"));
-    parts.push(paint(new THREE.DodecahedronGeometry(size, 1).scale(1.07, .2, 1.07).translate(x, y, z), "#9ac985"));
+    parts.push(paint(new THREE.CylinderGeometry(size, .22, size, 28).translate(x, y - size / 2, z), "#7188b4"));
+    parts.push(paint(new THREE.CylinderGeometry(size, size * .94, .15, 28).translate(x, y - .21, z), "#ffd181"));
+    parts.push(paint(wornRock(x, 20).scale(size * 1.07, size * .2, size * 1.07).translate(x, y, z), "#9ac985"));
     for (let i = 0; i < 5; i++) {
       const h = size * (.26 + .64 * hash(i, x));
-      const tree = new THREE.DodecahedronGeometry(1, 1).scale(.28, h, .28)
+      const tree = new THREE.SphereGeometry(1, 14, 9).scale(.28, h, .28)
         .translate(x + .64 * size * Math.sin(i * 2), y + h, z + Math.cos(i * 2) * .52);
       parts.push(paint(tree, i % 2 ? "#4caa98" : "#77be98"));
     }
@@ -145,7 +146,7 @@ function gardens() {
 
 export function SkyGardens() {
   const islands = useBuilt(gardens);
-  return <mesh geometry={islands}><meshStandardMaterial vertexColors flatShading /></mesh>;
+  return <mesh geometry={islands}><meshStandardMaterial vertexColors /></mesh>;
 }
 
 export function AirMotes({ embers = false }: { embers?: boolean }) {

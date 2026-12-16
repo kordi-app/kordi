@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { compassRose, planter } from "./craft";
+import { archStones, compassRose, planter } from "./craft";
 import { leafSpray, limb } from "./foliage";
 import { lamplight } from "./lamplight";
-import { weathered } from "./weathering";
+import { wornRock } from "../worn-rock";
+import { seaRock, weathered } from "./weathering";
 import { softenShadows } from "./visibility";
 
 export type Point = [number, number, number];
@@ -61,34 +62,56 @@ const shapes = {
   planter: () => planter(),
   branch: limb,
   twig: () => new THREE.CylinderGeometry(.55, 1, 1, 6),
-  drum: () => new THREE.CylinderGeometry(.5, .5, 1, 12),
+  arch: archStones,
+  stringcourse: () => new THREE.CylinderGeometry(.5, .46, 1, 28, 1, true),
+  drum: () => new THREE.CylinderGeometry(.5, .5, 1, 36),
+  cornice: () => new THREE.CylinderGeometry(.5, .5, 1, 28),
   stone: () => new THREE.BoxGeometry(),
   box: () => new THREE.BoxGeometry(),
   post: () => new THREE.CylinderGeometry(.5, .5, 1, 12),
-  spire: () => new THREE.CylinderGeometry(.045, .5, 1, 12),
-  rock: () => new THREE.DodecahedronGeometry(.5),
+  spire: () => new THREE.CylinderGeometry(.045, .5, 1, 36, 1, true),
+  stack: () => wornRock(13, 16, true),
+  rock: () => wornRock(7, 11),
   glow: () => new THREE.BoxGeometry(),
-  band: () => new THREE.CylinderGeometry(.5, .45, 1, 12),
+  band: () => new THREE.CylinderGeometry(.5, .45, 1, 36),
   spire4: () => new THREE.CylinderGeometry(.02, .707, 1, 4).rotateY(Math.PI / 4),
 };
 
 const distant: Partial<Record<Form, () => THREE.BufferGeometry>> = {
   leaves: () => leafSpray("distant"),
   branch: shapes.twig,
+  twig: () => new THREE.CylinderGeometry(.55, 1, 1, 5, 1, true),
+  post: () => new THREE.CylinderGeometry(.5, .5, 1, 8),
+  arch: () => archStones(1),
+  cornice: () => new THREE.CylinderGeometry(.5, .5, 1, 16),
+  stringcourse: () => new THREE.CylinderGeometry(.5, .46, 1, 16, 1, true),
+  spire: () => new THREE.CylinderGeometry(.045, .5, 1, 16, 1, true),
+  stack: () => wornRock(13, 12, true),
+  rock: () => wornRock(7, 7),
   compass: () => compassRose(32),
   planter: () => planter(16),
 };
+
+function batchName(kind: Form, [x, y, z]: Point) {
+  // Small, sparse details cost more to submit by district than to draw together.
+  if (kind === "glow" || kind === "spire4" || kind === "band") return kind;
+  if (kind === "stack" || kind === "rock") {
+    // Keep neighbouring rocks in the same slice of the coast.
+    return [kind, Math.floor(Math.atan2(z, x) * 8 / tau)].join("/");
+  }
+  if (kind === "leaves" || kind === "planter" || kind === "branch" || kind === "twig") {
+    // Separate the upper gardens from ivy in the same courtyard below.
+    return [kind, Math.floor(x / 32), Math.floor(y / 24), Math.floor(z / 32)].join("/");
+  }
+  // Roof details and lower galleries can leave the frame independently.
+  return [kind, Math.floor((x + 20) / 48), Math.floor((z + 24) / 48), kind === "box" && y > 28].join("/");
+}
 
 export class Workshop {
   private stamps = new Map<string, { kind: Form; parts: Stamp[] }>();
   private up = new THREE.Vector3(0, 1, 0);
   stamp(kind: Form, p: Point, size: Point, color: string, rotation: THREE.Quaternion = new THREE.Quaternion()) {
-    // Keep the upper gardens in separate batches even when their trees
-    // share a courtyard with ivy many floors below.
-    const garden = kind === "leaves" || kind === "planter" || kind === "branch" || kind === "twig";
-    const name = garden
-      ? [kind, Math.floor(p[0] / 32), Math.floor(p[1] / 24), Math.floor(p[2] / 32)].join("/")
-      : kind + "-" + Math.floor((p[0] + 20) / 48) + "-" + Math.floor((p[2] + 24) / 48);
+    const name = batchName(kind, p);
     const batch = this.stamps.get(name) ?? { kind, parts: [] };
     batch.parts.push({
       matrix: new THREE.Matrix4().compose(new THREE.Vector3(...p), rotation, new THREE.Vector3(...size)),
@@ -120,7 +143,7 @@ export class Workshop {
     this.stamp("stone", [x, y, z], [w, h, d], color);
   }
   post(x: number, y: number, z: number, r: number, h: number, color: string, kind: Form = "post") {
-    this.stamp(kind, [x, y, z], [r * 2, h, r * 2], color);
+    this.stamp(kind === "post" && r > .38 ? "cornice" : kind, [x, y, z], [r * 2, h, r * 2], color);
   }
   spray(x: number, y: number, z: number, size: number, color: string, yaw: number, tilt = 0) {
     this.stamp(
@@ -167,6 +190,7 @@ export class Workshop {
     const plain = softenShadows(
       patina ? weathered(patina, false) : new THREE.MeshStandardMaterial({ roughness: 0.79, flatShading: true }),
     );
+    const cliff = patina && softenShadows(seaRock(patina));
     const ashlar = patina && softenShadows(weathered(patina, true));
     const tiles = patina && softenShadows(weathered(patina, false));
     if (tiles) tiles.vertexColors = true;
@@ -186,10 +210,12 @@ export class Workshop {
     for (const { kind, parts } of this.stamps.values()) {
       const geometry = shared(kind === "roof" ? galleryRoof : shapes[kind]);
       let material: THREE.MeshStandardMaterial | undefined = plain;
-      if (kind === "leaves" || kind === "fallen") material = foliage;
-      else if (kind === "branch" || kind === "twig") material = bark;
+      if (kind === "stack" || kind === "rock") material = cliff ?? plain;
+      else if (kind === "leaves" || kind === "fallen") material = foliage;
+      else if (kind === "stringcourse" || kind === "branch" || kind === "twig" || kind === "cornice" || kind === "spire" ||
+        kind === "band" || kind === "post") material = bark;
       else if (kind === "compass" || kind === "planter") material = inlay;
-      else if (kind === "roof") material = tiles;
+      else if (kind === "roof" || kind === "arch") material = tiles ?? inlay;
       else if (kind === "stone" || kind === "drum") material = ashlar ?? plain;
       else if (kind === "glow") material = glow;
       if (!material) throw new Error("Missing surface for " + kind);
@@ -200,8 +226,14 @@ export class Workshop {
         mesh.setColorAt(i, new THREE.Color(color));
       });
       mesh.receiveShadow = kind !== "glow";
-      mesh.castShadow = mesh.receiveShadow && kind !== "compass" && kind !== "fallen" && kind !== "twig";
+      mesh.castShadow = mesh.receiveShadow && kind !== "compass" && kind !== "fallen" && kind !== "twig" &&
+        kind !== "stringcourse" && kind !== "cornice" && kind !== "rock";
+      // A scaled unit sphere overestimates the width of tall towers and the
+      // height of long beams. Use the tighter of the two enclosing spheres.
+      mesh.computeBoundingBox();
       mesh.computeBoundingSphere();
+      const bounds = mesh.boundingBox!.getBoundingSphere(new THREE.Sphere());
+      if (bounds.radius < mesh.boundingSphere!.radius) mesh.boundingSphere = bounds;
       const coarse = distant[kind];
       if (coarse) detail.push({ mesh, near: geometry, far: shared(coarse) });
       group.add(mesh);
@@ -215,16 +247,16 @@ export class Workshop {
         if (lastEye.distanceToSquared(eye) < .25) return;
         lastEye.copy(eye);
         for (const { mesh, near, far } of detail) {
-          const sphere = mesh.boundingSphere!;
           // Use the nearest edge of the entire batch. A dead band avoids
           // alternating levels when the camera settles near a threshold.
-          const distance = sphere.radius + (mesh.geometry === near ? 20 : 17);
-          mesh.geometry = eye.distanceToSquared(sphere.center) < distance ** 2 ? near : far;
+          const distance = mesh.geometry === near ? 20 : 17;
+          mesh.geometry = mesh.boundingBox!.distanceToPoint(eye) < distance ? near : far;
         }
       },
       dispose() {
         group.children.forEach((child) => (child as THREE.InstancedMesh).dispose());
         shapesInUse.forEach((shape) => shape.dispose());
+        cliff?.dispose();
         ashlar?.dispose();
         tiles?.dispose();
         plain.dispose();
