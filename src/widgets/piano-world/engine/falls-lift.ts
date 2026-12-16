@@ -51,6 +51,7 @@ export function createLift(
   const initialPads = {
     upper: 0,
     lower: 0,
+    deckOpacity: 1,
     hold: 0,
     armed: true,
     unlocked: false,
@@ -103,6 +104,9 @@ export function createLift(
     if (
       !car.carry ||
       !grounded ||
+      // The lower switch rises to meet the car. A waiting player is still
+      // below the previous deck, even inside the usual boarding tolerance.
+      (car.previousY > car.y && pos.y < car.previousY - 0.01) ||
       Math.abs(pos.y - car.previousY) > 0.12 ||
       (pos.x - LIFT.x) ** 2 + (pos.z - LIFT.z) ** 2 > LIFT.radius ** 2
     )
@@ -154,7 +158,20 @@ export function createLift(
     const lowerPending = car.trip.toTop ? !!car.trip.nextAt : car.direction < 0;
     const ease = 1 - Math.exp(-dt * 24);
     pads.upper += (Number(high || upperPending) - pads.upper) * ease;
-    pads.lower += (Number(lowerPending || (low && car.y > LIFT.low)) - pads.lower) * ease;
+    // Release the switch over the last part of the descent, before swapping
+    // the floor under the caller's feet for the parked deck.
+    const press = lowerPending || low ? Math.min(1, (car.y - LIFT.low) / 1.6) : 0;
+    pads.lower += (press - pads.lower) * ease;
+    // The lower button is directly inside the shaft. Clear the descending
+    // disk above a waiting avatar (including hats) without moving any rider.
+    const gap = car.y - pos.y;
+    if (car.direction < 0 && gap > 0 && !carried && d2 < (LIFT.radius + 1.8) ** 2) {
+      const side = Math.sqrt(d2) - LIFT.radius;
+      const t = Math.min(1, Math.max(0, side - 0.8, (gap - 3.4) / 1.4));
+      pads.deckOpacity = t * t * (3 - 2 * t);
+    } else {
+      pads.deckOpacity = 1;
+    }
     if (d2 > (LIFT.radius + 0.25) ** 2) pads.armed = true;
     if (car.trip.startedAt) pads.unlocked = true;
     if (!pads.unlocked && grounded && d2 < 4.7 ** 2 && Math.abs(pos.y - LIFT.high) < 0.26) {

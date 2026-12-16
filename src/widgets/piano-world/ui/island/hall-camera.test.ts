@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { expect, it } from "vitest";
+import { advanceFallsLift, enterFallsTrail, LIFT } from "../../engine/falls-lift";
 import { BELFRY, LAMPS, PIPES, STAIRS, TOWER } from "../../engine/island";
 import { TREES } from "../../engine/nature";
 import { REGIONS } from "../../engine/regions";
@@ -60,5 +61,19 @@ it("only limits blocking architecture on the camera side and preserves the walki
     expect(hidden(eye)).toBe(true);
     expect(hidden(player)).toBe(false);
     expect(hidden(player.clone().add(new Vector3(0, 1, -3)))).toBe(false);
+  }
+});
+
+it("does not cut away the cliff as the lift descends over the lower switch", () => {
+  const player = new Vector3(LIFT.x, LIFT.low - LIFT.press, LIFT.z);
+  const start = 1000;
+  enterFallsTrail(true, { startedAt: start, toTop: false }, start);
+  try {
+    for (let ms = 0; ms <= LIFT.durationMs; ms += 25) {
+      advanceFallsLift(null, start + ms);
+      expect(frame(player).near).toBe(0.1);
+    }
+  } finally {
+    enterFallsTrail(false);
   }
 });

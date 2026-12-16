@@ -6,6 +6,10 @@ import { useBuilt } from "./shared";
 import { springBasin } from "./summit-mesh";
 import { Water } from "./water";
 
+// Water keys its shader material by this tuple. Keep the current sky lighting
+// when a cast updates the fishing collection and the island renders again.
+const SPRING_SHORE: [number, number, number, number] = [SPRING.x, SPRING.z, SPRING.rx, SPRING.z - SPRING.rz];
+
 export function Summit() {
   const basin = useBuilt(springBasin);
   const land = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 }));
@@ -16,7 +20,7 @@ export function Summit() {
       <Water
         kind="pool"
         geometry={surface}
-        shore={[SPRING.x, SPRING.z, SPRING.rx, SPRING.z - SPRING.rz]}
+        shore={SPRING_SHORE}
         position={[SPRING.x, SPRING.level, SPRING.z]}
       />
     </group>

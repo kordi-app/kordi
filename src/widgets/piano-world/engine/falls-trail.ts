@@ -159,6 +159,8 @@ export const TRAIL_SOLIDS: readonly Solid[] = [
     foot: liftFoot,
     // A person waiting on the lower button must not be pushed sideways by a descending car.
     get oneWay() { return fallsLift.direction < 0; },
+    // The deck clears the caller itself. Do not slice the entire cliff behind it.
+    get cameraContactOnly() { return fallsLift.direction < 0; },
     get top() {
       return fallsLift.y;
     },

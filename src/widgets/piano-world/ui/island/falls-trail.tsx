@@ -53,31 +53,38 @@ function ChimeKeys() {
 function FloorSwitch({ upper }: { upper: boolean }) {
   const plate = useBuilt(() => liftButton(upper));
   const button = useRef<THREE.Group>(null);
-  const rim = useRef<THREE.MeshBasicMaterial>(null);
+  const rim = useRef<THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>>(null);
+  const reduced = useWorldMotion();
   const r = upper ? LIFT.padRadius : LIFT.radius;
   const rest = upper ? SUMMIT + LIFT.press : LIFT.low;
   useFrame(() => {
     if (!button.current || !rim.current) return;
     const depth = upper ? liftPads.upper : liftPads.lower;
     button.current.position.y = rest - LIFT.press * depth;
-    button.current.visible = upper || fallsLift.y > LIFT.low + .04;
-    rim.current.color.set(depth > .45 ? "#9effdf" : "#ffd578");
+    button.current.visible = upper || fallsLift.y > LIFT.low;
+    // While the car is clear of the caller, the illuminated switch closes
+    // down to the size of the parked deck's halo.
+    const dock = upper || reduced.matches ? 0
+      : (1 - liftPads.deckOpacity) * (1 - THREE.MathUtils.smoothstep(fallsLift.y - LIFT.low, 0, 3));
+    rim.current.scale.setScalar(1 - .34 * dock);
+    rim.current.material.color.set(depth > .45 || dock > 0 ? "#9effdf" : "#ffd578");
   });
   return (
     <group ref={button} position={[0, rest, upper ? LIFT.upperPadZ - LIFT.z : 0]}>
       <mesh geometry={plate} receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.58} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={.008}>
+      <mesh ref={rim} rotation-x={-Math.PI / 2} position-y={upper ? .008 : .028}>
         <ringGeometry args={[r * .87, r * .96, 48]} />
-        <meshBasicMaterial ref={rim} color="#ffd578" />
+        <meshBasicMaterial color="#ffd578" />
       </mesh>
     </group>
   );
 }
 
 function WindLift() {
-  const surface = useBuilt(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .47 }));
+  const surface = useRef<THREE.MeshStandardMaterial>(null);
+  const rim = useRef<THREE.MeshBasicMaterial>(null);
   const disk = useBuilt(liftRing);
   const sparks = useBuilt(liftSparkles);
   const halo = useBuilt(() => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
@@ -86,16 +93,19 @@ function WindLift() {
   const upper = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>>(null);
   const reduced = useWorldMotion();
   useFrame(({ clock }) => {
-    if (!platform.current || !dust.current || !upper.current) return;
+    if (!platform.current || !dust.current || !upper.current || !surface.current || !rim.current) return;
     const t = clock.elapsedTime;
     platform.current.position.y = fallsLift.y;
+    platform.current.visible = liftPads.deckOpacity > 0;
+    surface.current.opacity = rim.current.opacity = liftPads.deckOpacity;
     dust.current.visible = liftPads.unlocked;
     dust.current.rotation.y = reduced.matches ? 0 : t * 0.34;
     const charge = liftPads.hold / LIFT.wait;
     const pulse = reduced.matches ? 0 : Math.max(0, 1 - (t - liftPads.pulse) / 0.85);
     const glow = upper.current.material;
     glow.color.set(!liftPads.unlocked ? "#dab573" : charge || fallsLift.direction ? "#fff1a0" : "#91fff1");
-    glow.opacity = !liftPads.unlocked ? 0.32 : reduced.matches || charge ? 1 : 0.84 + 0.15 * Math.sin(t * 3);
+    const intensity = !liftPads.unlocked ? 0.32 : reduced.matches || charge ? 1 : 0.84 + 0.15 * Math.sin(t * 3);
+    glow.opacity = liftPads.deckOpacity * intensity;
     const scale = 1 + (reduced.matches ? 0 : 0.34 * charge + 0.35 * pulse);
     upper.current.scale.setScalar(scale);
   });
@@ -110,10 +120,12 @@ function WindLift() {
         <mesh ref={upper} material={halo} rotation-x={-Math.PI / 2} position-y={0.028}>
           <ringGeometry args={[0.96, 1.06, 48]} />
         </mesh>
-        <mesh geometry={disk} material={surface} receiveShadow />
+        <mesh geometry={disk} receiveShadow>
+          <meshStandardMaterial ref={surface} vertexColors roughness={.47} transparent />
+        </mesh>
         <mesh rotation-x={-Math.PI / 2} position-y={-0.145}>
           <torusGeometry args={[LIFT.radius - 0.035, 0.06, 6, 36]} />
-          <meshBasicMaterial color="#fff2ac" />
+          <meshBasicMaterial ref={rim} color="#fff2ac" transparent />
         </mesh>
       </group>
     </group>

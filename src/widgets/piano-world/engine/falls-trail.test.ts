@@ -15,8 +15,8 @@ function stepFallsLift(pos: { x: number; y: number; z: number }, grounded: boole
   return stepLiftPads(pos, grounded, dt, now, rideFallsLift(pos, grounded));
 }
 
-it.each([20, 60])("walks the loop, plays the crossing and rides both ways at %i Hz", (hz) => {
-  const sim = createPlayerSim({ ...TRAIL_START, z: TRAIL_START.z + 1, y: 0, set() {} });
+function trailWalker(hz: number, start: { x: number; y: number; z: number }) {
+  const sim = createPlayerSim({ ...start, set() {} });
   const motion = { phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 };
   const keys = idleInput();
   const region = REGIONS.hall;
@@ -40,7 +40,13 @@ it.each([20, 60])("walks the loop, plays the crossing and rides both ways at %i 
       const piece = sim.solid === null ? null : env.island.solids[sim.solid];
       if (piece?.sound) played.push(piece.sound.midi);
     }
+    return aboard;
   }
+  return { sim, keys, played, events, tick };
+}
+
+it.each([20, 60])("walks the loop, plays the crossing and rides both ways at %i Hz", (hz) => {
+  const { sim, keys, played, events, tick } = trailWalker(hz, { ...TRAIL_START, z: TRAIL_START.z + 1, y: 0 });
   function wait(seconds: number) {
     for (let i = 0; i < seconds * hz; i++) tick();
   }
@@ -145,6 +151,37 @@ it("leaves the two cave approaches and the warp arrival open, and lets the lower
   expect(fallsLift.y).toBe(LIFT.low);
   expect(fallsLift.direction).toBe(0);
   expect(pos.y).toBe(LIFT.low);
+});
+
+it.each([20, 60, 120])("keeps the lower caller on the switch until the deck docks at %i Hz", (hz) => {
+  const { sim, tick, events } = trailWalker(hz, { x: LIFT.x, y: LIFT.low, z: LIFT.z });
+  let faded = false;
+  for (let i = 0; i < 5 * hz; i++) {
+    expect(tick()).toBe(false);
+    const { x, y, z } = sim.pos;
+    expect(sim.airborne).toBe(false);
+    expect(y).toBeLessThanOrEqual(LIFT.low);
+    expect([x, z]).toEqual([LIFT.x, LIFT.z]);
+    if (fallsLift.direction < 0 && fallsLift.y - y < 3) expect(liftPads.deckOpacity).toBe(0);
+    if (liftPads.deckOpacity > 0 && liftPads.deckOpacity < 1) faded = true;
+  }
+  expect(faded).toBe(true);
+  expect(events).toEqual(["call"]);
+  expect(fallsLift.y).toBe(LIFT.low);
+  expect(sim.pos.y).toBeCloseTo(LIFT.low);
+  expect(liftPads.deckOpacity).toBe(1);
+});
+
+it("keeps the deck solid for passengers and visible to spectators during docking", () => {
+  const trip = { startedAt: 1000, toTop: false };
+  enterFallsTrail(true, trip, 1000);
+  const rider = { x: LIFT.x, y: SUMMIT, z: LIFT.z };
+  stepFallsLift(rider, true, .05, 4.3);
+  expect(rider.y).toBe(fallsLift.y);
+  expect(rider.y).toBeLessThan(2);
+  expect(liftPads.deckOpacity).toBe(1);
+  stepLiftPads({ ...rider, x: LIFT.x + 4, y: 0 }, true, .05, 4.3, false);
+  expect(liftPads.deckOpacity).toBe(1);
 });
 
 it("waits for channel authority, carries passengers and continues after someone jumps off", () => {
