@@ -8,20 +8,9 @@
   bottom: calc(1.375rem + env(safe-area-inset-bottom));
   display: flex;
   gap: .25rem;
-  isolation: isolate;
   pointer-events: none;
 }
 
-/* Shade fades into the scene, leaving the canvas and its touch targets exposed. */
-.bar::before {
-  content: "";
-  position: absolute;
-  inset: -6rem calc(-1 * var(--edge)) calc(-1.375rem - env(safe-area-inset-bottom)) -11rem;
-  z-index: -1;
-  background: radial-gradient(ellipse 100% 100% at right bottom,
-    var(--foreground), color-mix(in srgb, var(--foreground) 75%, transparent) 60%, transparent);
-  opacity: .55;
-}
 .button {
   position: relative;
   display: inline-flex;
@@ -36,7 +25,7 @@
   font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
-  text-shadow: 0 1px 2px var(--foreground), 0 0 5px var(--bg-overlay);
+  text-shadow: 0 0 1px var(--foreground), 0 1px 2px var(--foreground), 0 0 4px var(--foreground);
   pointer-events: auto;
   touch-action: manipulation;
 }
@@ -47,6 +36,7 @@
   height: 1.25rem;
   border: 1px solid color-mix(in srgb, currentColor 64%, transparent);
   border-radius: .2rem;
+  box-shadow: 0 1px 2px var(--bg-overlay), inset 0 0 2px var(--bg-overlay);
   font: 500 .75rem/1 var(--font-mono);
 }
 .button::after {
@@ -88,11 +78,6 @@
 /* Match the E prompt on touch screens. Leave the bottom row for the rod and jump. */
 @media (pointer: coarse) {
   .bar { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
-  .bar::before {
-    inset-block: -4rem;
-    inset-inline-start: -7rem;
-    background: radial-gradient(ellipse 100% 50% at right center, var(--foreground) 30%, transparent);
-  }
   .button kbd { display: none; }
 }
 @media (pointer: coarse) and (max-width: 23rem) and (orientation: portrait) {

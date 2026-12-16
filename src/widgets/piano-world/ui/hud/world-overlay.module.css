@@ -1,4 +1,12 @@
-.region, .note, .emotes, .status, .action {
+/* Shade only the glyphs so the scene stays visible up to the edges. */
+.region, .emote, .status {
+  color: var(--background);
+  text-shadow: 0 0 1px var(--foreground), 0 1px 2px var(--foreground), 0 0 4px var(--foreground);
+}
+.region svg, .emote svg, .statusLine svg {
+  filter: drop-shadow(0 1px 1px var(--foreground)) drop-shadow(0 0 1px var(--bg-overlay));
+}
+.note, .action {
   color: var(--background);
   text-shadow: 0 1px 2px var(--foreground), 0 0 5px var(--bg-overlay);
   isolation: isolate;
@@ -22,16 +30,11 @@
   [data-hud-motion="moving"] .region span,
   [data-hud-motion="moving"] .statusLine { pointer-events: auto; }
 }
-.region::before, .note::before, .emotes::before, .status::before, .action::before {
+.note::before, .action::before {
   content: "";
   position: absolute;
   pointer-events: none;
   z-index: -1;
-}
-.region::before {
-  inset: -1.5rem calc(-1.5rem - env(safe-area-inset-right)) -3.5rem -7rem;
-  background: radial-gradient(ellipse 100% 100% at top right, var(--foreground) 28%, transparent);
-  opacity: .7;
 }
 .region::after {
   content: "";
@@ -54,11 +57,6 @@
   flex-direction: column;
   gap: 2px;
 }
-.emotes::before {
-  inset: -35% calc(-1rem - env(safe-area-inset-right)) -35% -5rem;
-  background: radial-gradient(ellipse 100% 50% at right center, var(--foreground) 35%, transparent);
-  opacity: .68;
-}
 .emote {
   position: relative;
   display: flex;
@@ -73,7 +71,6 @@
   width: 21px;
   height: 21px;
   stroke-width: 1.55;
-  filter: drop-shadow(0 1px 2px var(--foreground));
 }
 .emote kbd { font: 500 .75rem/1 var(--font-mono); }
 .emote span {
@@ -115,10 +112,6 @@
     flex-direction: row;
     translate: none;
   }
-  .emotes::before {
-    inset: calc(-.75rem - env(safe-area-inset-top)) -4rem -3rem;
-    background: radial-gradient(ellipse 50% 100% at top center, var(--foreground) 40%, transparent);
-  }
   .emote[aria-pressed="true"]::after { inset: auto 3px 0; height: 2px; width: auto; background: currentColor; }
   .emote span { right: auto; top: 100%; }
 }
@@ -133,15 +126,11 @@
   max-width: min(28%, 18rem);
   pointer-events: none;
   font-size: .78rem;
+  font-weight: 500;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   word-break: keep-all;
   overflow-wrap: anywhere;
-}
-.status::before {
-  inset: -5rem -6rem calc(-1.5rem - env(safe-area-inset-bottom)) calc(-1.5rem - env(safe-area-inset-left));
-  background: radial-gradient(ellipse 100% 100% at left bottom, var(--foreground) 26%, transparent);
-  opacity: .75;
 }
 .statusLine { display: flex; gap: 9px; align-items: center; }
 .statusLine svg, .action svg {
@@ -150,8 +139,8 @@
   flex: none;
   stroke-width: 1.6;
   color: var(--palette-yellow-200);
-  filter: drop-shadow(0 1px 2px var(--foreground));
 }
+.action svg { filter: drop-shadow(0 1px 2px var(--foreground)); }
 .channel {
   padding-right: 9px;
   border-right: 1px solid rgb(255 255 255 / .44);

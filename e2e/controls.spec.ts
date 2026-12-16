@@ -72,8 +72,13 @@ test("walking dims the region, channel, audio, emotes and shortcuts together unt
   const emotes = group.locator(":scope > div").filter({ has: page.getByRole("button", { name: "박수", exact: true }) });
   const label = group.locator(":scope > div").filter({ hasText: "달고래의 바다" });
   const guide = bar.getByRole("button", { name: "도감" });
-  const opacity = (value: string) => Promise.all([bar, emotes, label, status].map(el => expect(el).toHaveCSS("opacity", value)));
+  const groups = [bar, emotes, label, status];
+  const opacity = (value: string) => Promise.all(groups.map(el => expect(el).toHaveCSS("opacity", value)));
   await opacity("1");
+  // Keep the scene visible between the labels, even when the HUD is fully shown.
+  for (const group of groups) {
+    expect(await group.evaluate(el => getComputedStyle(el, "::before").backgroundImage)).toBe("none");
+  }
   await page.keyboard.down("ArrowRight");
   try {
     await opacity("0.2");

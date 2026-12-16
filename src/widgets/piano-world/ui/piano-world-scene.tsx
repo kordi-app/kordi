@@ -593,7 +593,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
         </Suspense>
       </Canvas>
 
-      {/* Wait for the first painted frame before mounting the HUD and its corner shadows. */}
+      {/* Wait for the first painted frame before mounting the HUD. */}
       {!drawing && <>
         {atWater && catchCard && (
           <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[12%] z-[60] -translate-x-1/2 whitespace-nowrap rounded-full border border-[#e7ca8a] bg-[#182932]/95 px-4 py-1.5 text-center text-sm text-[#ffe1a3] shadow-lg" aria-hidden>
