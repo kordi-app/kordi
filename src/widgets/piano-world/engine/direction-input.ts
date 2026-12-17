@@ -5,10 +5,15 @@ const DOUBLE_TAP_MS = 260;
 /** Keyboard codes and touch buttons have separate identities, even when they point the same way. */
 export class DirectionInput {
   readonly input = idleInput();
-  private held = new Map<string, Direction>();
+  private held = new Map<string, Direction | "runHeld">();
   private lastKey: string | null = null;
   private lastDown = 0;
   private runKey: string | null = null;
+
+  pressRun(key: string) {
+    this.held.set(key, "runHeld");
+    this.input.runHeld = true;
+  }
 
   press(key: string, direction: Direction, now: number) {
     if (this.held.has(key)) return;

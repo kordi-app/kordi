@@ -239,6 +239,21 @@ test.describe("touch joystick", () => {
     });
   }
 
+  test("help opens on touch controls clear of the joystick", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWorld(page, "hall");
+    const stick = page.getByRole("group", { name: "이동 조이스틱" });
+    const help = page.getByRole("button", { name: "도움말", exact: true });
+    const button = (await help.boundingBox())!;
+    expect(button.y + button.height).toBeLessThanOrEqual((await stick.boundingBox())!.y);
+    await help.tap();
+    const dialog = page.getByRole("dialog", { name: "도움말" });
+    await expect(dialog.getByRole("tabpanel", { name: "터치" }).getByText("달리기")).toBeVisible();
+    await expect(stick).toHaveCount(0);
+    await dialog.getByRole("button", { name: "닫기" }).tap();
+    await expect(stick).toBeVisible();
+  });
+
   test("a second thumb can open a dimmed shortcut while steering", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedGuest(page, { dreamFound: true });

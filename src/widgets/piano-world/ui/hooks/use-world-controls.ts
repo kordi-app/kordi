@@ -8,9 +8,10 @@ import { DirectionInput } from "../../engine/direction-input";
 const EMOTE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4"];
 
 export const WORLD_SHORTCUTS = [
-  { kind: "inventory", key: "I" },
-  { kind: "equipment", key: "U" },
-  { kind: "guide", key: "B" },
+  { kind: "help", key: "H", title: "help" },
+  { kind: "inventory", key: "I", title: "inventory" },
+  { kind: "equipment", key: "U", title: "equipmentWindow" },
+  { kind: "guide", key: "B", title: "guide" },
 ] as const;
 export type InventoryWindow = (typeof WORLD_SHORTCUTS)[number]["kind"];
 
@@ -96,7 +97,13 @@ export function useWorldControls(handlers: ControlHandlers) {
       return;
     }
     if (inventoryOpen) return;
-    if ((handlers.panelOpen || inDialog) && !(handlers.panelOpen && handlers.allowPanelMovement && KEY_TO_DIRECTION[e.code])) return;
+    const direction = KEY_TO_DIRECTION[e.code];
+    const runKey = e.code === "ShiftLeft" || e.code === "ShiftRight";
+    if ((handlers.panelOpen || inDialog) && !(handlers.panelOpen && handlers.allowPanelMovement && (direction || runKey))) return;
+    if (runKey) {
+      directions.pressRun(e.code);
+      return;
+    }
 
     if (e.code === "KeyE" || e.code === "Enter") {
       if (handlers.onInteract()) e.preventDefault();
@@ -114,7 +121,6 @@ export function useWorldControls(handlers: ControlHandlers) {
       handlers.onGesture();
       return;
     }
-    const direction = KEY_TO_DIRECTION[e.code];
     if (!direction) return;
     e.preventDefault(); // arrows would otherwise scroll the page
     if (e.repeat) return;

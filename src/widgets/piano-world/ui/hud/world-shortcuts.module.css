@@ -84,6 +84,11 @@
   .bar { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
   .button kbd { display: none; }
 }
-@media (pointer: coarse) and (max-width: 23rem) and (orientation: portrait) {
+@media (pointer: coarse) and (max-width: 28rem) and (orientation: portrait) {
   .bar { bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 23rem) {
+  .bar { --edge: calc(.375rem + env(safe-area-inset-right)); gap: 0; }
+  .button { padding-inline: .375rem; font-size: .8125rem; }
 }

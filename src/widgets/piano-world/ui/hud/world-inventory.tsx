@@ -3,13 +3,14 @@
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { Tabs } from "@base-ui/react/tabs";
-import { Backpack, BookOpen, Shirt } from "lucide-react";
+import { Backpack, BookOpen, CircleHelp, Shirt } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
 import { HarborInventory } from "../harbor-inventory";
 import { WORLD_SHORTCUTS, type InventoryWindow } from "../hooks/use-world-controls";
 import { InventoryWallet } from "./note-balance";
 import { WorldFishGuide } from "./world-fish-guide";
+import { WorldControlsHelp } from "./world-controls-help";
 import { WorldMenuContent } from "./world-menu";
 import dock from "./world-shortcuts.module.css";
 import menu from "./world-menu.module.css";
@@ -24,19 +25,16 @@ type Props = {
   closeLabel: string;
 };
 
-const windows = {
-  inventory: { title: "inventory", Icon: Backpack },
-  equipment: { title: "equipmentWindow", Icon: Shirt },
-  guide: { title: "guide", Icon: BookOpen },
-} as const;
+const icons = { help: CircleHelp, inventory: Backpack, equipment: Shirt, guide: BookOpen };
 
-function InventoryDialog({ kind, shortcut, owner, open, onOpenChange, disabled, guest, closeLabel }: Props & { kind: InventoryWindow; shortcut: string }) {
+function InventoryDialog({ item, owner, open, onOpenChange, disabled, guest, closeLabel }: Props & { item: (typeof WORLD_SHORTCUTS)[number] }) {
+  const { kind, key: shortcut } = item;
   const t = useTranslations("home.world");
   const character = useTranslations("character");
   const trigger = useRef<HTMLButtonElement>(null);
   const equipment = kind === "equipment";
-  const title = t(windows[kind].title);
-  const { Icon } = windows[kind];
+  const title = t(item.title);
+  const Icon = icons[kind];
   return <Dialog open={open === kind} onOpenChange={(next, { event }) => {
     const keyboard = event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
     onOpenChange(next ? kind : null, next && keyboard ? trigger.current : null);
@@ -50,6 +48,7 @@ function InventoryDialog({ kind, shortcut, owner, open, onOpenChange, disabled, 
         <h2 className={menu.subtitle}>{character("bag")}</h2>
         <InventoryWallet owner={owner} />
       </>}>
+      {kind === "help" && <WorldControlsHelp closeLabel={closeLabel} />}
       {kind === "guide" && <WorldFishGuide owner={owner} />}
       {equipment && <div className={menu.panel}><HarborInventory owner={owner} guest={guest} view="equipment" /></div>}
       {kind === "inventory" &&
@@ -74,6 +73,6 @@ export function WorldInventory(props: Props) {
     wasOpen.current = props.open;
   }, [props.open, props.returnFocus]);
   return <div className={dock.bar} data-inventory-shortcuts="">
-    {WORLD_SHORTCUTS.map(({ kind, key }) => <InventoryDialog key={kind} kind={kind} shortcut={key} {...props} />)}
+    {WORLD_SHORTCUTS.map(item => <InventoryDialog key={item.kind} item={item} {...props} />)}
   </div>;
 }

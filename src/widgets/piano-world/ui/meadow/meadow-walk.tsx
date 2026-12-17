@@ -42,7 +42,6 @@ function createWalk() {
     aim: new T.Vector3(),
     angles: 0,
     keys: idleInput(),
-    run: false,
 
     jumpTo(index: number) {
       const { x, z, yaw } = stops[index];
@@ -87,12 +86,11 @@ function Explore({
         keys.jumpHeld = active;
         if (!e.repeat && active) keys.jump = true;
       }
-      state.run = down.has("ShiftLeft") || down.has("ShiftRight");
+      keys.runHeld = down.has("ShiftLeft") || down.has("ShiftRight");
     }
     function reset() {
       pointers.clear();
       down.clear();
-      state.run = false;
       Object.assign(keys, idleInput());
     }
     function start(e: PointerEvent) {
@@ -143,8 +141,6 @@ function Explore({
   }, [element, keys, state, setPanorama]);
   useFrame(({ camera }, delta) => {
     const dt = Math.min(0.045, delta);
-    const runDirection = state.run ? (keys.up ? "up" : keys.down ? "down" : keys.left ? "left" : "right") : null;
-    Object.assign(keys, { runDirection });
     const m = motion.current;
     const { speed, travelHeading } = walk(player, keys, dt, env, m, state.angles);
     const p = player.pos;

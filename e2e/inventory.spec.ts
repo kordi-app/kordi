@@ -184,9 +184,25 @@ test("equipping from the bag updates the independent equipment window", async ({
   await expect(bag.getByRole("button", { name: "베레모 · 장착" })).toHaveAttribute("aria-pressed", "false");
 });
 
+test("help explains keyboard controls and hands movement back to the player", async ({ page }) => {
+  await openWorld(page, "clouds");
+  const help = page.getByRole("button", { name: "도움말", exact: true });
+  await help.click();
+  const dialog = page.getByRole("dialog", { name: "도움말" });
+  const keyboard = dialog.getByRole("tabpanel", { name: "키보드 · 마우스" });
+  await expect(keyboard.getByText("Shift", { exact: true })).toBeVisible();
+  await expect(keyboard.getByText("Space", { exact: true })).toBeVisible();
+  await expect(keyboard.getByRole("listitem")).toHaveCount(6);
+  await dialog.getByRole("tab", { name: "터치" }).click();
+  await expect(dialog.getByRole("tabpanel", { name: "터치" })).toBeVisible();
+  await page.keyboard.press("KeyH");
+  await expect(dialog).toBeHidden();
+  await jumpUntilUp(page);
+});
+
 test("world shortcuts switch windows, preserve discovery clues and return control", async ({ page }) => {
   await openWorld(page, "neon");
-  const shortcuts = [["I", "인벤토리"], ["U", "장비창"], ["B", "도감"]];
+  const shortcuts = [["H", "도움말"], ["I", "인벤토리"], ["U", "장비창"], ["B", "도감"]];
   const buttons = shortcuts.map(([, name]) => page.getByRole("button", { name, exact: true }));
   const boxes = await boundsOf(buttons);
   const world = page.getByRole("region", { name: "네온 거리", exact: true });

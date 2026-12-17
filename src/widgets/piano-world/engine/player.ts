@@ -162,7 +162,8 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
     const length = Math.hypot(ix, iz) || 1;
     ix /= length;
     iz /= length;
-    const running = (keys.runDirection === "left" && ix < 0) || (keys.runDirection === "right" && ix > 0)
+    const running = keys.runHeld
+      || (keys.runDirection === "left" && ix < 0) || (keys.runDirection === "right" && ix > 0)
       || (keys.runDirection === "up" && iz < 0) || (keys.runDirection === "down" && iz > 0);
     // Double-tap detection uses the key direction before camera rotation.
     if (viewYaw) {

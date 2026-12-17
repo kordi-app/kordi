@@ -16,7 +16,7 @@ function ClapIcon() {
   </svg>;
 }
 
-const emoteIcons = { wave: Hand, clap: ClapIcon, dance: Music2, sit: Armchair };
+export const emoteIcons = { wave: Hand, clap: ClapIcon, dance: Music2, sit: Armchair };
 
 /** Keep reactions legible against the scene without changing the in-world bubbles. */
 export function EmoteBar({ emote, onToggle, copy }: {

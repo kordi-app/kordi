@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useMessages } from "next-intl";
 import { useRef, useState } from "react";
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { DEFAULT_APPEARANCE, type Appearance } from "@/entities/character";
 import { StatusStack } from "./status";
 import { WorldInventory } from "./world-inventory";
@@ -41,6 +41,24 @@ export const ItemBag: StoryObj<typeof meta> = {
   },
 };
 
+export const ControlsHelp: StoryObj<typeof meta> = {
+  args: { open: null },
+  play: async ({ canvas }) => {
+    const help = canvas.getByRole("button", { name: /도움말|Help/i });
+    await expect(help).toHaveAttribute("aria-keyshortcuts", "H");
+    help.focus();
+    await userEvent.keyboard("{Enter}");
+    const dialog = within(await screen.findByRole("dialog"));
+    const keyboard = dialog.getByRole("tab", { name: /키보드|Keyboard/i });
+    await userEvent.click(keyboard);
+    await waitFor(() => expect(dialog.getByText("Shift", { exact: true })).toBeVisible());
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+    await waitFor(() => expect(dialog.getByRole("tabpanel", { name: /터치|Touch/i })).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(help).toHaveFocus());
+  },
+};
+
 export const Equipped: StoryObj<typeof meta> = {
   args: { open: "equipment" },
   play: async () => {
@@ -62,9 +80,9 @@ export const Shortcuts: StoryObj<typeof meta> = {
     const dialog = within(await screen.findByRole("dialog"));
     const pond = await dialog.findByRole("tab", { name: /호수|Pond/i });
     await userEvent.click(pond);
-    await expect(await dialog.findByRole("heading", { name: /폭포 정상 호수|Harp Falls Pond/i })).toBeVisible();
+    await waitFor(() => expect(dialog.getByRole("heading", { name: /폭포 정상 호수|Harp Falls Pond/i })).toBeVisible());
     await userEvent.keyboard("{Escape}");
-    await expect(guide).toHaveFocus();
+    await waitFor(() => expect(guide).toHaveFocus());
   },
 };
 
