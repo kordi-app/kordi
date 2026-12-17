@@ -322,7 +322,18 @@ export const KordiModel = forwardRef<
       <mesh ref={rightAnkle} position={[0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={parts.ankle} material={SKIN.ankle} />
 
       <group ref={body}>
-        <mesh castShadow geometry={bodyGeometry} material={skin} />
+        {/* Give the torso and fitted layers the same depth while keeping hand-held items at their original scale. */}
+        <group scale-z={1.04}>
+          <mesh castShadow geometry={bodyGeometry} material={skin} />
+          {tailoring?.garment && <Suspense fallback={null}><TailorGarment id={tailoring.garment} /></Suspense>}
+          {tailoring?.headwear ? <Suspense fallback={null}><TailorHeadwear id={tailoring.headwear} /></Suspense> : appearance.hat ? <Hat motion={motion} hat={appearance.hat} /> : null}
+          {(tailoring?.trinket || appearance.accessory) && (
+            <group key={tailoring?.trinket ?? appearance.accessory ?? undefined} {...accessoryFit(tailoring,appearance.accessory)}>
+              {tailoring?.trinket ? <Suspense fallback={null}><TailorAccessory id={tailoring.trinket} /></Suspense>
+                : appearance.accessory ? <Accessory accessory={appearance.accessory} /> : null}
+            </group>
+          )}
+        </group>
         <mesh ref={leftArm} position={[-0.451, 0.754, 0.02]} rotation={[0, 0, -0.5]} castShadow geometry={armGeometry} material={skin}>
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
@@ -336,15 +347,6 @@ export const KordiModel = forwardRef<
         </mesh>
 
         {fishing && <Suspense fallback={null}><FishingRod body={body} leftArm={leftArm} rightArm={rightArm} state={fishing} catchModel={catchModel}/></Suspense>}
-        {tailoring?.garment && <Suspense fallback={null}><TailorGarment id={tailoring.garment} /></Suspense>}
-        {tailoring?.headwear ? <Suspense fallback={null}><TailorHeadwear id={tailoring.headwear} /></Suspense> : appearance.hat ? <Hat motion={motion} hat={appearance.hat} /> : null}
-        {(tailoring?.trinket || appearance.accessory) && (
-          <group key={tailoring?.trinket ?? appearance.accessory ?? undefined} {...accessoryFit(tailoring,appearance.accessory)}>
-            {tailoring?.trinket ? <Suspense fallback={null}><TailorAccessory id={tailoring.trinket} /></Suspense>
-              : appearance.accessory ? <Accessory accessory={appearance.accessory} /> : null}
-          </group>
-        )}
-
       </group>
       </group>
       {/* the pet swims after Kordi in the world: mounted here, but not carried by this group's heading (moon-whale.tsx) */}

@@ -13,7 +13,7 @@ const meta = {
   argTypes: { motion: { control: false } },
   render: (args, { parameters }) => (
     <div className="aspect-square w-full max-w-[360px] rounded-2xl border border-border bg-muted/40">
-      <Canvas camera={{ position: parameters.rearView ? [0, 2.3, -2.75] : [0, 1.05, 3.1], fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, 0.72, 0)}>
+      <Canvas camera={{ position: parameters.cameraPosition ?? [0, 1.05, 3.1], fov: 32 }} onCreated={({ camera }) => camera.lookAt(0, 0.72, 0)}>
         <hemisphereLight args={["#ffffff", "#e8dfd0", 1.6]} />
         <directionalLight position={[2.5, 4, 3]} intensity={2} />
         <KordiModel {...args} />
@@ -26,6 +26,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const SideView: Story = {
+  parameters: { cameraPosition: [3.1, 0.72, 0] },
+};
 
 export const HeadphonesScarf: Story = {
   args: { appearance: { body: "sky", hat: "headphones", face: "smile", accessory: "scarf", pet: null } },
@@ -70,6 +74,6 @@ export const Running: Story = {
 
 /** At full stride the trailing heel is closest to the world camera. */
 export const RunningFromBehind: Story = {
-  parameters: { rearView: true },
+  parameters: { cameraPosition: [0, 2.3, -2.75] },
   args: { motion: { current: { ...STILL, phase: Math.PI / 2, amount: 1.38, lean: 0.65 } } },
 };

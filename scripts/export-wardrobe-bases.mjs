@@ -19,6 +19,7 @@ const destination = process.argv[2] ?? "/tmp/kordi-wardrobe-bases";
 const source = await createServer({
   root: fileURLToPath(new URL("../", import.meta.url)),
   configFile: false,
+  resolve: { alias: { "@": fileURLToPath(new URL("../src", import.meta.url)) } },
   appType: "custom",
   esbuild: { jsx: "automatic" },
   server: { middlewareMode: true, hmr: false, watch: null },
