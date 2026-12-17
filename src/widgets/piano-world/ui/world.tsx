@@ -358,13 +358,16 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     const viewYaw = orbitMode === "active" && (supportsMouseOrbit(region) || keys.stickX || keys.stickZ)
       ? Math.atan2(camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z)
       : 0;
-    const { speed, steering, travelHeading, moving } = walk(s, keys, dt, walkEnv, motion.current, viewYaw);
+    const { speed, steering, travelHeading, moving, inputHeading } = walk(
+      s, keys, dt, walkEnv, motion.current, viewYaw, hunt?.active ? hunt.fight.knockback : undefined,
+    );
     if (moving !== view.current.moving) {
       view.current.moving = moving;
       events.onMoving(moving);
     }
     const m = motion.current;
-    bodyLanguage(s, m, dt, speed, travelHeading);
+    hunt?.steer(inputHeading);
+    bodyLanguage(s, m, dt, speed, hunt?.fight.swing ? s.heading : travelHeading);
 
     // --- jumping, falling, landing
     const ground = groundAt(region, s.pos.x, s.pos.z, s.pos.y);
@@ -378,7 +381,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     fall.island = terrain;
     fall.drift = island ? SKY_DRIFT : null;
     const landing = jumpAndFall(s, m, dt, ground, jump, fall);
-    const interrupted = steering || (emote === "sit" && s.airborne) || hunt?.fight.swing || knockedOut;
+    const interrupted = steering || (emote === "sit" && s.airborne) || hunt?.fight.swing || hunt?.fight.knockback.remaining || knockedOut;
     m.emote = interrupted ? null : emote;
     if (emote && interrupted) events.onEmoteCancel();
     const stair = ground.solid === null ? undefined : terrain?.solids[ground.solid].stair;
@@ -589,7 +592,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     if (kordi.current) {
       kordi.current.position.copy(s.pos);
       glance.current = THREE.MathUtils.damp(glance.current, glanceTarget, glanceTarget ? 3 : 10, dt);
-      kordi.current.rotation.y = hunt?.fight.swing?.yaw ?? (bodyHeading + glance.current);
+      kordi.current.rotation.y = hunt ? bodyHeading : bodyHeading + glance.current;
     }
     lantern.current?.position.set(s.pos.x + 0.9, s.pos.y + 2.6, s.pos.z + 1.4);
     bubble.current?.position.set(s.pos.x, s.pos.y + EMOTE_BUBBLE_HEIGHT, s.pos.z);
@@ -772,7 +775,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
         heldFish: held && specimen ? (caughtFish ?? null) : null,
       } : undefined;
     }
-  });
+  }, hunt ? -1 : 0);
 
   return (
     <>
@@ -890,7 +893,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
             }`} />
       </mesh>
       {hunt && <Battle session={hunt} sim={sim} pet={!!appearance.pet} english={!!english} sound={!!sound} />}
-      <KordiModel grip={hunt?.pose} weapon={hunt && <Sword />} catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
+      <KordiModel grip={hunt?.pose} weapon={hunt && <Sword session={hunt} />} catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {(flameCrown || maestro || (cosmicCrown && region.feature !== "cave")) ? (
         <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : maestro ? "#82ffe2" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />
       ) : null}

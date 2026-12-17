@@ -7,6 +7,7 @@ is isolated from the user's open art files and exports only the selected piece.
 from math import atan2, cos, exp, pi, sin
 from pathlib import Path
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -87,6 +88,14 @@ def wardrobe_paint(obj, kind):
         if mesh.has_custom_normals:
             bpy.context.view_layer.objects.active = obj
             bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        # The lathe and sphere bases duplicate their UV seam. Share the surface
+        # before Blender computes normals, retaining separate UVs on face corners.
+        surface = bmesh.new()
+        surface.from_mesh(mesh)
+        bmesh.ops.remove_doubles(surface, verts=list(surface.verts), dist=1e-7)
+        surface.to_mesh(mesh)
+        surface.free()
+        mesh.update()
     color = mesh.color_attributes.get("Color")
     if color is None or color.domain != "CORNER":
         return

@@ -1,3 +1,4 @@
+import { createSwordPose } from "./sword-motion";
 import { createValueStore } from "@/shared/lib/react/value-store";
 import type { Potion, PotionStock } from "../../lib/neon-fishing";
 import { restorePotion, createHunt, type Hunt, type Action } from "../../engine/meadow-hunt";
@@ -19,6 +20,7 @@ function read(h: Hunt, drinking = false, failed = false) {
 
 export function createSession(consume?: (item: Potion, version: number) => Promise<boolean>) {
   const fight = createHunt();
+  const pose = createSwordPose();
   const stats = createValueStore(read(fight));
   let active = false;
   let version = 0;
@@ -72,7 +74,12 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
     release() {
       fight.held = false;
     },
-    pose: { yaw: 1.04, pitch: 0.91, roll: -1.22, lean: 0, reach: 0 },
+    pose,
+    steer(heading: number | null) {
+      // The world has now applied last frame's turn to the avatar root.
+      pose.turn = 0;
+      fight.intent = heading;
+    },
     publish() {
       const old = stats.get();
       if (

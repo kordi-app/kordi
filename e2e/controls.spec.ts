@@ -452,7 +452,10 @@ test.describe("touch joystick", () => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [casting] });
     await expect(page.getByRole("button", { name: "줄 감기" })).toBeVisible();
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    expect(await where(page)).toEqual(from);
+    const afterCast = await where(page);
+    expect(afterCast.region).toBe(from.region);
+    // Pier contact can differ by one floating-point rounding step while stationary.
+    expect(Math.hypot(afterCast.x - from.x, afterCast.y - from.y, afterCast.z - from.z)).toBeLessThan(1e-9);
     await expect.poll(() => page.evaluate(() => window.__kordi!.fishingView?.target)).toEqual(selected);
     await page.getByRole("button", { name: "줄 감기" }).tap();
     await tapWithSecondThumb(cdp, stick, page.getByRole("button", { name: "낚싯대 내려놓기" }));

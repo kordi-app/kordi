@@ -171,7 +171,10 @@ export const KordiModel = forwardRef<
     petFishingPerch?: boolean;
     catchModel?: ReactNode;
     weapon?: ReactNode;
-    grip?: { yaw: number; pitch: number; roll: number; lean: number; reach: number };
+    grip?: {
+      yaw: number; pitch: number; roll: number; lean: number; reach: number;
+      twist: number; lift: number; step: number; bank: number; turn: number; recoil: number;
+    };
     /** 0–1 (or a ref to it): how dark it is around Kordi (a pet glows at night) */
     glow?: number | RefObject<number>;
   }
@@ -237,6 +240,7 @@ export const KordiModel = forwardRef<
     let catchLean = 0;
     let bodyRotZ = Math.sin(phase) * 0.05 * amount;
     let feetForward = 0;
+    let stride = 0, plant = 0, cutting = 0;
 
     switch (m.emote) {
       case "dance":
@@ -276,13 +280,31 @@ export const KordiModel = forwardRef<
         // palm and rotates independently from the short arm throughout a cut.
         hand.visible = !m.emote || grip.reach > 0;
         if (hand.visible) {
-          const across = THREE.MathUtils.smoothstep(-grip.yaw, 0, 1.25);
-          arm.position.set(.45 - .12 * across, .75 + .05 * grip.reach, .13 + .17 * across);
-          arm.rotation.set(-.58 - .49 * grip.reach + .08 * swing, 0, .66 - .9 * across, "XZY");
-          hand.rotation.set(grip.pitch + .027 * breath, grip.yaw, 0, "YXZ");
+          cutting = grip.reach;
+          const across = THREE.MathUtils.smoothstep(-grip.yaw, 0, 1.22);
+          // Slide the shoulder around the rounded torso, keeping the palm outside
+          // the coat. The other arm opens as a counterweight on the follow-through.
+          const azimuth = 1.13 - .84 * across - .22 * cutting;
+          const side = Math.sin(azimuth), front = Math.cos(azimuth);
+          const radius = tailoring?.garment === "cloud-cape" ? .55 : tailoring?.garment ? .515 : .47;
+          arm.position.set(radius * side, .75 + .06 * cutting + .13 * grip.lift, .94 * radius * front);
+          armDirection.set(side - .36 * across, -.53 * (1 - cutting) + .77 * grip.lift
+            + .08 * swing * (1 - cutting), front + .23 * cutting).normalize();
+          arm.quaternion.setFromUnitVectors(DOWN, armDirection);
+          if (leftArm.current) {
+            leftArm.current.rotation.x -= .88 * grip.twist;
+            leftArm.current.rotation.z -= .44 * cutting;
+          }
+          bodyRotY = grip.twist;
+          bodyRotZ += grip.bank;
+          catchLean += grip.lean - .14 * grip.recoil;
+          bodyY -= .055 * cutting + .055 * grip.recoil;
+          stride = grip.step * Math.max(0, 1 - amount);
+          plant = Math.max(0, stride) * .52;
+          // Compensate for the shoulder turn so the edge tracks the intended cut.
+          hand.rotation.set(grip.pitch - .6 * grip.lean + .027 * breath, grip.yaw - grip.twist, 0, "YXZ");
           hand.rotateY(grip.roll);
           hand.quaternion.premultiply(armRotation.copy(arm.quaternion).invert());
-          catchLean += grip.lean;
         }
       }
     } else {
@@ -295,23 +317,24 @@ export const KordiModel = forwardRef<
       }
     }
     if (body.current) {
-      body.current.position.y = bodyY + .008*breath;
+      body.current.position.set(0, bodyY + .008*breath, plant);
       body.current.scale.set(1 - .006*breath, 1 + .011*breath, 1 - .006*breath);
       // lean into acceleration and bank into turns (emotes keep their own posture)
       const lean = m.emote ? 0 : m.lean * 0.22 + run * 0.42;
       const bank = m.emote ? 0 : -m.bank * 0.18;
-      body.current.rotation.set(lean + catchLean, bodyRotY, bodyRotZ + bank);
+      body.current.rotation.set(lean * (1 - .85 * cutting) + catchLean, bodyRotY, bodyRotZ + bank * (1 - cutting));
       const reach = swing * (0.12 + run * 0.11);
       const lift = Math.cos(phase) * run * 0.22;
-      poseFoot(leftFoot.current, leftAnkle.current, body.current, -1, 0.04 + feetForward + reach, Math.max(0, lift));
-      poseFoot(rightFoot.current, rightAnkle.current, body.current, 1, 0.04 + feetForward - reach, Math.max(0, -lift));
+      poseFoot(leftFoot.current, leftAnkle.current, body.current, -1, 0.04 + feetForward + reach - .42 * stride, Math.max(0, lift));
+      poseFoot(rightFoot.current, rightAnkle.current, body.current, 1, 0.04 + feetForward - reach + stride, Math.max(0, -lift) + .046 * Math.sin(Math.PI * Math.max(0, stride) / .23));
     }
     // squash on landing, stretch on the way up — volume roughly preserved
     if (squash.current) {
+      squash.current.rotation.y = grip?.turn ?? 0;
       const flat = m.land * 0.28 - Math.max(m.stretch, 0) * 0.09;
       squash.current.scale.set(1 + flat * 0.6, 1 - flat, 1 + flat * 0.6);
     }
-  });
+  }, grip ? -0.1 : 0);
 
   return (
     <group ref={ref} scale={scale}>
@@ -338,7 +361,7 @@ export const KordiModel = forwardRef<
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
         <mesh ref={rightArm} position={[0.451, 0.754, 0.02]} rotation={[0, 0, 0.5]} castShadow geometry={armGeometry} material={skin}>
-          {weapon && <group ref={palm} position={[0, -.237, 0]}>
+          {weapon && <group ref={palm} position={[0, -.253, 0]}>
             {weapon}
             <mesh geometry={parts.arm} material={skin} scale={[.45, .36, .47]}
               position={[-.064, .076, .055]} rotation={[0, 0, .42]} />

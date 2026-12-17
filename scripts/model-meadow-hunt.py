@@ -123,9 +123,10 @@ def sword():
             return (w*cos(a), y, d*sin(a), col[j % len(col)] if isinstance(col,list) else col)
         rings(len(rows),segments,section)
     gold, bronze, navy, edge = "ffda79","a96235","24344c","ffefac"
-    band([(-.395,.032,.032,bronze),(-.33,.108,.099,gold),(-.27,.08,.08,bronze),
-          (-.239,.065,.065,navy),(.212,.071,.071,navy),(.249,.091,.091,gold)])
-    for y in (-.225,-.142,-.059,.024,.107,.19):
+    # One-handed grip, with a short counterweight that clears the rounded belly.
+    band([(-.235,.032,.032,bronze),(-.19,.108,.099,gold),(-.15,.08,.08,bronze),
+          (-.13,.065,.065,navy),(.212,.071,.071,navy),(.249,.091,.091,gold)])
+    for y in (-.11,-.05,.01,.07,.13,.19):
         band([(y,.073,.073,bronze),(y+.021,.074,.074,gold)])
     # The fuller, bevels and cutting edges are separate planes.
     section = [(1,0,"ffffff"),(.76,.58,"ebffff"),(.24,.94,"8fcbef"),
@@ -151,7 +152,7 @@ def sword():
         bead(0,.337,side*.096,.125,.161,.054,bronze,n=10)
         bead(0,.337,side*.121,.103,.14,.05,edge,n=10)
         bead(0,.337,side*.145,.078,.107,.045,"1ac8c8",n=8)
-        bead(0,-.33,side*.076,.044,.04,.031,"37d6dd",n=8)
+        bead(0,-.19,side*.076,.044,.04,.031,"37d6dd",n=8)
     finish("Cadence",False)
 
 

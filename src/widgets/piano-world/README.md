@@ -156,7 +156,7 @@ PNG에는 현재 조명과 시점이 반영되고, 파일 이름에 모델·동�
 회원은 광장 북쪽의 루미에게 레벨을 올리고 오른쪽의 모아에게 물약을 살 수 있어요.
 
 - 땅과 걷는 높이를 함께 바꾸려면 `engine/yeoul.ts`의 `bankHeight`와 `bridgeTop`을 확인해요. 포탈 위치는 `engine/regions.ts`, 입장 위치와 경계는 두 저장소의 `world-contract.json`에 있어요.
-- 건물과 다리, 물레 모델은 클라이언트 루트에서 Blender 4.5로 `blender -b -t 2 -P scripts/model-yeoul.py`를 실행해 `public/world/models/yeoul.glb`로 만들어요. 물레 축 위치와 밤에 밝아지는 유리창은 `ui/yeoul/village.tsx`, 주변 지형과 숲은 `ui/yeoul/landscape.ts`에서 연결해요.
+- 건물과 다리, 물레 모델은 클라이언트 루트에서 Blender 4.5로 `blender -b -t 2 -P scripts/model-yeoul.py`를 실행해 `public/world/models/yeoul.glb`로 만들어요. `ui/yeoul/village.tsx`는 모델의 `Wheel` 축을 기준으로 물레와 물결, 물소리 위치를 맞추고 밤에 유리창을 밝혀요. 축을 옮기면 `ui/yeoul/village.test.ts`로 한 바퀴 도는 동안 다리와 간격이 유지되는지 확인해요. 주변 지형과 숲은 `ui/yeoul/landscape.ts`에서 연결해요.
 - `engine/yeoul.test.ts`에서 개울과 산책로의 충돌을, `e2e/yeoul.spec.ts`에서 포탈과 다리 왕복을 확인해요.
 
 여울마을과 초원에서는 구조물이나 나무가 코르디를 가려도 모델을 자르거나 카메라 거리를 바꾸지 않아요.
@@ -186,10 +186,11 @@ PNG에는 현재 조명과 시점이 반영되고, 파일 이름에 모델·동�
 
 #### 첫 사냥 시험
 
-- 남쪽과 북쪽 빈터에 Lv.1 슬라임이 세 마리씩 있어요. 공격받기 전에는 출생 위치에서 2.35m 안을 짧게 뛰어다녀요. 먼저 맞은 개체만 웅크린 뒤 주황색 원으로 점프해요. 원 밖으로 나가거나 착지 순간에 점프해서 피할 수 있어요.
-- J를 누르고 있으면 세 번 연속 베어요. K는 바라보는 쪽으로 120도 부채꼴을 베어요. 1은 HP, 2는 FP 물약이에요. 동행하는 펫은 맞힌 대상에게 한 번 더 피해를 줘요.
+- 남쪽과 북쪽 빈터에 Lv.1 슬라임이 세 마리씩 있어요. 공격받기 전에는 출생 위치에서 2.35m 안을 짧게 뛰어다녀요. 먼저 맞은 개체만 웅크렸다가 그때의 플레이어 위치로 뛰어요. 바닥에 원을 그리지 않아요. 자리를 옮기거나 착지 순간에 점프해서 피할 수 있어요.
+- 살아 있는 슬라임과 1.4m 안에서 접촉하면 피해 5를 받고 보통 0.18초 동안 0.95m 밀려요. 몸이 완전히 겹쳤을 때는 최대 1.65m까지 벌어져요. 접촉과 점프 공격은 1.1초의 피격 무적 시간을 공유해요. 닿기만 해도 추격을 시작하지는 않아요.
+- J를 누르고 있으면 가로베기, 올려베기, 한 발 내딛는 내려베기가 이어져요. 이동 방향을 우선하고 앞쪽에 있는 적만 조준을 보정해요. K는 바라보는 쪽으로 120도 부채꼴을 베어요. 1은 HP, 2는 FP 물약이에요. 동행하는 펫은 맞힌 대상에게 한 번 더 피해를 줘요.
 - 슬라임의 HP 30과 공격력 5를 기준으로 시험해요. 플레이어 HP 100, FP 40, 기본 피해 10, 스킬 피해 20, 펫 피해 3은 시험값이에요. 처치한 슬라임은 6초 뒤 돌아와요. 쓰러진 동안에는 이동하거나 점프할 수 없고, 1.25초 뒤 초원 입구에서 HP·FP가 회복돼요. 사망하거나 다시 입장해도 물약 수량은 유지돼요. 물약 사용은 서버 확인을 받은 뒤 적용하고, 처치 보상은 아직 없어요.
-- `engine/meadow-hunt.ts`에서 배회와 전투를 판정하고 `ui/meadow/battle.tsx`와 `effects.ts`에서 동작과 숫자를 그려요. Blender 4.5에서 `blender -b --factory-startup -P scripts/model-meadow-hunt.py`로 슬라임과 검을 만들어요. 효과음 원본은 `public/audio/meadow/README.md`에 정리했어요.
+- `engine/meadow-hunt.ts`에서 배회와 전투를 판정해요. `ui/meadow/sword-motion.ts`에서 검 자세와 타이밍을 정하고 `blade-trail.tsx`에서 실제 칼끝의 궤적을 그려요. `battle.tsx`와 `effects.ts`가 전투 동작과 피해 숫자를 표시해요. Blender 4.5에서 `blender -b --factory-startup -P scripts/model-meadow-hunt.py`로 슬라임과 검을 만들어요. 효과음 원본은 `public/audio/meadow/README.md`에 정리했어요.
 - Storybook의 Walk는 남쪽 빈터에서 시작해요. 북쪽 빈터로 옮긴 직후 K를 누르면 세 마리 중 두 마리만 맞아요. 달고래 동행 버튼으로 펫 피해를 비교할 수 있어요. 실게임 입장 위치는 남쪽 귀환 포탈 앞이에요.
 
 ### 그랜드 홀 식생과 그림자

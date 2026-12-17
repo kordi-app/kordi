@@ -14,7 +14,7 @@ import { useBuilt } from "../island/shared";
 import { Villagers } from "./villagers";
 import { forest, landscape } from "./landscape";
 
-const axle = new T.Vector3(-3.25, 1.2, 9);
+const creekCenterZ = 9;
 const useTrees = makeSceneMeshesHook("hall-trees.glb", ["Oak_Bark", "Oak_Canopy", "Oak_Canopy_Low"], ["color"]);
 
 function Oaks({ bark, canopy, full }: { bark: T.BufferGeometry; canopy: T.BufferGeometry; full: T.BufferGeometry }) {
@@ -22,9 +22,14 @@ function Oaks({ bark, canopy, full }: { bark: T.BufferGeometry; canopy: T.Buffer
   return <primitive object={trees.group} />;
 }
 
-function Creek() {
+function Creek({ axle }: { axle: T.Vector3 }) {
   const water = useRef<T.ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ time: { value: 0 }, daylight: { value: 1 } }), []);
+  const uniforms = useMemo(() => ({
+    time: { value: 0 },
+    daylight: { value: 1 },
+    // The creek plane is rotated -90° about X, so its local Y points north.
+    wakeOrigin: { value: new T.Vector2(axle.x, creekCenterZ - axle.z) },
+  }), [axle]);
   const nextUpdate = useRef(0);
   useFrame(({ clock }) => {
     if (!water.current) return;
@@ -35,7 +40,7 @@ function Creek() {
     }
   });
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, -0.11, 9]}>
+    <mesh rotation-x={-Math.PI / 2} position={[0, -0.11, creekCenterZ]}>
       <planeGeometry args={[84, 10]} />
       <shaderMaterial
         ref={water}
@@ -50,12 +55,13 @@ function Creek() {
         varying vec2 p;
         uniform float time;
         uniform float daylight;
+        uniform vec2 wakeOrigin;
         void main(){
           vec2 v = p*vec2(1.6,8.);
           float a = sin(v.y+sin(v.x+time)+time*.94);
           float b = sin(v.x*1.3+sin(v.y*.44+time)+time*1.75);
           float flicker = a*b + .13*sin(v.y*4.+v.x+time*2.);
-          float wake = length((p-vec2(-3.25,0.))*vec2(.75,1.));
+          float wake = length((p-wakeOrigin)*vec2(.75,1.));
           float foam = smoothstep(.68,.94, sin(wake*19.-time*3.))*(1.-smoothstep(.22,1.25,wake));
           vec3 col = mix(vec3(.037,.29,.28),vec3(.16,.53,.48),.48+.22*a+.15*b);
           col += vec3(.58,.61,.54) * (.59*smoothstep(.85,1.,flicker)+foam*.55);
@@ -79,6 +85,7 @@ export default function Yeoul({ player }: { player: T.Vector3 }) {
       if (part instanceof T.Mesh) markModel(part.geometry, "models/yeoul.glb");
     }
   }, [model]);
+  const axle = model.scene.getObjectByName("Wheel")!.position;
   const trees = useTrees();
   const ground = useBuilt(landscape);
   const panes = useRef<T.MeshStandardMaterial>(null);
@@ -109,7 +116,7 @@ export default function Yeoul({ player }: { player: T.Vector3 }) {
   return (
     <group name="Yeoul Village">
       <primitive object={ground.group} />
-      <Creek />
+      <Creek axle={axle} />
       <Villagers player={player} />
       {trees && <Oaks bark={trees.Oak_Bark} canopy={trees.Oak_Canopy_Low} full={trees.Oak_Canopy} />}
       {model.scene.children.map(
@@ -122,7 +129,7 @@ export default function Yeoul({ player }: { player: T.Vector3 }) {
               receiveShadow
               castShadow
               ref={part.name === "Wheel" ? wheel : undefined}
-              position={part.name === "Wheel" ? axle : undefined}
+              position={part.position}
             >
               {part.name === "Windows" ? (
                 <meshStandardMaterial ref={panes} vertexColors emissive="#ffae40" />

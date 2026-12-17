@@ -3,12 +3,14 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import * as T from "three";
 import { createHuntAudio } from "../../audio/meadow";
 import { entrance, fieldHeight } from "../../engine/meadow";
-import { crouch, reach, slimeStats, stepHunt, windup, type Hunt, type Swing } from "../../engine/meadow-hunt";
+import { crouch, slimeStats, stepHunt, windup, type Hunt } from "../../engine/meadow-hunt";
 import { placePlayer, type PlayerSim } from "../../engine/player";
 import { HallModelLoader } from "../hall-model-loader";
 import { useWorldModelUrl } from "../world-model-url";
 import { useBuilt } from "../island/shared";
 import type { Session } from "./session";
+import { BladeTrail } from "./blade-trail";
+import { swingPose } from "./sword-motion";
 import { buildEffects } from "./effects";
 
 function useShapes() {
@@ -20,40 +22,17 @@ function geometry(source: T.Group, name: string) {
   return part.geometry as T.BufferGeometry;
 }
 
-export function Sword() {
+export function Sword({ session }: { session: Session }) {
   const shapes = useShapes();
+  const blade = useRef<T.Mesh>(null);
   return (
-    <mesh
-      scale={0.65}
-      geometry={geometry(shapes, "Cadence")}
-    >
-      <meshStandardMaterial vertexColors roughness={0.27} metalness={0.18} />
-    </mesh>
+    <>
+      <mesh ref={blade} scale={0.65} geometry={geometry(shapes, "Cadence")}>
+        <meshStandardMaterial vertexColors roughness={0.27} metalness={0.18} />
+      </mesh>
+      <BladeTrail blade={blade} session={session} />
+    </>
   );
-}
-
-function swingPose(pose: Session["pose"], swing: Swing | null) {
-  const idlePitch = 0.91;
-  pose.yaw = 1.04;
-  pose.roll = -1.22;
-  pose.reach = 0;
-  pose.pitch = idlePitch;
-  pose.lean = 0;
-  if (!swing) return;
-  const { stage, age, contact, duration } = swing;
-  const t = age - contact;
-  const sweep = T.MathUtils.smootherstep(t, -0.125, 0.115);
-  const weight =
-    T.MathUtils.smoothstep(age, 0, contact * 0.55) *
-    (1 - T.MathUtils.smoothstep(age, contact + 0.08, duration));
-  const high = stage === 2;
-  const yaw = high ? 0.2 - sweep * 0.82 : (stage === 1 ? -1 : 1) * (1.45 - 2.85 * sweep) - 0.32;
-  const pitch = high ? 0.37 + sweep * 1.68 : stage === 1 ? 1.94 - 0.88 * sweep : 1.48 + 0.23 * sweep;
-  pose.reach = weight;
-  pose.roll += ((high ? -1.57 : stage === 1 ? -0.35 : 0.06) - pose.roll) * weight;
-  pose.pitch += (pitch - idlePitch) * weight;
-  pose.yaw += (yaw - pose.yaw) * weight;
-  pose.lean = weight * (high ? 0.28 : 0.11) * sweep;
 }
 
 function buildBattle(source: T.Group, h: Hunt, english: boolean) {
@@ -76,13 +55,6 @@ function buildBattle(source: T.Group, h: Hunt, english: boolean) {
       "diffuseColor.a *= 1.0 - smoothstep(.48, 1., length(groundPoint));\n#include <opaque_fragment>",
     );
   };
-  const ring = new T.RingGeometry(reach.landing - 0.07, reach.landing, 48).rotateX(-Math.PI / 2);
-  const cue = new T.MeshBasicMaterial({
-    color: 0xff642a,
-    transparent: true,
-    opacity: 0.91,
-    depthWrite: false,
-  });
   const ripple = buildEffects(group, english);
   const actors = h.slimes.map((s) => {
     const holder = new T.Group();
@@ -135,16 +107,14 @@ function buildBattle(source: T.Group, h: Hunt, english: boolean) {
     const face = new T.Mesh(geometry(source, "Sprout"), features);
     const shade = new T.Mesh(ground, shadow);
     shade.renderOrder = -1;
-    const mark = new T.Mesh(ring, cue);
     const label = ripple.label();
     body.add(heart, shell, face);
     holder.add(body, shade);
-    group.add(holder, mark);
+    group.add(holder);
     return {
       update(p: PlayerSim["pos"]) {
         const d = Math.hypot(s.x - p.x, s.z - p.z);
         holder.visible = !!s.hp && d < 32;
-        mark.visible = holder.visible && !!s.jump;
         label.visible = holder.visible && d < 9;
         if (!holder.visible) return;
         const y = fieldHeight(s.x, s.z);
@@ -173,7 +143,6 @@ function buildBattle(source: T.Group, h: Hunt, english: boolean) {
         rippleTime.value = hit;
         direction.value = s.impact;
         skin.emissive.setRGB(hit * 1.7 + 0.35 * prep, hit * 0.8, hit * 0.36);
-        if (s.jump) mark.position.set(s.jump.x, fieldHeight(s.jump.x, s.jump.z) + 0.064, s.jump.z);
         if (label.visible) ripple.updateLabel(label, s.x, y + 1.96 + s.height, s.z, s.hp / slimeStats.hp);
       },
       dispose() {
@@ -190,7 +159,7 @@ function buildBattle(source: T.Group, h: Hunt, english: boolean) {
     },
     dispose() {
       for (const actor of actors) actor.dispose();
-      for (const resource of [light, ground, shadow, ring, cue, ripple]) resource.dispose();
+      for (const resource of [light, ground, shadow, ripple]) resource.dispose();
     },
   };
 }
@@ -199,12 +168,17 @@ function advance(session: Session, s: PlayerSim, dt: number, pet: boolean) {
   const h = session.fight;
   h.facing = s.heading;
   stepHunt(h, dt, s.pos, s.pos.y - fieldHeight(s.pos.x, s.pos.z), pet);
-  if (h.swing) s.heading = h.swing.yaw;
+  // The world placed the feet before this combat tick. Carry only this
+  // frame's turn into the rig so contact, the trail and the hit test agree.
+  session.pose.turn = h.facing - s.heading;
+  s.heading = h.facing;
   if (h.revive) {
     placePlayer(s, entrance.x, fieldHeight(entrance.x, entrance.z), entrance.z);
     h.revive = false;
   }
-  swingPose(session.pose, h.swing);
+  swingPose(session.pose, h.swing, dt);
+  const back = h.knockback;
+  session.pose.recoil = back.remaining > 0 ? Math.sin(Math.PI * back.remaining / back.duration) : 0;
   session.publish();
 }
 

@@ -167,7 +167,9 @@ function Explore({
   useFrame(({ camera }, delta) => {
     const dt = Math.min(0.045, delta);
     const m = motion.current;
-    const { speed, travelHeading } = walk(player, keys, dt, env, m, state.angles);
+    const { speed, travelHeading, inputHeading } = walk(
+      player, keys, dt, env, m, state.angles, session.active ? session.fight.knockback : undefined,
+    );
     const p = player.pos;
     const hit = terrainGround(meadowTerrain, p.x, p.z, p.y);
     const ground = { height: hit.height, midi: null, black: false, platform: null, solid: hit.index };
@@ -180,7 +182,8 @@ function Explore({
       env,
     );
     Object.assign(keys, { jump: false });
-    bodyLanguage(player, m, dt, speed, travelHeading);
+    session.steer(inputHeading);
+    bodyLanguage(player, m, dt, speed, session.fight.swing ? player.heading : travelHeading);
     if (avatar.current) {
       avatar.current.position.copy(p);
       avatar.current.rotation.y = player.heading;
@@ -234,7 +237,7 @@ function Explore({
         scale={1.6}
         motion={motion}
         grip={session.pose}
-        weapon={<Sword />}
+        weapon={<Sword session={session} />}
         appearance={pet ? { ...DEFAULT_APPEARANCE, pet: "moon-whale" } : DEFAULT_APPEARANCE}
       />
     </>

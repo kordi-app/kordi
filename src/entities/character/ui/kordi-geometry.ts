@@ -8,6 +8,21 @@ const profile = new THREE.SplineCurve([
   [0.482, 1.065], [0.439, 1.19], [0.363, 1.29], [0.255, 1.37], [0.13, 1.415], [0, 1.43],
 ].map(([r, y]) => new THREE.Vector2(r, y)));
 
+// UVs wrap from 1 to 0 along this cut. Keep the separate UVs, but give
+// coincident vertices one normal before the fallback meshes are shared.
+function smoothSeam(geometry: THREE.LatheGeometry | THREE.SphereGeometry) {
+  const normals = geometry.getAttribute("normal");
+  // A lathe stores whole meridians. A sphere stores rings of latitude.
+  const stride = geometry instanceof THREE.SphereGeometry ? geometry.parameters.widthSegments + 1 : 1;
+  const gap = geometry instanceof THREE.LatheGeometry ? normals.count - geometry.parameters.points.length : stride - 1;
+  const n = new THREE.Vector3(), other = new THREE.Vector3();
+  for (let a = 0, b = gap; b < normals.count; a += stride, b += stride) {
+    n.fromBufferAttribute(normals, a).add(other.fromBufferAttribute(normals, b)).normalize();
+    normals.setXYZ(a, n.x, n.y, n.z);
+    normals.setXYZ(b, n.x, n.y, n.z);
+  }
+}
+
 export function makeBody(distant = false) {
   const geometry = new THREE.LatheGeometry(profile.getPoints(distant ? 30 : 60), distant ? 36 : 72).scale(1, 1, DEPTH);
   const positions = geometry.getAttribute("position");
@@ -19,6 +34,7 @@ export function makeBody(distant = false) {
     colors.push(tint.r, tint.g, tint.b);
   }
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  smoothSeam(geometry);
   return geometry;
 }
 
@@ -39,6 +55,7 @@ export function makeFoot(distant = false) {
   }
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
+  smoothSeam(geometry);
   return geometry;
 }
 
@@ -55,5 +72,6 @@ export function makeArm(distant = false) {
     colors.push(shade, shade, shade);
   }
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  smoothSeam(geometry);
   return geometry;
 }

@@ -13,7 +13,9 @@ import {
   type Hit,
 } from "./meadow-hunt";
 import { fieldHeight, meadowTerrain } from "./meadow";
-import { terrainBlocked } from "./terrain";
+import { idleInput } from "./physics";
+import { createPlayerSim, walk } from "./player";
+import { buildTerrain, terrainBlocked } from "./terrain";
 
 function trial(x = 0, z = 10) {
   const h = createHunt();
@@ -62,11 +64,46 @@ describe("Windflower Meadow combat", () => {
     expect(hits).toEqual([]);
   });
 
-  it("can hop clear even when the player stands exactly on its home", () => {
+  it("can hop clear of the player even if their centres coincide", () => {
     const { first, p, run, hits } = trial(0, 7.75);
     run(3);
     expect(Math.hypot(first.x - p.x, first.z - p.z)).toBeGreaterThan(1.5);
-    expect(hits).toEqual([]);
+    expect(first.aggro).toBe(false);
+    expect(hits[0]).toMatchObject({ source: "slime", damage: 5 });
+  });
+
+  it("shares a recovery window across touching slimes without starting pursuit", () => {
+    const { h, first, hits, run } = trial(0, 9);
+    first.rest = 3;
+    Object.assign(h.slimes[1], { x: 0, z: 10.25, home: { x: 0, z: 10.25 }, rest: 3 });
+    run(1);
+    expect(h.hp).toBe(95);
+    expect(hits).toHaveLength(1);
+    expect(h.knockback.z).toBeGreaterThan(0);
+    expect(h.slimes.some(s => s.aggro || s.jump)).toBe(false);
+    run(0.2);
+    expect(h.hp).toBe(90);
+  });
+
+  it("clears a slime with a jump and can cross a defeated one", () => {
+    const { first, h, run } = trial(0, 9);
+    run(0.2, false, 1);
+    first.hp = 0;
+    first.dead = 2;
+    run(1.5);
+    expect(h.hp).toBe(100);
+    expect(h.knockback.remaining).toBe(0);
+  });
+
+  it("does not carry a lethal shove through revival", () => {
+    const { h, run, hits } = trial(0, 9);
+    h.hp = 3;
+    run(0.01);
+    expect(h.hp).toBe(0);
+    expect(hits).toMatchObject([{ source: "slime", fatal: true, damage: 3 }]);
+    run(1.25);
+    expect(h.hp).toBe(100);
+    expect(h.knockback.remaining).toBe(0);
   });
 
   it("keeps the splash on the mark but lands outside the player at point blank range", () => {
@@ -164,12 +201,12 @@ describe("Windflower Meadow combat", () => {
     run(2.2);
     const [a, b] = h.slimes.slice(3);
     expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.8);
-    expect(h.hp).toBe(90);
+    expect(h.hp).toBe(95);
   });
   it("rejects targets behind or just outside either edge", () => {
     const { h, run, hits } = trial();
     const outside = reach.sector + 0.01;
-    Object.assign(h.slimes[0], { z: 11 });
+    Object.assign(h.slimes[0], { z: 12 });
     for (const side of [-1, 1])
       Object.assign(h.slimes[side + 2], { x: side * 3 * Math.sin(outside), z: 10 - 3 * Math.cos(outside) });
     for (const s of h.slimes) s.home = { x: s.x, z: s.z };
@@ -223,6 +260,48 @@ describe("Windflower Meadow combat", () => {
     expect(h.revive).toBe(true);
     expect(h.hp).toBe(hunter.hp);
     expect(h.swing).toBeNull();
+  });
+});
+
+describe("slime knockback", () => {
+  function shove(z: number) {
+    const { h, p, run } = trial(0, z);
+    const player = createPlayerSim({ ...p, y: fieldHeight(p.x, p.z), set() {} });
+    const env = { bounds: { x: 40, zMin: -40, zMax: 40 }, course: null, island: meadowTerrain, props: [], players: [] };
+    const motion = { phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 };
+    const keys = idleInput();
+    const tick = (dt: number, viewYaw = 0) => walk(player, keys, dt, env, motion, viewYaw, h.knockback);
+    run(0.01);
+    return { h, tick, keys, player, env };
+  }
+
+  it.each([20, 60, 144])("pushes away at %i fps without turning to face the shove", fps => {
+    const { tick, keys, player, h } = shove(9);
+    keys.up = true;
+    player.vz = -5;
+    for (let i = 0; i < Math.ceil(0.18 * fps); i++) {
+      const step = tick(1 / fps);
+      expect(step.speed).toBe(0);
+      expect(step.inputHeading).toBeCloseTo(Math.PI);
+    }
+    expect(player.pos.z).toBeCloseTo(9.95);
+    expect(h.knockback.remaining).toBe(0);
+    expect(tick(1 / fps).speed).toBeGreaterThan(0);
+  });
+
+  it("resolves a coincident hit against terrain and preserves camera-relative controls", () => {
+    const { tick, keys, player, env, h } = shove(7.75);
+    expect(h.knockback.z).toBeGreaterThan(1.5);
+    env.island = buildTerrain([{ foot: { shape: "box", x: 0, z: 9, w: 5, d: 0.2 }, top: 4, bottom: -1 }]);
+    keys.stickX = 1;
+    expect(tick(0.02, Math.PI / 4).inputHeading).toBeCloseTo(3 * Math.PI / 4);
+    keys.stickX = 0;
+    keys.left = true;
+    expect(tick(0.02, Math.PI / 4).inputHeading).toBeCloseTo(-Math.PI / 4);
+    keys.left = false;
+    for (let i = 0; i < 9; i++) expect(tick(0.02).inputHeading).toBeNull();
+    expect(player.pos.z).toBeGreaterThan(7.75);
+    expect(player.pos.z).toBeLessThan(8.5);
   });
 });
 

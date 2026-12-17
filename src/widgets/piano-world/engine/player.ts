@@ -127,6 +127,14 @@ export interface WalkEnv {
   players: Iterable<{ x: number; y?: number; z: number }>;
 }
 
+/** Total horizontal displacement, consumed by walk only while simulation is active. */
+export interface Knockback {
+  x: number;
+  z: number;
+  duration: number;
+  remaining: number;
+}
+
 /** Walking speed at this stick radius, with the outer travel reserved for running. */
 const WALK_THROW = 0.72;
 
@@ -148,14 +156,27 @@ function steerWithStick(s: PlayerSim, x: number, z: number, radius: number, acce
  * air), then the move is resolved against whatever is solid here. Returns how
  * fast you're going and whether you're steering.
  */
-export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m: KordiMotion, viewYaw = 0) {
+export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m: KordiMotion, viewYaw = 0, knockback?: Knockback) {
   let ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   let iz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   const digital = ix !== 0 || iz !== 0;
   const stickRadius = digital ? 0 : Math.hypot(keys.stickX, keys.stickZ);
   const steering = digital || stickRadius > 0;
+  // Aim from the requested move, independent of momentum, a wall, or a shove.
+  const inputHeading = steering ? (digital ? Math.atan2(ix, iz) : Math.atan2(keys.stickX, keys.stickZ)) + viewYaw : null;
   const accel = (s.airborne ? AIR_ACCEL : steering ? GROUND_ACCEL : GROUND_FRICTION) * dt;
-  if (stickRadius > 0) {
+  let pushX = 0, pushZ = 0;
+  if (knockback && knockback.remaining > 0) {
+    // Ease to rest without turning the avatar or playing a backwards walk.
+    // Integrate the exact fraction of the shove, even on its last frame.
+    s.vx = s.vz = 0;
+    const start = knockback.remaining / knockback.duration;
+    knockback.remaining = Math.max(0, knockback.remaining - dt);
+    const end = knockback.remaining / knockback.duration;
+    const fraction = start * start - end * end;
+    pushX = knockback.x * fraction;
+    pushZ = knockback.z * fraction;
+  } else if (stickRadius > 0) {
     const cos = Math.cos(viewYaw), sin = Math.sin(viewYaw);
     steerWithStick(s, keys.stickX * cos + keys.stickZ * sin, keys.stickZ * cos - keys.stickX * sin, stickRadius, accel);
   } else {
@@ -181,9 +202,9 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
   const previousX = s.pos.x, previousZ = s.pos.z;
   const speed = Math.hypot(s.vx, s.vz);
   const travelHeading = Math.atan2(s.vx, s.vz);
-  if (speed > 1e-3) {
-    const nextX = clamp(s.pos.x + s.vx * dt, -bounds.x, bounds.x);
-    const nextZ = clamp(s.pos.z + s.vz * dt, bounds.zMin, bounds.zMax);
+  if (speed > 1e-3 || pushX || pushZ) {
+    const nextX = clamp(s.pos.x + s.vx * dt + pushX, -bounds.x, bounds.x);
+    const nextZ = clamp(s.pos.z + s.vz * dt + pushZ, bounds.zMin, bounds.zMax);
     // solid steps / terrain: resolve each axis separately so you slide along a side
     const blocked = course
       ? (x: number, z: number) => courseBlocked(course, x, z, s.pos.y)
@@ -214,7 +235,7 @@ export function walk(s: PlayerSim, keys: InputState, dt: number, env: WalkEnv, m
   }
   // A held direction at a wall can still have input speed. Ignore tiny contact corrections.
   const moving = Math.hypot(s.pos.x - previousX, s.pos.z - previousZ) > .1 * dt;
-  return { speed, steering, travelHeading, moving };
+  return { speed, steering, inputHeading, travelHeading, moving };
 }
 
 /** Reused every frame: the players close enough to push against, and their colliders */

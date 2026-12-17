@@ -1,3 +1,4 @@
+import { lerpAngle } from "./physics";
 import { randomStream } from "./meadow";
 import economy from "@/shared/config/world-economy.json";
 import { calculateStats, initialGrowth, type Allocation } from "../character-stats";
@@ -5,7 +6,7 @@ import { calculateStats, initialGrowth, type Allocation } from "../character-sta
 // Transient, per-player playtest. Nothing here grants inventory, currency or XP.
 export const slimeStats = { hp: 30, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
 export const hunter = { ...calculateStats(initialGrowth.attributes), skillCost: 12, petDamage: 3 };
-export const reach = { cut: 3.15, chord: 5.2, sector: Math.PI / 3, landing: 1.52 };
+export const reach = { cut: 3.15, chord: 5.2, sector: Math.PI / 3, landing: 1.52, touch: 1.4 };
 export const windup = 0.54,
   flight = 0.42;
 export type Action = "cut" | "chord" | "health" | "focus";
@@ -13,6 +14,7 @@ type Point = { x: number; z: number };
 type Body = Point & { y: number };
 export type Swing = {
   stage: number;
+  fromYaw: number;
   yaw: number;
   age: number;
   contact: number;
@@ -68,10 +70,13 @@ export function createHunt() {
     recover: 0,
     time: 0,
     facing: 0,
+    intent: null as number | null,
     freeze: 0,
     combo: 0,
     comboUntil: 0,
     down: 0,
+    invulnerable: 0,
+    knockback: { x: 0, z: 0, remaining: 0, duration: 0.18 },
     revive: false,
     swing: null as Swing | null,
     buffer: null as "cut" | "chord" | null,
@@ -107,19 +112,23 @@ function begin(h: Hunt, player: Point, skill: boolean) {
   const stage = skill ? 3 : h.time <= h.comboUntil ? h.combo : 0;
   h.combo = skill ? 0 : (stage + 1) % 3;
   h.comboUntil = h.time + 0.91;
-  let yaw = h.facing;
-  // Only assist a normal cut. Never rotate the skill away from its aimed arc.
+  // Follow the current input even when momentum is still carrying the body the other way.
+  // Only assist cuts in front of us. Never turn a skill or pull a moving player off course.
+  const aim = h.intent ?? h.facing;
+  let yaw = aim;
+  const cone = Math.cos(h.intent === null ? 0.95 : 0.32);
   let closest = reach.cut;
   if (!skill)
     for (const s of h.slimes) {
       const d = distance(s, player);
-      if (s.hp && d <= closest && d > 0.01) {
+      if (s.hp && d <= closest && d > 0.01 && dot(player, s, aim) >= d * cone) {
         closest = d;
         yaw = Math.atan2(s.x - player.x, s.z - player.z);
       }
     }
   h.swing = {
     stage,
+    fromYaw: h.facing,
     yaw,
     age: 0,
     contact: [0.12, 0.11, 0.19, 0.22][stage],
@@ -167,8 +176,8 @@ function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
   }
 }
 
-// Small travelling hops have no telegraph, hitbox or damage. Reserve each
-// landing before takeoff so neighbours don't choose the same patch of grass.
+// Idle hops have no splash. Reserve a landing before takeoff so neighbours
+// don't choose the same patch of grass.
 export const roamRadius = 2.35;
 export const crouch = 0.15;
 function wander(h: Hunt, s: Slime, p: Point, dt: number) {
@@ -210,6 +219,29 @@ function wander(h: Hunt, s: Slime, p: Point, dt: number) {
   }
 }
 
+// Landing and body contact share one recovery window, including simultaneous hits.
+function hitPlayer(h: Hunt, s: Slime, p: Point) {
+  if (h.invulnerable || h.down) return;
+  const damage = Math.min(h.hp, slimeStats.attack);
+  h.hp -= damage;
+  h.hits.push({ x: p.x, z: p.z, damage, target: -1, fatal: !h.hp, source: "slime" });
+  if (!h.hp) {
+    h.down = 1.25;
+    h.swing = h.buffer = h.pet = null;
+    h.held = false;
+    h.knockback.remaining = 0;
+    return;
+  }
+
+  h.invulnerable = 1.1;
+  // Fall back to a backward shove if the two centres coincide exactly.
+  const d = distance(p, s);
+  const push = Math.max(0.95, 1.65 - d);
+  h.knockback.x = push * (d > 0.001 ? (p.x - s.x) / d : -Math.sin(h.facing));
+  h.knockback.z = push * (d > 0.001 ? (p.z - s.z) / d : -Math.cos(h.facing));
+  h.knockback.remaining = h.knockback.duration;
+}
+
 function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
   if (!s.hp) {
     s.dead -= dt;
@@ -231,15 +263,7 @@ function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
     if (t < 1) return;
     s.jump = null;
     s.bounce = 0.28;
-    if (distance(j, p) < reach.landing && airborne < 0.8 && !h.down) {
-      h.hp = Math.max(0, h.hp - slimeStats.attack);
-      h.hits.push({ ...p, damage: slimeStats.attack, target: -1, fatal: !h.hp, source: "slime" });
-      if (!h.hp) {
-        h.down = 1.25;
-        h.swing = h.buffer = h.pet = null;
-        h.held = false;
-      }
-    }
+    if (distance(j, p) < reach.landing && airborne < 0.8) hitPlayer(h, s, p);
     return;
   }
   if (distance(p, s.home) > 7 || h.down) s.aggro = false;
@@ -272,6 +296,7 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
   h.hits.length = 0;
   h.started = h.connected = false;
   h.time += dt;
+  h.invulnerable = Math.max(0, h.invulnerable - dt);
   h.cooldown = Math.max(0, h.cooldown - dt);
   h.recover = Math.max(0, h.recover - dt);
   if (!h.recover) h.fp = Math.min(h.limits.fp, h.fp + dt * 2);
@@ -294,6 +319,14 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
   if (swing) {
     swing.age += Math.max(0, dt - h.freeze);
     h.freeze = Math.max(0, h.freeze - dt);
+    // Rotate during the wind-up. Hold the strike direction through impact, then
+    // let the next movement turn the feet while the blade follows through.
+    if (swing.age <= swing.contact + 0.045 || !swing.landed) {
+      const t = Math.min(1, swing.age / swing.contact);
+      h.facing = lerpAngle(swing.fromYaw, swing.yaw, t * t * (3 - 2 * t));
+    } else if (h.intent !== null) {
+      h.facing = lerpAngle(h.facing, h.intent, 1 - Math.exp(-12 * dt));
+    }
     if (!swing.landed && swing.age >= swing.contact) {
       swing.landed = true;
       strike(h, swing, p, hasPet);
@@ -322,6 +355,17 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
       a.z += z;
       b.x -= x;
       b.z -= z;
+    }
+  }
+
+  // Touching a live slime never starts pursuit. A leaping attack only
+  // hits on landing, so Kordi can still run under it or jump over it.
+  if (airborne >= 0.8 || h.invulnerable || h.down) return;
+  for (const s of h.slimes) {
+    if (!s.hp || (s.jump && s.jump.age >= windup)) continue;
+    if (distance(s, p) < reach.touch) {
+      hitPlayer(h, s, p);
+      break;
     }
   }
 }

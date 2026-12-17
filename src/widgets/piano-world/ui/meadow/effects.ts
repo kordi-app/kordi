@@ -53,9 +53,8 @@ function sign(parent: T.Group, width: number, height: number) {
 }
 
 // A filled fan, its cutting edge, and two finer echoes share the exact hit angle.
-function slash(skill: boolean) {
-  const range = skill ? reach.chord : reach.cut;
-  const angle = skill ? reach.sector : 1.28;
+function chordFan() {
+  const { chord: range, sector: angle } = reach;
   const geometry = new T.RingGeometry(0.58, range, 56, 6, -Math.PI / 2 - angle, angle * 2).rotateX(
     -Math.PI / 2,
   );
@@ -66,7 +65,7 @@ function slash(skill: boolean) {
     uniforms: {
       progress: { value: 0 },
       radius: { value: range },
-      tint: { value: new T.Color(skill ? "#53ffe1" : "#ffc85a") },
+      tint: { value: new T.Color("#53ffe1") },
     },
     vertexShader: `varying vec2 blade;
       void main() {
@@ -99,15 +98,13 @@ export function buildEffects(parent: T.Group, english: boolean) {
     lane: 0,
     target: -2,
   }));
-  const cut = slash(false),
-    fan = slash(true);
-  const arcs = [cut, fan];
+  const fan = chordFan();
   const shards = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 96);
   shards.frustumCulled = false;
   shards.count = 0;
   const transform = new T.Object3D();
   const color = new T.Color();
-  parent.add(cut, fan, shards);
+  parent.add(fan, shards);
   let cursor = 0;
   const bursts = Array.from({ length: 96 }, () => ({
     x: 0,
@@ -195,21 +192,14 @@ export function buildEffects(parent: T.Group, english: boolean) {
     },
     step(h: Hunt, p: PlayerSim["pos"], dt: number, camera: T.Camera) {
       const swing = h.swing;
-      for (const arc of arcs) {
-        arc.visible = false;
-        if (!swing || (swing.stage === 3) !== (arc === fan)) continue;
-        const progress = (swing.age - swing.contact + 0.067) / (arc === fan ? 0.39 : 0.26);
-        if (progress < 0 || progress >= 1) continue;
-        arc.visible = true;
-        arc.material.uniforms.progress.value = progress;
-        arc.position.set(p.x, p.y + 1, p.z);
-        arc.rotation.set(
-          swing.stage === 2 ? 0.31 : 0.063,
-          swing.yaw,
-          [0.12, -0.27, 1.28, 0][swing.stage],
-          "YXZ",
-        );
-        arc.scale.setScalar(0.81 + 0.19 * T.MathUtils.smoothstep(swing.age, 0, swing.contact));
+      fan.visible = false;
+      if (swing?.stage === 3) {
+        const progress = (swing.age - swing.contact + 0.067) / 0.39;
+        fan.visible = progress >= 0 && progress < 1;
+        fan.material.uniforms.progress.value = progress;
+        fan.position.set(p.x, p.y + 1, p.z);
+        fan.rotation.set(0.063, swing.yaw, 0, "YXZ");
+        fan.scale.setScalar(0.81 + 0.19 * T.MathUtils.smoothstep(swing.age, 0, swing.contact));
       }
       if (dt)
         for (const event of h.hits) {
@@ -276,7 +266,7 @@ export function buildEffects(parent: T.Group, english: boolean) {
     dispose() {
       for (const l of labels) l.dispose();
       for (const n of numbers) n.sprite.dispose();
-      for (const mesh of [cut, fan, shards]) {
+      for (const mesh of [fan, shards]) {
         mesh.geometry.dispose();
         mesh.material.dispose();
       }

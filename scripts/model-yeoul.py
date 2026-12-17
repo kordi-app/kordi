@@ -266,6 +266,10 @@ def cottage(x,y,z,name,palette,w=3,d=2.3,h=3.9):
     piece(name)
 
 
+# Game coordinates. Export this pivot with the rotor for the game and studio.
+AXLE_X, AXLE_Y, AXLE_Z = -4.15, 1.2, 9
+
+
 def mill_wheel():
     for z in (-.41,.41):
         arc(0,0,z,1.17,.185,.11,wood,n=48)
@@ -283,7 +287,7 @@ def mill_wheel():
     rod((0,0,-.73),(0,0,.65),.25,wood,16)
     rod((0,0,.61),(0,0,.71),.21,brass,16)
     rod((0,0,.71),(0,0,.79),.108,slate,8)
-    piece("Wheel")
+    piece("Wheel").location = (AXLE_X, -AXLE_Z, AXLE_Y)
 
 
 def bridge():
@@ -344,27 +348,34 @@ def bazaar():
 
 def furniture():
     # A planked walkway from the old mill door to the north bank bearing.
+    left, right = -11.1, AXLE_X+.74
+    width = right-left
     for i in range(22):
-        x=-10.84+i*.376
-        box(x,.212,7.295,.36,.17,1.316,rng.choice([oak,trim,"b47a51"]),.018)
+        x=left+(i+.5)*width/22
+        box(x,.212,7.295,width/22-.016,.17,1.316,rng.choice([oak,trim,"b47a51"]),.018)
     for z in (6.85,7.82):
-        box(-6.89,.091,z,8.42,.2,.19,wood)
+        box((left+right)/2,.091,z,width,.2,.19,wood)
+        span=(width-.7)/6
         for i in range(7):
-            x=-10.75+i*1.28
+            x=left+.35+i*span
             rod((x,-.73,z),(x,.92,z),.115,wood,10,.099)
             rod((x,.895,z),(x,.98,z),.115,trim,10)
             if i>0 and z>7:
-                rod((x-1.28,.77,z),(x,.77,z),.062,oak,8)
-    for z in (8.15,9.84):
+                rod((x-span,.77,z),(x,.77,z),.062,oak,8)
+
+    x,y=AXLE_X,AXLE_Y
+    for z in (AXLE_Z-.85,AXLE_Z+.84):
         for s in (-1,1):
-            rod((-3.25+s*.61,-.56,z),(-3.25,1.26,z),.127,wood,8)
-        box(-3.25,1.18,z,.51,.52,.27,oak,.08)
-        box(-3.25,1.43,z,.59,.09,.36,slate,.055)
-        rod((-3.25,1.2,z-.2),(-3.25,1.2,z+.2),.147,brass,12)
-    rod((-3.25,1.2,7.21),(-3.25,1.2,9.97),.127,wood,12)
-    rod((-3.25,1.2,7.21),(-5.7,1.2,7.21),.12,wood,10)
+            rod((x+s*.61,-.56,z),(x,y+.06,z),.127,wood,8)
+        box(x,y-.02,z,.51,.52,.27,oak,.08)
+        box(x,y+.23,z,.59,.09,.36,slate,.055)
+        rod((x,y,z-.2),(x,y,z+.2),.147,brass,12)
+    rod((x,y,7.21),(x,y,AXLE_Z+.97),.127,wood,12)
+    wall=-5.7
+    rod((x,y,7.21),(wall,y,7.21),.12,wood,10)
+    pitch=(x-wall)/7
     for i in range(6):
-        box(-3.57-i*.32,1.515,7.21,.18,.09,.76+i*.09,trim,.02)
+        box(x-(i+1)*pitch,y+.315,7.21,pitch*.75,.09,.76+i*.09,trim,.02)
     piece("Millrace")
     # Benches and lanterns by the apothecary and the plaza.
     for x,y,z in [(-4.8,0,1.18),(-12,2.94,-12)]:
