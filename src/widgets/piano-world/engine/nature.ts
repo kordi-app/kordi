@@ -150,7 +150,7 @@ const plantedTrees = scatter<Tree>(4.2, 31, (x, z, i) => {
 });
 
 // Small openings in the two crowded stands on either side of the northern creek.
-const treeOpenings = [{ x: 34, z: -32.4, r: 2.8 }, { x: 59, z: -38.8, r: 2 }];
+const treeOpenings = [{ x: 82, z: -27.6, r: 3.5 }, { x: 34, z: -32.4, r: 2.8 }, { x: 59, z: -38.8, r: 2 }];
 const outsideOpening = (tree: Tree) => !treeOpenings.some(area => inArea(area, tree.x, tree.z));
 export const TREES: readonly Tree[] = plantedTrees.filter(outsideOpening);
 

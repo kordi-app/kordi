@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { groundAt } from "./physics";
+import { REGIONS, arrivalPoint, PORTAL_RADIUS } from "./regions";
+import { terrainBlocked } from "./terrain";
+import { TERRAINS } from "./terrains";
+import { bankHeight, bridgeTop, creekZ, villageTerrain, villageTrees } from "./yeoul";
+
+describe("the village beyond the drum valley", () => {
+  it("keeps the statue path, forest fork and both arrivals clear", () => {
+    const portal = REGIONS.hall.portals.find((p) => p.to === "yeoul")!;
+    for (let z = -18; z >= -37; z -= 0.1) expect(terrainBlocked(TERRAINS.island, 76, z, 0)).toBe(false);
+    for (let x = 76; x <= portal.x; x += 0.1) expect(terrainBlocked(TERRAINS.island, x, portal.z, 0)).toBe(false);
+    for (const [id, previous] of [
+      ["hall", "yeoul"],
+      ["yeoul", "hall"],
+    ] as const) {
+      const { x, z, y = 0 } = arrivalPoint(id, previous);
+      const gate = REGIONS[id].portals.find((p) => p.to === previous)!;
+      expect(Math.hypot(x - gate.x, z - gate.z)).toBeGreaterThan(PORTAL_RADIUS);
+      expect(groundAt(REGIONS[id], x, z, y).height).toBeCloseTo(y);
+    }
+  });
+
+  it("supports a continuous walk from the return portal to the meadow and back", () => {
+    const path = Array.from({ length: 396 }, (_, i) => {
+      const z = 21.5 - i * 0.1;
+      return { x: Math.max(0, (-z * 4) / 18), z };
+    });
+    let y = 2;
+    for (const { x, z } of [...path, ...path.reverse()]) {
+      expect(terrainBlocked(villageTerrain, x, z, y)).toBe(false);
+      const hit = groundAt(REGIONS.yeoul, x, z, y);
+      expect(hit.midi).toBeNull();
+      expect(Math.abs(y - hit.height)).toBeLessThan(0.11);
+      y = hit.height;
+      if (z === 9) expect(y).toBeCloseTo(bridgeTop(9));
+      if (z === -18) expect(y).toBeCloseTo(1.5);
+    }
+  });
+
+  it("plants each tree on solid ground above the waterline", () => {
+    for (const [x, z] of villageTrees) {
+      expect(Math.abs(z - creekZ(x))).toBeGreaterThan(2.54);
+      expect(bankHeight(x, z)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("keeps a player out of the creek, walls and shop counters", () => {
+    for (const x of [-19, -13, -7, -3, 3, 7, 13, 19]) {
+      expect(terrainBlocked(villageTerrain, x, creekZ(x), 0)).toBe(true);
+    }
+    for (const [x, z] of [
+      [-12, -3],
+      [10, -4],
+      [-8, 5.15],
+      [-10, 0.8],
+      [9, 0],
+      [1.22, -18],
+    ]) {
+      expect(terrainBlocked(villageTerrain, x, z, bankHeight(x, z))).toBe(true);
+    }
+  });
+});

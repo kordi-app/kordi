@@ -19,6 +19,8 @@ export interface Solid {
   foot: Footprint;
   /** top surface height */
   top: number;
+  /** Continuous terrain uses the same height sampler for drawing and walking. */
+  heightAt?: (x: number, z: number) => number;
   /** A walkable tread blends the rise between consecutive tread centres. */
   stair?: { dx: number; dz: number; rise: number; run: number; offset?: number };
   /** Anchor the view to the surrounding floor when standing on small details such as a rope. */
@@ -142,6 +144,7 @@ function nearby(t: Terrain, x: number, z: number, r: number): readonly number[] 
 }
 
 function surface(s: Solid, x: number, z: number) {
+  if (s.heightAt) return s.heightAt(x, z);
   if (!s.stair) return s.top;
   const { dx, dz, rise, run, offset = 0 } = s.stair;
   const along = (x - s.foot.x) * dx + (z - s.foot.z) * dz + offset;

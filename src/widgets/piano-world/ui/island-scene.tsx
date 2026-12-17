@@ -7,6 +7,7 @@ import type * as THREE from "three";
 import { CAVE, CLIFF, STREAM, WARP_STONES, type WarpStoneId } from "../engine/island";
 import { STATUE } from "../engine/statue";
 import { BellTower } from "./island/bell-tower";
+import { MillSign } from "./island/mill-sign";
 import { DrumValley } from "./island/drum-valley";
 import { Coast } from "./island/coast";
 import { HarpFalls } from "./island/harp-falls";
@@ -99,6 +100,7 @@ export const IslandScene = memo(function IslandScene({
       <IllusoryWall player={player} crowned={crowned} />
       <Zone x={STATUE.x} z={STATUE.z} player={player} uncull={inspect}>
         <DreamingStatue />
+        <MillSign />
       </Zone>
       {WARP_STONES.map((stone) => (
         <WarpStoneMesh

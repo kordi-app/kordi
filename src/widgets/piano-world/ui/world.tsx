@@ -203,15 +203,17 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   const island = region.island === true;
   const hallShaders = useMemo(() => island ? new HallShaderWarmup() : null, [island]);
   const keep = region.id === "citadel";
-  const sunBudget = useMemo(() => island || keep ? new SunShadowBudget() : null, [island, keep]);
+  const village = region.id === "yeoul";
+  const outdoors = island || keep || village;
+  const sunBudget = useMemo(() => outdoors ? new SunShadowBudget() : null, [outdoors]);
   const renderer = useThree((state) => state.gl);
   const planes = useMemo(createForeground, []);
   useLayoutEffect(() => {
-    if (!island) return;
+    if (!island && !village) return;
     const previous = renderer.localClippingEnabled;
     renderer.localClippingEnabled = true;
     return () => { renderer.localClippingEnabled = previous; };
-  }, [island, renderer]);
+  }, [island, village, renderer]);
   const shadowDistance = keep ? KEEP_SHADOW_DISTANCE : SHADOW_DISTANCE;
   /** solid ground beyond the keys (the island's, the dream sea's, the cave's) */
   const terrain = region.terrain ? TERRAINS[region.terrain] : null;
@@ -265,7 +267,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     }
     for (const frame of regionFrames.current.frames) frame.enter?.(clock.getElapsedTime());
     keepCamera.current.ready = false;
-    if (keep) orbit.current = { yaw: 0, pitch: defaultPitch };
+    if (keep || village) orbit.current = { yaw: 0, pitch: defaultPitch };
     const cameraY = view.current.fixedFloor ?? s.pos.y;
     camera.position.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
     lookTarget.current.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2);
@@ -384,9 +386,9 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       } else if (pad.rotation.x !== -Math.PI / 2 || pad.rotation.z) {
         pad.rotation.set(-Math.PI / 2, 0, 0);
       }
-      const clearance = stair ? stair.rise * .5 + .012 : keep ? .072 : .012 + .064 * passage;
+      const clearance = stair ? stair.rise * .5 + .012 : keep || village ? .072 : .012 + .064 * passage;
       pad.position.set(s.pos.x, ground.height + clearance, s.pos.z);
-      pad.material.uniforms.strength.value = (course || island || keep ? .59 : .38) * Math.max(0,1-gap/2.2);
+      pad.material.uniforms.strength.value = (course || outdoors ? .59 : .38) * Math.max(0,1-gap/2.2);
     }
     if (landing && landing.impact > HARD_LANDING) fx.current?.dust(s.pos.x, s.pos.y, s.pos.z);
     if (landing && region.id === "clouds" && ground.midi !== null && !reducedMotion.matches) {
@@ -577,11 +579,10 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     bubble.current?.position.set(s.pos.x, s.pos.y + EMOTE_BUBBLE_HEIGHT, s.pos.z);
     // The keyboard is 52 keys wide: the sun travels with Kordi so nearby shadows stay crisp.
     // On the island the sky (and the sun's angle) follows the wall clock, shared by everyone.
-    const outdoors = island || keep;
     if (outdoors && now - view.current.skyAt > SKY_INTERVAL) {
       view.current.skyAt = now;
       const instant = worldNow();
-      const sky = skyAt(instant, island ? "island" : "citadel");
+      const sky = skyAt(instant, keep ? "citadel" : "island");
       const weather = weatherAt(instant);
       if (weather === "rain" || weather === "fog") sky.sunIntensity *= .68;
       if (scene.fog instanceof THREE.Fog) {
@@ -697,9 +698,9 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     if (keep) {
       followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, cameraY,
         yaw, cameraOffset, dt, orbit.current.pitch);
-    } else if ((island || course) && !tackle) {
+    } else if ((island || village || course) && !tackle) {
       near = followHall(hallCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt,
-        course ? "course" : "hall");
+        course ? "course" : village ? "yeoul" : "hall");
     } else {
       hallCamera.current.ready = false;
       camera.position.lerp(wantCamera, follow);
@@ -712,7 +713,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
         camera.updateProjectionMatrix();
       }
     }
-    if (island) updateForeground(planes, camera.position, lookTarget.current, s.pos.y, near);
+    if (island || village) updateForeground(planes, camera.position, lookTarget.current, s.pos.y, near);
     camera.lookAt(lookTarget.current);
     // A drum launches the character well above the ground the camera still sees.
     weatherCenter.set(s.pos.x, lookTarget.current.y - .6, s.pos.z);
@@ -732,7 +733,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     }
     if (debugSeam) {
       const flames = flameCrown ? kordi.current?.getObjectByName("crown-flames") : null;
-      debugSeam.walkView = (keep || island || course || region.id === "neon") && !tackle && kordi.current ? {
+      debugSeam.walkView = (outdoors || course || region.id === "neon") && !tackle && kordi.current ? {
         height: camera.position.y,
         targetY: lookTarget.current.y,
         yaw: Math.atan2(camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z),
@@ -789,7 +790,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
         shadow-radius={keep ? 2 : 3}
       />
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
-      {(island || keep) && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
+      {outdoors && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
 
       <Foreground.Provider value={planes}>
         <CastPreviewContext.Provider value={castPreview}>
@@ -892,7 +893,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       ) : null}
       <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat, display.tailoring)} /> : null}</group>
       {others.map((other) => (
-        <RemoteKordi key={other.id} id={other.id} name={other.name} distanceLod={island || keep} remotes={remotes} course={course !== null} car={keep ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
+        <RemoteKordi key={other.id} id={other.id} name={other.name} distanceLod={outdoors} remotes={remotes} course={course !== null} car={keep ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
       ))}
     </>
   );

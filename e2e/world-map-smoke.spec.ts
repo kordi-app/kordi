@@ -14,6 +14,7 @@ for (const region of REGION_IDS) {
     // The Keep builds its geometry in the scene. Other regions load their own landmark models.
     const landmark = {
       hall: "hall-trees.glb",
+      yeoul: "yeoul.glb",
       neon: "music-neon.glb",
       cathedral: "music-cathedral.glb",
       lounge: "music-lounge.glb",

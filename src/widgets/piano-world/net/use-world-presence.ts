@@ -155,7 +155,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
     let live: WebSocket | null = null;
 
     const connect = () => {
-      const preferred = (region === "citadel" || region === "hall") && hallChannel.current
+      const preferred = (region === "citadel" || region === "hall" || region === "yeoul") && hallChannel.current
         ? "&channel=" + hallChannel.current : "";
       const identity = signedIn ? "member=1" : `name=${encodeURIComponent(name)}`;
       const socket = new WebSocket(
@@ -222,7 +222,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
               regionCounts: message.regions ?? {},
             });
             syncOthers();
-            if (region === "hall" || region === "citadel") hallChannel.current = message.ch;
+            if (region === "hall" || region === "citadel" || region === "yeoul") hallChannel.current = message.ch;
             lift.current = message.lift ? {
               trip: message.lift,
               request(startedAt, callTop) {

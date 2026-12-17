@@ -22,7 +22,7 @@ import type { TerrainId } from "./terrains";
  * optionally, decor), not a scene change.
  */
 
-export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon", "citadel"] as const;
+export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon", "citadel", "yeoul"] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
 export function isRegionId(value: unknown): value is RegionId {
@@ -96,7 +96,7 @@ export const isDrawn = (portal: PortalDef) => !portal.arriveOnly && !portal.invi
  * - cave: the cave of sleeping stars — pitch dark unless you wear the cosmic crown (cave.ts)
  * - musicbox: inside the music box — a steel comb to walk on and a tune to step back together (music-box.ts)
  */
-export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon" | "citadel";
+export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon" | "citadel" | "yeoul";
 
 export interface RegionDef {
   id: RegionId;
@@ -139,6 +139,7 @@ const HALL_PORTALS: PortalDef[] = [
   { to: "neon", x: -22, z: PORTAL_Z, color: "#ff4fd8" },
   { to: "cathedral", x: 13, z: PORTAL_Z, color: "#c9a25a" },
   { to: "lounge", x: 28, z: PORTAL_Z, color: "#e58a3a" },
+  { to: "yeoul", x: 83, z: -32.5, color: "#77ebbd", arrive: { x: 80, z: -32.5 } },
   // the secret: at the back of the cave behind the harp waterfall
   {
     to: "clouds",
@@ -481,6 +482,17 @@ export const REGIONS: Record<RegionId, RegionDef> = {
       dark: true,
       accent: "#ffd27a",
       petGlow: 1,
+    },
+  },
+  yeoul: {
+    id: "yeoul", feature: "yeoul", instrument: "synth-pad",
+    bounds: { x: WORLD_CONTRACT.yeoul.bounds.maxAbsX, zMin: -WORLD_CONTRACT.yeoul.bounds.maxAbsZ, zMax: WORLD_CONTRACT.yeoul.bounds.maxAbsZ },
+    terrain: "yeoul", floor: 0, entry: WORLD_CONTRACT.yeoul.entry, camera: DEFAULT_CAMERA,
+    portals: [{ to: "hall", x: 0, z: 21.5, y: 2, color: "#77ebbd", arrive: WORLD_CONTRACT.yeoul.entry }],
+    theme: {
+      background: "#bfdded", fog: [22, 61], floor: "#839b48", keyboardCase: "#593422",
+      white: "#fff8de", whitePressed: "#e6bd76", black: "#232724", blackPressed: "#505c57", pressedGlow: null,
+      sky: "#fff9e2", ground: "#978262", ambient: 1.5, sun: 2.4, sunColor: "#ffe2ae", dark: false, accent: "#77ebbd",
     },
   },
   citadel: {

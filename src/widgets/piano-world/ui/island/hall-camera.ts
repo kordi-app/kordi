@@ -19,7 +19,7 @@ export function followHall(
   yaw: number,
   offset: Vector3Like,
   dt: number,
-  mode: "hall" | "course" = "hall",
+  mode: "hall" | "course" | "yeoul" = "hall",
 ) {
   const { x, y, z } = player;
   const turn = yaw - state.yaw;
@@ -37,9 +37,10 @@ export function followHall(
   aim.set(x - 1.2 * sin, state.height + MathUtils.lerp(0.6, 0.92, passage), z - 1.2 * cos);
 
   if (mode === "course") return 0.1;
+  const village = mode === "yeoul";
   const tower = Math.abs(x - TOWER.x) < 9 && Math.abs(z - TOWER.z) < 21 && y < TOWER.top + BELFRY.height;
   const falls = x > CLIFF.x0 - 12 && x < CLIFF.x1 + 10 && z < CLIFF.front + 15 && z > CLIFF.back - 21;
-  if (!tower && !falls) return 0.1;
+  if (!village && !tower && !falls) return 0.1;
 
   const pivot = state.chest.set(x, y + 1.42, z);
   const length = pivot.distanceTo(eye);
@@ -52,7 +53,7 @@ export function followHall(
     const px = x + dx * at, py = pivot.y + dy * at, pz = z + dz * at;
     const canopy = tower && py > TOWER.top + BELFRY.height - 0.38 &&
       Math.max(Math.abs(px - TOWER.x), Math.abs(pz - TOWER.z)) < TOWER.half + 0.35;
-    if (canopy || terrainCameraBlocked(TERRAINS.island, px, py, pz, 0.19, "sightline")) {
+    if (canopy || terrainCameraBlocked(village ? TERRAINS.yeoul : TERRAINS.island, px, py, pz, 0.19, "sightline")) {
       return Math.max(0.1, length - at + 0.95);
     }
   }

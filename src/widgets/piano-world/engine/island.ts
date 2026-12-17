@@ -339,6 +339,7 @@ export const PATHS: readonly { x: number; z: number; w: number; d: number }[] = 
   { x: 8.75, z: -30, w: 16.6, d: 2.1 }, // turn east off the tower path toward the north shore
   { x: 16, z: -48.8, w: 2.1, d: 39.7 }, // continue north to the fishing pier
   { x: HALL_FRONT_PIER.x, z: (14.5 + HALL_FRONT_PIER.approachZ) / 2, w: 2.36, d: HALL_FRONT_PIER.approachZ - 14.5 }, // plaza → front beach
+  { x: 80, z: -32.5, w: 7, d: 1.8 }, // forest fork → Yeoul
 ];
 
 // --- solids ----------------------------------------------------------------
@@ -359,7 +360,9 @@ function streamBarrier(start: number, end: number): Solid {
 // Kordi's torso is 0.51 × 1.6 wide on either side of its centre; the terrain capsule uses 0.42.
 const lampSidePadding = 0.4;
 
+export const MILL_SIGN = { x: 78.4, z: -34.6 };
 export const ISLAND_SOLIDS: readonly Solid[] = [
+  { foot: { shape: "circle", ...MILL_SIGN, r: .15 }, bottom: 0, top: 1.87, cameraContactOnly: true },
   streamBarrier(STREAM.zMin, -BRIDGE_DEPTH / 2),
   streamBarrier(BRIDGE_DEPTH / 2, STREAM.zMax),
   ...LAMPS.flatMap(({ x, z }): Solid[] => [

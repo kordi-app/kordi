@@ -627,11 +627,13 @@
         "symphony": "Star Voyage",
         "whale": "Moon-Whale Sea",
         "cave": "Cave of Sleeping Stars",
+        "yeoul": "Yeoul Village",
         "citadel": "Windanchor Keep",
         "salon": "Prism Salon",
         "musicbox": "Inside the Music Box"
       },
       "regionArrive": {
+        "yeoul": "Cross the stone bridge to the watermill and the old zelkova square",
         "citadel": "Climb the walls or follow the canal to the hanging ship",
         "hall": "Where every road begins",
         "neon": "Sidewalk loop · Pixel mural · Record shop alley",

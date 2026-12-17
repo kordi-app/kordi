@@ -173,7 +173,7 @@ function limb(path: BarkRing[], sides: number) {
   });
 }
 
-function oakBark() {
+export function oakBark() {
   return merge([
     limb([[0, -0.05, 0, 0.40], [0, 0.18, 0, 0.34], [0.04, 0.63, -0.02, 0.26],
       [0.10, 1.35, 0.04, 0.23], [-0.07, 2.05, 0.08, 0.20], [-0.15, 2.82, 0, 0.15],

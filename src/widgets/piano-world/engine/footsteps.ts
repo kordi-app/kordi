@@ -37,6 +37,9 @@ export function footMaterial(region: RegionDef, x: number, z: number, ground: Gr
         || PATHS.some(p => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2)) return "stone";
     return "grass";
   }
+  if (region.id === "yeoul") {
+    return Math.hypot(x,z) < 4.5 || (Math.abs(x) < 1.8 && z > 5 && z < 13) ? "stone" : "grass";
+  }
   if (region.id === "lounge") return "wood";
   if (region.id === "musicbox") return ground.solid === null ? "cloth" : "metal";
   if (region.id === "whale") return ground.solid === null ? "water" : "grass";
