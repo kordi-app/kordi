@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { loadWorldSample } from "./world-sample";
 
 /** A quiet ascending fifth, distinct from the water sounds at the float. */
 export function playRareApproach() {
@@ -22,26 +23,50 @@ export function playRareApproach() {
   source.start();
 }
 
-/** A short water cue, routed through the same output and mute as the world. */
-export function playFishingBite(gentle = false) {
-  const context = Tone.getContext();
-  const output = Tone.getDestination();
-  if (context.state !== "running" || output.mute) return;
-
+// A missed download must not cost the player their reaction window.
+function splash(context: ReturnType<typeof Tone.getContext>) {
   const rate = 22050;
-  const audio = context.createBuffer(1, Math.ceil(rate * (gentle ? 0.075 : 0.18)), rate);
-  const pcm = audio.getChannelData(0);
-  let smooth = 0;
-  for (let i = 0; i < pcm.length; i++) {
+  const buffer = context.createBuffer(1, Math.round(rate * .15), rate);
+  const samples = buffer.getChannelData(0);
+  let water = 0;
+  for (let i = 0; i < samples.length; i++) {
     const t = i / rate;
-    smooth += 0.22 * (Math.random() * 2 - 1 - smooth);
-    const bubble = Math.sin(2 * Math.PI * ((gentle ? 530 : 182) * t + (gentle ? 1650 : -260) * t * t));
-    const plunk = gentle ? 0 : Math.sin(2 * Math.PI * (102 * t - 105 * t * t)) * Math.exp(-29 * t) * .55;
-    pcm[i] = (gentle ? 0.065 : 0.31) * (1 - Math.exp(-350 * t)) * Math.exp(-25 * t) * (0.52 * bubble + .70 * smooth + plunk);
+    const last = water;
+    water += .42 * (Math.random() * 2 - 1 - water);
+    samples[i] = (water - last) * (1 - Math.exp(-180 * t)) * Math.exp(-32 * t);
   }
-  const source = context.createBufferSource();
-  source.buffer = audio;
-  Tone.connect(source, output);
-  source.onended = () => source.disconnect();
-  source.start();
+  return buffer;
+}
+
+export function createFishingBites() {
+  let nibble: AudioBuffer | undefined, bite: AudioBuffer | undefined;
+  void loadWorldSample("fishing/nibble").then(buffer => { nibble = buffer; });
+  void loadWorldSample("fishing/bite").then(buffer => { bite = buffer; });
+  let active: AudioBufferSourceNode | undefined;
+
+  function stop() {
+    active?.stop();
+    active = undefined;
+  }
+
+  function play(gentle = false) {
+    const context = Tone.getContext(), output = Tone.getDestination();
+    if (context.state !== "running" || output.mute || document.hidden) return;
+    const sample = gentle ? nibble : bite;
+    if (!sample && gentle) return;
+    stop();
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = sample ?? splash(context);
+    gain.gain.value = gentle ? .083 : .207;
+    source.connect(gain);
+    Tone.connect(gain, output);
+    source.onended = () => {
+      if (active === source) active = undefined;
+      source.disconnect();
+      gain.disconnect();
+    };
+    active = source;
+    source.start();
+  }
+  return { play, stop };
 }

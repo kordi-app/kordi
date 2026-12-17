@@ -37,7 +37,7 @@ import { fishingSite, type MarketStop } from "../../engine/neon-stops";
 import { FishGuide } from "./fish-guide";
 import { FishPlate, FishSpecimen } from "./specimen-view";
 import { createFishingReel } from "../../audio/fishing-reel";
-import { playFishingBite, playRareApproach } from "../../audio/fishing-bite";
+import { createFishingBites, playRareApproach } from "../../audio/fishing-bite";
 import { FishingArt } from "./art";
 import { TouchStick } from "../hud/touch-controls";
 import { AIM_ARROWS, isAimArrow, type AimArrow, type AimResult, type FishingAim } from "./aim";
@@ -256,20 +256,28 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
   }, [boundary]);
 
   const reelAudio = useRef<ReturnType<typeof createFishingReel> | null>(null);
+  const biteAudio = useRef<ReturnType<typeof createFishingBites> | null>(null);
   useEffect(() => {
     if (!site || suspended) return;
     const audio = createFishingReel();
+    const bites = createFishingBites();
     reelAudio.current = audio;
-    document.addEventListener("visibilitychange", audio.stop);
-    return () => {
-      document.removeEventListener("visibilitychange", audio.stop);
+    biteAudio.current = bites;
+    function stop() {
       audio.stop();
+      bites.stop();
+    }
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      document.removeEventListener("visibilitychange", stop);
+      stop();
       reelAudio.current = null;
+      biteAudio.current = null;
     };
   }, [site, suspended]);
 
   useEffect(() => {
-    if (phase === "bite") playFishingBite();
+    if (phase === "bite") biteAudio.current?.play();
   }, [phase, cast?.id]);
 
   useEffect(() => {
@@ -278,7 +286,7 @@ function FishingPanelContent({ kind, handheld = false, suspended = false, owner,
     const timers = (cast.encounter?.taps ?? nibbleOffsets(cast.bite - cast.started))
       .map(offset => cast.bite - offset - time)
       .filter(delay => delay > 0)
-      .map(delay => window.setTimeout(() => playFishingBite(true), delay));
+      .map(delay => window.setTimeout(() => biteAudio.current?.play(true), delay));
     return () => timers.forEach(timer => window.clearTimeout(timer));
   }, [cast, reeling]);
 

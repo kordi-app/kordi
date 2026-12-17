@@ -1,28 +1,12 @@
 import * as Tone from "tone";
 import { REEL_TUGS, reelDrag, reelLoad } from "@/entities/character";
-
-type Take = "reel" | "drag";
-const samples = new Map<Take, Promise<AudioBuffer | undefined>>();
-
-function load(take: Take) {
-  const cached = samples.get(take);
-  if (cached) return cached;
-  const result = fetch(`/audio/fishing/${take}.wav`).then(async response => {
-    if (!response.ok) throw new Error(response.statusText);
-    return Tone.getContext().decodeAudioData(await response.arrayBuffer());
-  }).catch(() => {
-    samples.delete(take); // Retry on the next visit, never delay a catch.
-    return undefined;
-  });
-  samples.set(take, result);
-  return result;
-}
+import { loadWorldSample } from "./world-sample";
 
 /** One local fishing session. A late download must never play over the next cast. */
 export function createFishingReel() {
   let reel: AudioBuffer | undefined, drag: AudioBuffer | undefined;
-  void load("reel").then(buffer => { reel = buffer; });
-  void load("drag").then(buffer => { drag = buffer; });
+  void loadWorldSample("fishing/reel").then(buffer => { reel = buffer; });
+  void loadWorldSample("fishing/drag").then(buffer => { drag = buffer; });
   const active = new Set<AudioBufferSourceNode>();
 
   function stop() {
