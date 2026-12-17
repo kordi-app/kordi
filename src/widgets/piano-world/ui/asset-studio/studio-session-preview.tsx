@@ -67,9 +67,9 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     typeof data.publishedAt === "string" && Number.isFinite(Date.parse(data.publishedAt));
 }
 
-export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, bridge, gameAsset, staticOnly }: {
+export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, bridge, gameAsset, staticOnly, inspector }: {
   snapshot: Omit<StudioSnapshot, "publishedAt"> & { publishedAt?: string }; locale: "ko" | "en"; modelUrl: string; editorCanvas?: { background: string; grid: boolean };
-  bridge?: RenderBridge; gameAsset?: Asset; staticOnly?: boolean;
+  bridge?: RenderBridge; gameAsset?: Asset; staticOnly?: boolean; inspector?: boolean;
 }) {
   const copy: Copy = texts[locale];
   const [view, setView] = useState(HOME_VIEW);
@@ -129,30 +129,33 @@ export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, b
     }
   }
 
-  return <MonoCard as="section" aria-label={snapshot.label} className="min-w-0 overflow-hidden">
-    <div className="flex flex-wrap items-center justify-between gap-2 bg-card px-4 py-3">
-      <div className="min-w-0 break-words">
-        <SectionHeader as="h2" size="md">{snapshot.label}</SectionHeader>
-        {!gameAsset && <p className="text-xs text-muted-foreground">{snapshot.file} · {(snapshot.bytes / 1024).toFixed(1)} KiB</p>}
+  const status = <p role="status" className="text-xs text-muted-foreground">{busy ? copy.busy : message || (gameAsset || staticOnly ? "" : unpaired ? copy.pairing : copy.renderHelp)}</p>;
+  const actions = <div className="flex flex-wrap items-center justify-between gap-2 bg-card px-4 py-3">
+    {!inspector && <div className="min-w-0 break-words">
+      <SectionHeader as="h2" size="md">{snapshot.label}</SectionHeader>
+      {!gameAsset && <p className="text-xs text-muted-foreground">{snapshot.file} · {(snapshot.bytes / 1024).toFixed(1)} KiB</p>}
+    </div>}
+    {gameAsset ? <Button type="button" size="sm" disabled={!ready} onClick={saveScene}>
+      {locale === "ko" ? "게임 화면 PNG" : "Save game view"}
+    </Button> : <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
+        <a className={buttonVariants({ variant: "outline", size: "sm" })} href={modelUrl} download={snapshot.file}>{copy.download}</a>
+        <Button type="button" size="sm" variant="outline" disabled={!ready} title={copy.sheetHelp} onClick={exportSheet}>{copy.sheet}</Button>
       </div>
-      {gameAsset ? <Button type="button" size="sm" disabled={!ready} onClick={saveScene}>
-        {locale === "ko" ? "게임 화면 PNG" : "Save game view"}
-      </Button> : <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2">
-          <a className={buttonVariants({ variant: "outline", size: "sm" })} href={modelUrl} download={snapshot.file}>{copy.download}</a>
-          <Button type="button" size="sm" variant="outline" disabled={!ready} title={copy.sheetHelp} onClick={exportSheet}>{copy.sheet}</Button>
-        </div>
-        {!staticOnly && <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" checked={transparent} disabled={busy} onChange={(event) => setTransparent(event.target.checked)} />
-            {copy.transparent}
-          </label>
-          {busy ? <Button type="button" size="sm" variant="outline" onClick={() => renderJob.current?.abort()}>{copy.cancel}</Button> :
-            <Button type="button" size="sm" disabled={!ready || unpaired} title={unpaired ? copy.pairing : copy.renderHelp}
-              onClick={render}>{copy.render}</Button>}
-        </div>}
+      {!staticOnly && <div className="flex items-center gap-2">
+        <label className="flex items-center gap-1.5 text-sm">
+          <input type="checkbox" checked={transparent} disabled={busy} onChange={(event) => setTransparent(event.target.checked)} />
+          {copy.transparent}
+        </label>
+        {busy ? <Button type="button" size="sm" variant="outline" onClick={() => renderJob.current?.abort()}>{copy.cancel}</Button> :
+          <Button type="button" size="sm" disabled={!ready || unpaired} title={unpaired ? copy.pairing : copy.renderHelp}
+            onClick={render}>{copy.render}</Button>}
       </div>}
-    </div>
+    </div>}
+  </div>;
+  return <MonoCard as="section" aria-label={snapshot.label}
+    className={inspector ? "min-w-0 overflow-hidden rounded-none border-0" : "min-w-0 overflow-hidden"}>
+    {!inspector && actions}
     <ErrorBoundary fallback={() => <p role="status" className="border-t border-border bg-card px-4 py-12 text-center">{copy.error}</p>}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-card px-4 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -164,9 +167,9 @@ export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, b
             {copy.reflections}
           </label>}
         </div>
-        <p role="status" className="text-xs text-muted-foreground">{busy ? copy.busy : message || (gameAsset || staticOnly ? "" : unpaired ? copy.pairing : copy.renderHelp)}</p>
+        {!inspector && status}
       </div>
-      <div aria-label={snapshot.label} role="img" className="relative h-[clamp(18rem,51dvh,40rem)] min-h-52 touch-none cursor-grab active:cursor-grabbing"
+      <div aria-label={snapshot.label} role="img" className="relative h-[var(--stage-height,clamp(18rem,51dvh,40rem))] min-h-52 touch-none cursor-grab active:cursor-grabbing"
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -200,6 +203,10 @@ export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, b
         {" · "}{copy.shapes} {stats.shapes.slice(0, 4).join(", ") || copy.none}{stats.shapes.length > 4 && "…"}
       </p>}
     </ErrorBoundary>
+    {inspector && <>
+      {actions}
+      <div className="px-4 pb-3 empty:hidden">{status}</div>
+    </>}
   </MonoCard>;
 }
 

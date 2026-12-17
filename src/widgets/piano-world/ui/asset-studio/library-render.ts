@@ -13,7 +13,9 @@ export type LibraryModel = {
 export type Catalog = { build: string; revision: string; entries: LibraryModel[]; regions: Record<"ko" | "en", Record<string, string>> };
 export const resource = (path: string) => "./world/" + path.split("/").map(encodeURIComponent).join("/");
 export const modelUrl = (model: LibraryModel) => resource(model.path) + "?v=" + model.revision;
-export const needsReview = (model: LibraryModel) => model.triangles >= 25000 || model.bytes >= 1024 * 1024;
+export const REVIEW_TRIANGLES = 25_000;
+export const REVIEW_BYTES = 1024 * 1024;
+export const needsReview = (model: LibraryModel) => model.triangles >= REVIEW_TRIANGLES || model.bytes >= REVIEW_BYTES;
 
 // One context and light probe per queue. Never allocate a WebGL canvas per card.
 export function createStudioRenderer(width: number) {

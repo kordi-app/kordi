@@ -408,3 +408,37 @@ test("studio library loads the deployed game assets, preserves a selection and d
   await expect(page.getByRole("button", { name: "새 버전 열기" })).toBeVisible();
   await expect(selected).toBeChecked();
 });
+
+test("studio keeps the shared preview sheet next to the list and scopes it to the library tab", async ({ page }, info) => {
+  await page.goto("/studio");
+  await signIn(page);
+  await page.setViewportSize({ width: 1366, height: 860 });
+  const tab = page.getByRole("button", { name: "에셋 라이브러리" });
+  await tab.click();
+  const renderer = page.getByRole("button", { name: /렌더 방식/ });
+  await renderer.click();
+  await expect(page.getByRole("menuitemradio", { name: /Cycles/ })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  const cards = page.getByRole("listitem").getByRole("button", { name: / 열기$/ });
+  await cards.first().click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toHaveAttribute("aria-modal", "false");
+  await cards.nth(1).click();
+  await expect(sheet.getByText(/정점 색상/)).toBeVisible({ timeout: 12000 });
+  await expect(cards.nth(1)).toHaveAttribute("aria-expanded", "true");
+  await page.screenshot({ path: info.outputPath("library-drawer.png") });
+  await sheet.getByRole("button", { name: "전체화면" }).click();
+  await expect(sheet).toHaveCSS("width", "1366px");
+  await expect(sheet).toHaveCSS("height", "860px");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "팀 모델", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tab.click();
+  await expect(sheet).toHaveAttribute("data-side", "bottom");
+  await expect(sheet).toHaveCSS("width", "390px");
+  await expect(sheet.getByText(/정점 색상/)).toBeVisible({ timeout: 12000 });
+  await page.screenshot({ path: info.outputPath("library-mobile.png") });
+  await sheet.getByRole("button", { name: "미리보기 닫기" }).click();
+  await expect(cards.nth(1)).toBeFocused();
+});

@@ -198,7 +198,7 @@ export function AdminStudio({ initial, libraryOpen = false }: { initial: StudioS
             {shareFrom === "draft" && upload === "done" && <p role="status">모델을 공유했어요.</p>}
           </div>}
           {libraryVisited && <div hidden={mode !== "library"}>
-            <Library locale="ko" bridge={{ url: STUDIO_BRIDGE, code: pairingCode }} build={process.env.NEXT_PUBLIC_STUDIO_BUILD} />
+            <Library locale="ko" active={mode === "library"} bridge={{ url: STUDIO_BRIDGE, code: pairingCode }} build={process.env.NEXT_PUBLIC_STUDIO_BUILD} />
           </div>}
           <div hidden={mode !== "team"}><div className="kordi-ops-studio">
             <section className="kordi-ops-block kordi-ops-upload" aria-labelledby="studio-upload-title">

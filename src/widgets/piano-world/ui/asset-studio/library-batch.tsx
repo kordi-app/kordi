@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Play, Square } from "lucide-react";
 import { Button } from "@/shared/ui/button";
+import { ChoiceField } from "@/shared/ui/choice-field";
+import { MonoCard } from "@/shared/ui/mono-card";
 import { createStudioRenderer, modelUrl, studioArchive, type LibraryModel, type RenderResult } from "./library-render";
 import { LIGHTS, type Light } from "./studio-lighting";
 import { renderPng, type RenderBridge } from "./studio-render";
 import { HOME_VIEW } from "./asset-stage";
 import { downloadStudioFile } from "./studio-ui";
 
-const select = "h-8 rounded-control border border-border bg-card px-2 text-xs focus-visible:outline-2";
 const lighting = { studio: "스튜디오", dusk: "노을", night: "야간" };
 type Progress = { total: number; current: string; finished: number; stopped?: boolean };
 type ImageResult = RenderResult & { url: string };
@@ -110,19 +111,18 @@ export function LibraryBatch({ locale, selected, bridge, staticOnly, onBusy, chi
     finally { setPacking(false); onBusy(false); }
   }
 
-  return <div className="space-y-2 rounded-card border border-border bg-sidebar px-3 py-2.5 text-xs">
+  return <MonoCard className="space-y-2 bg-sidebar px-3 py-2.5 text-xs">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">{children}</div>
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label={ko ? "렌더 방식" : "Renderer"} className={select} disabled={busy} value={cycles ? "cycles" : "web"}
-          onChange={event => setCycles(event.target.value === "cycles")}>
-          <option value="web">{ko ? "빠른 렌더" : "Quick"} · 1280×960</option>
-          {!staticOnly && <option value="cycles" disabled={unpaired}>Cycles · 1920×1080</option>}
-        </select>
-        <select aria-label={ko ? "일괄 조명" : "Batch lighting"} className={select} disabled={busy} value={light}
-          onChange={event => setLight(event.target.value as Light)}>
-          {LIGHTS.map(id => <option key={id} value={id}>{ko ? lighting[id] : id}</option>)}
-        </select>
+        <ChoiceField inline label={ko ? "렌더 방식" : "Renderer"} className="[&>label]:sr-only" disabled={busy}
+          value={cycles ? "cycles" : "web"} onChange={value => setCycles(value === "cycles")} options={[
+            { value: "web", label: (ko ? "빠른 렌더" : "Quick") + " · 1280×960" },
+            ...(staticOnly ? [] : [{ value: "cycles", label: "Cycles · 1920×1080", disabled: unpaired }]),
+          ]} />
+        <ChoiceField<Light> inline label={ko ? "일괄 조명" : "Batch lighting"} className="[&>label]:sr-only"
+          disabled={busy} value={light} onChange={setLight}
+          options={LIGHTS.map(id => ({ value: id, label: ko ? lighting[id] : id }))} />
         <label className="flex h-8 items-center gap-1.5">
           <input type="checkbox" checked={transparent} disabled={busy} onChange={e => setTransparent(e.target.checked)} />
           {ko ? "투명 배경" : "Transparent"}
@@ -156,5 +156,5 @@ export function LibraryBatch({ locale, selected, bridge, staticOnly, onBusy, chi
         </a>)}
       </div>
     </details>}
-  </div>;
+  </MonoCard>;
 }

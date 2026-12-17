@@ -5,4 +5,5 @@
 @source "../../../src/widgets/piano-world/ui/asset-studio/library-*.tsx";
 @source "./";
 
+.kordi-editor { --studio-drawer-height: calc(100dvh - 5.75rem); }
 .kordi-editor .kordi-editor-modes { flex-wrap: wrap; }

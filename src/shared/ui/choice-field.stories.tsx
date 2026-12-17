@@ -11,3 +11,9 @@ const meta = { title: "Shared/ChoiceField", component: Demo, args: { disabled: f
 export default meta;
 export const Default: StoryObj<typeof meta> = {};
 export const Disabled: StoryObj<typeof meta> = { args: { disabled: true } };
+
+export const UnavailableOption: StoryObj<typeof meta> = {
+  name: "일부 옵션 비활성화",
+  render: () => <ChoiceField label="렌더 방식" value="web" onChange={() => {}} inline
+    options={[{ value: "web", label: "빠른 렌더" }, { value: "cycles", label: "Cycles", detail: "연결 필요", disabled: true }]} />,
+};

@@ -9,7 +9,7 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { cn } from "@/shared/lib/utils";
 
-type Option<Value> = { value: Value; label: string; detail?: string };
+type Option<Value> = { value: Value; label: string; detail?: string; disabled?: boolean };
 type OptionGroup<Value> = { label: string; options: readonly Option<Value>[] };
 
 export function ChoiceField<Value extends string | number>({ label, value, options, onChange, className, triggerClassName, inline = false, disabled = false }: {
@@ -26,7 +26,7 @@ export function ChoiceField<Value extends string | number>({ label, value, optio
   const selected = options.flatMap((entry) => "options" in entry ? entry.options : [entry]).find((option) => option.value === value);
 
   function item(option: Option<Value>) {
-    return <DropdownMenuRadioItem key={option.value} value={option.value} label={option.label} className="min-h-9 pointer-coarse:min-h-11">
+    return <DropdownMenuRadioItem key={option.value} value={option.value} disabled={option.disabled} label={option.label} className="min-h-9 pointer-coarse:min-h-11">
       {option.label}
       {option.detail && <span className="ms-auto text-xs text-muted-foreground">{option.detail}</span>}
     </DropdownMenuRadioItem>;

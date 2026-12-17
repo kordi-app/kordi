@@ -26,3 +26,19 @@ type Story = StoryObj<typeof meta>;
 
 export const Right: Story = {};
 export const Bottom: Story = { args: { side: "bottom" } };
+
+export const NonModal: Story = {
+  name: "목록과 함께 쓰는 서랍",
+  args: { showOverlay: false },
+  render: args => (
+    <Sheet defaultOpen modal={false} disablePointerDismissal>
+      <SheetTrigger render={<Button variant="outline" />}>검수 열기</SheetTrigger>
+      <SheetContent {...args}>
+        <SheetHeader>
+          <SheetTitle>에셋 검수</SheetTitle>
+          <SheetDescription>서랍을 연 채 목록을 탐색할 수 있습니다.</SheetDescription>
+        </SheetHeader>
+      </SheetContent>
+    </Sheet>
+  ),
+};

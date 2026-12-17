@@ -35,3 +35,20 @@ export const Selection: Story = {
     await expect(canvas.getByRole("button", { name: "선택 렌더 (1)" })).toBeEnabled();
   },
 };
+
+export const Preview: Story = {
+  name: "서랍에서 연속 검수",
+  play: async ({ canvas, userEvent }) => {
+    const first = canvas.getByRole("button", { name: "베레모 열기" });
+    first.focus();
+    await userEvent.keyboard("{Enter}");
+    const panel = await canvas.findByRole("dialog", { name: "베레모" });
+    await expect(panel).toHaveAttribute("data-slot", "sheet-content");
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(await canvas.findByRole("dialog", { name: "비단잉어" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "전체화면" }));
+    await expect(panel).toHaveAttribute("aria-modal", "true");
+    await userEvent.keyboard("{Escape}");
+    await expect(panel).toHaveAttribute("data-expanded", "false");
+  },
+};
