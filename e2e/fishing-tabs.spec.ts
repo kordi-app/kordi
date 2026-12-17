@@ -6,7 +6,7 @@ import { HALL_FRONT_PIER } from "../src/widgets/piano-world/engine/hall-pier";
 import { isFishingWater } from "../src/widgets/piano-world/engine/hall-shore";
 import { planEncounter, reelRange } from "../src/widgets/piano-world/lib/fishing-encounter";
 import { FISH_BY_SITE, type FishingCast, type FishingLedger } from "../src/widgets/piano-world/lib/neon-fishing";
-import { openWorld, teleport, waitForRegion, where } from "./world";
+import { openWorld, teleport, waitForRegion, walkUntilMoved, where } from "./world";
 
 async function hoverFishingPoint(page: Page, point: { x: number; y: number; z: number }) {
   const project = () => page.evaluate((p) => window.__kordi?.projectFishingPoint?.(p), point);
@@ -562,6 +562,26 @@ test("Escape stows both a saved line and a pending cast before E reopens fishing
     await expect.poll(() => landing(page)).toEqual({ x: 49, z: 4.6 });
     expect(await readGuestCast(page)).toBeNull();
   }
+});
+
+test("walking along the beach lets E face the water and R cast at the preview", async ({ page }) => {
+  await openWorld(page, "hall");
+  const prompt = page.getByRole("button", { name: "피아노 앞바다 낚시" });
+  await teleport(page, { x: 32, y: 0, z: 47 });
+  await expect.poll(async () => (await where(page)).z).toBeCloseTo(47);
+  await walkUntilMoved(page, "ArrowRight", 1);
+  await expect(prompt).toBeVisible();
+  await page.keyboard.press("e");
+  const panel = page.getByRole("dialog", { name: "피아노 앞바다 낚시터" });
+  await expect(panel).toBeVisible();
+  await page.waitForFunction(() => {
+    const view = window.__kordi?.fishingView;
+    return view?.landing && view.landing.z > 49 && Math.cos(view.heading) > .99 && view.cameraZ < 47;
+  });
+  const point = await landing(page);
+  await page.keyboard.press("r");
+  await expect(panel.getByRole("button", { name: "줄 감기" })).toBeEnabled();
+  expect((await readGuestCast(page)).target).toEqual(point);
 });
 
 test("keyboard aim turns Kordi, the rod and the camera without sliding the cast point", async ({ page }) => {

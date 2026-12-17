@@ -10,6 +10,7 @@ import { seaDistance, SEA, STREAM_LEVEL, STREAM_ROCKS, waterLevelAt } from "./wa
 export const HALL_WALK_BOUNDS = { x: SEA.halfX, zMin: HALL_PIER_EDGES.tipZ, zMax: HALL_FRONT_PIER_EDGES.tipZ };
 export const HALL_CAST_LENGTH = 4.6;
 export const HALL_AIM_RANGE = 9;
+const MIN_SEA_DEPTH = .55;
 const decks = [[HALL_PIER, HALL_PIER_EDGES], [HALL_FRONT_PIER, HALL_FRONT_PIER_EDGES]] as const;
 
 /** Stay on the actual sand or the planking over the water, including the northern and southern wings. */
@@ -52,18 +53,43 @@ export function hallFishingCastAt(x: number, z: number, heading: number) {
   });
 }
 
+/** The vector from the inner rectangle to the player points out to sea
+ * even at a rounded corner. Look past a reef or around a pier if needed. */
+function seawardCast(x: number, z: number) {
+  const side = SEA.halfX - SEA.radius;
+  const dx = x - Math.max(-side, Math.min(x, side));
+  const dz = z - Math.max(SEA.zMin + SEA.radius, Math.min(z, SEA.zMax - SEA.radius));
+  const outward = Math.atan2(dx, dz);
+  for (const distance of [HALL_CAST_LENGTH, 5.6, 7, 8.5]) {
+    for (const offset of [0, -.35, .35, -.7, .7, -1.05, 1.05, -Math.PI / 2, Math.PI / 2]) {
+      const point = { x: x + Math.sin(outward + offset) * distance, z: z + Math.cos(outward + offset) * distance };
+      const aim = hallFishingTargetAt(x, z, point);
+      if (aim && !touchesFishingRock(point, .65)) return aim;
+    }
+  }
+  return null;
+}
+
+/** Keep the usual shore range. Turning inland must not hide the fishing prompt. */
+export function hallFishingApproachAt(x: number, z: number, heading: number) {
+  const shore = seaDistance(x, z);
+  if (shore < MIN_SEA_DEPTH - HALL_CAST_LENGTH || (shore > 0 && !onHallPierDeck(x, z))) return null;
+  return hallFishingCastAt(x, z, heading) ?? seawardCast(x, z);
+}
+
 /** Only auto-aim can shift a landing point. Leave room for a fish beside submerged rocks. */
 export function hallFishingDefault(x: number, z: number, heading: number) {
-  const straight = hallFishingCastAt(x, z, heading);
+  const straight = hallFishingApproachAt(x, z, heading);
   if (!straight) return null;
   // Start with enough clear water for a light stick movement. In narrow
   // coves keep the nearest safe option. Never snap a manually chosen point.
   const origin = { x: straight.targetX, z: straight.targetZ };
   if (!touchesFishingRock(origin, 1.15)) return straight;
+  const bearing = Math.atan2(origin.x - x, origin.z - z);
   let fallback = touchesFishingRock(origin, .65) ? null : straight;
   for (const offset of [.5, 1, 1.5, 2, 2.5]) {
-    for (const [distance, angle] of [[HALL_CAST_LENGTH - offset, heading], [HALL_CAST_LENGTH + offset, heading],
-      [HALL_CAST_LENGTH, heading + offset / HALL_CAST_LENGTH], [HALL_CAST_LENGTH, heading - offset / HALL_CAST_LENGTH]]) {
+    for (const [distance, angle] of [[straight.distance - offset, bearing], [straight.distance + offset, bearing],
+      [straight.distance, bearing + offset / straight.distance], [straight.distance, bearing - offset / straight.distance]]) {
       const point = { x: x + Math.sin(angle) * distance, z: z + Math.cos(angle) * distance };
       const aim = hallFishingTargetAt(x, z, point);
       if (!aim) continue;
@@ -71,21 +97,8 @@ export function hallFishingDefault(x: number, z: number, heading: number) {
       if (!fallback && !touchesFishingRock(point, .65)) fallback = aim;
     }
   }
-  return fallback;
+  return fallback ?? seawardCast(x, z);
 }
-
-/** Facing an offshore rock is still facing the fishing ground, not the land. */
-export function hallFishingApproachAt(x: number, z: number, heading: number) {
-  const ahead = { x: x + HALL_CAST_LENGTH * Math.sin(heading), z: z + HALL_CAST_LENGTH * Math.cos(heading) };
-  const straight = hallFishingTargetAt(x, z, ahead);
-  if (straight || !onFishingReef(ahead)) return straight;
-  for (const angle of [-.35, .35, -.7, .7]) {
-    const water = hallFishingCastAt(x, z, heading + angle);
-    if (water) return water;
-  }
-  return null;
-}
-
 
 export function nearXylophoneWater(x: number, y: number, z: number) {
   if (y < -0.15 || y > 0.75 || Math.abs(z) > 14) return false;
@@ -100,8 +113,6 @@ export function fishingHabitat(stream: boolean, point: CastTarget) {
   if (onFishingReef(point, 2)) return "reef";
   return seaDistance(point.x, point.z) < 7.5 ? "sand" : "open";
 }
-
-const MIN_SEA_DEPTH = .55;
 
 /** A true result certifies every point in this disc, including the fish's rock clearance.
  * Near an obstacle the renderer falls back to checking the actual path. */

@@ -10,7 +10,7 @@ import { BOUNDS, SPAWN } from "../engine/layout";
 import { nearSpring, SPRING } from "../engine/summit-water";
 import { SEA, STREAM_LEVEL } from "../engine/water";
 import { createFootsteps, stepFootsteps } from "../engine/footsteps";
-import { HALL_CAST_LENGTH, HALL_WALK_BOUNDS, hallFishingApproachAt, hallFishingCastAt, nearXylophoneWater, streamFishingDefault } from "../engine/hall-shore";
+import { HALL_CAST_LENGTH, HALL_WALK_BOUNDS, nearXylophoneWater } from "../engine/hall-shore";
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
@@ -153,7 +153,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   const glance = useRef(0);
   const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
   const sim = useRef(createPlayerSim(playerPos));
-  const { update: updateAim, focus: aimFocus, landing: aimLanding } = useFishingAim(sim, fishingAim, streamFishing);
+  const { update: updateAim, focus: aimFocus, landing: aimLanding, defaultCast } = useFishingAim(sim, fishingAim, streamFishing);
   const castPreview = useMemo(() => new THREE.Uniform(new THREE.Vector3()), []);
   const fishingSight = useMemo(createFishingSight, []);
   const sightTargets = useRef({ angler: new THREE.Vector3(), float: new THREE.Vector3() });
@@ -454,8 +454,11 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     const line = tackle?.target && rodLineActive(tackle, fishingTime) ? tackle.target : null;
     const preview = tackle && !steering && !s.airborne ? aimFocus.current : null;
     const atSpring = streamFishing && nearSpring(s.pos.x, s.pos.y, s.pos.z);
-    const aimed = line ?? preview?.point ?? (atSpring ? SPRING : null);
-    const bearing = aimed ? Math.atan2(aimed.x - s.pos.x, aimed.z - s.pos.z) : s.heading;
+    const forward = island && !s.airborne && (streamFishing || s.pos.y < .2) ? defaultCast() : null;
+    const castHeading = tackle && forward
+      ? Math.atan2(forward.point.x - s.pos.x, forward.point.z - s.pos.z) : s.heading;
+    const aimed = line ?? preview?.point;
+    const bearing = aimed ? Math.atan2(aimed.x - s.pos.x, aimed.z - s.pos.z) : castHeading;
     if (tackle && !steering && !s.airborne) {
       const towardViewer = Math.atan2(camera.position.x - s.pos.x, camera.position.z - s.pos.z);
       const facing = presentation ? lerpAngle(bearing, towardViewer + .30 * presentation.load, presentation.framing) : bearing;
@@ -512,10 +515,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     }
     if (!closest && island && !s.airborne && nearSpring(s.pos.x, s.pos.y, s.pos.z)) closest = "hallSpringFishing";
     if (!closest && island && !s.airborne && nearXylophoneWater(s.pos.x, s.pos.y, s.pos.z)) closest = "hallStreamFishing";
-    if (!closest && island && !s.airborne && s.pos.y < 0.2) {
-      const cast = hallFishingApproachAt(s.pos.x, s.pos.z, s.heading);
-      if (cast) closest = cast.site === "front" ? "hallFrontFishing" : "hallFishing";
-    }
+    if (!closest && forward && forward.site !== "stream") closest = forward.site === "front" ? "hallFrontFishing" : "hallFishing";
     if (closest !== nearby.current) {
       nearby.current = closest;
       events.onNearby(closest);
@@ -634,7 +634,6 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     look.set(s.pos.x - 1.2 * sin, cameraY + 0.6, s.pos.z - 1.2 * cos);
     const freshLevel = atSpring ? SPRING.level : STREAM_LEVEL;
     if (tackle) {
-      const forward = streamFishing ? streamFishingDefault(s.pos.x, s.pos.y, s.pos.z, s.heading) : hallFishingCastAt(s.pos.x, s.pos.z, s.heading);
       const wave = !streamFishing && line ? seaSurfaceAt(line.x, line.z, state.clock.elapsedTime) : 0;
       const waterY = streamFishing ? freshLevel : SEA.level + wave;
       tackle.waterY = (waterY - s.pos.y) / KORDI_SCALE;
@@ -657,7 +656,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       // Mouse hover turns the rod but does not pan the scene away from the pointer.
       const framing = line ?? (preview?.source !== "pointer" ? preview?.point : null);
       if (framing || forward) {
-        const yaw = framing ? bearing : atSpring ? Math.atan2(SPRING.x - s.pos.x, SPRING.z - s.pos.z) : s.heading;
+        const yaw = framing ? bearing : castHeading;
         const fx = Math.sin(yaw);
         const fz = Math.cos(yaw);
         const reach = framing ? distance : forward?.distance ?? HALL_CAST_LENGTH;

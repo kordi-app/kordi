@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { HALL_AIM_RANGE, HALL_CAST_LENGTH, hallFishingDefault, hallFishingTargetAt, streamFishingDefault, streamFishingTargetAt } from "../../engine/hall-shore";
@@ -16,6 +16,7 @@ const MAX_YAW_PER_SECOND = THREE.MathUtils.degToRad(150);
 const MAX_REACH_PER_SECOND = 6;
 const ACCELERATION_SECONDS = 0.55;
 type AimFocus = { point: CastTarget; source: "keyboard" | "pointer" | "cast" };
+type DefaultCast = { site: "front" | "north" | "stream"; distance: number; point: CastTarget };
 
 export function useFishingAim(
   sim: RefObject<PlayerSim>,
@@ -29,6 +30,17 @@ export function useFishingAim(
   const focusRef = useRef<AimFocus | null>(null);
   const landingRef = useRef<CastTarget | null>(null);
   const lastCast = useRef<{ point: CastTarget; stream: boolean; source: "keyboard" | "pointer" } | null>(null);
+  // Share the rock-cleared cast between the prompt, camera and input handlers.
+  const lastFacing = useRef<{ x: number; y: number; z: number; heading: number; stream?: boolean; cast: DefaultCast | null } | null>(null);
+  const defaultCast = useCallback(() => {
+    const { pos: { x, y, z }, heading } = sim.current;
+    const last = lastFacing.current;
+    if (last && last.x === x && last.y === y && last.z === z && last.heading === heading && last.stream === stream) return last.cast;
+    const aim = stream ? streamFishingDefault(x, y, z, heading) : hallFishingDefault(x, z, heading);
+    const cast = aim && { site: aim.site, distance: aim.distance, point: { x: aim.targetX, z: aim.targetZ } };
+    lastFacing.current = { x, y, z, heading, stream, cast };
+    return cast;
+  }, [sim, stream]);
 
   useEffect(() => {
     if (!apiRef) return;
@@ -79,17 +91,9 @@ export function useFishingAim(
       return !airborne && (stream || pos.y < 0.2);
     }
 
-    // A stationary angler has a fixed default. Scene blockers still refresh
-    // independently as the asynchronous island models become available.
-    let lastFacing: { x: number; y: number; z: number; heading: number; target: CastTarget | null } | undefined;
     function facing(): CastTarget | null {
       if (!standing()) return null;
-      const { pos: { x, y, z }, heading } = sim.current;
-      if (!lastFacing || lastFacing.x !== x || lastFacing.y !== y || lastFacing.z !== z || lastFacing.heading !== heading) {
-        const aim = stream ? streamFishingDefault(x, y, z, heading) : hallFishingDefault(x, z, heading);
-        lastFacing = { x, y, z, heading, target: aim ? { x: aim.targetX, z: aim.targetZ } : null };
-      }
-      const { target } = lastFacing;
+      const target = defaultCast()?.point;
       return target && !rockOver(target) ? target : null;
     }
 
@@ -307,7 +311,7 @@ export function useFishingAim(
       update.current = null;
       if (debugSeam) delete debugSeam.projectFishingPoint;
     };
-  }, [apiRef, camera, canvas, scene, sim, stream]);
+  }, [apiRef, camera, canvas, defaultCast, scene, sim, stream]);
 
-  return { update, focus: focusRef, landing: landingRef };
+  return { update, focus: focusRef, landing: landingRef, defaultCast };
 }
