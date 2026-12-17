@@ -2,12 +2,14 @@ import { Vector3 } from "three";
 import { expect, it } from "vitest";
 import { advanceFallsLift, enterFallsTrail, LIFT } from "../../engine/falls-lift";
 import { BELFRY, LAMPS, PIPES, STAIRS, TOWER } from "../../engine/island";
+import { fieldHeight, landmarks } from "../../engine/meadow";
+import { groundAt } from "../../engine/physics";
 import { TREES } from "../../engine/nature";
 import { REGIONS } from "../../engine/regions";
 import { terrainBlocked } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
-import { bankHeight } from "../../engine/yeoul";
-import { createHallCamera, followHall } from "./hall-camera";
+import { bankHeight, bridgeTop } from "../../engine/yeoul";
+import { countrysideFloor, createHallCamera, followHall } from "./hall-camera";
 import { createForeground, updateForeground } from "../foreground";
 
 const offset = new Vector3(...REGIONS.hall.camera);
@@ -108,4 +110,18 @@ it("never slices the village when rails, shop walls or trees cross the view", ()
       expect(eye.distanceTo(p)).toBeCloseTo(offset.length(), 6);
     }
   }
+});
+
+it("tracks the bridge deck through a jump and keeps the meadow grade over rocks", () => {
+  for (const z of [6, 9, 12]) {
+    const p = new Vector3(0, bridgeTop(z) + 1, z);
+    const hit = groundAt(REGIONS.yeoul, p.x, p.z, p.y);
+    expect(countrysideFloor("yeoul", p, hit.height, hit.solid)).toBeCloseTo(bridgeTop(z));
+  }
+  const rock = landmarks.find(item => item.kind === "Pebble")!;
+  const h = fieldHeight(rock.x, rock.z);
+  const p = new Vector3(rock.x, h + 1, rock.z);
+  const hit = groundAt(REGIONS.meadow, p.x, p.z, p.y);
+  expect(hit.height).toBeGreaterThan(h);
+  expect(countrysideFloor("meadow", p, hit.height, hit.solid)).toBeCloseTo(h);
 });

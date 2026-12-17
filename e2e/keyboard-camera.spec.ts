@@ -31,9 +31,12 @@ test("the beach, pier boards and rope rails keep one camera height through jumps
   const view = () => page.evaluate(() => window.__kordi!.walkView!);
   const start = await view();
   for (const pier of HALL_PIERS) {
-    const z = (pier.z + pier.approachZ) / 2;
-    for (const [x, y] of [[pier.x, 0.067], [pier.x + pier.width / 2 - 0.12, 0.68]]) {
-      await teleport(page, { x, y, z });
+    const midX = (pier.x + pier.approachX) / 2;
+    const midZ = (pier.z + pier.approachZ) / 2;
+    const rail = pier.width / 2 - 0.12;
+    for (const across of [0, -rail, rail]) {
+      const y = across === 0 ? 0.067 : 0.68;
+      await teleport(page, { x: midX - pier.outZ * across, y, z: midZ + pier.outX * across });
       await page.waitForFunction(() => !window.__kordi!.teleport);
       await expect.poll(async () => (await where(page)).y).toBeCloseTo(y);
       expect((await view()).height).toBeCloseTo(start.height, 5);

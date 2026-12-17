@@ -25,7 +25,7 @@ import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
 import { SUN_ONLY, SunShadowBudget } from "./frame/scenery";
 import { HallShaderWarmup } from "./island/hall-render";
-import { followHall, createHallCamera } from "./island/hall-camera";
+import { countrysideFloor, followHall, createHallCamera } from "./island/hall-camera";
 import { cargo } from "../engine/citadel";
 import { createKeepCamera, defaultPitch, followKeep, keepZoom } from "./citadel/framing";
 import { passageWeight } from "./island/harp-camera";
@@ -610,11 +610,12 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       aimSunLight(light.current, sunAim.current, s.pos, { extent: SHADOW_EXTENT, mapSize: quality.shadowMap, distance: shadowDistance });
     }
 
-    // Follow the last solid landing through a jump, even above a gap.
     const follow = 1 - Math.exp(-dt * 4);
     // Both the falls and the keep interpolate tread heights. Track the grade
     // through an uphill jump and onto the landing, but never chase a drop.
-    const floorY = view.current.fixedFloor ?? s.restY;
+    const floorY = countryside
+      ? countrysideFloor(countryside, s.pos, ground.height, ground.solid)
+      : view.current.fixedFloor ?? s.restY;
     const uphill = s.jumped && view.current.onStairs;
     const cameraY = s.drifting ? s.pos.y : course ? floorY : !terrain ? 0
       : uphill ? Math.max(floorY, surface?.cameraFloor ?? ground.height) : floorY;

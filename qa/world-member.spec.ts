@@ -106,3 +106,36 @@ test("the village gate resumes in the meadow after Google login and admits a ret
   await expect.poll(() => welcomes.at(-1)).toBe("meadow");
   expect(errors).toEqual([]);
 });
+
+test("running jumps follow the slope from the village and meadow entrances", async ({ page }) => {
+  await joinAsMember(page);
+  for (const region of ["yeoul", "meadow"]) {
+    await openWorld(page, region);
+    const from = await where(page);
+    await page.keyboard.down("ShiftLeft");
+    await page.keyboard.down("ArrowUp");
+    try {
+      await page.waitForFunction(z => window.__kordi!.pos.z < z - 1.6, from.z);
+      await page.keyboard.down("Space");
+      await page.waitForFunction(() => window.__kordi!.airborne);
+      const trace = await page.evaluate(async () => {
+        const world = window.__kordi!;
+        const start = world.walkView!.height;
+        let previous = start, biggestStep = 0;
+        while (world.airborne) {
+          await new Promise(requestAnimationFrame);
+          const height = world.walkView!.height;
+          biggestStep = Math.max(biggestStep, Math.abs(height - previous));
+          previous = height;
+        }
+        return { descent: start - previous, biggestStep };
+      });
+      expect(trace.descent, region).toBeGreaterThan(0.5);
+      expect(trace.biggestStep, region).toBeLessThan(0.22);
+    } finally {
+      await page.keyboard.up("Space");
+      await page.keyboard.up("ArrowUp");
+      await page.keyboard.up("ShiftLeft");
+    }
+  }
+});

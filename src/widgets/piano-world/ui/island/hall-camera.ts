@@ -1,8 +1,22 @@
 import { MathUtils, Vector3, type Vector3Like } from "three";
 import { CLIFF, TOWER, BELFRY } from "../../engine/island";
+import { fieldHeight } from "../../engine/meadow";
+import { bankHeight } from "../../engine/yeoul";
 import { terrainCameraBlocked } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
 import { insidePassage, passageWeight } from "./harp-camera";
+
+/** Hills and the arched bridge continue under a jump. Reuse the current
+ * ground sample, or look beneath a rock or railing to keep the same grade. */
+export function countrysideFloor(
+  region: "yeoul" | "meadow",
+  { x, z }: Vector3Like,
+  height: number,
+  solid: number | null,
+) {
+  if (solid !== null && TERRAINS[region].solids[solid].heightAt) return height;
+  return region === "meadow" ? fieldHeight(x, z) : Math.max(0, bankHeight(x, z));
+}
 
 export function createHallCamera() {
   return { yaw: 0, height: 0, ready: false, chest: new Vector3() };

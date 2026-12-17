@@ -8,7 +8,7 @@ import { entrance, fieldHeight, meadowBounds, meadowTerrain } from "../../engine
 import { terrainGround } from "../../engine/terrain";
 import { createPlayerSim, placePlayer, walk, bodyLanguage, jumpAndFall } from "../../engine/player";
 import { idleInput, JUMP_BUFFER } from "../../engine/physics";
-import { createHallCamera, followHall } from "../island/hall-camera";
+import { countrysideFloor, createHallCamera, followHall } from "../island/hall-camera";
 import { Meadow } from "./meadow";
 import styles from "./walk.module.css";
 
@@ -164,7 +164,7 @@ function Explore({
       camera.position,
       state.aim,
       p,
-      player.restY,
+      countrysideFloor("meadow", p, ground.height, ground.index),
       state.angles,
       { x: 0, y: 12, z: 14 },
       dt,
