@@ -1,5 +1,6 @@
 import type { CastTarget } from "./fishing-target";
 import { streamSection } from "./engine/island";
+import { seaDepth } from "./engine/water";
 import { FISH, type Fish } from "./lib/fishing-catalog";
 
 type Water = (point: CastTarget) => boolean;
@@ -25,26 +26,49 @@ export function routeRange(fish: Fish, chase: boolean) {
 
 export type SwimRoute = ReturnType<typeof swimRoute>;
 
+// Keep the original resident and its travel budget. Outside its preferred
+// band, give it more room to patrol on the suitable side of the slope.
+function depthBias(p: Profile, depth: number) {
+  if (p.minShore >= 5.5) return Math.max(0, 12 - depth);
+  const limit = p.habitat === "open" ? 16 : p.minShore >= 3.5 ? 13 : 9;
+  return Math.min(0, limit - depth);
+}
+
 export function swimRoute(home: CastTarget & { facing: number }, fish: Fish, seed: number, water: Water) {
   const p = FISH[fish];
   const creek = p.habitat === "riffle";
   const length = reach(p);
+  let bias = creek ? 0 : depthBias(p, seaDepth(home.x, home.z));
   const angle = length > 4 ? .32 * Math.sin(home.facing) : home.facing;
-  const ax = creek ? 0 : Math.cos(angle), az = creek ? 1 : Math.sin(angle);
+  let ax = creek ? 0 : Math.cos(angle), az = creek ? 1 : Math.sin(angle);
   const channel = creek ? streamSection(home.z).x : 0;
   // Stop the route before reaching a rock. Do this once per school, not per frame.
-  function extent(sign: number) {
+  function extent(sign: number, axisX: number, axisZ: number) {
     let end = 0;
     for (let i = 1; i <= Math.ceil(length * 5); i++) {
       const d = sign * Math.min(length, i / 5);
-      const z = home.z + az * d;
-      const x = home.x + ax * d + (creek ? streamSection(z).x - channel : 0);
+      const z = home.z + axisZ * d;
+      const x = home.x + axisX * d + (creek ? streamSection(z).x - channel : 0);
       if ((creek && Math.hypot(x-home.x, z-home.z) > length + 1e-8) || !water({ x, z })) break;
       end = d;
     }
     return end;
   }
-  const lo = extent(-1), hi = extent(1);
+  let hi = 0;
+  if (bias) {
+    const { x, z } = home;
+    const dx = seaDepth(x + 1, z) - seaDepth(x - 1, z);
+    const dz = seaDepth(x, z + 1) - seaDepth(x, z - 1);
+    const preferred = Math.atan2(bias * dz, bias * dx) + .45 * Math.sin(home.facing);
+    hi = extent(1, Math.cos(preferred), Math.sin(preferred));
+    // Keep the original patrol if there is no room to turn on the slope.
+    if (hi >= p.rockRadius) {
+      ax = Math.cos(preferred);
+      az = Math.sin(preferred);
+    } else bias = 0;
+  }
+  if (!bias) hi = extent(1, ax, az);
+  const lo = extent(-1, ax, az) * (1 - .8 * Math.min(hi, Math.abs(bias)) / length);
   const half = (hi-lo)/2;
   const width = Math.min(creek ? .54 : 1.9, length * .22, .15 + half * .46);
   const period = Math.round(1000 * (29 + (seed & 15) + half * (p.role === "hunter" ? 3.2 : 4.7)));

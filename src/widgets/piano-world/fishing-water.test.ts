@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { hallFishingTargetAt, isFishingWater } from "./engine/hall-shore";
 import { applyFishing, emptyFishingLedger } from "./lib/neon-fishing";
 import { seaDepth, seaDistance } from "./engine/water";
-import { FISH, seasonalFishAt } from "./lib/fishing-catalog";
+import { catchWeight, FISH, FISH_BY_SITE, seasonalFishAt } from "./lib/fishing-catalog";
+import { swimRoute } from "./swim-route";
 import { planEncounter, SPLASH_MS } from "./lib/fishing-encounter";
 import { oceanShadowPose, schoolNear, swimRange, visibleSchool, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_COOLDOWN_MS, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowCooldownOpacity, shadowForCast, shadowOpacity, shadowReleaseOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
 
@@ -143,8 +144,8 @@ it("keeps the surf empty and excludes a manta from a shallow cell even with paid
 
 it.each([
   ["front", 3, 14, 1796706000000, "seahorse", 13.3101416571, 56.4376156330],
-  ["front", 6, 17, 1796706000000, "parrotfish", 24.8722242010, 68.2695885930],
-  ["north", 8, -26, 1796706000000, "cod", 34.3300102156, -101.8975595084],
+  ["front", 6, 17, 1796706000000, "goby", 25.0901382656, 67.8946848558],
+  ["north", 8, -26, 1796706000000, "smelt", 36.6532591328, -97.0678244405],
   ["stream", 10, -4, 1796799600000, "crayfish", 42.3229386062, -13.7884994116],
 ] as const)("matches the server's %s school and splash position", (site, cx, cz, at, species, x, z) => {
   const home = shadowAtCell(cx, cz)!;
@@ -158,9 +159,9 @@ it.each([
 
 it.each([
   ["front", 26, 63, "7:17", "barracuda", 1796706000000],
-  ["north", 36, -93, "8:-25", "dogfish", 1796706000000],
-  ["front", 121, 4, "33:0", "barracuda", 1796713200000],
-  ["north", -121, -32, "-31:-10", "atlanticSalmon", 1796706000000],
+  ["north", 36, -93, "8:-25", "dogfish", 1797055200000],
+  ["front", 121, 4, "33:0", "barracuda", 1796835600000],
+  ["north", -121, -32, "-31:-10", "atlanticSalmon", 1796803200000],
 ] as const)("catches the visible %s fish from (%s, %s) with starter tackle", (site, x, z, key, fish, at) => {
   const home = visibleSchool(site, { x, z }, at).find(f => f.key === key)!;
   expect(home.species).toBe(fish);
@@ -178,16 +179,31 @@ it.each([
   expect(reeled.ledger.basket[fish]).toBe(1);
 });
 
-it.each(["front", "north"] as const)("blends the %s species across the shelf without changing bait or tackle", site => {
-  const at = Date.UTC(2026, 11, 8, 3);
-  const sample = (depth: number) => Array.from({ length: 2000 }, (_, i) =>
-    FISH[seasonalFishAt(site, (i + .5) / 2000, at, undefined, 12, depth)].minShore);
-  const coast = sample(2), shelf = sample(7), slope = sample(12), deep = sample(17);
-  const offshore = (fish: number[]) => fish.filter(min => min >= 5.5).length;
-  expect(coast.filter(min => min <= 2.5).length).toBeGreaterThan(shelf.filter(min => min <= 2.5).length);
-  expect(offshore(slope)).toBeGreaterThan(offshore(shelf));
-  expect(offshore(deep)).toBeGreaterThan(offshore(slope));
-  expect(deep.some(min => min < 5.5)).toBe(true);
+it.each(["front", "north"] as const)("preserves every %s open-water draw interval across the shelf", site => {
+  for (const month of [5, 11]) for (const hour of [0, 3]) {
+    const at = Date.UTC(2026, month, 8, hour);
+    const pool = FISH_BY_SITE[site].filter(id => catchWeight(id, at) > 0);
+    const total = pool.reduce((sum, id) => sum + catchWeight(id, at), 0);
+    let left = 0;
+    for (const id of pool) {
+      const right = left + catchWeight(id, at) / total;
+      for (const shore of [8, 12, 20]) {
+        expect(seasonalFishAt(site, left + 1e-10, at, undefined, shore)).toBe(id);
+        expect(seasonalFishAt(site, right - 1e-10, at, undefined, shore)).toBe(id);
+      }
+      left = right;
+    }
+  }
+});
+
+it("steers existing fish along the depth gradient on both axes", () => {
+  for (const [x, z] of [[0, 57], [115, 0], [0, -87], [-115, 0]]) {
+    const home = { x, z, facing: 0 };
+    const { ax, az, mid } = swimRoute(home, "whaleShark", 0, () => true);
+    expect(seaDepth(x + ax * mid, z + az * mid)).toBeGreaterThan(seaDepth(x, z));
+  }
+  const coast = swimRoute({ x: 26, z: 67, facing: 0 }, "goby", 0, () => true);
+  expect(seaDepth(26 + coast.ax * coast.mid, 67 + coast.az * coast.mid)).toBeLessThan(seaDepth(26, 67));
   expect(seaDepth(26, 67)).toBeGreaterThan(16);
   expect(seaDepth(36, -97)).toBeGreaterThan(16);
 });
@@ -256,8 +272,8 @@ it("matches the full terrain checks inside and beyond each cached swimming area"
 });
 
 it("can hook the passing hammerhead beyond the old ten-unit search circle", () => {
-  const at = 1796713201000;
-  const target = { x: 16.86061806267509, z: 64.11131025324987 };
+  const at = 1796713264600;
+  const target = { x: 16.264595796165082, z: 65.81730078807225 };
   const water = isFishingWater.bind(null, false);
   const home = shadowAtCell(1, 15)!;
   expect(Math.hypot(target.x-home.x, target.z-home.z)).toBeGreaterThan(10);
@@ -267,14 +283,14 @@ it("can hook the passing hammerhead beyond the old ten-unit search circle", () =
   const pose = oceanShadowPose(fish, at + line.encounter.notice, fish.water, {x:0,z:0,facing:0});
   expect(line.lure?.x).toBeCloseTo(pose.x, 7);
   expect(line.lure?.z).toBeCloseTo(pose.z, 7);
-  expect(pose.x).toBeCloseTo(17.2129978510, 7);
-  expect(pose.z).toBeCloseTo(64.2670937257, 7);
+  expect(pose.x).toBeCloseTo(15.8935132480, 7);
+  expect(pose.z).toBeCloseTo(65.7970629539, 7);
 });
 
 it.each([
   ["front", 1, 15, 1796713200000, "hammerhead", 10, 14],
-  ["north", -2, -25, 1796709600000, "sardine", 6, 11],
-  ["north", -4, -24, 1796752800000, "rockfish", .2, 1],
+  ["north", -2, -25, 1796702400000, "sardine", 6, 11],
+  ["north", -4, -24, 1796702400000, "rockfish", .2, 1],
   ["stream", 12, 3, 1796785200000, "trout", 4, 7],
 ] as const)("scales the %s route of cell %i,%i to its habitat", (site, x,z, at, species, min, max) => {
   const [f] = schoolNear(site, shadowAtCell(x,z)!, .01, at, isFishingWater.bind(null, site === "stream"));
