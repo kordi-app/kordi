@@ -67,6 +67,7 @@ import { PerformancePanel } from "./hud/performance-panel";
 import { useWorldMetrics } from "./hooks/use-world-metrics";
 import { FirstFrames } from "./first-frames";
 import { ChordCardPanel, MeadowLoginPanel, WarpPanel, WishPanel } from "./interaction-panels";
+import { Conversation } from "./yeoul/conversation";
 import { World, type WorldDisplay, type WorldEvents } from "./world";
 import { rememberGuestName } from "./hooks/guest-name";
 
@@ -600,26 +601,28 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
         <color attach="background" args={[region.theme.background]} />
         <fog attach="fog" args={[region.theme.background, ...(region.island && quality.tier === "minimal" ? [26, 62] as const : region.theme.fog)]} />
         <Suspense fallback={null}>
-          <World
-            region={region}
-            arrival={arrival}
-            hunt={hunt}
-            english={english}
-            sound={audio.audio !== "off"}
-            caughtFish={atWater ? hookFish : null}
-            fishing={atWater ? fishing : undefined}
-            fishCollection={harbor?.collection}
-            streamFishing={atStream}
-            fishingAim={atWater ? aim : undefined}
-            fishingReady={atWater && fishingReady}
-            orbitMode={isMobile || supportsMouseOrbit(region) ? menuOpen || stagesOpen || panel || inventoryOpen || !visible ? "paused" : "active" : "off"}
-            playerPos={playerPos}
-            input={input}
-            takeJump={takeJump}
-            presence={presence}
-            display={display}
-            events={events}
-          />
+          <Conversation.Provider value={panel?.kind === "villageShop" ? panel.npc : null}>
+            <World
+              region={region}
+              arrival={arrival}
+              hunt={hunt}
+              english={english}
+              sound={audio.audio !== "off"}
+              caughtFish={atWater ? hookFish : null}
+              fishing={atWater ? fishing : undefined}
+              fishCollection={harbor?.collection}
+              streamFishing={atStream}
+              fishingAim={atWater ? aim : undefined}
+              fishingReady={atWater && fishingReady}
+              orbitMode={isMobile || supportsMouseOrbit(region) ? menuOpen || stagesOpen || panel || inventoryOpen || !visible ? "paused" : "active" : "off"}
+              playerPos={playerPos}
+              input={input}
+              takeJump={takeJump}
+              presence={presence}
+              display={display}
+              events={events}
+            />
+          </Conversation.Provider>
           {visible && !drawing && (
             <FrameProbe metrics={metrics} region={region.id} position={playerPos}
               players={others.length + 1} open={performanceOpen} />

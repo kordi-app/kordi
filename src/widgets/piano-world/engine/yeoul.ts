@@ -41,6 +41,11 @@ export const villageTrees = [
   [16.5, -20, 0.87],
 ] as const;
 
+export const worktables = {
+  lumi: { x: -2.43, z: -5.88, top: 1.83 },
+  apothecary: { x: 5.08, z: -2.73, top: 1.79 },
+} as const;
+
 const box = (x: number, z: number, w: number, d: number, top = 10): Solid => ({
   foot: { shape: "box", x, z, w, d },
   top,
@@ -56,6 +61,11 @@ export const villageTerrain = buildTerrain([
   { ...box(0, 9, 3.9, 7, 0.52), heightAt: (_, z) => bridgeTop(z) },
   millBank(-1),
   millBank(1),
+  ...Object.values(worktables).map(({ x, z, top }): Solid => ({
+    foot: { shape: "circle", x, z, r: 0.64 },
+    top: bankHeight(x, z) + top,
+    bottom: -1,
+  })),
   box(-1.97, 9, 0.37, 7, 4),
   box(1.97, 9, 0.37, 7, 4),
   // The deck is level with the bank by the mill. Both sides of the axle stay clear of the bridge.

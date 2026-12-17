@@ -1,6 +1,21 @@
 .window.window { width: min(29rem, calc(100vw - 1rem)); height: auto; max-height: 94dvh; }
 .body { overflow: auto; padding: 1.15rem var(--gutter); display: grid; gap: .85rem; font-size: .91rem; word-break: keep-all; }
-.body > p:first-child { color: var(--menu-ink); line-height: 1.65; }
+.greeting { display: flex; align-items: center; gap: .875rem; }
+.greeting img {
+  flex: none;
+  width: clamp(3.75rem, 11dvh, 5rem);
+  height: auto;
+  background: radial-gradient(ellipse at center, var(--keeper-light, #ae92fa65), transparent 72%);
+}
+.greeting[data-keeper="apothecary"] { --keeper-light: #78e4b855; }
+.greeting p { color: var(--menu-ink); line-height: 1.55; white-space: pre-line; text-wrap: balance; }
+@media (prefers-reduced-motion: no-preference) {
+  .greeting img { animation: welcome .42s ease-out; transform-origin: 50% 90%; }
+  @keyframes welcome {
+    from { transform: translateY(4px) rotate(-5deg); }
+    68% { transform: translateY(-1px) rotate(2deg); }
+  }
+}
 .body button { border: 1px solid var(--menu-edge); background: var(--menu-tile); border-radius: 3px; min-height: 44px; touch-action: manipulation; cursor: pointer; }
 .body button:focus-visible { outline: 2px solid var(--menu-gold); outline-offset: 2px; }
 .body button:disabled { opacity: .52; cursor: default; }

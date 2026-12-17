@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRight, FlaskRound, Minus, Music, Plus } from "lucide-react";
+import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { GOOGLE_LOGIN_URL } from "@/features/auth";
 import { withNextParam } from "@/shared/lib/safe-next-path";
@@ -12,12 +13,13 @@ import { useHarborLedger } from "../hooks/use-harbor-ledger";
 import { InventoryWallet, NoteAmount } from "../hud/note-balance";
 import { WorldMenuContent } from "../hud/world-menu";
 import { huntKeys } from "../world-keys";
+import type { Keeper } from "./conversation";
 import { PotionArt } from "./potion-art";
 import styles from "./village-shop.module.css";
 
 type Props = {
   owner: string;
-  npc: "lumi" | "apothecary";
+  npc: Keeper;
   onClose: () => void;
   onTuned: (message: string) => void;
 };
@@ -203,9 +205,12 @@ export default function VillageShop(props: Props) {
         headingExtra={member && <InventoryWallet owner={props.owner} />}
       >
         <div className={styles.body}>
-          <DialogDescription>
-            {t(lumi ? "villageShop.lumiTalk" : "villageShop.apothecaryTalk")}
-          </DialogDescription>
+          <div className={styles.greeting} data-keeper={props.npc}>
+            <Image src={lumi ? "/world/yeoul/lumi.png" : "/world/yeoul/moa.png"} width={80} height={80} alt="" />
+            <DialogDescription>
+              {t(lumi ? "villageShop.lumiTalk" : "villageShop.apothecaryTalk")}
+            </DialogDescription>
+          </div>
           {member ? (
             <Counter {...props} />
           ) : (

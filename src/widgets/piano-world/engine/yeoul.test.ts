@@ -3,9 +3,21 @@ import { groundAt } from "./physics";
 import { REGIONS, arrivalPoint, PORTAL_RADIUS } from "./regions";
 import { terrainBlocked, terrainDepenetrate } from "./terrain";
 import { TERRAINS } from "./terrains";
-import { bankHeight, bridgeTop, creekZ, villageTerrain, villageTrees } from "./yeoul";
+import { bankHeight, bridgeTop, creekZ, villageTerrain, villageTrees, worktables } from "./yeoul";
 
 describe("the village beyond the drum valley", () => {
+  it("blocks the worktables and keeps both approaches from the square clear", () => {
+    for (const { x, z } of Object.values(worktables)) {
+      expect(terrainBlocked(villageTerrain, x, z, bankHeight(x, z))).toBe(true);
+    }
+    for (const [x, z] of [[-.5, -3], [2.36, -1.12]]) {
+      for (let step = 0; step <= 20; ++step) {
+        const t = step / 20;
+        expect(terrainBlocked(villageTerrain, x * t, z * t, bankHeight(x * t, z * t))).toBe(false);
+      }
+    }
+  });
+
   it("keeps the statue path, forest fork and both arrivals clear", () => {
     expect(arrivalPoint("yeoul", "meadow")).toMatchObject({ x: 4, z: -14.5 });
     const portal = REGIONS.hall.portals.find((p) => p.to === "yeoul")!;

@@ -667,8 +667,8 @@
       "villageShop": {
         "lumi": "Lumi the Tuner",
         "apothecary": "Moa the Apothecary",
-        "lumiTalk": "Let me tune your Notes. Each level grants one stat point.",
-        "apothecaryTalk": "Freshly brewed this morning. Take these with you to the meadow.",
+        "lumiTalk": "Welcome! Shall we tune up together?\nYou get one stat point for each level you gain.",
+        "apothecaryTalk": "Off to the meadow? Take a potion along.\nRed for HP, blue for FP.",
         "login": "Sign in with Google to spend Notes in Yeoul Village.",
         "health": "Ruby Dew",
         "focus": "Moonlit Dew",
