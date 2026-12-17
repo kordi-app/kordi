@@ -1,3 +1,4 @@
+import { createRenderHandler } from "./render-server";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -123,6 +124,7 @@ async function generate(request: PropAiRequest, signal: AbortSignal): Promise<Ai
 
 /** Only the localhost studio dev server can launch the locally authenticated CLI. */
 export function propAiPlugin(): Plugin {
+  const render = createRenderHandler();
   let running = false;
   return {
     name: "kordi-local-prop-ai",
@@ -153,6 +155,7 @@ export function propAiPlugin(): Plugin {
         } else if (!localRequest(request)) return json(response, 403, { reason: "failed" });
         const controller = new AbortController();
         response.once("close", () => controller.abort());
+        if (path === `${PREFIX}render`) return render(request, response, controller.signal);
         if (path === `${PREFIX}status` && request.method === "GET") {
           if (pairingKey && request.url?.includes("?providers=1")) {
             const options = await providers(controller.signal);

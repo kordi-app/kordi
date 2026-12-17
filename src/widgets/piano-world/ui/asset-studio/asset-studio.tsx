@@ -62,7 +62,7 @@ export function AssetStudio({ fishPlateSource, initialWorkshop = null, aiClient,
             onGallery={library.toggleGallery} name={library.itemName} regionName={library.regionName} />}
         </div>
         {!creation && <InspectionWorkspace copy={copy} session={inspection} fishPlateSource={fishPlateSource} />}
-        <StudioWorkshop copy={copy} page={creation} aiClient={aiClient} onPage={setCreation} />
+        <StudioWorkshop localRender={Boolean(sessionPreviewHref)} copy={copy} page={creation} aiClient={aiClient} onPage={setCreation} />
       </div>
     </main>
   );

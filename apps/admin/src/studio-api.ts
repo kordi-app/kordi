@@ -1,3 +1,4 @@
+export const STUDIO_BRIDGE = "http://127.0.0.1:6010/__studio/ai/";
 export const STUDIO_PREVIEW_PATH = "/api/admin/studio/preview";
 export const GLB_TYPE = "model/gltf-binary";
 export const MAX_PREVIEW_BYTES = 4 * 1024 * 1024;

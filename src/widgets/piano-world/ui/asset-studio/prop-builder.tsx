@@ -9,9 +9,8 @@ import { MonoCard } from "@/shared/ui/mono-card";
 import { SectionHeader } from "@/shared/ui/section-header";
 import { STUDIO_COPY } from "./copy";
 import { downloadStudioFile } from "./studio-ui";
-import { disposeGeneratedModel, encodeModel } from "./model-export";
+import { exportProp } from "./prop-export";
 import { PROP_COPY } from "./prop-copy";
-import { buildPropObject } from "./prop-model";
 import {
   MAX_FILE_BYTES, PROP_FINISHES, PROP_LIMIT, PROP_SHAPES, PROP_TRANSFORM_LIMITS,
   addPropPart, canGroupProp, changeProp, deletePropNodes, findProp, flattenProp, groupPropNodes, newPropRecipe,
@@ -91,14 +90,12 @@ export function PropBuilder({ history, setHistory, titleRef }: {
   async function downloadGlb() {
     if (!recipe.nodes.length) return;
     setExporting(true);
-    const model = buildPropObject(recipe);
     try {
-      downloadStudioFile(await encodeModel(model), `${filename}.glb`);
+      downloadStudioFile(await exportProp(recipe), `${filename}.glb`);
       setStatus({ text: copy.exported });
     } catch {
       setStatus({ text: copy.failed, error: true });
     } finally {
-      disposeGeneratedModel(model);
       setExporting(false);
     }
   }

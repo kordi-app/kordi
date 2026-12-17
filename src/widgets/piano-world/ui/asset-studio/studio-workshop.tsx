@@ -9,11 +9,13 @@ import type { AiWorkspace } from "./prop-ai-workshop";
 import { changeProp, newPropHistory, type PropRecipe } from "./prop-recipe";
 import type { StudioCreationPage } from "./studio-pages";
 
+const WorkshopReview = lazy(() => import("./workshop-review").then((module) => ({ default: module.WorkshopReview })));
 const AiWorkshop = lazy(() => import("./prop-ai-workshop").then((module) => ({ default: module.PropAiWorkshop })));
 const PropBuilder = lazy(() => import("./prop-builder").then((module) => ({ default: module.PropBuilder })));
 const LampWorkshop = lazy(() => import("./lamp-workshop").then((module) => ({ default: module.LampWorkshop })));
 
-export function StudioWorkshop({ copy, page, aiClient, onPage }: {
+export function StudioWorkshop({ copy, page, aiClient, onPage, localRender }: {
+  localRender: boolean;
   copy: StudioCopy;
   page: StudioCreationPage | null;
   aiClient?: PropAiClient;
@@ -41,7 +43,10 @@ export function StudioWorkshop({ copy, page, aiClient, onPage }: {
   }
 
   if (page === null) return null;
+  const recipe = page === "ai" ? aiWorkspace.draft : page === "builder" ? propHistory.recipe : lampRecipe;
   return <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+    {localRender && recipe && (recipe.kind === "street-lamp" || recipe.nodes.length > 0) &&
+      <div className="mb-2 flex justify-end"><Suspense fallback={null}><WorkshopReview recipe={recipe} /></Suspense></div>}
     <Suspense fallback={<MonoCard role="status" className="p-4 text-sm text-muted-foreground">{copy.loading}</MonoCard>}>
       {page === "ai" ? <AiWorkshop client={aiClient} workspace={aiWorkspace} setWorkspace={setAiWorkspace} onEdit={editDraft} />
         : page === "builder" ? <PropBuilder history={propHistory} setHistory={setPropHistory} titleRef={builderTitle} />

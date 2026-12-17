@@ -285,6 +285,14 @@ test("a personal Codex draft can use a reference, be revised and explicitly shar
   await expect(page.getByAltText("Codex에 보낼 참고 사진")).toBeVisible();
   await page.getByRole("button", { name: "3D 초안 생성" }).click();
   await expect(page.getByRole("heading", { name: "황동 램프" })).toBeVisible();
+  const renderRoute = "http://127.0.0.1:6010/__studio/ai/render?*";
+  await page.route(renderRoute, (route) => route.fulfill({ status: 409 }));
+  const pending = page.waitForRequest(renderRoute);
+  await page.getByRole("button", { name: "Full HD 렌더" }).click();
+  const renderRequest = await pending;
+  expect(renderRequest.headers().authorization).toBe("Bearer fixture");
+  expect(renderRequest.postDataBuffer()?.toString("ascii", 0, 4)).toBe("glTF");
+  await expect(page.getByText("다른 렌더가 진행 중이에요.")).toBeVisible();
   expect(requests[0]).toMatchObject({ provider: "codex", model: "test-codex", lathe: true });
   const provider = page.getByRole("button", { name: /^생성 도구 / });
   await provider.focus();
@@ -315,6 +323,7 @@ test("a personal Codex draft can use a reference, be revised and explicitly shar
   await expect(page.getByRole("link", { name: "GLB 저장" })).toBeVisible();
   await page.getByRole("button", { name: "팀 모델", exact: true }).click();
   await expect(page.getByRole("heading", { name: "소품-작은 램프" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Full HD 렌더" })).toBeEnabled();
   await page.getByRole("button", { name: "작업 패널 접기" }).click();
   await expect(page.getByLabel("GLB 파일", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "작업 패널 열기" }).click();

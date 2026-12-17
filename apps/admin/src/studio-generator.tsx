@@ -6,11 +6,10 @@ import { Button } from "@/shared/ui/button";
 import { ChoiceField } from "@/shared/ui/choice-field";
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
-import { AI_PROMPT_LIMIT, buildPropObject, disposeGeneratedModel, encodeModel, parsePropRecipe,
+import { AI_PROMPT_LIMIT, exportProp, parsePropRecipe,
   isAiProvider, StudioModelPreview, type AiProvider, type ProviderInfo, type PropRecipe, type StudioSnapshot } from "@/widgets/piano-world/studio-preview";
-import { GLB_TYPE, MAX_PREVIEW_BYTES } from "./studio-api";
+import { GLB_TYPE, MAX_PREVIEW_BYTES, STUDIO_BRIDGE as bridge } from "./studio-api";
 
-const bridge = "http://127.0.0.1:6010/__studio/ai/";
 const failure: Record<string, string> = {
   busy: "다른 모델을 생성하고 있어요. 잠시 후 다시 시도해 주세요.",
   "timed-out": "생성 시간이 초과됐어요. 요청을 줄여 다시 시도해 주세요.",
@@ -52,7 +51,8 @@ const setup = {
 type Concept = { taskId: string; image: string; label: string };
 type Draft = { sourceImage?: string; recipe?: PropRecipe; file: File; url: string; snapshot: StudioSnapshot };
 
-export default function StudioGenerator({ onShare, sharing, canvas, children }: {
+export default function StudioGenerator({ onShare, onPair, sharing, canvas, children }: {
+  onPair: (code: string) => void;
   canvas: { background: string; grid: boolean };
   children: ReactNode;
   onShare: (file: File) => Promise<void>; sharing: boolean;
@@ -110,6 +110,7 @@ export default function StudioGenerator({ onShare, sharing, canvas, children }: 
           (item: ProviderInfo) => item && isAiProvider(item.id) && Array.isArray(item.models),
         ) : [{ id: "codex", status: status.status, models: [] }];
         if (!options.length) throw new Error("연결 서버를 업데이트한 뒤 다시 연결해 주세요.");
+        onPair(code.trim());
         setProviders(options);
         setProvider(options.find((item) => item.status === "connected")?.id ?? options[0].id);
         setModel("");
@@ -119,7 +120,7 @@ export default function StudioGenerator({ onShare, sharing, canvas, children }: 
       const description = prompt.trim() || "사진 소품";
       const response = await fetch(bridge + (needsConcepts ? "concepts" : "props"), { method: "POST", headers, signal: controller.signal,
         body: JSON.stringify({ prompt: description, provider, shapeInput, lathe: true, model: model || undefined, previous: revising ? draft?.recipe : undefined, referenceJpeg: photo.split(",")[1] }) });
-      if (response.status === 403) { clearConcepts(); setProviders([]); throw new Error("연결 코드가 바뀌었어요. 다시 연결해 주세요."); }
+      if (response.status === 403) { clearConcepts(); onPair(""); setProviders([]); throw new Error("연결 코드가 바뀌었어요. 다시 연결해 주세요."); }
       if (!response.ok) {
         const { reason } = await response.json();
         throw new Error(reason === "signed-out" ? setup[provider] : failure[reason] ?? "모델 생성에 실패했어요. 다시 시도해 주세요.");
@@ -147,8 +148,7 @@ export default function StudioGenerator({ onShare, sharing, canvas, children }: 
         recipe = parsePropRecipe(JSON.stringify(result.recipe)) ?? undefined;
         if (!recipe?.nodes.length) throw new Error(failure["invalid-result"]);
         title = recipe.title;
-        const object = buildPropObject(recipe);
-        try { blob = await encodeModel(object); } finally { disposeGeneratedModel(object); }
+        blob = await exportProp(recipe);
       }
       if (controller.signal.aborted) return;
       const name = title.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 72);
@@ -185,7 +185,7 @@ export default function StudioGenerator({ onShare, sharing, canvas, children }: 
               ...(selected?.models ?? []).map((id) => ({ value: id, label: id }))]}
             onChange={setModel} />
           {selected?.status !== "connected" && <p role="status">{setup[provider]}</p>}
-          <Button type="button" variant="ghost" disabled={busy || reading} onClick={() => { clearConcepts(); setProviders([]); setMessage(""); }}>다시 연결</Button>
+          <Button type="button" variant="ghost" disabled={busy || reading} onClick={() => { clearConcepts(); onPair(""); setProviders([]); setMessage(""); }}>다시 연결</Button>
           {history.length > 0 && <ol aria-label="모델 수정 기록" className="kordi-ops-requests">
             {history.map((item, i) => <li key={i}>{item}</li>)}
           </ol>}
@@ -241,7 +241,7 @@ export default function StudioGenerator({ onShare, sharing, canvas, children }: 
       {children}
     </section>
     <div className="kordi-ops-preview">{draft
-      ? <StudioModelPreview editorCanvas={canvas} key={draft.snapshot.revision} snapshot={draft.snapshot} modelUrl={draft.url} locale="ko" />
+      ? <StudioModelPreview bridge={{ url: bridge, code: connected ? code.trim() : "" }} editorCanvas={canvas} key={draft.snapshot.revision} snapshot={draft.snapshot} modelUrl={draft.url} locale="ko" />
       : <p className="kordi-ops-block">생성한 소품을 여기에서 돌려볼 수 있어요.</p>}</div>
   </div>;
 }
