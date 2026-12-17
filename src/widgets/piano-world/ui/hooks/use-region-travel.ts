@@ -29,7 +29,7 @@ export function readRegionLink() {
   return { region, visit };
 }
 
-const stages: readonly CourseId[] = ["clouds", "night", "ruins", "lagoon", "clockwork", "symphony"];
+export const stages: readonly CourseId[] = ["clouds", "night", "ruins", "lagoon", "clockwork", "symphony"];
 
 /** A clear opens the following stage. Explicit links may ask for an earlier one. */
 function unlockedCourse(cleared: (id: CourseId) => boolean, limit?: CourseId): CourseId {
@@ -37,6 +37,14 @@ function unlockedCourse(cleared: (id: CourseId) => boolean, limit?: CourseId): C
     if (cleared(stages[i - 1])) return stages[i];
   }
   return "clouds";
+}
+
+export type Destination = RegionId | { stage: CourseId };
+
+/** A manual selection always starts at the bottom, even when going back one stage. */
+export function stageEntry(stage: CourseId, rewards: readonly RewardId[]): RegionEntry | null {
+  const unlocked = unlockedCourse(id => rewards.includes(REWARD_OF[id]), stage);
+  return unlocked === stage ? { region: stage, from: null } : null;
 }
 
 export function portalEntry(from: RegionId, to: RegionId, rewards: readonly RewardId[]): RegionEntry {
@@ -90,10 +98,14 @@ export function useRegionTravel(initialEntry: RegionEntry) {
     }
   }, []);
 
-  const travel = useCallback((destination: RegionId, rewards: readonly RewardId[], onSwap: (next: RegionDef) => void) => {
+  const travel = useCallback((destination: Destination, rewards: readonly RewardId[], onSwap: (next: RegionDef) => void) => {
     if (transitioning.current) return;
+    const entry = typeof destination === "string"
+      ? portalEntry(regionRef.current.id, destination, rewards)
+      : stageEntry(destination.stage, rewards);
+    if (!entry) return;
+    const { region: to, from } = entry;
     transitioning.current = true;
-    const { region: to, from } = portalEntry(regionRef.current.id, destination, rewards);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setFading(true);
     timer.current = setTimeout(

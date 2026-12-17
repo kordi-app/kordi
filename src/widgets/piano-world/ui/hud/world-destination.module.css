@@ -76,3 +76,5 @@
   .destinations { gap: 4px; }
   .hint { margin-top: 8px; }
 }
+.here + svg { margin-left: 0; }
+.destination:disabled:not([aria-current]) .here { color: inherit; }

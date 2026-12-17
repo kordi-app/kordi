@@ -75,17 +75,12 @@ export function useCaveEvents(
     showBanner(copy.regions.cave, crowned.current ? copy.caveLit : copy.caveDark, "place");
   }, [markFound, warpEffect, showBanner, copy]);
 
-  /** It's mine: a slow golden arpeggio as it settles on me, and its banner. */
+  /** It's mine: a slow golden arpeggio as it settles on me. */
   const celebrateNecklace = useCallback(() => {
     progression([[62, 66, 69, 74]]);
     celebrate();
-    showBanner(
-      copy.necklaceTitle,
-      isGuest ? `${copy.necklaceFound} · ${copy.necklaceGuestNote}` : copy.necklaceFound,
-      "treasure",
-    );
     onCollected();
-  }, [progression, celebrate, showBanner, copy, isGuest, onCollected]);
+  }, [progression, celebrate, onCollected]);
 
   const handleCave = useCallback(
     (event: CaveEvent) => {

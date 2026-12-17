@@ -66,8 +66,6 @@ export interface PianoWorldCopy {
   caveDark: string;
   caveLit: string;
   caveRest: string;
-  necklaceTitle: string;
-  necklaceFound: string;
   necklaceGuestNote: string;
   /** the server turned a member's claim down (teleported, skipped the bridge…) */
   necklaceRefused: string;
@@ -76,13 +74,10 @@ export interface PianoWorldCopy {
   /** inside the music box: the line under its name as you arrive, and the tune remembered */
   musicBoxArrive: string;
   musicBoxDone: string;
-  broochTitle: string;
   broochFound: string;
   broochUnconfirmed: string;
   broochUpdate: string;
   courseDone: string;
-  /** the night course's finish: its crown is the cosmic one */
-  nightDone: string;
   // warp stones
   warpStones: Record<WarpStoneId, string>;
   warpTitle: string;

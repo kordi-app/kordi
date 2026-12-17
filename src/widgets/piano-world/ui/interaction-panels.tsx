@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Anchor, ChevronRight, Drum, LockKeyhole, MapPin, Piano, Waves, Waypoints, X, type LucideIcon } from "lucide-react";
+import { Anchor, Drum, LockKeyhole, MapPin, Piano, Waves, Waypoints, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -12,7 +12,8 @@ import { WARP_STONES, type WarpStoneId } from "../engine/island";
 import { HUD_FOCUS } from "./hud/surface";
 import { WorldMenuContent } from "./hud/world-menu";
 import menu from "./hud/world-menu.module.css";
-import warp from "./warp-panel.module.css";
+import { WorldDestination } from "./hud/world-destination";
+import warp from "./hud/world-destination.module.css";
 
 function PanelShell({
   title,
@@ -199,28 +200,17 @@ export function WarpPanel({
               const known = here || awake.has(id);
               const Icon = known ? stoneIcons[id] : LockKeyhole;
               return (
-                <li key={id}>
-                  <button
-                    type="button"
-                    disabled={here || !known}
-                    aria-current={here ? "location" : undefined}
-                    aria-label={known ? undefined : copy.warpAsleep}
-                    className={warp.destination}
-                    onClick={() => onWarp(id)}
-                  >
-                    <span className={warp.slot} aria-hidden>
-                      <Icon size={known ? 22 : 17} strokeWidth={1.5} />
-                    </span>
-                    {known ? copy.warpStones[id] : <span className={warp.hiddenName} aria-hidden>???</span>}
-                    {here && (
-                      <span className={warp.here}>
-                        <MapPin size={15} strokeWidth={1.75} aria-hidden />
-                        {copy.warpHere}
-                      </span>
-                    )}
-                    {known && !here && <ChevronRight size={18} strokeWidth={1.5} aria-hidden />}
-                  </button>
-                </li>
+                <WorldDestination
+                  key={id}
+                  current={here}
+                  locked={!known}
+                  label={known ? undefined : copy.warpAsleep}
+                  icon={<Icon size={known ? 22 : 17} strokeWidth={1.5} />}
+                  status={here && <><MapPin size={15} strokeWidth={1.75} aria-hidden />{copy.warpHere}</>}
+                  onSelect={() => onWarp(id)}
+                >
+                  {known ? copy.warpStones[id] : <span className={warp.hiddenName} aria-hidden>???</span>}
+                </WorldDestination>
               );
             })}
           </ul>

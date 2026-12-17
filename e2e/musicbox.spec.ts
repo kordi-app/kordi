@@ -33,9 +33,11 @@ test("walking sideways onto the comb and between its teeth earns the brooch with
   expect(await earned()).toBeNull();
   await walkTo(page, "x", TEETH[4].x);
   await expect.poll(earned).toBe("true");
+  await expect(page.locator('[data-world-item="musicbox-brooch"]')).toContainText("태엽 브로치");
 
   await page.reload();
   await waitForRegion(page, "musicbox");
+  await expect(page.locator("[data-world-item]")).toHaveCount(0);
   await page.keyboard.press("KeyI");
   const bag = page.getByRole("dialog", { name: "인벤토리" });
   await expect(bag.getByRole("button", { name: /^태엽 브로치/ })).toHaveAttribute("aria-pressed", "true");

@@ -16,8 +16,7 @@
   }
 }
 
-:is([data-world-route], [data-piano-route])[data-mobile] [data-app-header],
-[data-world-route][data-mobile] [data-world-shortcuts] {
+:is([data-world-route], [data-piano-route])[data-mobile] [data-app-header] {
   display: none;
 }
 

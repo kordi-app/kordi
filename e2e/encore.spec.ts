@@ -31,6 +31,10 @@ for (const id of ["lagoon", "clockwork", "symphony"] as const) {
     }
     await expect.poll(() => page.evaluate(id => localStorage.getItem("kordi:v1:world.cleared."+id), id)).toBe("true");
     expect(await page.evaluate(id => localStorage.getItem("kordi:v1:world.course-best."+id),id)).toBeNull();
+    const reward = { lagoon: "심해의 왕관", clockwork: "시간의 군주", symphony: "천상의 지휘자" }[id];
+    const notice = page.locator("[data-world-item]");
+    await expect(notice).toContainText("모자 획득");
+    await expect(notice).toContainText(reward);
     if (id === "symphony") {
       await expect(page.getByText("✦ 4/4")).toBeVisible();
       const voices = await page.evaluate(()=>window.__kordi!.voices.map(v => v.id));

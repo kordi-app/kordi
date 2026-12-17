@@ -28,7 +28,7 @@ import { useCourseRun } from "./hooks/use-course-run";
 import { useEmote } from "./hooks/use-emote";
 import { useInteractions } from "./hooks/use-interactions";
 import { useMelodyGame } from "./hooks/use-melody-game";
-import { readRegionLink, resolveRegionLink, useRegionTravel } from "./hooks/use-region-travel";
+import { readRegionLink, resolveRegionLink, useRegionTravel, type Destination } from "./hooks/use-region-travel";
 import { VenueGuide } from "./venue-guide";
 import { useWorldAudio } from "../audio/use-world-audio";
 import { changedOutfitSlots, guestHat, guestOutfit } from "./hooks/guest-outfit";
@@ -46,6 +46,11 @@ import { useDreamEvents } from "./hooks/use-dream-events";
 import { useCaveEvents } from "./hooks/use-cave-events";
 import { useMusicBoxEvents } from "./hooks/use-musicbox-events";
 import type { WorldFeedback } from "./hooks/world-feedback";
+import { CourseSelector } from "./hud/course-selector";
+import { ItemNotice } from "./hud/item-notice";
+import { useItemNotices } from "./hooks/use-item-notices";
+import hud from "./hud/course-hud.module.css";
+import menu from "./hud/world-menu.module.css";
 import { PlaceBanner, usePlaceBanner } from "./hud/place-banner";
 import { LOST_NOTES } from "../engine/dream-sea";
 import { quality } from "./quality";
@@ -84,7 +89,7 @@ export default function PianoWorldScene(props: PianoWorldProps) {
   const needsCourseClear = !link.visit && (link.region !== "clouds" && !!REGIONS[link.region].course);
   if (!props.isGuest && needsCourseClear && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
   const initialEntry = resolveRegionLink(link, props.isGuest ? null : character?.unlocked ?? NO_REWARDS);
-  return <WorldScene {...props} onReplaced={() => setLink(null)} character={character} initialEntry={initialEntry} />;
+  return <WorldScene key={props.owner} {...props} onReplaced={() => setLink(null)} character={character} initialEntry={initialEntry} />;
 }
 
 /**
@@ -247,6 +252,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
 
   const { isMobile, openMobile } = useSidebar();
   const menuOpen = isMobile && openMobile;
+  const [stagesOpen, setStagesOpen] = useState(false);
   const fishingCopy = useTranslations("neonFishing");
   const a11y = useTranslations("a11y");
   const fishing = useRef<FishingMotion>({ ...IDLE_ROD, distance: 2.88, waterY: -0.19, reduced: false });
@@ -270,7 +276,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const { input, containerRef, visible, takeJump, moveStick, pressJump, inventoryOpen, changeInventory, inventoryReturnFocus } = useWorldControls({
     panelOpen: interactions.panel !== null,
     allowPanelMovement: fishingReady && !isMobile,
-    suspended: menuOpen,
+    suspended: menuOpen || stagesOpen,
     onGesture: startAudio,
     onTogglePerformance: togglePerformance,
     onInteract: () => {
@@ -350,8 +356,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
     [enterCourse, enterDream, enterCave, enterMusicBox],
   );
   const handlePortal = useCallback(
-    (to: RegionId, preserveBanner = false) =>
+    (to: Destination, preserveBanner = false) =>
       travel(to, rewards, (next) => {
+        setStagesOpen(false);
         leaveDream();
         leaveMusicBox();
         // you arrive on your feet (the statue takes you as you sit)
@@ -542,6 +549,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const atStream = site === "stream";
   const atWater = site !== null && !stowing;
   const drawing = drawnRegion !== region.id;
+  const item = useItemNotices(isGuest ? guestItems : character?.unlocked, harbor?.owned,
+    drawing || fading || !visible || menuOpen || stagesOpen || !!panel || !!inventoryOpen);
   return (
     <section
       ref={containerRef}
@@ -586,7 +595,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
             streamFishing={atStream}
             fishingAim={atWater ? aim : undefined}
             fishingReady={atWater && fishingReady}
-            orbitMode={isMobile || region.island || region.id === "citadel" ? menuOpen || panel || inventoryOpen || !visible ? "paused" : "active" : "off"}
+            orbitMode={isMobile || region.island || region.id === "citadel" ? menuOpen || stagesOpen || panel || inventoryOpen || !visible ? "paused" : "active" : "off"}
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
@@ -625,11 +634,21 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
             />
           </>}
         </WorldShortcuts>
-        {!isMobile && showMelodyGuide && nearKeys ? (
+        {!item && !isMobile && showMelodyGuide && nearKeys ? (
           <MelodyCard melody={melody.melody} progress={melody.progress} copy={copy} />
         ) : null}
-        {region.feature === "course" ? <CourseCard run={course.run} copy={copy} /> : null}
-        {region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
+        <div className={hud.stack}>
+          {region.feature === "course" && <CourseCard run={course.run} copy={copy} action={
+            <CourseSelector copy={copy} current={course.run.course} rewards={rewards} open={stagesOpen}
+              onOpenChange={setStagesOpen} onSelect={stage => handlePortal({ stage })} />
+          } />}
+          <div role="status" aria-atomic="true">
+            {item && <div key={item} className={cn(menu.surface, hud.reward)}>
+              <ItemNotice item={item} guest={isGuest} copy={copy} />
+            </div>}
+          </div>
+        </div>
+        {!item && region.feature === "dream" ? <DreamCard found={dream.notes} total={LOST_NOTES.length} songMessage={dream.songMessage} copy={copy} /> : null}
         <PlaceBanner banner={banner} />
         {!panel && <VenueGuide region={region.id} position={playerPos} />}
         <NoteDisplay store={audio.noteStore} />
@@ -680,7 +699,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
           <WishPanel copy={copy} onClose={() => setPanel(null)} onSend={interactions.sendWish} />
         ) : null}
 
-        {visible && !menuOpen && !inventoryOpen && !panel && <TouchControls onMove={moveStick} onJump={pressJump} />}
+        {visible && !menuOpen && !stagesOpen && !inventoryOpen && !panel && <TouchControls onMove={moveStick} onJump={pressJump} />}
       </>}
 
       <WorldLoading drawing={drawing} label={copy.worldDrawing} />

@@ -2,8 +2,6 @@ import { getTranslations } from "next-intl/server";
 import { findMe } from "@/entities/user/server";
 import { PianoWorld, type PianoWorldCopy } from "@/widgets/piano-world";
 
-import { HomePracticeLinks } from "./home-practice-links";
-
 /** The multiplayer channel shows account nicknames and gives guests a musical name. */
 async function resolvePlayer(adjectives: string[], nouns: string[]) {
   // no session cookie: no API call; API down: a guest after ~3s rather than a stalled page
@@ -13,17 +11,15 @@ async function resolvePlayer(adjectives: string[], nouns: string[]) {
   return { name: `${pick(adjectives)} ${pick(nouns)}`, isGuest: true };
 }
 
-/** Home is the walkable keyboard, filling everything below the app header. */
+/** Home is the walkable keyboard, filling the available world viewport. */
 export async function HomePage() {
   const t = await getTranslations("home.world");
-  const accessoryName = await getTranslations("character.accessory");
   const nameAdjectives = t.raw("nameAdjectives") as string[];
   const nameNouns = t.raw("nameNouns") as string[];
   const player = await resolvePlayer(nameAdjectives, nameNouns);
 
   return (
     <main className="flex min-h-0 w-full flex-1 flex-col overflow-hidden overscroll-none">
-      <HomePracticeLinks userId={player.userId} />
       <div className="min-h-0 flex-1">
         <PianoWorld
           owner={player.userId === undefined ? "guest" : `member:${player.userId}`}
@@ -84,19 +80,15 @@ export async function HomePage() {
             caveDark: t("caveDark"),
             caveLit: t("caveLit"),
             caveRest: t("caveRest"),
-            necklaceTitle: t("necklaceTitle"),
-            necklaceFound: t("necklaceFound"),
             necklaceGuestNote: t("necklaceGuestNote"),
             necklaceRefused: t("necklaceRefused"),
             statueWakes: t("statueWakes"),
             musicBoxArrive: t("musicBoxArrive"),
             musicBoxDone: t("musicBoxDone"),
-            broochTitle: accessoryName("musicbox-brooch"),
             broochFound: t("broochFound"),
             broochUnconfirmed: t("broochUnconfirmed"),
             broochUpdate: t("broochUpdate"),
             courseDone: t("courseDone"),
-            nightDone: t("nightDone"),
             regions: {
               hall: t("regions.hall"),
               neon: t("regions.neon"),

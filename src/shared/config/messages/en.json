@@ -599,11 +599,6 @@
     "loadFailed": "Couldn't load that instrument. Try again in a moment"
   },
   "home": {
-    "shortcuts": {
-      "label": "Practice shortcuts",
-      "start": "Start accompaniment",
-      "resume": "Resume {lesson}"
-    },
     "world": {
       "soundOff": "Sound starts on your first key press",
       "soundLoading": "Loading piano sounds…",
@@ -683,8 +678,6 @@
       "caveDark": "You can't see a thing… if only you had some starlight",
       "caveLit": "The cosmic crown wakes the sleeping stars",
       "caveRest": "A star rest lit up · if you fall, you'll start again here",
-      "necklaceTitle": "Gold Necklace",
-      "necklaceFound": "You found the necklace sleeping in the starlight",
       "necklaceGuestNote": "Sign in so others can see it too",
       "necklaceRefused": "The necklace scattered into starlight · walk back in from the entrance",
       "statueWakes": "The statue slowly opens its eyes…",
@@ -693,8 +686,16 @@
       "broochFound": "A gift for your first performance, now pinned to your lapel!",
       "broochUnconfirmed": "Your brooch could not be confirmed. Return to the music box and play again when connected.",
       "broochUpdate": "The account reward opens with the next server update. Play again then to claim your brooch.",
-      "courseDone": "You made it! Crown earned",
-      "nightDone": "You made it! The shining cosmic crown is yours",
+      "acquired": "{category} obtained",
+      "stageSelect": "Stages",
+      "stageTitle": "Jump stages",
+      "stageNumber": "Stage {number}",
+      "stageHighest": "Reached stage {number}",
+      "stageLocked": "Locked",
+      "stageHere": "Current",
+      "stageCleared": "Cleared",
+      "stageHint": "Choose a stage to go to its starting platform.",
+      "courseDone": "Stage complete!",
       "nameAdjectives": [
         "Mellow",
         "Sparkly",

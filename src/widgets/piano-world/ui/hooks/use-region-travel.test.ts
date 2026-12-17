@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { storageKey } from "@/shared/lib/storage";
-import { portalEntry, readRegionLink, resolveRegionLink } from "./use-region-travel";
+import { portalEntry, readRegionLink, resolveRegionLink, stageEntry } from "./use-region-travel";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -25,6 +25,15 @@ describe("course links and reloading a portal arrival", () => {
     const final = portalEntry("hall", "clouds", ["chrono-crown", "maestro-crown"]);
     expect(final).toEqual({ region: "symphony", from: null });
     expect(openLink(final.region, final).visit).toEqual(final);
+  });
+
+  it("checks manual stage starts against this account and ignores guest progress", () => {
+    openLink("night", undefined, 12_000);
+    expect(stageEntry("clouds", [])).toEqual({ region: "clouds", from: null });
+    expect(stageEntry("night", [])).toBeNull();
+    expect(stageEntry("night", ["crown", "star-crown"])).toEqual({ region: "night", from: null });
+    expect(stageEntry("ruins", ["crown", "moon-whale"])).toBeNull();
+    expect(stageEntry("symphony", ["chrono-crown"])).toEqual({ region: "symphony", from: null });
   });
 
   it("leaves summit returns, direct links and the other cave alone", () => {

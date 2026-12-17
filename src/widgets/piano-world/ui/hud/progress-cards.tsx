@@ -10,6 +10,8 @@ import type { PianoWorldCopy } from "../copy";
 import type { Melody } from "../../engine/melodies";
 import type { MelodyProgress } from "../hooks/use-melody-game";
 import { HUD_CARD } from "./surface";
+import menu from "./world-menu.module.css";
+import styles from "./course-hud.module.css";
 
 /** Fill "{jump}" with the jump control: the Space key, or on touch screens the jump button's icon. */
 function withJumpKey(template: string): ReactNode {
@@ -36,31 +38,33 @@ function ProgressCard({
   ratio,
   barClass,
   hint,
+  action,
 }: {
   title: ReactNode;
   value: ReactNode;
   ratio: number;
   barClass: string;
   hint: ReactNode;
+  action?: ReactNode;
 }) {
   const titleId = useId();
   const percent = Math.min(Math.max(ratio, 0), 1) * 100;
   return (
     <div
-      className={cn(
+      className={action ? cn(menu.surface, styles.course) : cn(
         HUD_CARD,
         "pointer-coarse:portrait:max-md:top-[calc(4.25rem+env(safe-area-inset-top))]",
         "pointer-coarse:landscape:top-16 pointer-coarse:landscape:left-[calc(7.75rem+env(safe-area-inset-left))] pointer-coarse:landscape:translate-x-0",
         "pointer-events-none absolute left-4 top-[7.5rem] w-[min(20rem,calc(100%-2rem))] px-4 pb-3 pt-3.5 hud-compact:w-[min(15rem,calc(100%-2rem))] hud-compact:px-3 hud-compact:pb-2.5 hud-compact:pt-2.5 md:left-6 md:top-32 lg:left-1/2 lg:top-6 lg:-translate-x-1/2",
       )}
     >
+      {action}
       <div className="flex items-baseline justify-between gap-3">
         <p id={titleId} className="truncate text-sm font-semibold -tracking-[0.01em] text-foreground">
           {title}
         </p>
         <div className="shrink-0">{value}</div>
       </div>
-      {/* the track is ink on cream, not a second cream: an empty bar still has to read as a bar */}
       <div
         role="progressbar"
         aria-labelledby={titleId}
@@ -111,28 +115,28 @@ export function MelodyCard({
   );
 }
 
-export function CourseCard({ run, copy }: {
+export function CourseCard({ run, copy, action }: {
+  action: ReactNode;
   run: CourseRun;
   copy: PianoWorldCopy;
 }) {
   const justFinished = run.finished;
-  // each course's own heading, hint and bar colour (the cloud course is the plain one).
-  // The 500 steps: a 300 is too pale to tell from the track on cream.
   const look = {
-    clouds: { title: copy.courseTitle, hint: withJumpKey(copy.courseHint), bar: "bg-palette-purple-500" },
-    night: { title: copy.nightTitle, hint: copy.nightHint, bar: "bg-palette-yellow-500" },
-    lagoon: { title: copy.lagoonTitle, hint: copy.lagoonHint, bar: "bg-cyan-400" },
-    clockwork: { title: copy.clockworkTitle, hint: copy.clockworkHint, bar: "bg-amber-400" },
-    symphony: { title: copy.symphonyTitle, hint: copy.symphonyHint, bar: "bg-violet-400" },
-    ruins: { title: copy.ruinsTitle, hint: copy.ruinsHint, bar: "bg-palette-red-500" },
+    clouds: { title: copy.courseTitle, hint: withJumpKey(copy.courseHint) },
+    night: { title: copy.nightTitle, hint: copy.nightHint },
+    lagoon: { title: copy.lagoonTitle, hint: copy.lagoonHint },
+    clockwork: { title: copy.clockworkTitle, hint: copy.clockworkHint },
+    symphony: { title: copy.symphonyTitle, hint: copy.symphonyHint },
+    ruins: { title: copy.ruinsTitle, hint: copy.ruinsHint },
   }[run.course];
 
   return (
     <ProgressCard
-      title={justFinished ? (run.course === "night" ? copy.nightDone : copy.courseDone) : look.title}
+      action={action}
+      title={justFinished ? copy.courseDone : look.title}
       value={run.course === "symphony" ? "✦ " + run.litStars + "/4" : null}
       ratio={run.reached / COURSES[run.course].goalIndex}
-      barClass={look.bar}
+      barClass="bg-[var(--menu-gold)]"
       hint={justFinished ? copy.regions[run.course] : look.hint}
     />
   );

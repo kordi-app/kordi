@@ -599,11 +599,6 @@
     "loadFailed": "악기를 불러오지 못했어요. 잠시 후 다시 시도해 주세요"
   },
   "home": {
-    "shortcuts": {
-      "label": "연습 바로가기",
-      "start": "반주 시작",
-      "resume": "{lesson} 이어하기"
-    },
     "world": {
       "soundOff": "키를 누르면 소리가 켜져요",
       "soundLoading": "피아노 소리 불러오는 중…",
@@ -683,8 +678,6 @@
       "caveDark": "한 치 앞도 보이지 않아요… 별빛이 있었더라면",
       "caveLit": "우주의 왕관이 잠든 별들을 깨워요",
       "caveRest": "별의 쉼터에 불이 들어왔어요 · 떨어져도 여기서 다시 시작해요",
-      "necklaceTitle": "황금 목걸이",
-      "necklaceFound": "별빛 아래 잠들어 있던 목걸이를 얻었어요",
       "necklaceGuestNote": "로그인하면 다른 사람에게도 보여요",
       "necklaceRefused": "목걸이가 별빛 속으로 흩어졌어요 · 입구부터 다시 걸어와 보세요",
       "statueWakes": "석상이 천천히 눈을 떠요…",
@@ -693,8 +686,16 @@
       "broochFound": "첫 완주 선물이에요. 가슴에 달았어요!",
       "broochUnconfirmed": "브로치 지급을 확인하지 못했어요. 연결된 상태에서 오르골에 다시 들어와 연주해 주세요.",
       "broochUpdate": "회원 브로치 보상은 서버 업데이트 후에 열려요. 그때 다시 연주해 주세요.",
-      "courseDone": "완주! 왕관을 얻었어요",
-      "nightDone": "완주! 빛나는 우주의 왕관을 얻었어요",
+      "acquired": "{category} 획득",
+      "stageSelect": "단계 선택",
+      "stageTitle": "점프맵 단계 선택",
+      "stageNumber": "{number}단계",
+      "stageHighest": "최고 {number}단계",
+      "stageLocked": "잠김",
+      "stageHere": "현재",
+      "stageCleared": "완주",
+      "stageHint": "단계를 선택하면 해당 맵의 시작 지점으로 이동해요.",
+      "courseDone": "점프맵 완주!",
       "nameAdjectives": [
         "느긋한",
         "반짝이는",

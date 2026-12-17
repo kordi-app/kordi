@@ -19,7 +19,7 @@ const SLOTS = EQUIPPED_SLOTS.filter((category) => category !== "rod");
 type Slot = typeof SLOTS[number];
 const ICONS = { garment: Shirt, hat: Crown, accessory: Gem, pet: PawPrint };
 
-function ItemArt({ slot, item, tailored }: { slot: Slot; item: string | null; tailored?: boolean }) {
+export function ItemArt({ slot, item, tailored }: { slot: Slot; item: string | null; tailored?: boolean }) {
   if (!item) {
     const Icon = ICONS[slot];
     return <Icon aria-hidden className={styles.ghost} />;

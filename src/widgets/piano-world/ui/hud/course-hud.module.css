@@ -1,0 +1,123 @@
+.stack {
+  position: absolute;
+  top: calc(1rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  width: min(25rem, calc(100% - 2rem));
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.course {
+  position: relative;
+  width: 100%;
+  padding: 12px 116px 12px 16px;
+  text-align: left;
+}
+.course p[id] { color: var(--menu-ink); }
+.course p:last-child, .course span { color: var(--menu-muted); }
+.course [role="progressbar"] { height: 4px; background: var(--menu-line); margin-top: 8px; }
+.select {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 92px;
+  padding: 5px 10px;
+  font-size: .8125rem;
+  font-weight: 550;
+  pointer-events: auto;
+  touch-action: manipulation;
+  color: var(--menu-accent);
+  background: var(--menu-selected);
+  border: 1px solid var(--menu-edge);
+  border-radius: 3px;
+}
+.select:is(:hover, :focus-visible, :active) { border-color: var(--menu-gold); }
+.stageName { display: grid; gap: 1px; word-break: keep-all; }
+.stageName small { color: var(--menu-muted); font-size: .75rem; }
+.reward { position: relative; overflow: hidden; }
+.reward::before, .reward::after {
+  content: "";
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--menu-gold), transparent);
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+}
+.reward::after { top: auto; bottom: 0; opacity: .6; }
+.notice {
+  min-width: 15.5rem;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 24px 10px 12px;
+  word-break: keep-all;
+  line-height: 1.4;
+}
+.art {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border: 1px solid var(--menu-edge);
+  background: radial-gradient(ellipse, rgb(242 198 113 / .19), var(--menu-tile));
+}
+.art > span { width: 96%; filter: drop-shadow(0 2px 5px #0007); }
+.earned {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--menu-gold);
+  font-weight: 500;
+  font-size: .8125rem;
+}
+.notice strong { display: block; margin-top: 2px; font-size: 1.125rem; font-weight: 600; }
+.notice p { color: var(--menu-muted); font-size: .75rem; margin-top: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .reward {
+    animation: arrive 320ms cubic-bezier(.22, 1, .36, 1), depart 200ms ease-in 3600ms forwards;
+  }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(-12px) scale(.97); } }
+@keyframes depart { to { opacity: 0; transform: translateY(-6px); } }
+/* Leave the region label its right-hand column beside the expanded sidebar. */
+@media (pointer: fine) and (min-width: 768px) and (max-width: 1120px) {
+  .stack:has(.course) {
+    left: 1rem;
+    width: min(25rem, calc(70% - 2rem));
+    transform: none;
+  }
+}
+@media (max-width: 600px) {
+  .stack { top: calc(4rem + env(safe-area-inset-top)); }
+  .course { padding: 10px 105px 10px 12px; }
+  .select { min-width: 82px; padding-inline: 6px; right: 9px; }
+  .stageName { font-size: .875rem; }
+  .notice { padding-right: 14px; gap: 10px; }
+}
+@media (max-height: 500px) {
+  .stack { top: calc(6px + env(safe-area-inset-top)); gap: 5px; }
+  .course { padding-block: 12px; }
+  .course p:last-child { display: none; }
+  .notice { padding-block: 6px; }
+  .art { height: 44px; width: 44px; }
+}
+/* On a phone in landscape the four emotes share the top edge. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .stack {
+    left: calc(.875rem + env(safe-area-inset-left));
+    transform: none;
+    width: min(25rem, calc(100% - 18rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 38rem) {
+  .stack { top: calc(3.75rem + env(safe-area-inset-top)); width: min(23rem, calc(100% - 2rem)); }
+}

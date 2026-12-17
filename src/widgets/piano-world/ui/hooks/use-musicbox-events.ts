@@ -39,28 +39,22 @@ export function useMusicBoxEvents(
     clearTimeout(claimTimer.current);
     claimTimer.current = undefined;
   }, []);
-  const announceBrooch = useCallback(() => {
-    showBanner(copy.broochTitle, copy.broochFound, "treasure");
-  }, [copy, showBanner]);
-
   const handleReply = useCallback((reply: MusicBoxReplyMessage) => {
     if (reply.ok) refreshCharacter();
     if (claimTimer.current === undefined) return;
     if (reply.ok) {
       clearClaim();
-      if (reply.reason === "granted") announceBrooch();
     } else if (!reply.retry) {
       clearClaim();
       say(copy.broochUnconfirmed);
     }
-  }, [announceBrooch, clearClaim, copy, refreshCharacter, say]);
+  }, [clearClaim, copy, refreshCharacter, say]);
 
   const award = useCallback(() => {
     if (isGuest) {
       if (!guestBrooch) {
         setGuestBrooch(true);
         equipGuestBrooch();
-        announceBrooch();
       }
       return;
     }
@@ -79,7 +73,7 @@ export function useMusicBoxEvents(
       claimTimer.current = setTimeout(claim, 1500);
     };
     claimTimer.current = setTimeout(claim, 0);
-  }, [isGuest, guestBrooch, setGuestBrooch, equipGuestBrooch, announceBrooch, ownsBrooch,
+  }, [isGuest, guestBrooch, setGuestBrooch, equipGuestBrooch, ownsBrooch,
     sendMusicBox, clearClaim, refreshCharacter, say, copy]);
 
   /** the tune's notes still to come (cancelled by any trip, so it can't ring on somewhere else) */
