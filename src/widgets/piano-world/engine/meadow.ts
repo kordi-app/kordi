@@ -133,25 +133,6 @@ for (const side of [-1, 1]) {
   for (let i = 1; i <= 7; i++)
     place("Wall", side * (2.87 + i * 1.07), 35 - 0.059 * i * i, 1, 0.49, side * i * 0.094);
 }
-place("Bloom", 10.4, 20.5, 1.04, 0.59, 1.4);
-place("Bloom", -11, -21, 1.17, 0.59, 0.4);
-place("Bloom", 28, -9, 0.86, 0.59, -2);
-for (const [x, z, s] of [
-  [-9.1, 31, 1.04],
-  [6.9, 31, 1],
-  [-21.5, 19, 1.16],
-  [-16, -4, 0.94],
-  [9.7, -4.2, 0.88],
-  [26.5, 17, 0.97],
-  [23, -5.7, 1.18],
-  [-19, -17, 1.23],
-  [-12, -14, 0.81],
-  [16, -18, 0.98],
-  [-5, -28, 1.14],
-  [10, -28, 0.89],
-]) {
-  place("Oak", x, z, s, 0.46, x + z);
-}
 
 export function randomStream(seed: number) {
   let state = seed;
@@ -160,15 +141,9 @@ export function randomStream(seed: number) {
     return state / 4294967296;
   };
 }
-const random = randomStream(813);
-for (let i = 0; i < 592; i++) {
-  const x = random() * 91 - 45.5,
-    z = random() * 91 - 45.5;
-  const out = Math.max(Math.abs(x), Math.abs(z));
-  if (out < 29 || (Math.abs(x) < 13.6 && z > 26) || pathDistance(x, z) < 2.35) continue;
-  if (landmarks.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 12)) continue;
-  place(random() < 0.59 ? "Fir" : "Oak", x, z, 0.73 + random() * 0.64, 0.44, random() * 6.28);
-}
+
+// Keep the original stone positions and their collision shapes.
+const rockRandom = randomStream(1249474457);
 for (const [cx, cz] of [
   [-5, 21],
   [-11, 7],
@@ -190,16 +165,16 @@ for (const [cx, cz] of [
   [-30, -30],
 ]) {
   for (let i = 0; i < 6; i++) {
-    const x = cx + random() * 3 - 1.5,
-      z = cz + random() * 3 - 1.5;
-    const size = (i === 0 ? 1.48 : 0.35) + random() * 0.51;
+    const x = cx + rockRandom() * 3 - 1.5,
+      z = cz + rockRandom() * 3 - 1.5;
+    const size = (i === 0 ? 1.48 : 0.35) + rockRandom() * 0.51;
     if (
       pathDistance(x, z) < size ||
       shore(x, z) < 0.11 ||
       clearings.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + size)
     )
       continue;
-    place(i % 3 === 2 ? "Pebble" : "Moss", x, z, size, 0.78, random() * 6.28);
+    place(i % 3 === 2 ? "Pebble" : "Moss", x, z, size, 0.78, rockRandom() * 6.28);
   }
 }
 

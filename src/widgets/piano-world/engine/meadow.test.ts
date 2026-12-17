@@ -46,6 +46,13 @@ describe("Windflower Meadow", () => {
         }
       }
   });
+  it("has no tree colliders in the field, along the trails or at the gate", () => {
+    const kinds = new Set(landmarks.map((prop) => prop.kind));
+    expect(kinds).toEqual(new Set(["Mill", "Lamp", "Wall", "Moss", "Pebble"]));
+    for (const [x, z] of [[-9.1, 31], [6.9, 31], [10.4, 20.5], [26.5, 17], [-11, -21], [-5, -28]]) {
+      expect(terrainBlocked(meadowTerrain, x, z, fieldHeight(x, z))).toBe(false);
+    }
+  });
   it("keeps the playable area of each clearing free of blockers", () => {
     for (const { x, z, r } of clearings) {
       for (let a = -r; a <= r; a += 0.4)
@@ -58,12 +65,8 @@ describe("Windflower Meadow", () => {
         }
     }
   });
-  it("blocks the mill, tree trunks and all parts of the lake including its curved ends", () => {
+  it("blocks the mill and all parts of the lake including its curved ends", () => {
     expect(terrainBlocked(meadowTerrain, windmill.x, windmill.z, 6)).toBe(true);
-    for (const { kind, x, z } of landmarks)
-      if (["Fir", "Oak", "Bloom"].includes(kind)) {
-        expect(terrainBlocked(meadowTerrain, x, z, fieldHeight(x, z))).toBe(true);
-      }
     for (let i = -40; i <= 40; i++)
       for (let j = -31; j <= 31; j++) {
         const x = pond.x + i * 0.25,

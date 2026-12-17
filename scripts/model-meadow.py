@@ -17,7 +17,6 @@ wood, oak, trim = "57352e", "986046", "cc925c"
 plaster, slate, ink = "ffe7b9", "497581", "393949"
 brass, glass = "f3b74f", "ffc567"
 stone = ["948882", "b29f8e", "c5b6a3", "a99d97", "d4be9c"]
-leaves = ["487850", "75a347", "9fb846", "376456"]
 
 
 def rgb(col, k=1):
@@ -221,82 +220,11 @@ def tuft(x,y,z,w,h,d,col,n=9,m=5,rough=.18,moss=False):
     mesh(pts,polys,shades,True)
 
 
-def grove():
-    for name,hero,far in [("Oak",False,False),("Bloom",True,False),("Grove",False,True)]:
-        H=5.1 if not hero else 6.6
-        size=1.43 if hero else 1
-        limbs=[(0,-.42,0),(.14,1.44,-.02),(-.24,H*.56,.09),(.34,H*.74,0)]
-        for i in range(3):
-            rod(limbs[i],limbs[i+1],(.43-.083*i)*size,wood,7 if far else 12,(.36-.085*i)*size,True)
-        if not far:
-            for j in range(7):
-                a=j*tau/7
-                rod((.09,1.11,0),(cos(a)*.88,-.11,sin(a)*.86),.24,"634331",8,.117,True)
-        for i in range(12 if hero else 7):
-            a=i*2.4
-            r=size*rng.uniform(1.52,2.26)
-            top=H+rng.uniform(-.87,.48)
-            x,z=r*cos(a),r*sin(a)
-            if not far:
-                b=(x*.64,top-1.51,z*.64)
-                rod(limbs[1+i%2],b,.205*size,"6c4137",9,.118,True)
-                rod(b,(x,top,z),.147,"704239",8,.068,True)
-                if hero and i%2==0:
-                    u,v=x*.8,z*.8
-                    rod((u,top-1.14,v),(u,top-2.56,v),.018,brass,5)
-                    for j in range(3):
-                        q=u+(j-1)*.14
-                        rod((q,top-2.31,v),(q,top-3+j*.117,v),.052,brass,7)
-                    arc(u,top-2.29,v,.239,.031,.044,brass,0,pi,12)
-            def leaf():
-                return rng.choice(["fff1db","ffb4ad","f0888c","ffccb4","ff9c98"] if hero else
-                                  ["91bf5b","5b9f55","7db751","b4d860","72ae4c"])
-            if far:
-                tuft(x,top,z,1.46,1.42,1.51,leaf(),7,4,.24)
-                continue
-            # Clusters branch into sprays. Orient each leaf around its own tangent
-            # and lift its upper face, so the canopy has a ragged outline from above.
-            for j in range(7 if hero else 5):
-                t=j*2.4+a
-                cx=x+size*cos(t)*.92
-                cy=top+rng.uniform(-.79,1.05)
-                cz=z+size*sin(t)*.9
-                col=leaf()
-                R=rng.uniform(.72,1.13)
-                tuft(cx,cy,cz,R,R*.79,R,col,8,4,.19)
-                for k in range(22 if hero else 16):
-                    v=rng.uniform(-.8,1)
-                    phi=2.4*k+j
-                    u=R*sqrt(1-v*v)
-                    pt=V((cx+u*cos(phi),cy+R*.82*v,cz+u*sin(phi)))
-                    direction=V((cos(phi),rng.uniform(-.6,1),sin(phi)))*rng.uniform(.22,.37)
-                    wing=V((-sin(phi),rng.uniform(-.46,.46),cos(phi)))*.146
-                    tip=pt+direction
-                    cols=[rgb(col,.8),rgb(col,1.06),rgb(leaf(),1.1),rgb(col,.93)]
-                    mesh([pt-direction*.43,pt+wing,tip-direction*.14+wing*.55,tip-direction*.14-wing*.55,pt-wing],[(0,1,2,3,4)],[*cols[:3],*cols[2:]],True)
-        for j in range(3 if far else 7):
-            a=j*2.4
-            tuft(cos(a)*size,H+.46+sin(j)*.47,sin(a)*size,1.16,.98,1.16,leaf(),7 if far else 10,4 if far else 5,.14)
-        piece(name)
-    for n in ("Fir","Pine"):
-        rod((0,-.5,0),(0,7.63,0),.38,wood,7,.061)
-        for i in range(5):
-            r=2.15-i*.345
-            h=1.72+1.25*i
-            col=["266956","326e57","368563","429066","6baf70"][i]
-            tuft(0,h+.94,0,r,1.68,r,col,9,4,.31)
-            if n=="Fir":
-                for j in range(8):
-                    a=j*tau/8+i
-                    tuft(cos(a)*r*.68,h+.58+sin(j*6.6)*.29,sin(a)*r*.68,r*.57,.88,r*.55,col,6,3,.24)
-        piece(n)
+def rocks():
     tuft(0,.29,0,1,.67,.88,"a09a85",12,6,.21,True)
     piece("Moss")
     tuft(0,.2,0,1,.59,.84,"a19b90",10,5,.23)
     piece("Pebble")
-    for i in range(7):
-        tuft(.47*cos(i),.43+rng.random()*.3,.44*sin(i),.59,.552,.632,rng.choice(leaves),6,3,.36)
-    piece("Briar")
 
 
 def herbs():
@@ -399,7 +327,7 @@ try:
     bpy.context.window.scene=scene
     mill()
     lantern()
-    grove()
+    rocks()
     herbs()
     village_edge()
     def option(key,name):

@@ -53,7 +53,7 @@ function grassland() {
       const dx = x - t.x,
         dz = z - t.z;
       if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
-      const r = t.kind === "Oak" || t.kind === "Bloom" ? 3.92 : t.radius + 1.38;
+      const r = t.radius + 1.38;
       light = Math.min(light, 0.51 + 0.49 * smooth((dx * dx + dz * dz) / (r * r)));
     }
     shade.multiplyScalar((0.92 + 0.14 * rand()) * light);
@@ -72,7 +72,6 @@ function grassland() {
 
 type Plant = { x: number; y: number; z: number; angle: number; size: number; h: number; paint: T.Color };
 function seedField() {
-  const rand = randomStream(44183);
   const kinds = new Map<string, Plant[]>();
   function add(
     kind: string,
@@ -94,26 +93,22 @@ function seedField() {
   add("Chimes", 0, 35, 1, 0);
   add("Rooftop", -4.2, 45, 1.05, -0.16, "#fffef5", fieldHeight(-4.2, 45) - 0.94);
   add("Rooftop", 4.8, 48, 0.91, 0.23, "#ded0ff", fieldHeight(4.8, 48) - 1.13);
-  for (let i = 0; i < 128; i++) {
-    const a = i * 2.4,
-      r = 49 + rand() * 13;
-    add(i % 3 === 0 ? "Grove" : "Pine", r * Math.cos(a), r * Math.sin(a), 1 + rand() * 1.15, a, "#a8cbd6");
-  }
+  // Independent seeds preserve the flower, reed and stone patches when grass density changes.
+  const grassRandom = randomStream(3221745047);
   const greens = ["#f9ffdd", "#dbffcc", "#bdee9d", "#d1edb4"];
   for (let i = 0; i < 14200; i++) {
-    const x = 84 * rand() - 42,
-      z = 84 * rand() - 42,
+    const x = 84 * grassRandom() - 42,
+      z = 84 * grassRandom() - 42,
       d = shore(x, z),
       path = pathDistance(x, z);
     if (d < 0.038 || path < -0.06) continue;
     const short = clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
     const patch = 0.5 + 0.29 * Math.cos(x * 0.61 + z * 0.73) + 0.21 * Math.sin(z * 1.74 - x * 0.28);
-    if (patch + rand() < 0.6) continue;
-    const size = (0.71 + rand() * 0.72) * (short ? 0.46 : 1) * (0.68 + patch * 0.63);
-    add("Grass", x, z, size, rand() * 6.28, greens[i % 4]);
-    if (!short && path > 0.33 && rand() < 0.024 && Math.abs(x) > 8)
-      add("Briar", x, z, 0.46 + rand() * 0.52, rand() * 6.28);
+    if (patch + grassRandom() < 0.6) continue;
+    const size = (0.71 + grassRandom() * 0.72) * (short ? 0.46 : 1) * (0.68 + patch * 0.63);
+    add("Grass", x, z, size, grassRandom() * 6.28, greens[i % 4]);
   }
+  const rand = randomStream(2832840847);
   // Drifts of one species follow the hill instead of evenly spaced individual flowers.
   for (let i = 0; i < 430; i++) {
     const cx = rand() * 72 - 36,
@@ -231,7 +226,7 @@ export function buildMeadow(source: T.Group) {
   wheel.castShadow = true;
   group.add(wheel);
   const tmp = new T.Object3D();
-  // Pad bounds for camera turns, wind displacement and tall trees casting shadows off screen.
+  // Pad bounds for camera turns and wind displacement between visibility updates.
   const frustum = new T.Frustum(),
     projection = new T.Matrix4(),
     sphere = new T.Sphere();
@@ -240,26 +235,25 @@ export function buildMeadow(source: T.Group) {
   let aspectScale = 0;
   const batches: T.InstancedMesh[] = [];
   const update: ((x: number, z: number) => void)[] = [];
-  function batch(kind: string, items: Plant[], near: number, far: number, cast: boolean, breeze = false) {
+  function batch(kind: string, items: Plant[], far: number, breeze: boolean) {
     const mesh = new T.InstancedMesh(shape(kind), breeze ? leaf : matte, items.length);
     mesh.name = kind;
-    mesh.castShadow = cast;
+    mesh.castShadow = far === Infinity;
     mesh.receiveShadow = true;
-    const dynamic = near > 0 || far < Infinity;
-    const tall = ["Grove", "Pine", "Oak", "Fir"].includes(kind);
+    const dynamic = far < Infinity;
     function fill(x: number, z: number) {
       let count = 0;
       for (const t of items) {
         const d = (t.x - x) ** 2 + (t.z - z) ** 2;
-        if (d < near * near || d >= far * far) continue;
+        if (d >= far * far) continue;
         if (dynamic) {
-          sphere.center.set(t.x, t.y + (tall ? 4 * t.size : 0.45), t.z);
-          sphere.radius = tall ? 11 + 7 * t.size : 5 + 1.6 * t.size;
+          sphere.center.set(t.x, t.y + 0.45, t.z);
+          sphere.radius = 5 + 1.6 * t.size;
           if (!frustum.intersectsSphere(sphere)) continue;
         }
         tmp.position.set(t.x, t.y, t.z);
         tmp.rotation.y = t.angle;
-        const fade = !cast && far < 34 && d > (far - 5) ** 2 ? smooth((far - Math.sqrt(d)) / 5) : 1;
+        const fade = dynamic && d > (far - 5) ** 2 ? smooth((far - Math.sqrt(d)) / 5) : 1;
         tmp.scale.set(t.size * fade, t.h * fade, t.size * fade);
         tmp.updateMatrix();
         mesh.setMatrixAt(count, tmp.matrix);
@@ -276,19 +270,9 @@ export function buildMeadow(source: T.Group) {
     group.add(mesh);
   }
   for (const [kind, items] of seedField()) {
-    const tree = kind === "Oak" || kind === "Fir";
     const breeze = ["Grass", "Daisy", "Poppy", "Sage", "Reeds"].includes(kind);
-    const near = tree
-      ? 22
-      : breeze
-        ? 23
-        : kind === "Pebble" || kind === "Briar" || kind === "Lily"
-          ? 31
-          : kind === "Pine" || kind === "Grove"
-            ? 76
-            : Infinity;
-    batch(kind, items, 0, near, !breeze && !["Pine", "Grove", "Lily", "Pebble"].includes(kind), breeze);
-    if (tree) batch(kind === "Oak" ? "Grove" : "Pine", items, near, 74, false);
+    const far = breeze ? 23 : kind === "Pebble" || kind === "Lily" ? 31 : Infinity;
+    batch(kind, items, far, breeze);
   }
   let prevX = Infinity,
     prevZ = Infinity;

@@ -160,8 +160,9 @@ PNG에는 현재 조명과 시점이 반영되고, 파일 이름에 모델·동�
 - 게스트의 취소와 재진입은 `e2e/yeoul.spec.ts`, 직접 링크는 `e2e/world-map-smoke.spec.ts`에서 확인해요. `pnpm qa:account`로 `qa/world-member.spec.ts`의 로그인 후 입장, 귀환, 회원 재입장까지 검증해요.
 
 - `pnpm storybook`에서 **Piano world → Windflower Meadow → Walk**를 열어요. 게임의 이동, 점프와 시점 회전을 사용해요. 미리보기의 위치 선택과 전경 버튼은 실제 월드 HUD에 들어가지 않아요.
+- 캐릭터나 몬스터가 나무에 가리지 않도록 초원 전체와 배경에 나무나 관목을 배치하지 않아요.
 - `engine/meadow.ts`에서 길과 물가, 빈터 두 곳, 지면과 충돌을 함께 정해요. `ui/meadow/field.ts`에서 풀과 꽃을 심고 거리와 카메라 방향에 맞게 나눠 그려요.
-- 클라이언트 루트에서 Blender 4.5로 `blender -b -t 2 -P scripts/model-meadow.py`를 실행하면 풍차와 식생, 돌담 등 20개 모델이 `public/world/models/meadow.glb`로 저장돼요.
+- 클라이언트 루트에서 Blender 4.5로 `blender -b -t 2 -P scripts/model-meadow.py`를 실행하면 풍차와 풀, 들꽃, 돌담 등 14개 모델이 `public/world/models/meadow.glb`로 저장돼요.
 
 ### 그랜드 홀 식생과 그림자
 
