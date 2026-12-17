@@ -14,6 +14,7 @@ const FADE_MS = 260;
 const VISIT_KEY = storageKey("world.course-visit");
 
 interface RegionEntry {
+  promptLogin?: boolean;
   region: RegionId;
   from: RegionId | null;
 }
@@ -57,6 +58,10 @@ export function portalEntry(from: RegionId, to: RegionId, rewards: readonly Rewa
 
 /** Members' course clears live on their character; guests' clears live in this browser. */
 export function resolveRegionLink(link: ReturnType<typeof readRegionLink>, memberRewards: readonly RewardId[] | null): RegionEntry {
+  // Keep guests at the village end of the path even on a pasted URL or expired session.
+  if (link.region === "meadow" && memberRewards === null) {
+    return { region: "yeoul", from: "meadow", promptLogin: true };
+  }
   if (link.visit) return link.visit;
   const cleared = (course: CourseId) => memberRewards === null
     ? hasCleared(course)

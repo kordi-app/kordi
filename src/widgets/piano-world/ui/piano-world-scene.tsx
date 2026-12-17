@@ -65,7 +65,7 @@ import { FrameProbe } from "./frame/frame-probe";
 import { PerformancePanel } from "./hud/performance-panel";
 import { useWorldMetrics } from "./hooks/use-world-metrics";
 import { FirstFrames } from "./first-frames";
-import { ChordCardPanel, WarpPanel, WishPanel } from "./interaction-panels";
+import { ChordCardPanel, MeadowLoginPanel, WarpPanel, WishPanel } from "./interaction-panels";
 import { World, type WorldDisplay, type WorldEvents } from "./world";
 import { rememberGuestName } from "./hooks/guest-name";
 
@@ -154,7 +154,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
     syncMusic(region.music);
   }, [syncMusic, region.music, audio.audio]);
   const audioApi = useMemo(() => ({ startAudio, isOn, chime }), [startAudio, isOn, chime]);
-  const interactions = useInteractions(copy, audioApi, bumpCelebrate);
+  const interactions = useInteractions(copy, audioApi, bumpCelebrate, initialEntry.promptLogin ? { kind: "meadowLogin" } : null);
   const { interact, nearbyRef, panelRef, setPanel, setNearby, say, reset: resetInteractions } = interactions;
 
   const harbor = useWorldHarbor(owner);
@@ -357,7 +357,11 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
     [enterCourse, enterDream, enterCave, enterMusicBox],
   );
   const handlePortal = useCallback(
-    (to: Destination, preserveBanner = false) =>
+    (to: Destination, preserveBanner = false) => {
+      if (to === "meadow" && isGuest) {
+        setPanel({ kind: "meadowLogin" });
+        return;
+      }
       travel(to, rewards, (next) => {
         setStagesOpen(false);
         leaveDream();
@@ -372,8 +376,11 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
         if (arrive && !preserveBanner) showBanner(copy.regions[next.id], arrive, "place");
         arrivals[next.feature]?.(next);
         if (isOn()) switchInstrument(next.instrument);
-      }),
+      });
+    },
     [
+      isGuest,
+      setPanel,
       travel,
       rewards,
       leaveDream,
@@ -693,6 +700,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
             onPlay={() => interactions.strum(panel.card.midi)}
           />
         ) : null}
+        {panel?.kind === "meadowLogin" ? <MeadowLoginPanel onClose={closePanel} /> : null}
         {panel?.kind === "warp" ? (
           <WarpPanel from={panel.from} awake={awake} copy={copy} onClose={() => setPanel(null)} onWarp={warpTo} />
         ) : null}

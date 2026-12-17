@@ -15,6 +15,15 @@ function openLink(region: string, saved?: unknown, guestCloudsBest?: number) {
   return readRegionLink();
 }
 
+describe("meadow access", () => {
+  it("stops a guest link at the north gate and lets a member through without course rewards", () => {
+    const link = openLink("meadow", { region: "meadow", from: "yeoul" });
+    expect(resolveRegionLink(link, null)).toEqual({ region: "yeoul", from: "meadow", promptLogin: true });
+    expect(resolveRegionLink(link, [])).toEqual({ region: "meadow", from: null });
+    expect(resolveRegionLink(openLink("yeoul"), null)).toEqual({ region: "yeoul", from: null });
+  });
+});
+
 describe("course links and reloading a portal arrival", () => {
   it("takes the waterfall entrance straight to the highest unlocked start", () => {
     expect(portalEntry("hall", "clouds", [])).toEqual({ region: "clouds", from: null });

@@ -203,8 +203,8 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   const island = region.island === true;
   const hallShaders = useMemo(() => island ? new HallShaderWarmup() : null, [island]);
   const keep = region.id === "citadel";
-  const village = region.id === "yeoul";
-  const outdoors = island || keep || village;
+  const countryside = region.id === "yeoul" || region.id === "meadow" ? region.id : null;
+  const outdoors = island || keep || countryside !== null;
   const sunBudget = useMemo(() => outdoors ? new SunShadowBudget() : null, [outdoors]);
   const renderer = useThree((state) => state.gl);
   const planes = useMemo(createForeground, []);
@@ -267,7 +267,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     }
     for (const frame of regionFrames.current.frames) frame.enter?.(clock.getElapsedTime());
     keepCamera.current.ready = false;
-    if (keep || village) orbit.current = { yaw: 0, pitch: defaultPitch };
+    if (keep || countryside) orbit.current = { yaw: 0, pitch: defaultPitch };
     const cameraY = view.current.fixedFloor ?? s.pos.y;
     camera.position.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
     lookTarget.current.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2);
@@ -386,7 +386,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       } else if (pad.rotation.x !== -Math.PI / 2 || pad.rotation.z) {
         pad.rotation.set(-Math.PI / 2, 0, 0);
       }
-      const clearance = stair ? stair.rise * .5 + .012 : keep || village ? .072 : .012 + .064 * passage;
+      const clearance = stair ? stair.rise * .5 + .012 : keep || countryside ? .072 : .012 + .064 * passage;
       pad.position.set(s.pos.x, ground.height + clearance, s.pos.z);
       pad.material.uniforms.strength.value = (course || outdoors ? .59 : .38) * Math.max(0,1-gap/2.2);
     }
@@ -697,9 +697,9 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     if (keep) {
       followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, cameraY,
         yaw, cameraOffset, dt, orbit.current.pitch);
-    } else if ((island || village || course) && !tackle) {
+    } else if ((island || countryside || course) && !tackle) {
       near = followHall(hallCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt,
-        course ? "course" : village ? "yeoul" : "hall");
+        course ? "course" : countryside ?? "hall");
     } else {
       hallCamera.current.ready = false;
       camera.position.lerp(wantCamera, follow);

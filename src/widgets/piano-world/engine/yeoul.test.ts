@@ -7,16 +7,22 @@ import { bankHeight, bridgeTop, creekZ, villageTerrain, villageTrees } from "./y
 
 describe("the village beyond the drum valley", () => {
   it("keeps the statue path, forest fork and both arrivals clear", () => {
+    expect(arrivalPoint("yeoul", "meadow")).toMatchObject({ x: 4, z: -14.5 });
     const portal = REGIONS.hall.portals.find((p) => p.to === "yeoul")!;
     for (let z = -18; z >= -37; z -= 0.1) expect(terrainBlocked(TERRAINS.island, 76, z, 0)).toBe(false);
     for (let x = 76; x <= portal.x; x += 0.1) expect(terrainBlocked(TERRAINS.island, x, portal.z, 0)).toBe(false);
     for (const [id, previous] of [
       ["hall", "yeoul"],
       ["yeoul", "hall"],
+      ["yeoul", "meadow"],
+      ["meadow", "yeoul"],
     ] as const) {
       const { x, z, y = 0 } = arrivalPoint(id, previous);
       const gate = REGIONS[id].portals.find((p) => p.to === previous)!;
-      expect(Math.hypot(x - gate.x, z - gate.z)).toBeGreaterThan(PORTAL_RADIUS);
+      const distance = Math.hypot(x - gate.x, z - gate.z);
+      expect(distance).toBeGreaterThan(PORTAL_RADIUS);
+      expect(distance).toBeLessThan(6);
+      expect(groundAt(REGIONS[id], gate.x, gate.z, gate.y ?? 0).height).toBeCloseTo(gate.y ?? 0);
       expect(groundAt(REGIONS[id], x, z, y).height).toBeCloseTo(y);
     }
   });

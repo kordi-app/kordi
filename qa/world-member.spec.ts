@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openWorld, walkUntilMoved } from "../e2e/world";
+import { collectErrors, openWorld, teleport, waitForRegion, walkUntilMoved, where } from "../e2e/world";
 import type { ApiSchema } from "../src/shared/api";
 
 async function joinAsMember(page: Page) {
@@ -60,4 +60,49 @@ test("a second device takes over the same member's single world character", asyn
   } finally {
     await mobile.close();
   }
+});
+
+test("the village gate resumes in the meadow after Google login and admits a returning member directly", async ({ page }) => {
+  const errors = collectErrors(page);
+  const welcomes: string[] = [];
+  page.on("websocket", socket => {
+    if (new URL(socket.url()).pathname !== "/ws/world") return;
+    socket.on("framereceived", ({ payload }) => {
+      const packet = JSON.parse(String(payload));
+      if (packet.t === "welcome") welcomes.push(packet.region);
+    });
+  });
+
+  await openWorld(page, "yeoul");
+  await teleport(page, { x: 4, y: 1.2, z: -14.5 });
+  await expect.poll(async () => (await where(page)).z).toBeCloseTo(-14.5);
+  await page.keyboard.down("ArrowUp");
+  const prompt = page.getByRole("dialog", { name: "로그인이 필요합니다" });
+  await expect(prompt).toBeVisible();
+  await page.keyboard.up("ArrowUp");
+  const model = page.waitForResponse(r => r.url().endsWith("/world/models/meadow.glb"));
+  await prompt.getByRole("button", { name: "Google로 로그인" }).click();
+  await expect(page).toHaveURL(/\/ko\?region=meadow/);
+  expect((await model).ok()).toBe(true);
+  await waitForRegion(page, "meadow");
+  await expect.poll(() => welcomes).toContain("meadow");
+  const entrance = await where(page);
+  expect(entrance.z).toBeCloseTo(29.25);
+  expect(entrance.y).toBeCloseTo(5.97);
+
+  await page.keyboard.down("ArrowDown");
+  await waitForRegion(page, "yeoul");
+  await page.keyboard.up("ArrowDown");
+  const village = await where(page);
+  expect(village.x).toBeCloseTo(4);
+  // The held down key can move the player a few frames before Playwright releases it.
+  expect(Math.abs(village.z - (-14.5))).toBeLessThan(1);
+  await expect.poll(() => welcomes.at(-1)).toBe("yeoul");
+
+  await page.keyboard.down("ArrowUp");
+  await waitForRegion(page, "meadow");
+  await page.keyboard.up("ArrowUp");
+  await expect(prompt).toHaveCount(0);
+  await expect.poll(() => welcomes.at(-1)).toBe("meadow");
+  expect(errors).toEqual([]);
 });

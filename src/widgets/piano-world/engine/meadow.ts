@@ -1,7 +1,9 @@
+import { WORLD_CONTRACT } from "./world-contract";
 import { buildTerrain, type Solid } from "./terrain";
 
-export const meadowBounds = { x: 40, zMin: -39, zMax: 39 };
-export const entrance = { x: 0, z: 29.25 };
+const { bounds, entry } = WORLD_CONTRACT.meadow;
+export const meadowBounds = { x: bounds.maxAbsX, zMin: -bounds.maxAbsZ, zMax: bounds.maxAbsZ };
+export const entrance = entry;
 export const windmill = { x: -17, z: 5 };
 export const pond = { x: 18.1, z: 7, width: 8.1, depth: 6.2, level: 1.1 };
 export const clearings = [

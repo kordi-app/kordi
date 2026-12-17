@@ -652,12 +652,20 @@
         "whale": "Moon-Whale Sea",
         "cave": "Cave of Sleeping Stars",
         "yeoul": "Yeoul Village",
+        "meadow": "Windflower Meadow",
         "citadel": "Windanchor Keep",
         "salon": "Prism Salon",
         "musicbox": "Inside the Music Box"
       },
+      "meadowGate": {
+        "title": "Sign in required",
+        "description": "Sign in with Google to enter the hunting field.",
+        "login": "Sign in with Google",
+        "back": "Go back"
+      },
       "regionArrive": {
         "yeoul": "Cross the stone bridge to the watermill and the old zelkova square",
+        "meadow": "Return to Yeoul Village through the portal between the lanterns to the south",
         "citadel": "Climb the walls or follow the canal to the hanging ship",
         "hall": "Where every road begins",
         "neon": "Sidewalk loop · Pixel mural · Record shop alley",

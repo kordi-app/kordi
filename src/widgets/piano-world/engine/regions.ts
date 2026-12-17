@@ -1,3 +1,5 @@
+import { bankHeight } from "./yeoul";
+import { entrance, fieldHeight, meadowBounds } from "./meadow";
 import { KEEP_DAY } from "./day-night";
 import { WORLD_CONTRACT } from "./world-contract";
 import type { Arrival } from "./physics";
@@ -15,14 +17,12 @@ import { STATUE, STATUE_ARRIVAL } from "./statue";
 import type { TerrainId } from "./terrains";
 
 /**
- * The piano world is a hub (the Grand Hall) with portals out to themed
- * regions, each of which has a single portal back. Every region shares the
- * same 88-key floor — what changes is the instrument it plays and the light
- * it is played in. Adding a region is a data change here (plus copy and,
- * optionally, decor), not a scene change.
+ * Portals link the Grand Hall, themed stages, and outdoor paths such as
+ * Hall → Yeoul → Meadow. Each destination describes its own return points,
+ * keyboard or terrain, instrument and lighting.
  */
 
-export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon", "citadel", "yeoul"] as const;
+export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon", "citadel", "yeoul", "meadow"] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
 export function isRegionId(value: unknown): value is RegionId {
@@ -96,7 +96,7 @@ export const isDrawn = (portal: PortalDef) => !portal.arriveOnly && !portal.invi
  * - cave: the cave of sleeping stars — pitch dark unless you wear the cosmic crown (cave.ts)
  * - musicbox: inside the music box — a steel comb to walk on and a tune to step back together (music-box.ts)
  */
-export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon" | "citadel" | "yeoul";
+export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon" | "citadel" | "yeoul" | "meadow";
 
 export interface RegionDef {
   id: RegionId;
@@ -488,11 +488,25 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: "yeoul", feature: "yeoul", instrument: "synth-pad",
     bounds: { x: WORLD_CONTRACT.yeoul.bounds.maxAbsX, zMin: -WORLD_CONTRACT.yeoul.bounds.maxAbsZ, zMax: WORLD_CONTRACT.yeoul.bounds.maxAbsZ },
     terrain: "yeoul", floor: 0, entry: WORLD_CONTRACT.yeoul.entry, camera: DEFAULT_CAMERA,
-    portals: [{ to: "hall", x: 0, z: 21.5, y: 2, color: "#77ebbd", arrive: WORLD_CONTRACT.yeoul.entry }],
+    portals: [
+      { to: "hall", x: 0, z: 21.5, y: 2, color: "#77ebbd", arrive: WORLD_CONTRACT.yeoul.entry },
+      { to: "meadow", x: 4, z: -18, y: bankHeight(4, -18), color: "#ffdc79",
+        arrive: { x: 4, z: -14.5, y: bankHeight(4, -14.5) } },
+    ],
     theme: {
       background: "#bfdded", fog: [22, 61], floor: "#839b48", keyboardCase: "#593422",
       white: "#fff8de", whitePressed: "#e6bd76", black: "#232724", blackPressed: "#505c57", pressedGlow: null,
       sky: "#fff9e2", ground: "#978262", ambient: 1.5, sun: 2.4, sunColor: "#ffe2ae", dark: false, accent: "#77ebbd",
+    },
+  },
+  meadow: {
+    id: "meadow", feature: "meadow", instrument: "synth-pad",
+    bounds: meadowBounds, terrain: "meadow", floor: 0, entry: entrance, camera: DEFAULT_CAMERA,
+    portals: [{ to: "yeoul", x: 0, z: 35, y: fieldHeight(0, 35), color: "#77ebbd", arrive: entrance }],
+    theme: {
+      background: "#c6e8f3", fog: [26, 89], floor: "#839b48", keyboardCase: "#593422",
+      white: "#fff8de", whitePressed: "#e6bd76", black: "#232724", blackPressed: "#505c57", pressedGlow: null,
+      sky: "#fff9e2", ground: "#978262", ambient: 1.5, sun: 2.4, sunColor: "#fff2cf", dark: false, accent: "#ffdc79",
     },
   },
   citadel: {
@@ -571,7 +585,8 @@ export function arrivalPoint(to: RegionId, from: RegionId | null): Arrival {
   }
   // Prefer a floor-level portal back to where you came from
   const portal =
-    REGIONS[to].portals.find((p) => p.to === from && !p.y) ?? REGIONS[to].portals[0];
+    region.portals.find((p) => p.to === from && !p.y) ??
+    region.portals.find((p) => p.to === from) ?? region.portals[0];
   if (!portal) return { x: SPAWN.x, z: SPAWN.z };
   if (portal.arrive) return { ...portal.arrive };
   // Beside the portal (not behind it, where it would hide you from the

@@ -19,6 +19,7 @@ const CourseScene = lazy(() => import("./course-scene").then(({ CourseScene }) =
 const DreamSea = lazy(() => import("./dream-sea").then(({ DreamSea }) => ({ default: DreamSea })));
 const MusicBoxScene = lazy(() => import("./music-box").then(({ MusicBoxScene }) => ({ default: MusicBoxScene })));
 const NeonSalon = lazy(() => import("./neon-salon").then(({ NeonSalon }) => ({ default: NeonSalon })));
+const Meadow = lazy(() => import("./meadow/meadow").then(({ Meadow }) => ({ default: Meadow })));
 const Yeoul = lazy(() => import("./yeoul/village"));
 const Citadel = lazy(() => import("./citadel/citadel"));
 const NeonCity = lazy(() => import("./neon-city").then(({ NeonCity }) => ({ default: NeonCity })));
@@ -71,6 +72,8 @@ function RegionGround({ region, player, pressed, rewards, caveLight, hasNecklace
     return <CourseScene key={course.id} course={course} player={player} pressed={pressed} rewardOwned={rewards.includes(REWARD_OF[course.id])} />;
   }
   switch (region.feature) {
+    case "meadow":
+      return <Meadow player={player} />;
     case "yeoul":
       return <Yeoul player={player} />;
     case "citadel":

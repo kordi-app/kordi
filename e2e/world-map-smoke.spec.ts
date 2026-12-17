@@ -1,8 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { REGION_IDS } from "../src/widgets/piano-world/engine/regions";
-import { collectErrors, openWorld, seedGuest, where } from "./world";
+import { collectErrors, openWorld, seedGuest, waitForRegion, where } from "./world";
 
 for (const region of REGION_IDS) {
+  // The member entry with the actual model and authenticated channel runs in qa/world-member.spec.ts.
+  if (region === "meadow") {
+    test("a guest meadow link stops at the village gate before loading the field", async ({ page }) => {
+      const errors = collectErrors(page);
+      const assets: string[] = [];
+      page.on("request", r => { if (r.url().includes("/world/models/meadow.glb")) assets.push(r.url()); });
+      await page.goto("/ko?region=meadow&quality=minimal");
+      await waitForRegion(page, "yeoul");
+      await expect(page).toHaveURL(/region=yeoul/);
+      await expect(page.getByRole("dialog", { name: "로그인이 필요합니다" })).toBeVisible();
+      expect((await where(page)).z).toBeCloseTo(-14.5);
+      expect(assets).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+    continue;
+  }
   test(`${region} renders and reports a finite arrival position`, async ({ page }) => {
     await seedGuest(page, {
       bests: { clouds: 12000, night: 16000, ruins: 19000, lagoon: 22000, clockwork: 25000 },

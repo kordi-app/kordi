@@ -1,3 +1,4 @@
+import { meadowTerrain } from "./meadow";
 import { villageTerrain } from "./yeoul";
 import { citadelSolids } from "./citadel";
 import { CAVE_TERRAIN } from "./cave";
@@ -24,6 +25,7 @@ const marketFixtures: Solid[] = [
 export const TERRAINS = {
   island: ISLAND_TERRAIN,
   yeoul: villageTerrain,
+  meadow: meadowTerrain,
   neon: buildTerrain([...NEON_BUILDING_SOLIDS, ...NEON_RELAY_SOLIDS, ...NEON_ALLEY_SOLIDS, ...marketFixtures,
     { foot: { shape: "box", ...SALON_HOUSE }, bottom: 0, top: SALON_HOUSE.h },
   ]),

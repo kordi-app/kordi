@@ -4,7 +4,7 @@ import { defaultPitch, maxPitch, minPitch } from "../citadel/framing";
 
 /** Keyboard movement follows the same heading as the mouse-controlled view. */
 export function supportsMouseOrbit(region: RegionDef) {
-  return region.id === "citadel" || region.id === "yeoul" || region.island === true || !!region.course;
+  return region.id === "citadel" || region.id === "yeoul" || region.id === "meadow" || region.island === true || !!region.course;
 }
 
 /** Only a pointer that started on the scenery owns the view. A second thumb
@@ -16,8 +16,8 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, regio
   const hall = useRef({ yaw: 0, pitch: defaultPitch });
   const course = useRef({ yaw: 0, pitch: defaultPitch });
   const citadel = useRef({ yaw: 0, pitch: defaultPitch });
-  const village = useRef({ yaw: 0, pitch: defaultPitch });
-  const orbit = keep ? citadel : region.island ? hall : region.course ? course : region.id === "yeoul" ? village : touch;
+  const countryside = useRef({ yaw: 0, pitch: defaultPitch });
+  const orbit = keep ? citadel : region.island ? hall : region.course ? course : mouseOrbit ? countryside : touch;
   useEffect(() => {
     if (!enabled) return;
     let drag: { id: number; x: number; y: number; travel: number } | null = null;

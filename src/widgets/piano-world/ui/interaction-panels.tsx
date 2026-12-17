@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Anchor, Drum, LockKeyhole, MapPin, Piano, Waves, Waypoints, X, type LucideIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { Anchor, ArrowLeft, Drum, Flower2, LockKeyhole, LogIn, MapPin, Piano, Waves, Waypoints, X, type LucideIcon } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { GOOGLE_LOGIN_URL } from "@/features/auth";
+import { withNextParam } from "@/shared/lib/safe-next-path";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { Dialog } from "@/shared/ui/dialog";
+import { Dialog, DialogDescription } from "@/shared/ui/dialog";
 import type { ChordCard } from "../engine/chord-cards";
 import type { PianoWorldCopy } from "./copy";
 import { WARP_STONES, type WarpStoneId } from "../engine/island";
@@ -215,6 +217,34 @@ export function WarpPanel({
             })}
           </ul>
           {discovered < WARP_STONES.length && <p className={warp.hint}>{t("warpHint")}</p>}
+        </div>
+      </WorldMenuContent>
+    </Dialog>
+  );
+}
+
+export function MeadowLoginPanel({ onClose }: { onClose: () => void }) {
+  const locale = useLocale();
+  const t = useTranslations("home.world");
+  function signIn() {
+    window.location.assign(withNextParam(GOOGLE_LOGIN_URL, `/${locale}?region=meadow`));
+  }
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <WorldMenuContent icon={Flower2} title={t("meadowGate.title")} closeLabel={t("close")} className={warp.window}>
+        <div className={menu.panel}>
+          <p className="mb-2 text-sm font-medium text-[var(--menu-gold)]">{t("regions.meadow")}</p>
+          <DialogDescription className="mb-5 text-[var(--menu-ink)] break-keep">
+            {t("meadowGate.description")}
+          </DialogDescription>
+          <ul className={warp.destinations}>
+            <WorldDestination current={false} locked={false} icon={<LogIn size={21} strokeWidth={1.5} />} onSelect={signIn}>
+              {t("meadowGate.login")}
+            </WorldDestination>
+            <WorldDestination current={false} locked={false} icon={<ArrowLeft size={21} strokeWidth={1.5} />} onSelect={onClose}>
+              {t("meadowGate.back")}
+            </WorldDestination>
+          </ul>
         </div>
       </WorldMenuContent>
     </Dialog>

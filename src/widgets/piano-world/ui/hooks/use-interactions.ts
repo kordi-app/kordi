@@ -17,6 +17,7 @@ import type { MarketStop } from "../../engine/neon-stops";
 export type Panel =
   | { kind: "chordCard"; card: ChordCard }
   | { kind: "wish" }
+  | { kind: "meadowLogin" }
   | { kind: "neonMap"; x: number; z: number }
   | { kind: "salonMirror" }
   | { kind: "tailor" }
@@ -53,12 +54,12 @@ const PURR = [88, 91];
  * Walk-up interactions: which interactable is in reach, what happens when you
  * use it, and the transient UI it produces (speech, panels, tunes, effects).
  */
-export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebrate: () => void) {
+export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebrate: () => void, initialPanel: Panel | null = null) {
   const tVenue = useTranslations("venuePlay");
   const [nearby, setNearbyState] = useState<InteractableId | null>(null);
   const nearbyRef = useRef<InteractableId | null>(null);
-  const [panel, setPanelState] = useState<Panel | null>(null);
-  const panelRef = useRef<Panel | null>(null);
+  const [panel, setPanelState] = useState<Panel | null>(initialPanel);
+  const panelRef = useRef<Panel | null>(initialPanel);
   const [speech, setSpeech] = useState<string | null>(null);
   const [scene, setScene] = useState<InteractionScene>({
     petting: false,
