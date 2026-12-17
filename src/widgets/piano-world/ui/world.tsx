@@ -892,7 +892,7 @@ export const World = memo(function World({ region, arrival, hunt, sound, playerP
             }`} />
       </mesh>
       {hunt && <Battle session={hunt} sim={sim} pet={!!appearance.pet} sound={!!sound} />}
-      <KordiModel grip={hunt?.pose} weapon={hunt && <Sword session={hunt} />} catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
+      <KordiModel grip={hunt?.pose} weapon={hunt && ((skin) => <Sword session={hunt} skin={skin} />)} catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {(flameCrown || maestro || (cosmicCrown && region.feature !== "cave")) ? (
         <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : maestro ? "#82ffe2" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />
       ) : null}

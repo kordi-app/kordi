@@ -336,6 +336,13 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
     if (!swing.landed && swing.age >= swing.contact) {
       swing.landed = true;
       strike(h, swing, p, hasPet);
+      // A long render frame can already be well past the target. Spend that
+      // excess on hit stop so the frame we hold actually shows contact.
+      if (h.freeze > 0) {
+        const held = Math.min(h.freeze, swing.age - swing.contact);
+        swing.age -= held;
+        h.freeze -= held;
+      }
     }
     if (swing.age >= swing.duration) h.swing = null;
   }

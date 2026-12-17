@@ -10,7 +10,7 @@ import { cuts } from "./sword-motion";
 // at low frame rates and bounds the vertex count on high refresh displays.
 const hz = 144;
 const segments = Math.ceil(Math.max(...cuts.map(({ lead, follow }) => lead + follow)) * hz);
-const lifetime = 0.105;
+const lifetime = 0.115;
 
 function buildTrail() {
   const geometry = new T.BufferGeometry();
@@ -46,14 +46,20 @@ function buildTrail() {
       uniform float time, life;
       uniform vec3 tint;
       void main() {
-        float tail = clamp((time - ribbon.y) / life, 0., 1.);
-        float fade = 1. - smoothstep(.03, 1., tail);
+        // Taper both boundaries towards the old tip. The bright centre and
+        // the colour wash follow the same swept surface, including vertical cuts.
+        float age = clamp((time - ribbon.y) / life, 0., 1.);
+        float fade = (1. - smoothstep(.24, 1., age)) * smoothstep(0., .032, ribbon.y);
         float r = ribbon.x;
-        float edge = smoothstep(.91 + .04 * tail, .969, r) * (1. - smoothstep(.976, 1., r));
-        float glint = 1. - smoothstep(.0, .019, abs(r - .8 - .13 * tail));
-        float veil = smoothstep(.14 + .6 * tail, .97, r) * (1. - smoothstep(.92, 1., r));
-        float alpha = (.29 * veil + .76 * edge + .20 * glint) * fade;
-        gl_FragColor = vec4(mix(tint, vec3(1., 1., .92), edge), alpha);
+        float width = .36 * (1. - age * age) + .018;
+        float d = (.955 - r - .04 * age) / width;
+        float edge = 1. - smoothstep(.015, .16, abs(d));
+        float silk = (1. - smoothstep(.03, 1.22, d)) * smoothstep(-.2, .04, d);
+        float fine = 1. - smoothstep(0., .052, abs(d - .72 + age * .4));
+        float haze = smoothstep(.2 + .51 * age, .93, r) * (1. - smoothstep(.91, .998, r));
+        float alpha = clamp(.9 * edge + .55 * silk + .4 * fine + .24 * haze, 0., 1.) * fade;
+        vec3 water = mix(tint * .22, tint, smoothstep(.54, .91, r));
+        gl_FragColor = vec4(mix(water, vec3(.95, 1., 1.), edge + .32 * fine), alpha);
         #include <colorspace_fragment>
       }`,
   });
@@ -87,7 +93,7 @@ function buildTrail() {
       // Start a fresh strip on a new strike or a discontinuity such as a warp.
       if (swing !== previous || time < last || pivot.distanceToSquared(lastPivot) > 4) {
         previous = swing;
-        material.uniforms.tint.value.set(swing.stage === 3 ? "#53ffe1" : "#ffbf55");
+        material.uniforms.tint.value.set(swing.stage === 3 ? "#24f6b4" : "#22cdff");
         mesh.visible = false;
       } else if (time > 0) {
         // Recompute the most recent partial interval so the leading edge

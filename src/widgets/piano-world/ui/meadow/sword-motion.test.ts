@@ -58,3 +58,35 @@ it("uses movement to turn before impact and releases the locked direction on fol
   for (let i = 0; i < 25; i++) tick();
   expect(Math.cos(h.facing)).toBeGreaterThan(Math.cos(.5));
 });
+
+it.each([30, 60, 120])("lands each planted strike on the damage frame at %i fps", (fps) => {
+  const h = createHunt();
+  stepHunt(h, formingTime, player, 0, false);
+  const pose = createSwordPose();
+  const dt = 1 / fps;
+  h.facing = Math.PI;
+  h.held = true;
+  const contacts = [];
+  let lift = 0, coil = 0, follow = 0;
+  for (let i = 0; i < fps * 1.5; i++) {
+    stepHunt(h, dt, player, 0, false);
+    swingPose(pose, h.swing, dt);
+    if (h.swing?.stage === 0) {
+      coil = Math.max(coil, pose.twist);
+      follow = Math.min(follow, pose.twist);
+    }
+    lift = Math.max(lift, pose.bound);
+    if (!h.connected) continue;
+    const swing = h.swing!;
+    contacts.push(swing.stage);
+    expect(swing.age).toBeCloseTo(swing.contact);
+    expect(Math.abs(pose.yaw)).toBeLessThan(.1);
+    expect(pose.step).toBeGreaterThan(.1);
+    expect(pose.bound).toBeCloseTo(0);
+    expect(pose.sink).toBeGreaterThan(0);
+    if (swing.stage === 2) h.held = false;
+  }
+  expect(contacts).toEqual([0, 1, 2]);
+  expect(coil - follow).toBeGreaterThan(1.2);
+  expect(lift).toBeGreaterThan(.15);
+});

@@ -128,38 +128,77 @@ def sword():
           (-.13,.065,.065,navy),(.212,.071,.071,navy),(.249,.091,.091,gold)])
     for y in (-.11,-.05,.01,.07,.13,.19):
         band([(y,.073,.073,bronze),(y+.021,.074,.074,gold)])
-    # The fuller, bevels and cutting edges are separate planes.
-    section = [(1,0,"ffffff"),(.76,.58,"ebffff"),(.24,.94,"8fcbef"),
-               (.14,.92,"348bab"),(0,.84,"47d6dd"),(-.14,.92,"348bab"),
-               (-.24,.94,"6498cd"),(-.76,.58,"b9defd")]
+    # A broad leaf profile with a raised silver bevel and a recessed teal fuller.
+    # Keep the point and grip fixed so both the impact pose and trail still line up.
+    section = [(1,0,"e9faff"),(.76,.62,"ffffff"),(.7,.68,"b3edff"),
+               (.66,.71,"5296ce"),(.29,1,"75d5ff"),(.23,.98,"16345c"),
+               (.12,.88,"106780"),(0,.86,"83fff8"),(-.12,.88,"106780"),
+               (-.23,.98,"16345c"),(-.29,1,"3a90bd"),(-.66,.71,"679fcc"),
+               (-.7,.68,"e7ffff"),(-.76,.62,"d0f6ff")]
     section += [(-x,-z,c) for x,z,c in section]
+    profile = [(.30,.142,.076),(.52,.255,.096),(.60,.308,.112),
+               (.74,.281,.105),(.96,.267,.100),(1.31,.280,.098),
+               (1.49,.268,.088),(1.66,.216,.075),(1.89,.106,.049),(2.08,.002,.002)]
     def blade(i,j,a):
-        y,w,d = [(.29,.135,.074),(.51,.218,.075),(.72,.178,.065),
-                 (1.67,.128,.053),(1.84,.094,.039),(2.08,.002,.002)][i]
+        y,w,d = profile[i]
         x,z,c = section[j]
         return (w*x,y,d*z,c)
-    rings(6,len(section),blade)
+    rings(len(profile),len(section),blade)
     for side in (-1,1):
         def wing(i,j,a):
             t = i/10
             r = .097*(1-t**3)+.007
-            return (side*(.026+.425*t),.287+.16*t**3-.038*sin(pi*t)+r*cos(a),
+            return (side*(.026+.456*t),.287+.146*t**3-.064*sin(pi*t)+r*cos(a),
                     side*r*.81*sin(a),[edge,gold,bronze,bronze,gold,edge][j//2])
         rings(11,12,wing,reverse=True)
+        # Blue enamel ribbon inset in both faces of each quillon.
+        for face in (-1,1):
+            def enamel(i,j,a):
+                t = .22 + .65 * i/12
+                radius = .097*(1-t**3)+.007
+                band_width = .018 * sin(pi * i/12)**.7 + .001
+                return (side*(.026+.456*t),
+                        .287+.146*t**3-.064*sin(pi*t) + band_width*cos(a),
+                        face*(radius*.81 + .004*sin(a)), "105478" if j < 3 else "69e7de")
+            rings(13,6,enamel,reverse=side*face > 0)
     band([(.203,.097,.11,bronze),(.314,.21,.12,gold),(.418,.142,.094,edge),
           (.586,.052,.069,bronze)],8)
     for side in (-1,1):
         bead(0,.337,side*.096,.125,.161,.054,bronze,n=10)
         bead(0,.337,side*.121,.103,.14,.05,edge,n=10)
         bead(0,.337,side*.145,.078,.107,.045,"1ac8c8",n=8)
+        # A faceted gold kite ties the fuller to the cabochon.
+        bead(0,.659,side*.106,.071,.148,.023,gold,n=4)
+        bead(0,.660,side*.118,.041,.097,.016,"fff5c6",n=4)
+        bead(-.018,.374,side*.184,.022,.027,.010,"eaffff",n=8)
         bead(0,-.19,side*.076,.044,.04,.031,"37d6dd",n=8)
     finish("Cadence",False)
+
+
+def grasp():
+    # The palm, curled fingertips and opposing thumb are one draw, tinted by
+    # Kordi's skin material. The fingers meet on the far side of the grip.
+    bead(-.029,.005,-.038,.190,.166,.153,"fffdfb",n=18)
+    for level, size in [(-.085,.90),(.003,1.),(.09,.96)]:
+        def curl(i,j,a):
+            t = i/14
+            angle = -1.55 + t*3.43
+            pad = (.1 + .9*sin(pi*t)**.32)*size
+            radius = .108 + .034*sin(pi*t) + .067*pad*cos(a)
+            shade = "ffece0" if sin(a) < -.8 else "fffdfb"
+            return (radius*cos(angle),level + .057*pad*sin(a)-.018*t,
+                    radius*sin(angle),shade)
+        rings(15,12,curl,reverse=True)
+    bead(-.089,.033,.102,.117,.075,.083,"fff8ee",-.47,n=16)
+    bead(-.022,.012,.150,.078,.064,.062,"fffdfb",-.21,n=14)
+    finish("Grasp",True)
 
 
 try:
     bpy.context.window.scene = scene
     jelly()
     sword()
+    grasp()
     def option(key, name):
         choices = bpy.ops.export_scene.gltf.get_rna_type().properties[key].enum_items
         return next(e.identifier for e in choices if e.name.lower() == name)

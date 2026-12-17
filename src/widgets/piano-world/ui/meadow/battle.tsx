@@ -22,11 +22,12 @@ function geometry(source: T.Group, name: string) {
   return part.geometry as T.BufferGeometry;
 }
 
-export function Sword({ session }: { session: Session }) {
+export function Sword({ session, skin }: { session: Session; skin: T.MeshStandardMaterial }) {
   const shapes = useShapes();
   const blade = useRef<T.Mesh>(null);
   return (
     <>
+      <mesh scale={0.65} geometry={geometry(shapes, "Grasp")} material={skin} castShadow />
       <mesh ref={blade} scale={0.65} geometry={geometry(shapes, "Cadence")}>
         <meshStandardMaterial vertexColors roughness={0.27} metalness={0.18} />
       </mesh>

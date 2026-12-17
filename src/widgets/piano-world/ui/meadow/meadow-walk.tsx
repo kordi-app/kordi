@@ -237,7 +237,7 @@ function Explore({
         scale={1.6}
         motion={motion}
         grip={session.pose}
-        weapon={<Sword session={session} />}
+        weapon={(skin) => <Sword session={session} skin={skin} />}
         appearance={pet ? { ...DEFAULT_APPEARANCE, pet: "moon-whale" } : DEFAULT_APPEARANCE}
       />
     </>
