@@ -1,3 +1,4 @@
+import { specimen } from "./fish-record";
 import { feedingFactor } from "../world-clock";
 import type { CastTarget } from "../fishing-target";
 import { SCAN_RADIUS, routeRange } from "../swim-route";
@@ -8,6 +9,7 @@ import catalog from "./fishing-encounters.json";
 export const ENCOUNTER_VERSION = catalog.version;
 export const SPLASH_MS = catalog.splashMs;
 export const SEARCH_MS = catalog.searchMs;
+export const LONG_FISH_MM = 600;
 const SEARCH_END = SPLASH_MS + SEARCH_MS;
 
 export const FOODS = ["basic", "insect", "bottom", "minnow", "plankton"] as const;
@@ -33,8 +35,24 @@ export type Encounter = {
   taps: number[]; // milliseconds before the decisive signal
 };
 type Water = (p: CastTarget) => boolean;
-type Candidate = { fish: Fish; key: string; generation: number; from: CastTarget; via?: CastTarget; distance: number; travel: number; notice: number };
+type Candidate = { fish: Fish; key: string; generation: number; from: CastTarget; facing: number; via?: CastTarget; distance: number; travel: number; notice: number };
 const distance = (a: CastTarget, b: CastTarget) => Math.hypot(a.x - b.x, a.z - b.z);
+
+// Match FishingEncounters.approachMs. Budget the turn only after selection:
+// turning speed must never change the winner or disqualify a reachable fish.
+export function approachMs(mm: number, travel: number, from: CastTarget, facing: number, target: CastTarget, via?: CastTarget) {
+  if (mm < LONG_FISH_MM) return travel;
+  const bearing = (a: CastTarget, b: CastTarget) => Math.atan2(b.x - a.x, b.z - a.z);
+  const turn = (angle: number) => Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)));
+  const first = bearing(from, via ?? target);
+  const radians = turn(first - facing) + (via ? turn(bearing(via, target) - first) : 0);
+  // Body length levels off for the largest silhouettes. A close cast also
+  // needs braking space when the float is already inside the snout.
+  const metres = Math.min(4, mm / 1000);
+  const steering = Math.sqrt(metres) * (500 + 620 * radians);
+  const braking = 900 * (.7 * metres - distance(via ?? from, target));
+  return Math.max(travel, Math.round(steering), Math.round(braking));
+}
 
 function clearSegment(a: CastTarget, b: CastTarget, water: Water) {
   const steps = Math.ceil(distance(a, b) / .25);
@@ -97,7 +115,7 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
       const travel = Math.max(300, Math.round(1000 * route.distance / speed));
       if (travel > 4000) continue;
       if (!winner || notice < winner.notice || travel < winner.travel || (travel === winner.travel && home.key < winner.key))
-        winner = { ...route, fish, key: home.key, generation: home.generation, from: { x: pose.x, z: pose.z }, notice, travel };
+        winner = { ...route, fish, key: home.key, generation: home.generation, from: { x: pose.x, z: pose.z }, facing: pose.facing, notice, travel };
       break;
     }
   }
@@ -108,7 +126,8 @@ export function planEncounter(site: FishingSite, target: CastTarget, at: number,
   const style = catalog.species[winner.fish].behavior as keyof typeof catalog.behaviors;
   const rule = catalog.behaviors[style];
   const range = (lo: number, hi: number) => Math.round(lo + (hi - lo) * (random() + random()) / 2);
-  const arrival = winner.notice + winner.travel;
+  const { mm } = specimen(winner.fish, winner.key, school, winner.generation);
+  const arrival = winner.notice + approachMs(mm, winner.travel, winner.from, winner.facing, target, winner.via);
   const pause = range(rule.pauseMin, rule.pauseMax);
   const bite = at + arrival + pause;
   const stolen = streak < 2 && random() < rule.steal && food !== catalog.species[winner.fish].food;

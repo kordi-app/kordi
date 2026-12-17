@@ -1,12 +1,19 @@
 import { hash } from "../../engine/island";
 import { lerpAngle, wrapAngle } from "../../engine/physics";
+import { LONG_BODY_SIZE } from "../../lib/feeding-motion";
 import type { Glide } from "./flying-fish";
 
 type Point = { x: number; z: number };
 type Water = (p: Point) => boolean;
 
 type Detour = { heading: number; remaining: number };
-export type TurnState = { detour?: Detour; centre?: Point; heading?: number; yawRate?: number; tailBank?: number };
+export type TurnState = { longBody?: boolean; detour?: Detour; centre?: Point; heading?: number; yawRate?: number; tailBank?: number };
+
+// Use the displayed specimen's length so every species gains inertia as it grows.
+export function turnWeight(size: number) {
+  const t = Math.max(0, Math.min(1, (size - LONG_BODY_SIZE) / (3.5 - LONG_BODY_SIZE)));
+  return t * t * (3 - 2 * t);
+}
 
 /** A longer fish takes more time to pass a steering impulse down to the tail. */
 export function followTurn(state: { tailBank?: number }, bank: number, size: number, dt: number) {
@@ -21,11 +28,15 @@ export function swimHeading(state: TurnState, target: number, dt: number, size: 
   const start = state.heading ?? target;
   const step = Math.min(.08, Math.max(0, dt));
   const speed = state.yawRate ?? 0;
-  const limit = Math.min(5, (3.35 + 2.4 * alarm) / Math.sqrt(Math.max(.5, size)));
+  const weight = state.longBody === false ? 0 : turnWeight(size);
+  const agile = 3.35 + 2.4 * alarm;
+  const heavy = 2.67 + .42 * alarm;
+  const limit = Math.min(5, (agile + (heavy - agile) * weight) / Math.sqrt(Math.max(.5, size)));
   let angle = wrapAngle(target - start);
   if (Math.abs(angle) > 2.8 && Math.abs(speed) > .01) angle = Math.sign(speed) * Math.abs(angle);
-  const goal = Math.max(-limit, Math.min(limit, angle * 6));
-  state.yawRate = speed + (goal - speed) * (1 - Math.exp(-step * (13 + alarm*8)));
+  const goal = Math.max(-limit, Math.min(limit, angle * (6 - 2.9 * weight)));
+  const response = (13 + alarm * 8) * (1 - .62 * weight);
+  state.yawRate = speed + (goal - speed) * (1 - Math.exp(-step * response));
   state.heading = start + step * state.yawRate;
   return state.heading;
 }
@@ -156,13 +167,18 @@ export function trackSwim(state: TurnState, point: Point, course: number, dt: nu
   // Pursue a point ahead of the route, not the point we just passed.
   // Otherwise steering chases its own wake when the route doubles back.
   const length = Math.min(4.5, Math.max(.55, size));
-  const lead = Math.min(1.28, .52 * length);
-  let aim = Math.atan2(dx + lead * Math.sin(course), dz + lead * Math.cos(course));
+  const weight = state.longBody === false ? 0 : turnWeight(size);
+  const lead = Math.min(1.28 - .23 * weight, .52 * length);
+  // After rounding a rock the route can be behind the body. Steer back
+  // across the route, without chasing the old position in another circle.
+  const behind = Math.min(0, dx * Math.sin(course) + dz * Math.cos(course));
+  const ahead = lead - behind * weight;
+  let aim = Math.atan2(dx + ahead * Math.sin(course), dz + ahead * Math.cos(course));
   const urge = Math.min(1, distance * 1.25 + alarm);
   const before = state.heading ?? course;
   // Begin rounding the reef before the centre reaches it. A route close
   // to the boundary may briefly reverse as the water mask clips a chase.
-  const probe = Math.min(.55, lead * .7);
+  const probe = Math.min(.55 - .32 * weight, lead * .7);
   const detour = avoidShore(state, prev, point, before, (state.yawRate ?? 0) < 0 ? -1 : 1, probe, water);
   if (detour) aim = detour.heading;
   point.x = prev.x + dx;

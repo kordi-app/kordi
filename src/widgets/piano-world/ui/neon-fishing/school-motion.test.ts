@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { oceanShadowPose, schoolNear } from "../../fishing-water";
+import { oceanShadowPose, schoolNear, schoolRevision, visibleSchool } from "../../fishing-water";
 import { isFishingWater } from "../../engine/hall-shore";
+import { specimen } from "../../lib/fish-record";
+import { shadowSize } from "./fish-scale";
 import { advanceCentre, trackSwim, followTurn, makeFollowers, steer, swimHeading } from "./school-motion";
 
 const water = () => true;
@@ -169,5 +171,31 @@ it("commits to one way out of a corner even if the route points back into it", (
     expect(escape).toBeGreaterThan(.3);
     expect(followerEscape).toBeGreaterThan(.3);
     expect(maxTurn).toBeLessThanOrEqual(4.62);
+  }
+});
+
+it("does not loop back after the hammerhead passes the rock by the front pier", () => {
+  const at = 1796713305600;
+  const fish = visibleSchool("front", { x: 1, z: 61 }, at).find(f => f.key === "1:15")!;
+  expect(fish.species).toBe("hammerhead");
+  const sample = specimen(fish.species, fish.key, schoolRevision(at), fish.generation);
+  const [, size] = shadowSize(fish.species, sample.mm);
+  for (const hz of [30, 60, 120]) {
+    const state = {};
+    let previous, rotation = 0, travel = 0;
+    for (let frame = 0; frame < 11.4 * hz; frame++) {
+      const point = oceanShadowPose(fish, at + frame * 1000 / hz, fish.water, { x: 0, z: 0, facing: 0 });
+      const heading = trackSwim(state, point, point.facing, 1 / hz, size, 0, fish.water);
+      if (previous) {
+        const angle = Math.abs(heading - previous.heading);
+        expect(angle * hz).toBeLessThan(1.35);
+        rotation += angle;
+        travel += Math.hypot(point.x - previous.x, point.z - previous.z);
+      }
+      expect(fish.water(point)).toBe(true);
+      previous = { ...point, heading };
+    }
+    expect(rotation).toBeLessThan(2 * Math.PI);
+    expect(travel).toBeGreaterThan(2);
   }
 });
