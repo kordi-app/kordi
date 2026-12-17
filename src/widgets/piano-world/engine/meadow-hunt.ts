@@ -4,8 +4,18 @@ import economy from "@/shared/config/world-economy.json";
 import { calculateStats, cutPower, initialGrowth, rollDamage, type Allocation } from "../character-stats";
 
 // Transient, per-player playtest. Nothing here grants inventory, currency or XP.
-export const slimeStats = { hp: 30, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
+export const slimeStats = { hp: 30, radius: 0.82, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
 export const hunter = { ...calculateStats(initialGrowth.attributes), skillCost: 12, petDamage: 3 };
+// The simulation and blade trail share the active part of each attack.
+export const swingTiming = [
+  { contact: .12, duration: .36, lead: .068, follow: .078 },
+  { contact: .11, duration: .34, lead: .081, follow: .086 },
+  { contact: .19, duration: .50, lead: .101, follow: .065 },
+  { contact: .22, duration: .56, lead: .126, follow: .11 },
+] as const;
+// Front tip distances from the 1.6-scale avatar's contact poses. The arm
+// extends less to the sides, where the shorter base cut reach still applies.
+const cutTips = [3.75, 3.58, 3.98];
 export const reach = { cut: 3.15, chord: 5.2, sector: Math.PI / 3, landing: 1.52, touch: 1.4 };
 export const windup = 0.54,
   flight = 0.42;
@@ -20,6 +30,7 @@ export type Swing = {
   contact: number;
   duration: number;
   landed: boolean;
+  graze?: Slime;
 };
 export type Hit = Point & {
   damage: number;
@@ -105,6 +116,40 @@ export function applyStats(h: Hunt, points: Allocation) {
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const dot = (a: Point, b: Point, yaw: number) => (b.x - a.x) * Math.sin(yaw) + (b.z - a.z) * Math.cos(yaw);
 
+const cutAngle = 1.28;
+
+// Intersect the slime's footprint with the blade fan. For a centre beyond
+// either side, use the nearest point on that edge, including the outer corner.
+function cutTarget(h: Hunt, p: Point, yaw: number, stage: number, assist = false) {
+  const tip = cutTips[stage];
+  const aim = Math.cos(h.intent === null ? .95 : .32);
+  let best: Slime | undefined;
+  let score = Infinity;
+  for (const s of h.slimes) {
+    if (!s.hp) continue;
+    const d = distance(p, s);
+    if (d > tip + slimeStats.radius) continue;
+    const forward = dot(p, s, yaw);
+    if (forward < -0.001) continue;
+    if (assist) {
+      if (d < .01 || forward < d * aim) continue;
+    } else {
+      const side = Math.abs((s.x - p.x) * Math.cos(yaw) - (s.z - p.z) * Math.sin(yaw));
+      const outside = side * Math.cos(cutAngle) - forward * Math.sin(cutAngle);
+      const length = reach.cut + (tip - reach.cut) * (forward / Math.max(d, .001)) ** 2;
+      const along = outside > 0 ? forward * Math.cos(cutAngle) + side * Math.sin(cutAngle) : d;
+      if (Math.hypot(Math.max(0, outside), Math.max(0, along - length)) > slimeStats.radius) continue;
+    }
+    // Prefer a body in line with the blade over a slightly closer bystander.
+    const cost = d + (d - forward);
+    if (cost < score) {
+      best = s;
+      score = cost;
+    }
+  }
+  return best;
+}
+
 function begin(h: Hunt, player: Point, skill: boolean) {
   if (skill) {
     if (h.fp < hunter.skillCost) return;
@@ -117,24 +162,15 @@ function begin(h: Hunt, player: Point, skill: boolean) {
   // Follow the current input even when momentum is still carrying the body the other way.
   // Only assist cuts in front of us. Never turn a skill or pull a moving player off course.
   const aim = h.intent ?? h.facing;
-  let yaw = aim;
-  const cone = Math.cos(h.intent === null ? 0.95 : 0.32);
-  let closest = reach.cut;
-  if (!skill)
-    for (const s of h.slimes) {
-      const d = distance(s, player);
-      if (s.hp && d <= closest && d > 0.01 && dot(player, s, aim) >= d * cone) {
-        closest = d;
-        yaw = Math.atan2(s.x - player.x, s.z - player.z);
-      }
-    }
+  const target = skill ? undefined : cutTarget(h, player, aim, stage, true);
+  const yaw = target ? Math.atan2(target.x - player.x, target.z - player.z) : aim;
   h.swing = {
     stage,
     fromYaw: h.facing,
     yaw,
     age: 0,
-    contact: [0.12, 0.11, 0.19, 0.22][stage],
-    duration: [0.36, 0.34, 0.5, 0.56][stage],
+    contact: swingTiming[stage].contact,
+    duration: swingTiming[stage].duration,
     landed: false,
   };
   h.started = true;
@@ -162,17 +198,21 @@ function hurt(h: Hunt, s: Slime, p: Point, power: number, pet: boolean) {
 }
 
 function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
-  const skill = swing.stage === 3;
   let target: Slime | undefined;
-  for (const s of h.slimes) {
-    const d = distance(p, s);
-    if (!s.hp || d > (skill ? reach.chord : reach.cut)) continue;
-    if (d > 0.001 && dot(p, s, swing.yaw) < d * Math.cos(skill ? reach.sector : 1.28)) continue;
-    if (skill) hurt(h, s, p, h.limits.skillDamage, false);
-    if (!target || distance(target, p) > d) target = s;
+  if (swing.stage === 3) {
+    // The chord wave has its own fixed sector and one release frame.
+    for (const s of h.slimes) {
+      const d = distance(p, s);
+      if (!s.hp || d > reach.chord || (d > .001 && dot(p, s, swing.yaw) < d * Math.cos(reach.sector))) continue;
+      hurt(h, s, p, h.limits.skillDamage, false);
+      if (!target || distance(target, p) > d) target = s;
+    }
+  } else {
+    target = cutTarget(h, p, swing.yaw, swing.stage);
+    if (!target && swing.graze?.hp) target = swing.graze;
+    if (target) hurt(h, target, p, cutPower(h.limits.attack, swing.stage), false);
   }
   if (!target) return;
-  if (!skill) hurt(h, target, p, cutPower(h.limits.attack, swing.stage), false);
   h.connected = true;
   h.freeze = swing.stage >= 2 ? 0.065 : 0.032;
   if (hasPet && target.hp && h.time >= h.petReady && !h.pet) {
@@ -325,25 +365,35 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
   }
   const swing = h.swing;
   if (swing) {
+    const previous = swing.age;
     swing.age += Math.max(0, dt - h.freeze);
     h.freeze = Math.max(0, h.freeze - dt);
     // Rotate during the wind-up. Hold the strike direction through impact, then
     // let the next movement turn the feet while the blade follows through.
-    if (swing.age <= swing.contact + 0.045 || !swing.landed) {
+    if (swing.age <= swing.contact + 0.045 || previous < swing.contact) {
       const t = Math.min(1, swing.age / swing.contact);
       h.facing = lerpAngle(swing.fromYaw, swing.yaw, t * t * (3 - 2 * t));
     } else if (h.intent !== null) {
       h.facing = lerpAngle(h.facing, h.intent, 1 - Math.exp(-12 * dt));
     }
-    if (!swing.landed && swing.age >= swing.contact) {
-      swing.landed = true;
-      strike(h, swing, p, hasPet);
-      // A long render frame can already be well past the target. Spend that
-      // excess on hit stop so the frame we hold actually shows contact.
-      if (h.freeze > 0) {
-        const held = Math.min(h.freeze, swing.age - swing.contact);
-        swing.age -= held;
-        h.freeze -= held;
+    if (!swing.landed) {
+      const { lead, follow } = swingTiming[swing.stage];
+      if (swing.age < swing.contact) {
+        // Remember bodies crossed during the cutting motion, never the wind-up.
+        // Deliver damage on the planted frame even if the player has run past.
+        if (swing.stage !== 3 && swing.age >= swing.contact - lead)
+          swing.graze = cutTarget(h, p, swing.yaw, swing.stage) ?? swing.graze;
+      } else {
+        const end = swing.contact + follow;
+        if (swing.age <= end || previous < swing.contact) strike(h, swing, p, hasPet);
+        swing.landed = h.connected || swing.stage === 3 || swing.age >= end;
+        // Only spend this frame's excess on hit stop. A late hit must not
+        // rewind the animation or repeat a hit, sound or pet command.
+        if (h.connected) {
+          const held = Math.min(h.freeze, swing.age - Math.max(previous, swing.contact));
+          swing.age -= held;
+          h.freeze -= held;
+        }
       }
     }
     if (swing.age >= swing.duration) h.swing = null;

@@ -1,4 +1,4 @@
-import type { Swing } from "../../engine/meadow-hunt";
+import { swingTiming, type Swing } from "../../engine/meadow-hunt";
 
 // The hand travels around the torso independently of the cutting edge.
 // Angles are in radians, measured from the direction the feet are facing.
@@ -18,26 +18,26 @@ export const cuts = [
     wind: stance([2.12, .84, .64], [1.18, .37, .59], [.53, -.09, .12], [-.055, .065]),
     hit: stance([.07, 1.61, .46], [.50, -.04, 1], [-.38, .15, -.055], [.16, .089]),
     end: stance([-1.76, 1.84, .25], [.19, -.27, .98], [-.87, .19, -.13], [.17, .107]),
-    guard: low, lead: .068, follow: .078,
+    guard: low, ...swingTiming[0],
   },
   { // Reverse the low guard and drive upward, carrying the blade past the shoulder.
     wind: stance([-1.64, 1.83, .68], [.23, -.43, .82], [-.79, .15, -.15], [.10, .098]),
     hit: stance([-.08, 1.59, .72], [.54, -.20, 1], [-.20, .087, -.02], [.12, .064]),
     end: stance([1.59, .54, .64], [1.15, .83, .99], [.59, -.06, .135], [.025, -.043]),
-    guard: high, lead: .081, follow: .086,
+    guard: high, ...swingTiming[1],
   },
   { // Pause overhead, plant the forward foot and bring the edge down in front.
     wind: stance([1.27, -.12, 1.39], [.96, 1.1, .84], [.56, -.17, .11], [-.083, -.055]),
     hit: stance([-.025, 1.53, 1.15], [.60, .07, 1], [-.30, .21, -.084], [.235, .09]),
     end: stance([-.68, 1.69, 1.10], [.42, -.15, 1], [-.56, .27, -.13], [.24, .12]),
     guard: stance([-.33, 1.66, 1.05], [.60, -.20, .70], [-.29, .11, -.03], [.135, .051]),
-    lead: .101, follow: .065,
+    ...swingTiming[2],
   },
   { // Wind the whole body into a wide low cut.
     wind: stance([2.49, 1.21, .29], [1.22, .21, .79], [.80, -.081, .14], [-.09, .098]),
     hit: stance([.01, 1.53, .16], [.55, -.07, 1], [-.39, .14, -.02], [.19, .065]),
     end: stance([-2.03, 1.57, -.11], [.21, .12, 1], [-1.05, .16, -.12], [.21, .09]),
-    guard: low, lead: .126, follow: .11,
+    guard: low, ...swingTiming[3],
   },
 ];
 

@@ -212,6 +212,74 @@ describe("Windflower Meadow combat", () => {
     expect(first.aggro).toBe(false);
     expect(h.hp).toBe(100);
   });
+  it.each([30, 60, 120])("hits a slime touching the visible tip of each cut at %i fps", fps => {
+    // Front tip distances measured on the 1.6 scale avatar at the contact poses.
+    for (const [stage, tip] of [3.74, 3.57, 3.95].entries()) {
+      for (const gap of [0.6, 1.15]) {
+        const { h, first, p } = trial();
+        first.z = first.home.z = p.z - (tip + gap);
+        first.rest = 3;
+        h.combo = stage;
+        h.comboUntil = h.time + 1;
+        h.buffer = "cut";
+        const hits: Hit[] = [];
+        for (let i = 0; i < Math.ceil(.4 * fps); i++) {
+          stepHunt(h, 1 / fps, p, 0, false);
+          hits.push(...h.hits);
+        }
+        expect(hits.map(hit => hit.damage)).toEqual(gap < 1 ? [9 + stage] : []);
+      }
+    }
+  });
+
+  it("catches a moving slime on the outgoing blade without extra hits, stops or pet assists", () => {
+    const { h, first, run, hits, impacts } = trial();
+    first.z = first.home.z = 5.3;
+    first.rest = 3;
+    h.buffer = "cut";
+    run(.14, true);
+    expect(hits).toEqual([]);
+    first.z += .24;
+    run(.45, true);
+    expect(hits.map(hit => hit.source)).toEqual(["player", "pet"]);
+    expect(impacts()).toBe(1);
+  });
+
+  it("remembers a graze as the player runs past, but never swings through the recovery", () => {
+    const { h, p, first, hits, run } = trial();
+    first.rest = 3;
+    p.z = first.z + .35;
+    h.buffer = "cut";
+    run(.1, false, 1);
+    expect(hits).toEqual([]);
+    p.z = first.z - .04;
+    run(.1, false, 1);
+    expect(hits.map(hit => hit.damage)).toEqual([9]);
+
+    const miss = trial();
+    miss.h.buffer = "cut";
+    miss.h.facing = 0;
+    miss.run(.23);
+    miss.first.z = miss.p.z + 2;
+    miss.run(.2);
+    expect(miss.hits).toEqual([]);
+  });
+
+  it("counts the edge of the slime, favours the aimed cut and never hits a second body", () => {
+    const { h, first, hits, run } = trial();
+    h.intent = Math.PI;
+    Object.assign(first, { x: 2.9, z: 9.6, rest: 3 });
+    h.buffer = "cut";
+    run(.25);
+    expect(hits.map(hit => hit.target)).toEqual([0]);
+
+    const cluster = trial();
+    Object.assign(cluster.h.slimes[1], { x: 1.7, z: 9.4, rest: 3 });
+    cluster.h.buffer = "cut";
+    cluster.run(.35);
+    expect(cluster.hits.map(hit => hit.target)).toEqual([0]);
+  });
+
   it("does not apply a hit, stop or pet attack on a miss", () => {
     const { h, run, hits, impacts } = trial(0, 28);
     h.buffer = "cut";
