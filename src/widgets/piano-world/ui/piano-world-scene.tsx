@@ -7,7 +7,8 @@ import type { Fish } from "../lib/neon-fishing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATCH_SHOW_MS, IDLE_ROD, type FishingMotion, type RodAction } from "@/entities/character";
 import { Vector3 } from "three";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { createMemberSession, useHuntStats } from "./meadow/use-hunt-stats";
 import { CASE_H, SPAWN } from "../engine/layout";
 import type { NeonRelayEvent } from "../engine/neon-relay";
 import { KeepGuide } from "./citadel/keep-guide";
@@ -57,7 +58,7 @@ import { LOST_NOTES } from "../engine/dream-sea";
 import { quality } from "./quality";
 import { CourseCard, DreamCard, MelodyCard } from "./hud/progress-cards";
 import { EmoteBar, InteractPrompt, SpeechBubble, WarpPrompt } from "./hud/interaction-hud";
-import { NoteDisplay, RegionLabel, StatusStack } from "./hud/status";
+import { NoteDisplay, StatusStack } from "./hud/status";
 import { TouchControls } from "./hud/touch-controls";
 import { WorldReplaced } from "./world-replaced";
 import { WorldLoading } from "./hud/world-loading";
@@ -70,6 +71,8 @@ import { World, type WorldDisplay, type WorldEvents } from "./world";
 import { rememberGuestName } from "./hooks/guest-name";
 
 const NeonFishingPanel = lazy(() => import("./neon-fishing/panel").then(({ NeonFishingPanel }) => ({ default: NeonFishingPanel })));
+const HuntHud = lazy(() => import("./meadow/hunt-hud").then(({ HuntHud }) => ({ default: HuntHud })));
+const VillageShop = lazy(() => import("./yeoul/village-shop"));
 const LiveTailorShop = lazy(() => import("./tailor-shop").then(({ LiveTailorShop }) => ({ default: LiveTailorShop })));
 
 /** stable while a member's character loads, so the memoized display doesn't churn */
@@ -116,6 +119,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
 
   const { region, regionRef, arrival, fading, travel, warp } = useRegionTravel(initialEntry);
   const { awake, wake } = useWarpStones(!isGuest);
+  const english = useLocale() === "en";
+  const hunt = useMemo(() => region.id === "meadow" && !isGuest ? createMemberSession(owner) : undefined, [owner, region.id, isGuest]);
+  useHuntStats(owner, hunt);
   const [warpAwakening, setWarpAwakening] = useState<WorldDisplay["warpAwakening"]>();
   const { banner, show: showBanner } = usePlaceBanner();
   /** the warp stone in reach, if any (the island only) */
@@ -597,6 +603,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
           <World
             region={region}
             arrival={arrival}
+            hunt={hunt}
+            english={english}
+            sound={audio.audio !== "off"}
             caughtFish={atWater ? hookFish : null}
             fishing={atWater ? fishing : undefined}
             fishCollection={harbor?.collection}
@@ -629,14 +638,16 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
         {performanceOpen && !menuOpen && (
           <PerformancePanel metrics={metrics} region={region.id} regions={copy.regions} onClose={togglePerformance} />
         )}
+        {hunt && !fading && visible && !menuOpen && !stagesOpen && !inventoryOpen && !panel && (
+          <Suspense fallback={null}><HuntHud session={hunt} english={english} onGesture={startAudio} /></Suspense>
+        )}
         <WorldShortcuts moving={moving && !inventoryOpen && !panel}>
           {region.id === "citadel" && <KeepGuide position={playerPos} />}
-          {!isMobile && <RegionLabel region={region} copy={copy} />}
-          {!isMobile && <StatusStack info={presenceInfo} audio={audio.audio} copy={copy} />}
+          {!isMobile && <StatusStack region={region} info={presenceInfo} audio={audio.audio} copy={copy} />}
           {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
           {!atWater && <>
             <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
-            <WorldInventory owner={owner}
+            <WorldInventory owner={owner} profile={{ name, appearance, session: hunt }}
               open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
               guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
             />
@@ -675,6 +686,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
           guest={isGuest ? { appearance, save: equipGuest } : undefined} onClose={() => setPanel(null)} />}
         {panel?.kind === "neonMap" ? <NeonMap position={panel} onClose={() => setPanel(null)} /> : null}
         <Suspense fallback={<WorldLoading drawing label={a11y("loading")} />}>
+          {panel?.kind === "villageShop" && (
+            <VillageShop owner={owner} npc={panel.npc} onClose={closePanel} onTuned={interactions.tuned} />
+          )}
           {panel?.kind === "tailor" && (
             <LiveTailorShop owner={owner} appearance={appearance} onClose={() => setPanel(null)} />
           )}

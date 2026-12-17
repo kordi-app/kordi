@@ -73,7 +73,7 @@ function poseArm(arm: THREE.Mesh | null, side: number, x: number, z: number, wav
   if (!arm) return;
   arm.scale.y = 1;
   arm.position.set(side * 0.451, 0.754, 0.02);
-  arm.rotation.set(x, 0, z);
+  arm.rotation.set(x, 0, z, "XYZ");
   if (wave > 0.001) {
     const sweep = Math.sin(time * 11);
     arm.position.lerp(shoulder.set(0.475, 0.795, 0.065), wave);
@@ -170,10 +170,12 @@ export const KordiModel = forwardRef<
     fishing?: RefObject<FishingMotion>;
     petFishingPerch?: boolean;
     catchModel?: ReactNode;
+    weapon?: ReactNode;
+    grip?: { yaw: number; pitch: number; lean: number };
     /** 0–1 (or a ref to it): how dark it is around Kordi (a pet glows at night) */
     glow?: number | RefObject<number>;
   }
->(function KordiModel({ motion, scale = 1, distant = false, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, glow = 0 }, ref) {
+>(function KordiModel({ motion, scale = 1, distant = false, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, weapon, grip, glow = 0 }, ref) {
   const { skin, setBlink } = useMemo(() => bodySkin(appearance.body, appearance.face), [appearance.body, appearance.face]);
   useEffect(() => () => skin.dispose(), [skin]);
   const idle = useRef({ age: 0, nextBlink: 0, weight: 0, reduced: false });
@@ -266,6 +268,11 @@ export const KordiModel = forwardRef<
     if (!fishing) {
       poseArm(leftArm.current, -1, leftArmX, -leftArmZ, 0, weights.clap, t);
       poseArm(rightArm.current, 1, rightArmX, -rightArmZ, weights.wave, weights.clap, t);
+      if (grip && rightArm.current) {
+        rightArm.current.rotation.set(grip.pitch, grip.yaw, 0, "YXZ");
+        rightArm.current.position.z = .15;
+        catchLean += grip.lean;
+      }
     } else {
       const show = catchPose(fishing.current, Date.now());
       // Brace the body under a heavy catch before lifting. The feet stay on the bank.
@@ -308,6 +315,7 @@ export const KordiModel = forwardRef<
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
         <mesh ref={rightArm} position={[0.451, 0.754, 0.02]} rotation={[0, 0, 0.5]} castShadow geometry={armGeometry} material={skin}>
+          {weapon}
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
 

@@ -23,7 +23,7 @@ export function RegionLabel({ region, copy }: { region: RegionDef; copy: PianoWo
 export function NoteDisplay({ store }: { store: ValueStore<string | null> }) {
   const note = useStoreValue(store);
   return (
-    <div className="pointer-events-none absolute right-0 top-10 p-4 md:p-6 group-data-[mobile]/sidebar-wrapper:left-[calc(.75rem+env(safe-area-inset-left))] group-data-[mobile]/sidebar-wrapper:right-auto group-data-[mobile]/sidebar-wrapper:top-[calc(.75rem+env(safe-area-inset-top))] group-data-[mobile]/sidebar-wrapper:p-0">
+    <div className="pointer-events-none absolute right-0 top-[4.75rem] p-4 md:p-6 group-data-[mobile]/sidebar-wrapper:left-[calc(.75rem+env(safe-area-inset-left))] group-data-[mobile]/sidebar-wrapper:right-auto group-data-[mobile]/sidebar-wrapper:top-[calc(.75rem+env(safe-area-inset-top))] group-data-[mobile]/sidebar-wrapper:p-0">
       <div
         aria-live="polite"
         className={cn(
@@ -75,24 +75,31 @@ const soundStates = [
 /** Desktop presence and audio, clear of the world interaction prompt. */
 export function StatusStack({
   info,
+  region,
   audio,
   copy,
 }: {
   info: PresenceInfo;
+  region?: RegionDef;
   audio: AudioState;
-  copy: StatusCopy;
+  copy: PianoWorldCopy;
 }) {
   return (
-    <div className={overlay.status} data-world-status="">
-      <PresencePanel info={info} copy={copy} />
-      <div className={overlay.sound}>
-        {soundStates.map(([state, label, Icon]) => (
-          <div key={state} className={overlay.statusLine} aria-hidden={state !== audio}>
-            <Icon aria-hidden />
-            <span className="hud-compact:sr-only">{copy[label]}</span>
-          </div>
-        ))}
+    <>
+      <div className={overlay.place}>
+        {region && <RegionLabel region={region} copy={copy} />}
+        <PresencePanel info={info} copy={copy} />
       </div>
-    </div>
+      <div className={overlay.status} data-world-status="">
+        <div className={overlay.sound}>
+          {soundStates.map(([state, label, Icon]) => (
+            <div key={state} className={overlay.statusLine} aria-hidden={state !== audio}>
+              <Icon aria-hidden />
+              <span className="hud-compact:sr-only">{copy[label]}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
   );
 }

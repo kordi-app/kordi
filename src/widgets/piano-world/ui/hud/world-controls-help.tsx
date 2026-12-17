@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Tabs } from "@base-ui/react/tabs";
-import { ArrowLeft, ArrowRight, ArrowBigUp, Keyboard, Mouse, Pointer, Smartphone } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowBigUp, Sword, FlaskRound, Keyboard, Mouse, Pointer, Smartphone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMediaQuery } from "@/shared/lib/react/use-media-query";
 import { cn } from "@/shared/lib/utils";
@@ -36,6 +36,8 @@ function KeyboardHelp({ closeLabel }: { closeLabel: string }) {
       <Control title={t("jump")} hint={t("keysJump")}><kbd className={styles.space}>Space</kbd></Control>
       <Control title={t("turn")} hint={t("keysTurn")}><Drag /></Control>
       <Control title={t("interact")} hint={t("keysInteract")}><kbd>E</kbd><span>/</span><kbd>Enter</kbd></Control>
+      <Control title={t("meadowCombat")} hint={t("keysCombat")}><kbd>J</kbd><kbd>K</kbd></Control>
+      <Control title={t("meadowPotions")} hint={t("keysPotions")}><kbd>F</kbd><kbd>G</kbd></Control>
       <Control title={t("emote")} hint={t("keysEmote")}>
         {EMOTES.map((id, i) => <kbd key={id}>{i + 1}</kbd>)}
       </Control>
@@ -55,6 +57,8 @@ function TouchHelp() {
     <Control title={t("jump")} hint={t("touchJump")}><JumpIcon className={styles.jump} /></Control>
     <Control title={t("turn")} hint={t("touchTurn")}><Drag touch /></Control>
     <Control title={t("interact")} hint={t("touchInteract")}><Pointer className={styles.tap} /></Control>
+    <Control title={t("meadowCombat")} hint={t("touchCombat")}><Sword /></Control>
+    <Control title={t("meadowPotions")} hint={t("touchPotions")}><FlaskRound /></Control>
     <Control title={t("emote")} hint={t("touchEmote")}>
       <span className={styles.emotes}>{EMOTES.map(id => {
         const Icon = emoteIcons[id];

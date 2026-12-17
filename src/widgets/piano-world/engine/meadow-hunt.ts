@@ -1,0 +1,272 @@
+import economy from "@/shared/config/world-economy.json";
+import { calculateStats, initialGrowth, type Allocation } from "../character-stats";
+
+// Transient, per-player playtest. Nothing here grants inventory, currency or XP.
+export const slimeStats = { hp: 30, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
+export const hunter = { ...calculateStats(initialGrowth.attributes), skillCost: 12, petDamage: 3 };
+export const reach = { cut: 3.15, chord: 5.2, sector: Math.PI / 3, landing: 1.52 };
+export const windup = 0.54,
+  flight = 0.42;
+export type Action = "cut" | "chord" | "health" | "focus";
+type Point = { x: number; z: number };
+type Body = Point & { y: number };
+export type Swing = {
+  stage: number;
+  yaw: number;
+  age: number;
+  contact: number;
+  duration: number;
+  landed: boolean;
+};
+export type Hit = Point & {
+  damage: number;
+  source: "pet" | "player" | "slime";
+  target: number;
+  fatal: boolean;
+};
+export type Slime = ReturnType<typeof spawn>;
+
+function spawn(x: number, z: number, id: number) {
+  return {
+    id,
+    x,
+    z,
+    home: { x, z },
+    hp: slimeStats.hp,
+    yaw: 0,
+    aggro: false,
+    next: 0,
+    hurt: 0,
+    impact: 0,
+    bounce: 0,
+    height: 0,
+    dead: 0,
+    jump: null as (Point & { fromX: number; fromZ: number; age: number }) | null,
+  };
+}
+export function createHunt() {
+  return {
+    // One isolated target on arrival, then a cluster along the north fork.
+    slimes: [
+      spawn(0, 7.75, 0),
+      spawn(-2.9, 1.6, 1),
+      spawn(2.9, 1, 2),
+      spawn(1.65, -16.5, 3),
+      spawn(4.35, -16.5, 4),
+      spawn(6.9, -20.3, 5),
+    ],
+    limits: calculateStats(initialGrowth.attributes),
+    hp: hunter.hp,
+    fp: hunter.fp,
+    health: 0,
+    focus: 0,
+    cooldown: 0,
+    recover: 0,
+    time: 0,
+    facing: 0,
+    freeze: 0,
+    combo: 0,
+    comboUntil: 0,
+    down: 0,
+    revive: false,
+    swing: null as Swing | null,
+    buffer: null as "cut" | "chord" | null,
+    held: false,
+    pet: null as { id: number; due: number } | null,
+    petReady: 0,
+    hits: [] as Hit[],
+    started: false,
+    connected: false,
+  };
+}
+export type Hunt = ReturnType<typeof createHunt>;
+
+// Changing the build preserves health and focus ratios, including zero while down.
+// Leave the current attack, cooldown, slimes and potion counts untouched.
+export function applyStats(h: Hunt, points: Allocation) {
+  const next = calculateStats(points);
+  if (next.hp !== h.limits.hp && h.hp > 0) h.hp = Math.max(1, Math.floor((h.hp * next.hp) / h.limits.hp));
+  if (next.fp !== h.limits.fp) h.fp = (h.fp * next.fp) / h.limits.fp;
+  h.limits = next;
+}
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+const dot = (a: Point, b: Point, yaw: number) => (b.x - a.x) * Math.sin(yaw) + (b.z - a.z) * Math.cos(yaw);
+
+function begin(h: Hunt, player: Point, skill: boolean) {
+  if (skill && (h.cooldown > 0 || h.fp < hunter.skillCost)) return;
+  if (skill) {
+    h.fp -= hunter.skillCost;
+    h.cooldown = h.limits.skillCooldown;
+    h.recover = 1.6;
+  }
+  const stage = skill ? 3 : h.time <= h.comboUntil ? h.combo : 0;
+  h.combo = skill ? 0 : (stage + 1) % 3;
+  h.comboUntil = h.time + 0.91;
+  let yaw = h.facing;
+  // Only assist a normal cut. Never rotate the skill away from its aimed arc.
+  let closest = reach.cut;
+  if (!skill)
+    for (const s of h.slimes) {
+      const d = distance(s, player);
+      if (s.hp && d <= closest && d > 0.01) {
+        closest = d;
+        yaw = Math.atan2(s.x - player.x, s.z - player.z);
+      }
+    }
+  h.swing = {
+    stage,
+    yaw,
+    age: 0,
+    contact: [0.12, 0.11, 0.19, 0.22][stage],
+    duration: [0.36, 0.34, 0.5, 0.56][stage],
+    landed: false,
+  };
+  h.started = true;
+}
+
+function hurt(h: Hunt, s: Slime, p: Point, amount: number, pet: boolean) {
+  const damage = Math.min(s.hp, amount - slimeStats.defense);
+  s.hp -= damage;
+  s.hurt = 0.25;
+  s.impact = Math.atan2(p.x - s.x, p.z - s.z) - s.yaw;
+  s.aggro = true;
+  if (!s.hp) {
+    s.dead = 6;
+    s.jump = null;
+  }
+  h.hits.push({ source: pet ? "pet" : "player", x: s.x, z: s.z, target: s.id, damage, fatal: !s.hp });
+}
+
+function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
+  const skill = swing.stage === 3;
+  let target: Slime | undefined;
+  for (const s of h.slimes) {
+    const d = distance(p, s);
+    if (!s.hp || d > (skill ? reach.chord : reach.cut)) continue;
+    if (d > 0.001 && dot(p, s, swing.yaw) < d * Math.cos(skill ? reach.sector : 1.28)) continue;
+    if (skill) hurt(h, s, p, h.limits.skillDamage, false);
+    if (!target || distance(target, p) > d) target = s;
+  }
+  if (!target) return;
+  if (!skill) hurt(h, target, p, h.limits.attack, false);
+  h.connected = true;
+  h.freeze = swing.stage >= 2 ? 0.065 : 0.032;
+  if (hasPet && target.hp && h.time >= h.petReady && !h.pet) {
+    h.pet = { id: target.id, due: h.time + 0.22 };
+    h.petReady = h.time + 1.15;
+  }
+}
+
+function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
+  if (!s.hp) {
+    s.dead -= dt;
+    if (s.dead <= 0) Object.assign(s, spawn(s.home.x, s.home.z, s.id));
+    return;
+  }
+  s.hurt = Math.max(0, s.hurt - dt);
+  s.bounce = Math.max(0, s.bounce - dt);
+  if (s.jump) {
+    const j = s.jump;
+    j.age += dt;
+    if (j.age < windup) return;
+    const t = Math.min(1, (j.age - windup) / flight);
+    s.height = 4.8 * t * (1 - t);
+    // The splash is centred on the telegraph. Keep the body on the near edge
+    // so attackers arriving from different sides don't stack inside Kordi.
+    const travel = Math.max(0, 1 - 1.62 / Math.max(0.01, Math.hypot(j.x - j.fromX, j.z - j.fromZ)));
+    s.x = j.fromX + (j.x - j.fromX) * t * travel;
+    s.z = j.fromZ + (j.z - j.fromZ) * t * travel;
+    if (t < 1) return;
+    s.jump = null;
+    s.bounce = 0.28;
+    if (distance(j, p) < reach.landing && airborne < 0.8 && !h.down) {
+      h.hp = Math.max(0, h.hp - slimeStats.attack);
+      h.hits.push({ ...p, damage: slimeStats.attack, target: -1, fatal: !h.hp, source: "slime" });
+      if (!h.hp) {
+        h.down = 1.25;
+        h.swing = h.buffer = h.pet = null;
+        h.held = false;
+      }
+    }
+    return;
+  }
+  if (distance(p, s.home) > 7 || h.down) s.aggro = false;
+  const goal = s.aggro ? p : s.home;
+  const d = distance(s, goal);
+  if (d > 0.01) s.yaw = Math.atan2(goal.x - s.x, goal.z - s.z);
+  else if (!s.aggro) s.yaw = 0;
+  if (s.aggro && d <= 2.65 && h.time >= s.next) {
+    s.next = h.time + slimeStats.interval;
+    s.jump = { fromX: s.x, fromZ: s.z, x: p.x, z: p.z, age: 0 };
+  } else if (d > (s.aggro ? 1.65 : 0.01)) {
+    const step = Math.min(dt * slimeStats.speed, d) / d;
+    s.x += (goal.x - s.x) * step;
+    s.z += (goal.z - s.z) * step;
+  }
+}
+
+/** Called once per frame. Consume the short-lived hit list before the next step. */
+export function restorePotion(h: Hunt, item: "health" | "focus") {
+  if (h.down) return;
+  const bar = item === "health" ? "hp" : "fp";
+  h[bar] = Math.min(h.limits[bar], h[bar] + economy.potions[item].restore);
+}
+
+export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet: boolean) {
+  h.hits.length = 0;
+  h.started = h.connected = false;
+  h.time += dt;
+  h.cooldown = Math.max(0, h.cooldown - dt);
+  h.recover = Math.max(0, h.recover - dt);
+  if (!h.recover) h.fp = Math.min(h.limits.fp, h.fp + dt * 2);
+  if (h.down) {
+    h.buffer = null;
+    h.down = Math.max(0, h.down - dt);
+    if (!h.down) {
+      h.hp = h.limits.hp;
+      h.fp = h.limits.fp;
+      h.revive = true;
+      for (const s of h.slimes) if (s.hp) Object.assign(s, spawn(s.home.x, s.home.z, s.id));
+    }
+    return;
+  }
+  if (!h.swing && (h.held || h.buffer)) {
+    begin(h, p, h.buffer === "chord");
+    h.buffer = null;
+  }
+  const swing = h.swing;
+  if (swing) {
+    swing.age += Math.max(0, dt - h.freeze);
+    h.freeze = Math.max(0, h.freeze - dt);
+    if (!swing.landed && swing.age >= swing.contact) {
+      swing.landed = true;
+      strike(h, swing, p, hasPet);
+    }
+    if (swing.age >= swing.duration) h.swing = null;
+  }
+  if (!hasPet) h.pet = null;
+  if (h.pet && h.time >= h.pet.due) {
+    const s = h.slimes[h.pet.id];
+    if (s.hp && distance(s, p) < 6) hurt(h, s, p, hunter.petDamage, true);
+    h.pet = null;
+  }
+  for (const s of h.slimes) pursue(h, s, p, dt, airborne);
+  // Keep the silhouettes apart on landing. Only move live pursuing actors,
+  // never a telegraph, its locked destination, or a passive bystander.
+  for (const a of h.slimes) {
+    if (!a.aggro || a.jump || !a.hp) continue;
+    for (const b of h.slimes) {
+      if (b.id >= a.id || !b.hp || b.jump || !b.aggro) continue;
+      const d = distance(a, b);
+      if (d >= 1.95) continue;
+      const shift = Math.min(dt * 2.5, (1.95 - d) / 2);
+      const x = d ? (shift * (a.x - b.x)) / d : shift;
+      const z = d ? (shift * (a.z - b.z)) / d : 0;
+      a.x += x;
+      a.z += z;
+      b.x -= x;
+      b.z -= z;
+    }
+  }
+}

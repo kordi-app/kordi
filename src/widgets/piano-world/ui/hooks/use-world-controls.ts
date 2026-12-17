@@ -11,6 +11,7 @@ export const WORLD_SHORTCUTS = [
   { kind: "help", key: "H", title: "help" },
   { kind: "inventory", key: "I", title: "inventory" },
   { kind: "equipment", key: "U", title: "equipmentWindow" },
+  { kind: "stats", key: "C", title: "statsWindow" },
   { kind: "guide", key: "B", title: "guide" },
 ] as const;
 export type InventoryWindow = (typeof WORLD_SHORTCUTS)[number]["kind"];

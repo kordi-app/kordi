@@ -95,3 +95,52 @@
     margin: 0 auto 7px;
   }
 }
+.field [data-hunt] {
+  bottom: max(4%, env(safe-area-inset-bottom));
+}
+.routes {
+  width: auto;
+  left: 3%;
+  right: 270px;
+}
+@media (max-width: 920px) {
+  .routes {
+    right: 253px;
+  }
+  .routes nav {
+    gap: 4px;
+  }
+  .routes button {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  .desk {
+    display: none;
+  }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .routes {
+    left: 2%;
+    right: auto;
+    max-width: 44%;
+    bottom: max(2%, env(safe-area-inset-bottom));
+  }
+  .field [data-hunt] {
+    right: max(3%, env(safe-area-inset-right));
+  }
+  .touch {
+    display: none;
+  }
+  .routes nav {
+    justify-content: start;
+    margin: 0;
+  }
+  .routes button {
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+}
+.routes button[aria-pressed="true"] {
+  color: #283d31;
+  background: #fff7ce;
+}

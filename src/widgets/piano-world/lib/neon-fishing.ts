@@ -1,3 +1,4 @@
+import type { Allocation, CharacterGrowth } from "../character-stats";
 import { specimen, updateRecord, type FishRecord } from "./fish-record";
 import { worldNow } from "../world-clock";
 import economy from "@/shared/config/world-economy.json";
@@ -10,6 +11,25 @@ import { shadowCooldownMs, schoolHour, shadowCell, type Replacements } from "../
 
 export * from "./fishing-catalog";
 export const hasNoteWallet = (owner: string) => owner.startsWith("member:");
+
+export function levelPrice(level: number, rule: { first: number; increase: number } | null = economy.levelUp) {
+  if (!rule || rule.first <= 0 || rule.increase <= 0) return null;
+  const price = rule.first + (level - 1) * rule.increase;
+  return Number.isSafeInteger(price) && price <= 1_000_000_000 ? price : null;
+}
+
+export function levelTotal(level: number, quantity: number) {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return null;
+  const first = levelPrice(level);
+  const last = levelPrice(level + quantity - 1);
+  if (first === null || last === null) return null;
+  const total = ((first + last) * quantity) / 2;
+  return total <= 1_000_000_000 ? total : null;
+}
+
+export const POTIONS = economy.potions;
+export type Potion = keyof typeof POTIONS;
+export interface PotionStock { health: number; focus: number; version: number }
 
 export const REEL_PRICE = economy.reelPrice;
 export const BAIT_OFFERS = { pack: economy.bait, bulk: economy.bulkBait };
@@ -39,6 +59,8 @@ export interface FishingCast {
 export const castBlocksNewLine = (cast: FishingCast | null | undefined, now: number) =>
   Boolean(cast && now <= (cast.recastAfter ?? cast.end));
 export interface FishingLedger {
+  growth?: CharacterGrowth;
+  potions?: PotionStock;
   bait: number;
   recentCasts?: string[];
   food?: FishingFood;
@@ -108,6 +130,10 @@ export const basketValue = (ledger: FishingLedger) =>
   SPECIES.reduce((sum, fish) => sum + ledger.basket[fish] * FISH[fish].price, 0);
 
 export type FishingAction =
+  | { type: "levelUp"; quotedPrice: number; quantity: number }
+  | { type: "buyPotion"; item: Potion; quantity: number; quotedPrice: number; potionVersion: number }
+  | { type: "usePotion"; item: Potion; potionVersion: number }
+  | { type: "allocateStats"; attributes: Allocation }
   | { type: "equipFood"; item: FishingFood }
   | { type: "buyFashion" | "wearFashion"; item: TailorItemId }
   | { type: "removeFashion"; slot: TailorSlot }
@@ -122,6 +148,7 @@ export type FishingAction =
   | { type: "sell" | "upgrade" | "dispatchBonus" };
 
 export type FishingReceipt =
+  | { type: "leveled" | "allocated" | "potionBought" | "potionUsed" }
   | { type: "foodEquipped" | "stolen" | "dry" | "retracted" | "baitBought" | "donatedFish" | "modeledFish" | "tourneyStarted" | "tourneyFinished" | "cast" | "early" | "late" | "empty" | "poor" | "owned" | "bought" | "stale" | "dispatchClaimed" | "walletFull" }
   | { type: "caught"; fish: Fish }
   | { type: "sold" | "dispatchPaid" | "tourneyReward"; coins: number };
@@ -171,6 +198,10 @@ function waitingLine(id: string, site: FishingSite, target: CastTarget, started:
 export function applyFishing(ledger: FishingLedger, action: FishingAction, random: () => number = Math.random): FishingChange {
   const result = (receipt: FishingReceipt, next = ledger): FishingChange => ({ ledger: next, receipt });
   switch (action.type) {
+    case "buyPotion":
+    case "usePotion":
+    case "levelUp":
+    case "allocateStats": return result({ type: "stale" }); // Account only.
     case "equipFood": return result({ type: "foodEquipped" }, { ...ledger, food: action.item });
     case "cast": {
       if (ledger.recentCasts?.includes(action.id) || (ledger.cast && (ledger.cast.id === action.id || action.at <= ledger.cast.end))) return result({ type: "stale" });

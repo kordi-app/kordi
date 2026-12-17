@@ -3,7 +3,7 @@
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { Tabs } from "@base-ui/react/tabs";
-import { Backpack, BookOpen, CircleHelp, Shirt } from "lucide-react";
+import { Backpack, BookOpen, CircleHelp, Shirt, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
 import { HarborInventory } from "../harbor-inventory";
@@ -11,12 +11,14 @@ import { WORLD_SHORTCUTS, type InventoryWindow } from "../hooks/use-world-contro
 import { InventoryWallet } from "./note-balance";
 import { WorldFishGuide } from "./world-fish-guide";
 import { WorldControlsHelp } from "./world-controls-help";
+import { WorldStats, type StatProfile } from "./world-stats";
 import { WorldMenuContent } from "./world-menu";
 import dock from "./world-shortcuts.module.css";
 import menu from "./world-menu.module.css";
 
 type Props = {
   owner: string;
+  profile: StatProfile;
   open: InventoryWindow | null;
   onOpenChange: (view: InventoryWindow | null, keyboardTrigger?: HTMLElement | null) => void;
   returnFocus: RefObject<HTMLElement | null>;
@@ -25,9 +27,9 @@ type Props = {
   closeLabel: string;
 };
 
-const icons = { help: CircleHelp, inventory: Backpack, equipment: Shirt, guide: BookOpen };
+const icons = { help: CircleHelp, inventory: Backpack, equipment: Shirt, stats: UserRound, guide: BookOpen };
 
-function InventoryDialog({ item, owner, open, onOpenChange, disabled, guest, closeLabel }: Props & { item: (typeof WORLD_SHORTCUTS)[number] }) {
+function InventoryDialog({ item, owner, profile, open, onOpenChange, disabled, guest, closeLabel }: Props & { item: (typeof WORLD_SHORTCUTS)[number] }) {
   const { kind, key: shortcut } = item;
   const t = useTranslations("home.world");
   const character = useTranslations("character");
@@ -44,11 +46,12 @@ function InventoryDialog({ item, owner, open, onOpenChange, disabled, guest, clo
       <kbd aria-hidden="true">{shortcut}</kbd>{title}
     </DialogTrigger>
     <WorldMenuContent data-world-inventory={kind} icon={Icon} title={title} closeLabel={closeLabel} finalFocus={false}
-      headingExtra={kind === "inventory" && <>
+      headingExtra={kind === "stats" ? <InventoryWallet owner={owner} /> : kind === "inventory" && <>
         <h2 className={menu.subtitle}>{character("bag")}</h2>
         <InventoryWallet owner={owner} />
       </>}>
       {kind === "help" && <WorldControlsHelp closeLabel={closeLabel} />}
+      {kind === "stats" && open === kind && <WorldStats owner={owner} profile={profile} />}
       {kind === "guide" && <WorldFishGuide owner={owner} />}
       {equipment && <div className={menu.panel}><HarborInventory owner={owner} guest={guest} view="equipment" /></div>}
       {kind === "inventory" &&

@@ -9,15 +9,25 @@ import { terrainGround } from "../../engine/terrain";
 import { createPlayerSim, placePlayer, walk, bodyLanguage, jumpAndFall } from "../../engine/player";
 import { idleInput, JUMP_BUFFER } from "../../engine/physics";
 import { countrysideFloor, createHallCamera, followHall } from "../island/hall-camera";
+import { DEFAULT_APPEARANCE } from "@/entities/character";
+import { start } from "tone";
 import { Meadow } from "./meadow";
+import { Battle, Sword } from "./battle";
+import { HuntHud } from "./hunt-hud";
+import { createSession } from "./session";
+
 import styles from "./walk.module.css";
+
+function soundOn() {
+  void start();
+}
 
 const stops = [
   { label: "입구", ...entrance, yaw: 0 },
-  { label: "남쪽 빈터", x: 0, z: 10, yaw: 0 },
+  { label: "남쪽 빈터", x: 1.62, z: 10, yaw: 0 },
   { label: "풍차 언덕", x: -10.8, z: 14, yaw: 0.58 },
   { label: "수련 연못", x: 18, z: 15.2, yaw: 0.01 },
-  { label: "북쪽 빈터", x: 3, z: -13, yaw: 0.36 },
+  { label: "북쪽 빈터", x: 3, z: -13, yaw: 0 },
   { label: "귀환길", x: 0, z: 28, yaw: Math.PI },
 ];
 const overview = new T.Vector3(0, 3, 7);
@@ -38,6 +48,7 @@ function createWalk() {
   const orbit = createHallCamera();
   const state = {
     player,
+    session: createSession(),
     orbit,
     aim: new T.Vector3(),
     angles: 0,
@@ -46,28 +57,39 @@ function createWalk() {
     jumpTo(index: number) {
       const { x, z, yaw } = stops[index];
       placePlayer(player, x, fieldHeight(x, z), z);
-      player.heading = yaw;
+      player.heading = index === 1 ? Math.atan2(-x, 7.75 - z) : index === 4 ? Math.PI : yaw;
       state.angles = yaw;
       orbit.ready = false;
     },
   };
-  state.jumpTo(0);
+  state.jumpTo(1);
   return state;
 }
 function Explore({
+  pet,
   state,
   panorama,
   setPanorama,
 }: {
   state: ReturnType<typeof createWalk>;
+  pet: boolean;
   panorama: boolean;
   setPanorama: (on: boolean) => void;
 }) {
   const avatar = useRef<T.Group>(null);
   const sun = useRef<T.DirectionalLight>(null);
-  const motion = useRef<KordiMotion>({ phase: 0, amount: 0, emote: null, land: 0, stretch: 0, lean: 0, bank: 0 });
+  const motion = useRef<KordiMotion>({
+    phase: 0,
+    amount: 0,
+    emote: null,
+    land: 0,
+    stretch: 0,
+    lean: 0,
+    bank: 0,
+  });
   const element = useThree((s) => s.gl.domElement);
-  const { player, orbit, keys } = state;
+  const { player, orbit, keys, session } = state;
+  const sim = useRef(player);
   useEffect(() => {
     const down = new Set<string>();
     const pointers = new Map<number, { x: number; y: number; move: boolean }>();
@@ -202,7 +224,15 @@ function Explore({
         shadow-camera-far={93}
       />
       <Meadow player={panorama ? overview : player.pos} />
-      <KordiModel ref={avatar} scale={1.6} motion={motion} />
+      <Battle session={session} sim={sim} pet={pet} english={false} sound />
+      <KordiModel
+        ref={avatar}
+        scale={1.6}
+        motion={motion}
+        grip={session.pose}
+        weapon={<Sword />}
+        appearance={pet ? { ...DEFAULT_APPEARANCE, pet: "moon-whale" } : DEFAULT_APPEARANCE}
+      />
     </>
   );
 }
@@ -211,6 +241,7 @@ function Explore({
 export function MeadowWalk() {
   const [state] = useState(createWalk);
   const [panorama, setPanorama] = useState(false);
+  const [pet, setPet] = useState(false);
   return (
     <main className={styles.field}>
       <Canvas
@@ -220,9 +251,10 @@ export function MeadowWalk() {
         camera={{ fov: 45, near: 0.1, far: 185 }}
       >
         <Suspense fallback={null}>
-          <Explore state={state} panorama={panorama} setPanorama={setPanorama} />
+          <Explore pet={pet} state={state} panorama={panorama} setPanorama={setPanorama} />
         </Suspense>
       </Canvas>
+      {!panorama && <HuntHud session={state.session} english={false} onGesture={soundOn} />}
       <div className={styles.heading}>
         <span> K O R D I　 /　01 </span>
         <strong>바람꽃 초원</strong>
@@ -241,8 +273,13 @@ export function MeadowWalk() {
               {label}
             </button>
           ))}
+          <button aria-pressed={pet} onClick={() => setPet(!pet)}>
+            {pet ? "달고래 동행 중" : "달고래 동행"}
+          </button>
         </nav>
-        <span className={styles.desk}>WASD · 방향키 이동　 Shift 달리기　 Space 점프　 드래그 시점 회전</span>
+        <span className={styles.desk}>
+          WASD 이동　Shift 달리기　Space 점프　J 공격　K 화음 베기　F · G 물약
+        </span>
         <span className={styles.touch}>왼쪽을 밀어 이동　 오른쪽을 밀어 회전</span>
       </div>
       <button className={styles.panorama} aria-pressed={panorama} onClick={() => setPanorama(!panorama)}>

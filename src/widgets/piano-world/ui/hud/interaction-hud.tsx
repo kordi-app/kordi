@@ -1,7 +1,7 @@
 "use client";
 
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
-import { Armchair, FishingRod, Hand, Music2, Scissors, Waypoints, type LucideIcon } from "lucide-react";
+import { Armchair, FlaskRound, Music, FishingRod, Hand, Music2, Scissors, Waypoints, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
@@ -104,7 +104,7 @@ export function InteractPrompt({
   if (!nearby) return null;
   const fishing = nearby === "hallFishing" || nearby === "hallFrontFishing" || nearby === "hallSpringFishing" || nearby === "hallStreamFishing";
   return (
-    <ActionPrompt fishing={fishing} icon={fishing ? FishingRod : nearby === "hallTailor" ? Scissors : undefined} onPress={() => onInteract(nearby)}>
+    <ActionPrompt fishing={fishing} icon={fishing ? FishingRod : nearby === "hallTailor" ? Scissors : nearby === "lumi" ? Music : nearby === "apothecary" ? FlaskRound : undefined} onPress={() => onInteract(nearby)}>
       {copy.interact[nearby]}
     </ActionPrompt>
   );

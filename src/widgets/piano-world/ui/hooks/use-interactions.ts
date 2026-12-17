@@ -21,6 +21,7 @@ export type Panel =
   | { kind: "neonMap"; x: number; z: number }
   | { kind: "salonMirror" }
   | { kind: "tailor" }
+  | { kind: "villageShop"; npc: "lumi" | "apothecary" }
   | { kind: "neonMarket"; stop: MarketStop }
   /** choosing where to warp, from the stone you're at */
   | { kind: "warp"; from: WarpStoneId };
@@ -36,6 +37,7 @@ export interface InteractionScene {
   hearts: number;
   /** bumped to send a lantern up from the music box */
   lantern: number;
+  tuning: number;
 }
 
 interface AudioApi {
@@ -68,6 +70,7 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
     musicBoxPlaying: false,
     hearts: 0,
     lantern: 0,
+    tuning: 0,
   });
   const stopTune = useRef<(() => void) | null>(null);
   const draws = useRef({ tip: 0, reaction: 0 });
@@ -133,6 +136,10 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
         }
         case "salonMirror":
           setPanel({ kind: "salonMirror" });
+          break;
+        case "lumi":
+        case "apothecary":
+          setPanel({ kind: "villageShop", npc: id });
           break;
         case "hallTailor":
           setPanel({ kind: "tailor" });
@@ -233,6 +240,12 @@ export function useInteractions(copy: PianoWorldCopy, audio: AudioApi, onCelebra
     scene,
     interact,
     strum,
+    tuned: (message: string) => {
+      setPanel(null);
+      say(message);
+      setScene(current => ({ ...current, tuning: current.tuning + 1 }));
+      audio.chime([72, 76, 79, 83, 88], .47, 68, 1400);
+    },
     sendWish,
     reset,
   };

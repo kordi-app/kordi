@@ -1,5 +1,6 @@
 "use client";
 
+import type { Session } from "./meadow/session";
 import type { Fish } from "../lib/neon-fishing";
 import type { FishCollection } from "../lib/world-harbor-view";
 
@@ -89,6 +90,9 @@ const PLAZA_REACH = { x: 36, zMin: -10, zMax: 16 };
 
 /** You hear the cat settle on its spot from this far */
 const CAT_SIGNAL_EARSHOT = 22;
+const Battle = lazy(() => import("./meadow/battle").then(({ Battle }) => ({ default: Battle })));
+const Sword = lazy(() => import("./meadow/battle").then(({ Sword }) => ({ default: Sword })));
+
 /** How often my pet echoes a key I step on, an octave up */
 const PET_ECHO_CHANCE = 0.3;
 
@@ -112,6 +116,9 @@ interface WorldProps {
   /** changes identity on every region entry; the player is placed here */
   arrival: Arrival;
   playerPos: THREE.Vector3;
+  hunt?: Session;
+  english?: boolean;
+  sound?: boolean;
   input: RefObject<InputState>;
   /** true once per jump press (reads and clears it) */
   takeJump: () => boolean;
@@ -126,7 +133,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export const World = memo(function World({ region, arrival, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing, orbitMode }: WorldProps) {
+export const World = memo(function World({ region, arrival, hunt, english, sound, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing, orbitMode }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -174,7 +181,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   /** Portals only fire after you've stepped clear of every portal once (no ping-pong on arrival) */
   const portalArmed = useRef(false);
   const placedFor = useRef<Arrival | null>(null);
-  const seen = useRef({ celebrate, hearts: interaction.hearts, lantern: interaction.lantern });
+  const seen = useRef({ celebrate, tuning: interaction.tuning, hearts: interaction.hearts, lantern: interaction.lantern });
   const remoteNotes = useRef(new Map<string, number | null>());
   /** keys held down by me and everyone in the channel: read every frame by the floor (no React renders) */
   const pressed = useRef<Set<number>>(new Set());
@@ -486,6 +493,10 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       seen.current.celebrate = celebrate;
       fx.current?.confetti(s.pos.x, s.pos.y, s.pos.z);
     }
+    if (seen.current.tuning !== interaction.tuning) {
+      seen.current.tuning = interaction.tuning;
+      fx.current?.notes(s.pos.x, s.pos.y + 0.4, s.pos.z, "#ffd46b");
+    }
     if (seen.current.hearts !== interaction.hearts) {
       seen.current.hearts = interaction.hearts;
       fx.current?.hearts(cat.current.pos.x, cat.current.pos.y + 0.6, cat.current.pos.z);
@@ -573,7 +584,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     if (kordi.current) {
       kordi.current.position.copy(s.pos);
       glance.current = THREE.MathUtils.damp(glance.current, glanceTarget, glanceTarget ? 3 : 10, dt);
-      kordi.current.rotation.y = bodyHeading + glance.current;
+      kordi.current.rotation.y = hunt?.fight.swing?.yaw ?? (bodyHeading + glance.current);
     }
     lantern.current?.position.set(s.pos.x + 0.9, s.pos.y + 2.6, s.pos.z + 1.4);
     bubble.current?.position.set(s.pos.x, s.pos.y + EMOTE_BUBBLE_HEIGHT, s.pos.z);
@@ -881,7 +892,8 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
               #include <colorspace_fragment>
             }`} />
       </mesh>
-      <KordiModel catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
+      {hunt && <Battle session={hunt} sim={sim} pet={!!appearance.pet} english={!!english} sound={!!sound} />}
+      <KordiModel grip={hunt?.pose} weapon={hunt && <Sword />} catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {(flameCrown || maestro || (cosmicCrown && region.feature !== "cave")) ? (
         <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : maestro ? "#82ffe2" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />
       ) : null}

@@ -1,5 +1,5 @@
 /* Shade only the glyphs so the scene stays visible up to the edges. */
-.region, .emote, .status {
+.place, .emote, .status {
   color: var(--background);
   paint-order: stroke fill;
   -webkit-text-stroke: 2px rgb(16 19 22 / .68);
@@ -13,12 +13,23 @@
   text-shadow: 0 1px 2px var(--foreground), 0 0 5px var(--bg-overlay);
   isolation: isolate;
 }
-.region {
+.place {
   position: absolute;
   pointer-events: none;
   top: 1.5rem;
   right: calc(1.5rem + env(safe-area-inset-right));
-  max-width: min(28%, 14rem);
+  max-width: min(34%, 18rem);
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  text-align: right;
+  font-size: .875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+.region {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;

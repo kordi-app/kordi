@@ -88,6 +88,10 @@
   .bar { bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
 }
 
+@media (max-width: 34rem) {
+  .button kbd { display: none; }
+  .bar { max-width: calc(100% - 2 * var(--edge)); flex-wrap: wrap; justify-content: flex-end; }
+}
 @media (max-width: 23rem) {
   .bar { --edge: calc(.375rem + env(safe-area-inset-right)); gap: 0; }
   .button { padding-inline: .375rem; font-size: .8125rem; }

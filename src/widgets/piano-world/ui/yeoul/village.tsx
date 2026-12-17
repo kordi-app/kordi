@@ -11,6 +11,7 @@ import { HallModelLoader, reducedGeometry } from "../hall-model-loader";
 import { makeSceneMeshesHook } from "../scene-mesh-kit";
 import { useWorldModelUrl } from "../world-model-url";
 import { useBuilt } from "../island/shared";
+import { Villagers } from "./villagers";
 import { forest, landscape } from "./landscape";
 
 const axle = new T.Vector3(-3.25, 1.2, 9);
@@ -109,6 +110,7 @@ export default function Yeoul({ player }: { player: T.Vector3 }) {
     <group name="Yeoul Village">
       <primitive object={ground.group} />
       <Creek />
+      <Villagers player={player} />
       {trees && <Oaks bark={trees.Oak_Bark} canopy={trees.Oak_Canopy_Low} full={trees.Oak_Canopy} />}
       {model.scene.children.map(
         (part) =>

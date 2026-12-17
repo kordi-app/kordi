@@ -50,6 +50,7 @@ async function accountTransaction(action?: FishingAction) {
       : action.type === "startTourney" ? { type: action.type, site: action.site }
       : action.type === "claimTourney" ? { type: action.type } : action;
     let quotedPrice: number | undefined;
+    if (action.type === "levelUp" || action.type === "buyPotion") quotedPrice = action.quotedPrice;
     if (action.type === "buyFashion") quotedPrice = TAILOR_PRICES[action.item];
     if (action.type === "upgrade") quotedPrice = REEL_PRICE;
     if (action.type === "buyBait") quotedPrice = BAIT_OFFERS[action.item ?? "pack"].price;

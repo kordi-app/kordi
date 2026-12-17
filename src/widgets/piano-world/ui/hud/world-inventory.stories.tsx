@@ -13,7 +13,7 @@ function InventoryDemo(props: Props) {
   const [open, setOpen] = useState(props.open);
   const [appearance, setAppearance] = useState<Appearance>({ ...DEFAULT_APPEARANCE, hat: "crown", pet: "moon-whale" });
   const focus = useRef<HTMLElement | null>(null);
-  return <WorldInventory {...props} open={open} returnFocus={focus}
+  return <WorldInventory {...props} profile={{ ...props.profile, appearance }} open={open} returnFocus={focus}
     guest={{ appearance, unlocked: ["crown", "moon-whale"], onEquip: setAppearance }}
     onOpenChange={(next, trigger) => { if (next) focus.current = trigger ?? null; setOpen(next); }} />;
 }
@@ -21,7 +21,7 @@ function InventoryDemo(props: Props) {
 const meta = {
   title: "Piano world/HUD/Inventory",
   component: WorldInventory,
-  args: { owner: "guest", open: "inventory", disabled: false, closeLabel: "Close", returnFocus: { current: null }, onOpenChange: fn() },
+  args: { owner: "guest", profile: { name: "Kordi", appearance: DEFAULT_APPEARANCE }, open: "inventory", disabled: false, closeLabel: "Close", returnFocus: { current: null }, onOpenChange: fn() },
   render: args => <InventoryDemo {...args} />,
 } satisfies Meta<typeof WorldInventory>;
 export default meta;
@@ -95,5 +95,19 @@ export const Walking: StoryObj<typeof meta> = {
         audio="on" copy={home.world} />
       <InventoryDemo {...args} />
     </WorldShortcuts>;
+  },
+};
+
+export const GuestStats: StoryObj<typeof meta> = {
+  args: { open: null },
+  play: async ({ canvas }) => {
+    const trigger = canvas.getByRole("button", { name: /능력치|Stats/i });
+    await expect(trigger).toHaveAttribute("aria-keyshortcuts", "C");
+    await userEvent.click(trigger);
+    const dialog = within(await screen.findByRole("dialog"));
+    await expect(dialog.getByText("Lv. 1")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /생명력 올리기|Increase Vigor/i })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };

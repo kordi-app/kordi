@@ -776,10 +776,15 @@ export interface components {
             mode: string;
         };
         Action: {
+            attributes: components["schemas"]["Attributes"];
             hunt: boolean;
             id: string;
             item: string;
             live: boolean;
+            /** Format: int64 */
+            potionVersion: number | null;
+            /** Format: int32 */
+            quantity: number | null;
             /** Format: int32 */
             quotedPrice: number | null;
             site: string;
@@ -971,6 +976,18 @@ export interface components {
             hat: string | null;
             pet: string | null;
         };
+        Attributes: {
+            /** Format: int32 */
+            dexterity: number;
+            /** Format: int32 */
+            intelligence: number;
+            /** Format: int32 */
+            mind: number;
+            /** Format: int32 */
+            strength: number;
+            /** Format: int32 */
+            vigor: number;
+        } | null;
         /** @enum {string} */
         BarResult: "MATCHED" | "ON_TIME" | "LATE" | "MISSED";
         Cast: {
@@ -998,6 +1015,11 @@ export interface components {
             receivedAt: number;
             /** Format: int64 */
             serverTime: number;
+        };
+        CharacterGrowth: {
+            attributes: components["schemas"]["Attributes"];
+            /** Format: int32 */
+            level: number;
         };
         CharacterResponse: {
             appearance: components["schemas"]["AppearanceDto"];
@@ -1101,7 +1123,9 @@ export interface components {
             dispatchPaid: boolean;
             donated: string[];
             food: string;
+            growth: components["schemas"]["CharacterGrowth"];
             models: string[];
+            potions: components["schemas"]["Potions"];
             recentCasts: string[];
             records: {
                 [key: string]: components["schemas"]["FishRecord"];
@@ -1200,6 +1224,14 @@ export interface components {
             results: components["schemas"]["Outcome"][] | null;
             stage: components["schemas"]["Stage"];
             timeZone: string;
+        };
+        Potions: {
+            /** Format: int32 */
+            focus: number;
+            /** Format: int32 */
+            health: number;
+            /** Format: int64 */
+            version: number;
         };
         Preview: {
             /** Format: int32 */
