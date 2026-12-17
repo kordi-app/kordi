@@ -12,8 +12,7 @@ export function citadelFrame(): RegionFrame {
     },
     before({ s, lift }) {
       cargo.advanceFallsLift(lift, worldNow());
-      carried = cargo.rideFallsLift(s.pos, !s.airborne);
-      if (carried) s.restY = s.pos.y;
+      carried = cargo.moveLiftRider(s);
     },
     after(ctx) {
       const { s, lift } = ctx;

@@ -29,6 +29,7 @@ export default meta;
 export const ItemBag: StoryObj<typeof meta> = {
   play: async () => {
     const dialog = await screen.findByRole("dialog");
+    await expect(within(dialog).getByText(/노트는 로그인 후 이용|Sign in to use Notes/)).toBeVisible();
     const height = dialog.offsetHeight;
     const outfits = within(dialog).getByRole("tab", { name: /의상|Outfits/i });
     outfits.focus();

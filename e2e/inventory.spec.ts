@@ -61,6 +61,7 @@ test("the bag button opens and closes the inventory in portrait", async ({ page 
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("노트는 로그인 후 이용")).toBeVisible();
   await dialog.getByRole("tab", { name: "아이템", exact: true }).click();
   await expect(dialog.getByRole("button", { name: /^아기 달고래/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();

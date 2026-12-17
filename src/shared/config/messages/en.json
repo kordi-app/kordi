@@ -1392,6 +1392,9 @@
     }
   },
   "wallet": {
+    "guestBalance": "Sign in to use Notes",
+    "loading": "Checking balance…",
+    "unavailable": "Balance unavailable",
     "priceChanged": "The price changed. Refresh before buying.",
     "reloadPrices": "Refresh",
     "label": "Balance",

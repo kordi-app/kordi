@@ -6,7 +6,6 @@ import { Tabs } from "@base-ui/react/tabs";
 import { Backpack, BookOpen, Shirt } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
-import { hasNoteWallet } from "../../lib/neon-fishing";
 import { HarborInventory } from "../harbor-inventory";
 import { WORLD_SHORTCUTS, type InventoryWindow } from "../hooks/use-world-controls";
 import { InventoryWallet } from "./note-balance";
@@ -49,7 +48,7 @@ function InventoryDialog({ kind, shortcut, owner, open, onOpenChange, disabled, 
     <WorldMenuContent data-world-inventory={kind} icon={Icon} title={title} closeLabel={closeLabel} finalFocus={false}
       headingExtra={kind === "inventory" && <>
         <h2 className={menu.subtitle}>{character("bag")}</h2>
-        {hasNoteWallet(owner) && <InventoryWallet owner={owner} />}
+        <InventoryWallet owner={owner} />
       </>}>
       {kind === "guide" && <WorldFishGuide owner={owner} />}
       {equipment && <div className={menu.panel}><HarborInventory owner={owner} guest={guest} view="equipment" /></div>}

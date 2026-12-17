@@ -28,18 +28,19 @@ export function onHallPierDeck(x: number, z: number, margin = 0) {
 }
 
 export const HALL_PIER_SOLIDS: readonly Solid[] = [
-  ...boards.map(foot => ({ foot, bottom: -0.25, top })),
+  // Keep the beach, planks and ropes in one camera plane at either pier.
+  ...boards.map(foot => ({ foot, bottom: -0.25, top, cameraFloor: 0 })),
   ...HALL_PIERS.flatMap(pier => {
     const { platformZ, tipZ } = edges(pier);
     const rails: Solid[] = [];
     for (const side of [-1, 1]) {
       for (const [start, end, width] of [[pier.approachZ, platformZ, pier.width], [platformZ, tipZ, pier.platformWidth]]) {
         rails.push({ foot: { shape: "box", x: pier.x + side * (width / 2 - 0.12), z: (start + end) / 2,
-          w: 0.09, d: Math.abs(end - start) - 0.2 }, bottom: top, top: 0.68 });
+          w: 0.09, d: Math.abs(end - start) - 0.2 }, bottom: top, top: 0.68, cameraFloor: 0 });
       }
       const width = (pier.platformWidth - pier.width) / 2;
       rails.push({ foot: { shape: "box", x: pier.x + side * (pier.width + width) / 2,
-        z: platformZ, w: width, d: 0.09 }, bottom: top, top: 0.68 });
+        z: platformZ, w: width, d: 0.09 }, bottom: top, top: 0.68, cameraFloor: 0 });
     }
     return rails;
   }),

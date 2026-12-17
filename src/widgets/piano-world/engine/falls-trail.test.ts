@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
-import { enterFallsTrail, advanceFallsLift, rideFallsLift, stepLiftPads, liftPads, fallsLift, type LiftChannel } from "./falls-lift";
+import { enterFallsTrail, advanceFallsLift, rideFallsLift, moveLiftRider, stepLiftPads, liftPads, fallsLift, type LiftChannel } from "./falls-lift";
 import { CHIMES, FLIGHTS, LIFT, LOOKOUT, SUMMIT, TRAIL_START } from "./falls-trail";
-import { groundAt, idleInput } from "./physics";
+import { groundAt, idleInput, JUMP_BUFFER } from "./physics";
 import { createPlayerSim, jumpAndFall, walk } from "./player";
 import { REGIONS } from "./regions";
 import { TERRAINS } from "./terrains";
@@ -25,14 +25,14 @@ function trailWalker(hz: number, start: { x: number; y: number; z: number }) {
   const played: number[] = [];
   const events: string[] = [];
   let now = 0;
-  function tick() {
+  function tick(pressed = false, held = false) {
     now += dt;
     advanceFallsLift(null, now * 1000);
-    const aboard = rideFallsLift(sim.pos, !sim.airborne);
+    const aboard = moveLiftRider(sim);
     walk(sim, keys, dt, env, motion);
     const { x, y, z } = sim.pos;
     const ground = groundAt(region, x, z, y);
-    jumpAndFall(sim, motion, dt, ground, { pressed: false, held: false, buffer: 0 }, env);
+    jumpAndFall(sim, motion, dt, ground, { pressed, held, buffer: JUMP_BUFFER }, env);
     const event = stepLiftPads(sim.pos, !sim.airborne, dt, now, aboard);
     if (event) events.push(event);
     if (sim.solid !== ground.solid) {
@@ -246,6 +246,45 @@ it("presses both switches and waits at the first stop before serving the queued 
   advanceFallsLift(null, next + LIFT.durationMs);
   expect(fallsLift.y).toBe(SUMMIT);
   expect(fallsLift.trip.nextAt).toBeUndefined();
+});
+
+it.each([20, 60, 120])("keeps full and short jumps relative to either moving deck at %i Hz", (hz) => {
+  for (const held of [true, false]) {
+    function arc(toTop?: boolean) {
+      enterFallsTrail(true, toTop === undefined ? undefined : { startedAt: -1000, toTop });
+      const moving = toTop !== undefined;
+      const { tick, sim } = trailWalker(hz, moving ? { ...LIFT, y: fallsLift.y } : { ...TRAIL_START, z: -32, y: 0 });
+      const heights: number[] = [];
+      for (let i = 0; i < hz; i++) {
+        tick(i === 0, held);
+        const floor = moving ? fallsLift.y : 0;
+        heights.push(sim.pos.y - floor);
+        expect(sim.restY).toBeCloseTo(floor, 6);
+        if (!sim.airborne) break;
+      }
+      expect(sim.airborne).toBe(false);
+      expect(heights.at(-1)).toBeCloseTo(0);
+      return heights;
+    }
+    const flat = arc();
+    expect(Math.max(...flat)).toBeGreaterThan(held ? 1 : 0.25);
+    for (const moving of [arc(true), arc(false)]) {
+      expect(moving).toHaveLength(flat.length);
+      moving.forEach((height, i) => expect(height).toBeCloseTo(flat[i], 6));
+    }
+  }
+});
+
+it("stops moving the jump with the deck when leaving its edge", () => {
+  enterFallsTrail(true, { startedAt: -1000, toTop: true });
+  const { sim, tick } = trailWalker(60, { ...LIFT, y: fallsLift.y });
+  tick(true, true);
+  const takeoff = sim.restY;
+  sim.pos.x += LIFT.radius + 1;
+  advanceFallsLift(null, 100);
+  expect(moveLiftRider(sim)).toBe(false);
+  expect(sim.restY).toBe(takeoff);
+  expect(fallsLift.y).toBeGreaterThan(takeoff);
 });
 
 it.each([true, false])("jumping and leaving never change the car trajectory (up=%s)", (toTop) => {

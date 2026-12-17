@@ -21,6 +21,8 @@ export interface Solid {
   top: number;
   /** A walkable tread blends the rise between consecutive tread centres. */
   stair?: { dx: number; dz: number; rise: number; run: number; offset?: number };
+  /** Anchor the view to the surrounding floor when standing on small details such as a rope. */
+  cameraFloor?: number;
   /** Permit a descending platform to dock over a waiting player. */
   oneWay?: boolean;
   /** underside height (head bonks / walking beneath) */

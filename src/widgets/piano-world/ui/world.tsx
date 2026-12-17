@@ -162,7 +162,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
-  const view = useRef({ skyAt: -Infinity, nearKeys: true, onKeyboard: false, onStairs: false, moving: false });
+  const view = useRef({ skyAt: -Infinity, nearKeys: true, fixedFloor: undefined as number | undefined, onStairs: false, moving: false });
   /** where the sun light points (follows the sky on the island) */
   const sunAim = useRef(createSunAim());
   const weatherCenter = useMemo(() => new THREE.Vector3(), []);
@@ -249,7 +249,8 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     const s = sim.current;
     const ground = groundAt(region, arrival.x, arrival.z, arrival.y ?? 0);
     placePlayer(s, arrival.x, ground.height, arrival.z);
-    view.current.onKeyboard = !course && ground.midi !== null;
+    const surface = ground.solid === null ? undefined : terrain?.solids[ground.solid];
+    view.current.fixedFloor = !course && ground.midi !== null ? 0 : surface?.cameraFloor;
     view.current.onStairs = false;
     resetAmbience(ambience.current, s.pos.x, ambienceEvents);
     if (island) {
@@ -265,7 +266,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     for (const frame of regionFrames.current.frames) frame.enter?.(clock.getElapsedTime());
     keepCamera.current.ready = false;
     if (keep) orbit.current = { yaw: 0, pitch: defaultPitch };
-    const cameraY = view.current.onKeyboard ? 0 : s.pos.y;
+    const cameraY = view.current.fixedFloor ?? s.pos.y;
     camera.position.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
     lookTarget.current.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2);
     hallCamera.current.ready = false;
@@ -287,7 +288,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       const { x, y, z } = debugSeam.teleport;
       debugSeam.teleport = null;
       placePlayer(s, x, y, z);
-      view.current.onKeyboard = false;
+      view.current.fixedFloor = undefined;
       view.current.onStairs = false;
       keepCamera.current.ready = hallCamera.current.ready = false;
       feet.current = createFootsteps();
@@ -366,10 +367,11 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     fall.island = terrain;
     fall.drift = island ? SKY_DRIFT : null;
     const landing = jumpAndFall(s, m, dt, ground, jump, fall);
-    // The piano belongs to the plaza floor. Remember the takeoff surface
-    // through jumps, including the black keys that launch players in Neon.
-    if (!s.airborne || landing) view.current.onKeyboard = !course && ground.midi !== null;
-    const stair = keep && ground.solid !== null ? terrain?.solids[ground.solid].stair : undefined;
+    // Keys and rope rails share the floor below them. Remember it through
+    // takeoff, flight and landing, including the spring keys in Neon.
+    const surface = ground.solid === null ? undefined : terrain?.solids[ground.solid];
+    if (!s.airborne || landing) view.current.fixedFloor = !course && ground.midi !== null ? 0 : surface?.cameraFloor;
+    const stair = surface?.stair;
     if (!s.airborne || stair) view.current.onStairs = !!stair;
     const passage = island ? passageWeight(s.pos) : 0;
     if (contact.current) {
@@ -609,8 +611,12 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
 
     // The camera follows the ground you stand on (not your jumps); the course climbs with you
     const follow = 1 - Math.exp(-dt * 4);
-    // …except a long drift down from the sky, which it rides along
-    const cameraY = course || s.drifting ? s.pos.y : terrain && !view.current.onKeyboard ? s.restY : 0;
+    // Both the falls and the keep interpolate tread heights. Track the grade
+    // through an uphill jump and onto the landing, but never chase a drop.
+    const floorY = view.current.fixedFloor ?? s.restY;
+    const uphill = s.jumped && view.current.onStairs;
+    const cameraY = course || s.drifting ? s.pos.y : !terrain ? 0
+      : uphill ? Math.max(floorY, surface?.cameraFloor ?? ground.height) : floorY;
     const { camera: wantCamera, look } = scratch.current;
     const yaw = orbitMode === "off" ? 0 : orbit.current.yaw;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -692,10 +698,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     }
     let near = 0.1;
     if (keep) {
-      // Follow the continuous stair grade through a jump and onto the upper
-      // landing. Keep the takeoff height when jumping out over a drop.
-      const uphill = s.jumped && view.current.onStairs && ground.height >= s.restY;
-      followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, uphill ? ground.height : cameraY,
+      followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, cameraY,
         yaw, cameraOffset, dt, orbit.current.pitch);
     } else if (island && !tackle) {
       near = followHall(hallCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt);

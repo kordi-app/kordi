@@ -89,7 +89,7 @@ const deck = ({ x, z, w, d, top }: Deck): Solid => ({
 });
 const liftFoot = { shape: "circle", x: LIFT.x, z: LIFT.z, r: LIFT.radius } as const;
 function barrier(x: number, z: number, w: number, d: number, top: number): Solid {
-  return { foot: { shape: "box", x, z, w, d }, bottom: top - 0.12, top: top + 0.87 };
+  return { foot: { shape: "box", x, z, w, d }, bottom: top - 0.12, top: top + 0.87, cameraFloor: top };
 }
 
 // Use the same rail spans for the visible ropes and collision. Split sloping
@@ -140,11 +140,12 @@ export const TRAIL_SOLIDS: readonly Solid[] = [
   {
     foot: { shape: "circle", x: LOOKOUT.x, z: LOOKOUT.z, r: LOOKOUT.radius },
     top: LOOKOUT.top,
+    cameraFloor: FLIGHTS[0].landing.top,
     bottom: 3,
     sound: { voice: "harp", midi: 84 },
     tag: "falls-lookout",
   },
-  ...CHIMES.map((key): Solid => ({ ...deck(key), sound: { voice: "crystal", midi: key.midi }, tag: key.tag })),
+  ...CHIMES.map((key): Solid => ({ ...deck(key), cameraFloor: SUMMIT, sound: { voice: "crystal", midi: key.midi }, tag: key.tag })),
   {
     foot: { shape: "circle", x: LIFT.x, z: LIFT.upperPadZ, r: LIFT.padRadius },
     get top() { return SUMMIT + LIFT.press * (1 - liftPads.upper); },

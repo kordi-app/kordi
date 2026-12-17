@@ -1392,6 +1392,9 @@
     }
   },
   "wallet": {
+    "guestBalance": "노트는 로그인 후 이용",
+    "loading": "잔액 확인 중…",
+    "unavailable": "잔액 확인 실패",
     "priceChanged": "가격이 바뀌었어요. 새로고침 후 다시 구매해 주세요.",
     "reloadPrices": "새로고침",
     "label": "잔액",

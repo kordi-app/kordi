@@ -58,3 +58,64 @@ test("falls behind the crossing and into the shallow pond keep the player visibl
   }
   expect(errors).toEqual([]);
 });
+
+test("jumping up the waterfall stairs keeps the camera climbing smoothly", async ({ page }) => {
+  const flight = FLIGHTS[0];
+  await openWorld(page, "hall");
+  await teleport(page, { ...TRAIL_START, y: flight.top });
+  await page.waitForFunction((x) => window.__kordi!.pos.x === x, flight.x);
+  await page.keyboard.down("ArrowUp");
+  try {
+    await page.waitForFunction((z) => window.__kordi!.pos.z < z - 0.6, flight.z);
+    await page.keyboard.down("Space");
+    const climb = await page.evaluate((stop) => new Promise<{ rise: number; biggestStep: number; jumped: boolean }>((resolve) => {
+      const start = window.__kordi!.walkView!.height;
+      let previous = start, biggestStep = 0, jumped = false;
+      function sample() {
+        const { pos, airborne, walkView } = window.__kordi!;
+        const height = walkView!.height;
+        jumped ||= airborne;
+        biggestStep = Math.max(biggestStep, Math.abs(height - previous));
+        previous = height;
+        if (pos.z > stop) requestAnimationFrame(sample);
+        else resolve({ rise: height - start, biggestStep, jumped });
+      }
+      sample();
+    }), flight.landing.z + 1);
+    expect(climb.jumped).toBe(true);
+    expect(climb.rise).toBeGreaterThan(1.5);
+    // Walking up a 1:2 slope gains ~0.105 per 50 ms simulation step.
+    expect(climb.biggestStep).toBeLessThan(0.2);
+  } finally {
+    await page.keyboard.up("Space");
+    await page.keyboard.up("ArrowUp");
+  }
+});
+
+test("jumping on the rising falls lift clears the deck and lands back on it", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kordi:v1:world.harp-lift-trip", JSON.stringify({ startedAt: 1, toTop: false }));
+  });
+  await openWorld(page, "hall");
+  await teleport(page, { x: LIFT.x, y: LIFT.low, z: LIFT.z });
+  await page.waitForFunction((low) => window.__kordi!.lift!.y > low + 0.5, LIFT.low);
+  await page.keyboard.down("Space");
+  try {
+    const jump = await page.evaluate(() => new Promise<{ clearance: number; landedAt: number }>((resolve) => {
+      let clearance = 0, jumped = false;
+      function sample() {
+        const { pos, lift, airborne } = window.__kordi!;
+        jumped ||= airborne;
+        clearance = Math.max(clearance, pos.y - lift!.y);
+        if (jumped && !airborne) resolve({ clearance, landedAt: lift!.y });
+        else requestAnimationFrame(sample);
+      }
+      sample();
+    }));
+    expect(jump.clearance).toBeGreaterThan(1);
+    expect(jump.landedAt).toBeGreaterThan(LIFT.low + 1);
+  } finally {
+    await page.keyboard.up("Space");
+  }
+  await expect.poll(async () => (await where(page)).y).toBeCloseTo(SUMMIT);
+});

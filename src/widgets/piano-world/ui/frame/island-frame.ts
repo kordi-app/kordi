@@ -2,7 +2,7 @@ import { debugSeam } from "../../lib/debug-seam";
 import { worldNow } from "../../world-clock";
 import { islandHits } from "../../engine/island";
 import { readStored, writeStored } from "@/shared/lib/storage";
-import { advanceFallsLift, enterFallsTrail, fallsLift, LIFT, liftPads, rideFallsLift, stepLiftPads, type LiftTrip } from "../../engine/falls-lift";
+import { advanceFallsLift, enterFallsTrail, fallsLift, LIFT, liftPads, moveLiftRider, stepLiftPads, type LiftTrip } from "../../engine/falls-lift";
 import type { Landing } from "../../engine/player";
 import { stepSkyPads } from "../../engine/sky-island";
 import { STATUE, createStatueSit, resetStatue, stepStatue, type StatueSit } from "../../engine/statue";
@@ -35,9 +35,7 @@ export function enterIsland(state: IslandFrame) {
 
 export function advanceIslandLift(ctx: FrameContext, state: IslandFrame) {
   advanceFallsLift(ctx.lift, worldNow());
-  const { s } = ctx;
-  state.carried = rideFallsLift(s.pos, !s.airborne);
-  if (state.carried) s.restY = s.pos.y;
+  state.carried = moveLiftRider(ctx.s);
 }
 
 /**

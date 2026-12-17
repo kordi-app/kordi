@@ -139,6 +139,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
     await page.keyboard.press("KeyI");
     const bag = page.getByRole("dialog", { name: "인벤토리" });
     await expect(bag.getByRole("img", { name: `${proceeds} 노트`, exact: true })).toBeVisible();
+    await expect(bag.getByText(`${proceeds.toLocaleString("ko-KR")} 노트`, { exact: true })).toBeVisible();
     await test.info().attach("inventory-wallet", { body: await bag.screenshot(), contentType: "image/png" });
   });
 
@@ -195,6 +196,7 @@ test("member buys and equips a fishing-funded outfit and keeps it in a new brows
       const bag = returning.getByRole("dialog");
       await expect(bag.getByRole("img", { name: `${expected.coins} 노트`, exact: true })).toBeVisible();
       await bag.getByRole("tab", { name: "아이템", exact: true }).click();
+      await expect(bag.getByText(`${expected.coins.toLocaleString("ko-KR")} 노트`, { exact: true })).toBeVisible();
       await expect(bag.getByRole("button", { name: /밀물 세일러복 ·/ })).toHaveAttribute("aria-pressed", "true");
       expect(returningErrors).toEqual([]);
     });

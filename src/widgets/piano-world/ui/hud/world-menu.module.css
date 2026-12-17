@@ -160,8 +160,6 @@
   .tabs { gap: 0; padding-inline: 6px; }
   .tab { padding: 0 3px; min-width: 0; flex: 1; font-size: .8rem; }
   .panel { padding-block: 14px; }
-}
-@media (max-width: 460px) {
   .heading:has(> div) .subtitle { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .heading > div { font-size: .8rem; }
 }

@@ -1,3 +1,4 @@
+import type { PlayerSim } from "./player";
 import { WORLD_CONTRACT } from "./world-contract";
 
 export const LIFT = { ...WORLD_CONTRACT.lift, radius: 1.68, wait: 0.42, padRadius: 0.83, press: 0.11 };
@@ -97,8 +98,10 @@ export function createLift(
     car.carry = car.departed || (moving && !changed);
   }
 
-  // Called before walking. A jump detaches the rider and has no effect on the car.
   type Position = { x: number; y: number; z: number };
+  const overDeck = (pos: Position) => (pos.x - LIFT.x) ** 2 + (pos.z - LIFT.z) ** 2 <= LIFT.radius ** 2;
+
+  // Only feet on the deck count as passengers for switches and presence.
   function rideFallsLift(pos: Position, grounded: boolean) {
     const car = fallsLift;
     if (
@@ -108,12 +111,30 @@ export function createLift(
       // below the previous deck, even inside the usual boarding tolerance.
       (car.previousY > car.y && pos.y < car.previousY - 0.01) ||
       Math.abs(pos.y - car.previousY) > 0.12 ||
-      (pos.x - LIFT.x) ** 2 + (pos.z - LIFT.z) ** 2 > LIFT.radius ** 2
+      !overDeck(pos)
     )
       return false;
     pos.y = car.y;
     liftPads.armed = false;
     return true;
+  }
+
+  /** Before walking, move the jump's reference floor by the actual deck travel.
+   * The lift uses world time, while jump physics caps each step at 50 ms. */
+  function moveLiftRider(s: Pick<PlayerSim, "pos" | "airborne" | "jumped" | "restY">) {
+    const car = fallsLift;
+    if (s.airborne) {
+      // restY was set to the exact deck height at takeoff. Once the rider
+      // leaves the disk or the trip changes, stop following the platform.
+      if (s.jumped && car.carry && s.restY === car.previousY && overDeck(s.pos)) {
+        s.pos.y += car.y - car.previousY;
+        s.restY = car.y;
+      }
+      return false;
+    }
+    const carried = rideFallsLift(s.pos, true);
+    if (carried) s.restY = car.y;
+    return carried;
   }
 
   function request(callTop?: boolean) {
@@ -211,8 +232,8 @@ export function createLift(
     return "start";
   }
 
-  return { fallsLift, liftPads, enterFallsTrail, advanceFallsLift, rideFallsLift, stepLiftPads };
+  return { fallsLift, liftPads, enterFallsTrail, advanceFallsLift, rideFallsLift, moveLiftRider, stepLiftPads };
 }
 
-export const { fallsLift, liftPads, enterFallsTrail, advanceFallsLift, rideFallsLift, stepLiftPads } =
+export const { fallsLift, liftPads, enterFallsTrail, advanceFallsLift, rideFallsLift, moveLiftRider, stepLiftPads } =
   createLift(LIFT);

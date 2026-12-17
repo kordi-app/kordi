@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { HALL_PIERS } from "../src/widgets/piano-world/engine/hall-pier";
 import { KEYS } from "../src/widgets/piano-world/engine/layout";
-import { openWorld, teleport, where } from "./world";
+import { jumpUntilUp, openWorld, teleport, where } from "./world";
 
 const middleC = KEYS.find((key) => key.midi === 60)!;
 const cSharp = KEYS.find((key) => key.midi === 61)!;
@@ -24,6 +25,25 @@ for (const region of ["hall", "neon"]) {
     expect(steps).toEqual(expect.arrayContaining([60, 61]));
   });
 }
+
+test("the beach, pier boards and rope rails keep one camera height through jumps", async ({ page }) => {
+  await openWorld(page, "hall");
+  const view = () => page.evaluate(() => window.__kordi!.walkView!);
+  const start = await view();
+  for (const pier of HALL_PIERS) {
+    const z = (pier.z + pier.approachZ) / 2;
+    for (const [x, y] of [[pier.x, 0.067], [pier.x + pier.width / 2 - 0.12, 0.68]]) {
+      await teleport(page, { x, y, z });
+      await page.waitForFunction(() => !window.__kordi!.teleport);
+      await expect.poll(async () => (await where(page)).y).toBeCloseTo(y);
+      expect((await view()).height).toBeCloseTo(start.height, 5);
+    }
+    await jumpUntilUp(page);
+    expect((await view()).targetY).toBeCloseTo(start.targetY, 5);
+    await page.waitForFunction(() => !window.__kordi!.airborne);
+    expect((await view()).height).toBeCloseTo(start.height, 5);
+  }
+});
 
 test("dragging the Grand Hall turns the view and walking follows it without changing elevation", async ({ page }) => {
   await openWorld(page, "hall");

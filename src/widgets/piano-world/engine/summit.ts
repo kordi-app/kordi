@@ -14,6 +14,7 @@ const rail = ([x, z, u, v, y]: Rail): Solid => ({
   foot: { shape: "box", x: (x + u) / 2, z: (z + v) / 2, w: Math.abs(x - u) + 0.1, d: Math.abs(z - v) + 0.1 },
   bottom: y - 0.1,
   top: y + 0.87,
+  cameraFloor: y,
 });
 export const SUMMIT_SOLIDS: Solid[] = [
   // The pond sits on the ridge, with the beach path still open below it.
