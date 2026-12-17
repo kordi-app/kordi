@@ -6,13 +6,18 @@ import { AdminHeader } from "./admin-header";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import { Box, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+import { Box, Boxes, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
 import { GLB_TYPE, isStudioFilename, MAX_PREVIEW_BYTES, STUDIO_BRIDGE, STUDIO_PREVIEW_PATH, studioState, type StudioModel, type StudioState } from "./studio-api";
 import "./admin.css";
 
 const ModelPreview = dynamic(
   () => import("@/widgets/piano-world/studio-preview").then((module) => module.StudioModelPreview),
   { ssr: false, loading: () => <p role="status">3D 뷰어를 불러오는 중이에요.</p> },
+);
+
+const Library = dynamic(
+  () => import("@/widgets/piano-world/studio-preview").then((module) => module.StudioLibrary),
+  { ssr: false, loading: () => <p role="status">에셋 라이브러리를 불러오는 중이에요.</p> },
 );
 
 const Generator = dynamic(() => import("./studio-generator"), { ssr: false });
@@ -25,9 +30,11 @@ export function StudioUnavailable() {
   </main>;
 }
 
-export function AdminStudio({ initial }: { initial: StudioState }) {
+export function AdminStudio({ initial, libraryOpen = false }: { initial: StudioState; libraryOpen?: boolean }) {
   const [pairingCode, setPairingCode] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [mode, setMode] = useState<"team" | "ai" | "library">(libraryOpen ? "library" : "team");
+  const [libraryVisited, setLibraryVisited] = useState(libraryOpen);
+  const creating = mode === "ai";
   const [canvas, setCanvas] = useState({ background: "#f5f5f5", grid: true });
   const [sidebar, setSidebar] = useState(true);
   const [visited, setVisited] = useState(false);
@@ -127,9 +134,14 @@ export function AdminStudio({ initial }: { initial: StudioState }) {
     }
   }
 
-  function selectMode(create: boolean) {
-    if (create) setVisited(true);
-    setCreating(create);
+  function selectMode(next: typeof mode) {
+    if (next === "ai") setVisited(true);
+    if (next === "library") setLibraryVisited(true);
+    const url = new URL(window.location.href);
+    if (next === "library") url.searchParams.set("view", "library");
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", url);
+    setMode(next);
     setSidebar(true);
   }
 
@@ -165,16 +177,18 @@ export function AdminStudio({ initial }: { initial: StudioState }) {
         <header className="kordi-editor-bar">
           <div className="kordi-editor-brand">
             <h1>3D 검사소</h1>
-            <Button size="icon-sm" variant="ghost" aria-label={sidebar ? "작업 패널 접기" : "작업 패널 열기"}
+            {mode !== "library" && <Button size="icon-sm" variant="ghost" aria-label={sidebar ? "작업 패널 접기" : "작업 패널 열기"}
               aria-expanded={sidebar} onClick={() => setSidebar(open => !open)}>
               {sidebar ? <PanelLeftClose /> : <PanelLeftOpen />}
-            </Button>
+            </Button>}
           </div>
           <div role="group" aria-label="검사소 작업" className="kordi-editor-modes">
-            <Button size="sm" variant="ghost" aria-pressed={!creating} onClick={() => selectMode(false)}>
+            <Button size="sm" variant="ghost" aria-pressed={mode === "team"} onClick={() => selectMode("team")}>
               <Box />팀 모델</Button>
             <Button size="sm" variant="ghost" aria-pressed={creating}
-              onClick={() => selectMode(true)}><Sparkles />AI로 만들기</Button>
+              onClick={() => selectMode("ai")}><Sparkles />AI로 만들기</Button>
+            <Button size="sm" variant="ghost" aria-pressed={mode === "library"} onClick={() => selectMode("library")}>
+              <Boxes />에셋 라이브러리</Button>
           </div>
         </header>
         <div className="kordi-editor-content">
@@ -183,7 +197,10 @@ export function AdminStudio({ initial }: { initial: StudioState }) {
             {shareFrom === "draft" && error && <p role="alert">{error}</p>}
             {shareFrom === "draft" && upload === "done" && <p role="status">모델을 공유했어요.</p>}
           </div>}
-          <div hidden={creating}><div className="kordi-ops-studio">
+          {libraryVisited && <div hidden={mode !== "library"}>
+            <Library locale="ko" bridge={{ url: STUDIO_BRIDGE, code: pairingCode }} build={process.env.NEXT_PUBLIC_STUDIO_BUILD} />
+          </div>}
+          <div hidden={mode !== "team"}><div className="kordi-ops-studio">
             <section className="kordi-ops-block kordi-ops-upload" aria-labelledby="studio-upload-title">
               <h2 id="studio-upload-title">모델 공유</h2>
               <form className="grid gap-2" onSubmit={(event) => void publish(event)} aria-busy={upload === "pending"}>
@@ -198,7 +215,7 @@ export function AdminStudio({ initial }: { initial: StudioState }) {
                 <div><Button type="submit" disabled={upload === "pending"}>{upload === "pending" ? "공유하는 중…" : "검사소에 공유"}</Button></div>
                 {shareFrom === "team" && upload !== "idle" && <p role="status">{upload === "done" ? "모델을 공유했어요." : "GLB를 업로드하고 있어요."}</p>}
               </form>
-              {!creating && viewportSettings}
+              {mode === "team" && viewportSettings}
             </section>
             <div className="kordi-ops-preview">
               {snapshot ? <ModelPreview bridge={{ url: STUDIO_BRIDGE, code: pairingCode }} key={snapshot.revision}

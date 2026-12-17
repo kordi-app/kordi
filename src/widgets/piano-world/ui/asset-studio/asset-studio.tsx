@@ -46,9 +46,14 @@ export function AssetStudio({ fishPlateSource, initialWorkshop = null, aiClient,
           <SectionHeader as="h1" size="lg">{copy.title}</SectionHeader>
           <p className="mt-1 text-sm text-muted-foreground">{creation ? copy.workshopIntro : copy.intro}</p>
         </div>
-        {sessionPreviewHref && <a className={buttonVariants({ variant: "outline" })} href={sessionPreviewHref} target="_blank" rel="noopener">
-          {locale === "ko" ? "세션 미리보기 (새 탭)" : "Session preview (new tab)"}
-        </a>}
+        <div className="flex flex-wrap items-center gap-2">
+          <a className={buttonVariants({ variant: "outline" })} href={locale === "ko" ? "?preview=library" : "?preview=library&lang=en"}>
+            {locale === "ko" ? "에셋 라이브러리" : "Asset library"}
+          </a>
+          {sessionPreviewHref && <a className={buttonVariants({ variant: "outline" })} href={sessionPreviewHref} target="_blank" rel="noopener">
+            {locale === "ko" ? "세션 미리보기 (새 탭)" : "Session preview (new tab)"}
+          </a>}
+        </div>
       </header>
       <div className={`grid items-start gap-4 ${creation || library.galleryOpen
         ? "lg:grid-cols-[12rem_minmax(0,1fr)]"

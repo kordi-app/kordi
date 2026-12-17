@@ -40,6 +40,38 @@ export type ModelReview = {
   sheet: (name: string, labels: Labels) => Promise<Blob>;
 };
 
+export function reviewScene(model: Object3D, aspect: number, environment: Texture | null) {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(34, aspect);
+  const { center, radius } = new Box3().setFromObject(model).getBoundingSphere(new Sphere());
+  if (!(radius > 0 && Number.isFinite(radius))) throw new Error("Invalid bounds");
+  const distance = fitDistance(radius, camera.fov, camera.aspect);
+  camera.near = radius / 100;
+  camera.far = distance + radius * 2;
+  camera.updateProjectionMatrix();
+  // Clones share geometry, skin and material buffers with the source.
+  const sky = new HemisphereLight(), key = new DirectionalLight(), rim = new DirectionalLight();
+  key.position.set(3, 5, 4);
+  rim.position.set(-3, 2, -4);
+  scene.add(model.clone(), sky, key, rim);
+  scene.environment = environment;
+  return (gl: WebGLRenderer, light: typeof LIGHTS[number], yaw: number, pitch: number, transparent = false) => {
+    const rig = RIG[light];
+    scene.background = transparent ? null : new Color(rig.backdrop);
+    scene.environmentIntensity = rig.environment;
+    sky.color.set(rig.sky);
+    sky.groundColor.set(rig.ground);
+    sky.intensity = rig.hemi;
+    key.color.set(rig.key);
+    key.intensity = rig.strength;
+    rim.color.set(rig.rim);
+    rim.intensity = light === "night" ? 1.2 : 1.65;
+    camera.position.setFromSphericalCoords(distance, (90 - pitch) * Math.PI / 180, yaw * Math.PI / 180).add(center);
+    camera.lookAt(center);
+    gl.render(scene, camera);
+  };
+}
+
 /** Render isolated views in the existing GPU context. Keep the inspector camera, helpers and grid out of the export. */
 export function reviewSheet(gl: WebGLRenderer, model: Object3D, environment: Texture | null, name: string, labels: Labels) {
   const width = 544, height = 420, left = 176, top = 152, gap = 8;
@@ -57,40 +89,15 @@ export function reviewSheet(gl: WebGLRenderer, model: Object3D, environment: Tex
   ctx.textAlign = "center";
   ANGLES.forEach(({ id }, i) => ctx.fillText(labels[id], left + i * (width + gap) + width / 2, top - 22));
 
-  const scene = new Scene();
-  const camera = new PerspectiveCamera(34, width / height);
-  const { center, radius } = new Box3().setFromObject(model).getBoundingSphere(new Sphere());
-  if (!(radius > 0 && Number.isFinite(radius))) throw new Error("Invalid bounds");
-  const distance = fitDistance(radius, camera.fov, camera.aspect);
-  camera.near = radius / 100;
-  camera.far = distance + radius * 2;
-  camera.updateProjectionMatrix();
-  // Clones share geometry, skin and material buffers with the source.
-  const sky = new HemisphereLight(), key = new DirectionalLight(), rim = new DirectionalLight();
-  key.position.set(3, 5, 4);
-  rim.position.set(-3, 2, -4);
-  scene.add(model.clone(), sky, key, rim);
-  scene.environment = environment;
+  const draw = reviewScene(model, width / height, environment);
   const size = gl.getSize(new Vector2()), ratio = gl.getPixelRatio();
   try {
     gl.setDrawingBufferSize(width, height, 1);
     LIGHTS.forEach((light, row) => {
-      const rig = RIG[light];
-      scene.background = new Color(rig.backdrop);
-      scene.environmentIntensity = rig.environment;
-      sky.color.set(rig.sky);
-      sky.groundColor.set(rig.ground);
-      sky.intensity = rig.hemi;
-      key.color.set(rig.key);
-      key.intensity = rig.strength;
-      rim.color.set(rig.rim);
-      rim.intensity = light === "night" ? 1.2 : 1.65;
       const y = top + row * (height + gap);
       ctx.fillText(labels[light], left / 2, y + height / 2);
       ANGLES.forEach(({ yaw, pitch }, column) => {
-        camera.position.setFromSphericalCoords(distance, (90 - pitch) * Math.PI / 180, yaw * Math.PI / 180).add(center);
-        camera.lookAt(center);
-        gl.render(scene, camera);
+        draw(gl, light, yaw, pitch);
         ctx.drawImage(gl.domElement, left + column * (width + gap), y);
       });
     });
@@ -100,4 +107,20 @@ export function reviewSheet(gl: WebGLRenderer, model: Object3D, environment: Tex
   return new Promise<Blob>((resolve, reject) => canvas.toBlob(
     (blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png",
   ));
+}
+
+export function releaseModel(scene: Object3D) {
+  const materials = new Set<Material>();
+  const textures = new Set<Texture>();
+  scene.traverse((object) => {
+    const mesh = object as Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry.dispose();
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material);
+  });
+  for (const material of materials) {
+    for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+    material.dispose();
+  }
+  for (const texture of textures) texture.dispose();
 }

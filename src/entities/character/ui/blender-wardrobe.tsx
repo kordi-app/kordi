@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { createContext, useContext, useCallback, useEffect, useSyncExternalStore } from "react";
 import { Mesh, type BufferGeometry, type Material } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+/** The studio supplies content-versioned URLs while the game uses the public paths. */
+export const WardrobeModelUrls = createContext<((id: string) => string | undefined) | null>(null);
 
 export type WardrobeMesh = { name: string; geometry: BufferGeometry; material: Material | Material[] };
 const loaded = new Map<string, readonly WardrobeMesh[]>();
@@ -11,20 +14,21 @@ const listeners = new Map<string, Set<() => void>>();
 
 /** Load only the equipped pieces; all Kordis share their geometry and finishes. */
 export function useWardrobeSculpt(id: string) {
+  const url = useContext(WardrobeModelUrls)?.(id) ?? `/world/wardrobe/${id}.glb`;
   const subscribe = useCallback((callback: () => void) => {
-    const set = listeners.get(id) ?? new Set();
+    const set = listeners.get(url) ?? new Set();
     set.add(callback);
-    listeners.set(id, set);
+    listeners.set(url, set);
     return () => {
       set.delete(callback);
-      if (!set.size) listeners.delete(id);
+      if (!set.size) listeners.delete(url);
     };
-  }, [id]);
-  const getSnapshot = useCallback(() => loaded.get(id) ?? null, [id]);
+  }, [url]);
+  const getSnapshot = useCallback(() => loaded.get(url) ?? null, [url]);
   useEffect(() => {
-    if (requested.has(id)) return;
-    requested.add(id);
-    void new GLTFLoader().loadAsync(`/world/wardrobe/${id}.glb`).then(({ scene }) => {
+    if (requested.has(url)) return;
+    requested.add(url);
+    void new GLTFLoader().loadAsync(url).then(({ scene }) => {
       if (scene.children.length === 0) return;
       scene.updateMatrixWorld(true);
       const meshes: WardrobeMesh[] = [];
@@ -35,11 +39,11 @@ export function useWardrobeSculpt(id: string) {
         meshes.push({ name, geometry, material: object.material });
       });
       if (meshes.length > 0) {
-        loaded.set(id, meshes);
-        listeners.get(id)?.forEach((callback) => callback());
+        loaded.set(url, meshes);
+        listeners.get(url)?.forEach((callback) => callback());
       }
     }).catch(() => { /* The original in-game mesh is still available offline. */ });
-  }, [id]);
+  }, [id, url]);
   return useSyncExternalStore(subscribe, getSnapshot, () => null);
 }
 

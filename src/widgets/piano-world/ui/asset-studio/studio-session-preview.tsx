@@ -67,15 +67,16 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     typeof data.publishedAt === "string" && Number.isFinite(Date.parse(data.publishedAt));
 }
 
-export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, bridge }: {
-  snapshot: StudioSnapshot; locale: "ko" | "en"; modelUrl: string; editorCanvas?: { background: string; grid: boolean };
-  bridge?: RenderBridge;
+export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, bridge, gameAsset, staticOnly }: {
+  snapshot: Omit<StudioSnapshot, "publishedAt"> & { publishedAt?: string }; locale: "ko" | "en"; modelUrl: string; editorCanvas?: { background: string; grid: boolean };
+  bridge?: RenderBridge; gameAsset?: Asset; staticOnly?: boolean;
 }) {
   const copy: Copy = texts[locale];
   const [view, setView] = useState(HOME_VIEW);
   const [light, setLight] = useState<Light>("studio");
   const [reflections, setReflections] = useState(true);
   const [transparent, setTransparent] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
   const [review, setReview] = useState<ModelReview>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,10 +88,17 @@ export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, b
     kind: "session-glb", id: snapshot.revision, url: modelUrl, reflections, onLoad: setReview,
   }), [snapshot.revision, modelUrl, reflections]);
   const stats = review?.stats;
-  const ready = Boolean(stats?.triangles);
+  const ready = gameAsset ? sceneReady : Boolean(stats?.triangles);
   const unpaired = bridge && !bridge.code;
   const baseName = snapshot.file.replace(/\.glb$/i, "");
   useEffect(() => () => { renderJob.current?.abort(); }, []);
+
+  function saveScene() {
+    stage.current?.png(blob => {
+      if (blob) downloadStudioFile(blob, baseName + "-game.png");
+      setMessage(blob ? copy.done : copy.failed);
+    });
+  }
 
   async function exportSheet() {
     if (!review) return;
@@ -125,14 +133,16 @@ export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, b
     <div className="flex flex-wrap items-center justify-between gap-2 bg-card px-4 py-3">
       <div className="min-w-0 break-words">
         <SectionHeader as="h2" size="md">{snapshot.label}</SectionHeader>
-        <p className="text-xs text-muted-foreground">{snapshot.file} · {(snapshot.bytes / 1024).toFixed(1)} KiB</p>
+        {!gameAsset && <p className="text-xs text-muted-foreground">{snapshot.file} · {(snapshot.bytes / 1024).toFixed(1)} KiB</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      {gameAsset ? <Button type="button" size="sm" disabled={!ready} onClick={saveScene}>
+        {locale === "ko" ? "게임 화면 PNG" : "Save game view"}
+      </Button> : <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2">
           <a className={buttonVariants({ variant: "outline", size: "sm" })} href={modelUrl} download={snapshot.file}>{copy.download}</a>
           <Button type="button" size="sm" variant="outline" disabled={!ready} title={copy.sheetHelp} onClick={exportSheet}>{copy.sheet}</Button>
         </div>
-        <div className="flex items-center gap-2">
+        {!staticOnly && <div className="flex items-center gap-2">
           <label className="flex items-center gap-1.5 text-sm">
             <input type="checkbox" checked={transparent} disabled={busy} onChange={(event) => setTransparent(event.target.checked)} />
             {copy.transparent}
@@ -140,8 +150,8 @@ export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, b
           {busy ? <Button type="button" size="sm" variant="outline" onClick={() => renderJob.current?.abort()}>{copy.cancel}</Button> :
             <Button type="button" size="sm" disabled={!ready || unpaired} title={unpaired ? copy.pairing : copy.renderHelp}
               onClick={render}>{copy.render}</Button>}
-        </div>
-      </div>
+        </div>}
+      </div>}
     </div>
     <ErrorBoundary fallback={() => <p role="status" className="border-t border-border bg-card px-4 py-12 text-center">{copy.error}</p>}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-card px-4 py-2">
@@ -149,12 +159,12 @@ export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, b
           <span className="mr-1 text-sm text-muted-foreground">{copy.light}</span>
           {LIGHTS.map((id) => <Button key={id} type="button" size="sm" aria-pressed={light === id}
             variant={light === id ? "default" : "outline"} onClick={() => setLight(id)}>{copy[id]}</Button>)}
-          <label className="ml-1 flex items-center gap-1.5 text-sm">
+          {!gameAsset && <label className="ml-1 flex items-center gap-1.5 text-sm">
             <input type="checkbox" checked={reflections} onChange={(event) => setReflections(event.target.checked)} />
             {copy.reflections}
-          </label>
+          </label>}
         </div>
-        <p role="status" className="text-xs text-muted-foreground">{busy ? copy.busy : message || (unpaired ? copy.pairing : copy.renderHelp)}</p>
+        <p role="status" className="text-xs text-muted-foreground">{busy ? copy.busy : message || (gameAsset || staticOnly ? "" : unpaired ? copy.pairing : copy.renderHelp)}</p>
       </div>
       <div aria-label={snapshot.label} role="img" className="relative h-[clamp(18rem,51dvh,40rem)] min-h-52 touch-none cursor-grab active:cursor-grabbing"
         onPointerDown={(event) => {
@@ -169,8 +179,9 @@ export function StudioModelPreview({ snapshot, locale, modelUrl, editorCanvas, b
           drag.current = { x: event.clientX, y: event.clientY };
           setView((previous) => orbitView(previous, dx, dy));
         }} onLostPointerCapture={() => { drag.current = null; }}>
-        <AssetStage editorCanvas={editorCanvas} asset={asset} view={view} light={light} clip="idle" playing={false} frameRef={frame} handleRef={stage}
-          onFrame={ignore} onReady={ignore} unavailable={copy.error} />
+        <AssetStage editorCanvas={editorCanvas} asset={gameAsset ?? asset} view={view} light={light} clip="idle" playing={false} frameRef={frame} handleRef={stage}
+          onFrame={ignore} onReady={ignore} onNodes={gameAsset ? rows => setSceneReady(rows.length > 1) : undefined}
+          unavailable={copy.error} />
         {!ready && <p role="status" className="pointer-events-none absolute left-4 top-4 bg-card px-2 py-1 text-sm">{stats ? copy.noMeshes : copy.loading}</p>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 bg-card px-4 py-2">
@@ -257,6 +268,9 @@ export function StudioSessionPreview({ locale }: { locale: "ko" | "en" }) {
         {local && <Button type="button" variant="outline" onClick={() => {
           version.current++; setLocal(undefined); setInvalid(false);
         }}>{copy.resume}</Button>}
+        <a className={buttonVariants({ variant: "outline" })} href={locale === "ko" ? "?preview=library" : "?preview=library&lang=en"}>
+          {locale === "ko" ? "에셋 라이브러리" : "Asset library"}
+        </a>
         <a className={buttonVariants({ variant: "ghost" })} href={locale === "en" ? "?lang=en" : "./"}>{copy.returned}</a>
       </div>
     </header>

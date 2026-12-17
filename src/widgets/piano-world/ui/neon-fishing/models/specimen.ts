@@ -75,11 +75,11 @@ export class SpecimenStudio {
     this.draw();
   }
 
-  show(fish: Fish) {
+  show(fish: Fish, modelUrl?: string) {
     const selection = ++this.selection;
     [this.yaw, this.pitch] = homeAngles[fish] ?? [HOME_YAW, HOME_PITCH];
     this.replace(buildFishModel(fish));
-    void loadBlenderFish(fish).then((asset) => {
+    void loadBlenderFish(fish, modelUrl).then((asset) => {
       if (asset && selection === this.selection) this.replace(asset.geometry.clone());
     });
   }
