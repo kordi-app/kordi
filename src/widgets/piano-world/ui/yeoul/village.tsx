@@ -10,7 +10,6 @@ import { worldNow } from "../../world-clock";
 import { HallModelLoader, reducedGeometry } from "../hall-model-loader";
 import { makeSceneMeshesHook } from "../scene-mesh-kit";
 import { useWorldModelUrl } from "../world-model-url";
-import { useForeground } from "../foreground";
 import { useBuilt } from "../island/shared";
 import { forest, landscape } from "./landscape";
 
@@ -18,13 +17,8 @@ const axle = new T.Vector3(-3.25, 1.2, 9);
 const useTrees = makeSceneMeshesHook("hall-trees.glb", ["Oak_Bark", "Oak_Canopy", "Oak_Canopy_Low"], ["color"]);
 
 function Oaks({ bark, canopy, full }: { bark: T.BufferGeometry; canopy: T.BufferGeometry; full: T.BufferGeometry }) {
-  const root = useForeground();
   const trees = useBuilt(() => forest(reducedGeometry(bark) ?? bark, canopy, full));
-  return (
-    <group ref={root}>
-      <primitive object={trees.group} />
-    </group>
-  );
+  return <primitive object={trees.group} />;
 }
 
 function Creek() {
@@ -78,7 +72,6 @@ function Creek() {
 }
 
 export default function Yeoul({ player }: { player: T.Vector3 }) {
-  const buildings = useForeground();
   const model = useLoader(HallModelLoader, useWorldModelUrl("yeoul.glb"));
   useEffect(() => {
     for (const part of model.scene.children) {
@@ -117,28 +110,26 @@ export default function Yeoul({ player }: { player: T.Vector3 }) {
       <primitive object={ground.group} />
       <Creek />
       {trees && <Oaks bark={trees.Oak_Bark} canopy={trees.Oak_Canopy_Low} full={trees.Oak_Canopy} />}
-      <group ref={buildings}>
-        {model.scene.children.map(
-          (part) =>
-            part instanceof T.Mesh && (
-              <mesh
-                key={part.name}
-                name={part.name}
-                geometry={part.geometry}
-                receiveShadow
-                castShadow
-                ref={part.name === "Wheel" ? wheel : undefined}
-                position={part.name === "Wheel" ? axle : undefined}
-              >
-                {part.name === "Windows" ? (
-                  <meshStandardMaterial ref={panes} vertexColors emissive="#ffae40" />
-                ) : (
-                  <meshStandardMaterial vertexColors roughness={0.84} />
-                )}
-              </mesh>
-            ),
-        )}
-      </group>
+      {model.scene.children.map(
+        (part) =>
+          part instanceof T.Mesh && (
+            <mesh
+              key={part.name}
+              name={part.name}
+              geometry={part.geometry}
+              receiveShadow
+              castShadow
+              ref={part.name === "Wheel" ? wheel : undefined}
+              position={part.name === "Wheel" ? axle : undefined}
+            >
+              {part.name === "Windows" ? (
+                <meshStandardMaterial ref={panes} vertexColors emissive="#ffae40" />
+              ) : (
+                <meshStandardMaterial vertexColors roughness={0.84} />
+              )}
+            </mesh>
+          ),
+      )}
       <group ref={lights}>
         <pointLight color="#ffb054" distance={8} position={[-1.8, 2.3, 10]} intensity={0} />
         <pointLight color="#ffd78b" distance={9} position={[8, 2, 0.25]} intensity={0} />

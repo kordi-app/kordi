@@ -6,6 +6,7 @@ import { TREES } from "../../engine/nature";
 import { REGIONS } from "../../engine/regions";
 import { terrainBlocked } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
+import { bankHeight } from "../../engine/yeoul";
 import { createHallCamera, followHall } from "./hall-camera";
 import { createForeground, updateForeground } from "../foreground";
 
@@ -93,5 +94,18 @@ it("does not cut away the cliff as the lift descends over the lower switch", () 
     }
   } finally {
     enterFallsTrail(false);
+  }
+});
+
+it("never slices the village when rails, shop walls or trees cross the view", () => {
+  for (const [x, z] of [[1.93, 4.84], [-1.93, 4.84], [-5.4, -2], [9, -1.05], [-8, 2.4], [4, -19]]) {
+    const p = new Vector3(x, bankHeight(x, z), z);
+    const state = createHallCamera();
+    const eye = new Vector3(), aim = new Vector3();
+    for (let i = 0; i < 48; i++) {
+      const near = followHall(state, eye, aim, p, p.y, i * Math.PI / 24, offset, 1 / 60, "yeoul");
+      expect(near).toBe(0.1);
+      expect(eye.distanceTo(p)).toBeCloseTo(offset.length(), 6);
+    }
   }
 });

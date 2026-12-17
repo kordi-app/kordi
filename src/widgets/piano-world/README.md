@@ -145,6 +145,17 @@ PNG에는 현재 조명과 시점이 반영되고, 파일 이름에 모델·동�
 - 건물과 다리, 물레 모델은 클라이언트 루트에서 Blender 4.5로 `blender -b -t 2 -P scripts/model-yeoul.py`를 실행해 `public/world/models/yeoul.glb`로 만들어요. 물레 축 위치와 밤에 밝아지는 유리창은 `ui/yeoul/village.tsx`, 주변 지형과 숲은 `ui/yeoul/landscape.ts`에서 연결해요.
 - `engine/yeoul.test.ts`에서 개울과 산책로의 충돌을, `e2e/yeoul.spec.ts`에서 포탈과 다리 왕복을 확인해요.
 
+여울마을과 초원에서는 구조물이나 나무가 코르디를 가려도 모델을 자르거나 카메라 거리를 바꾸지 않아요.
+그랜드 홀 종탑과 폭포 통로 안의 시야 처리는 홀에서만 켜요. 마을 다리 입구 양쪽, 물레와 가게 옆을
+돌며 확인하는 테스트가 `ui/island/hall-camera.test.ts`에 있어요.
+
+### 바람꽃 초원 미리보기
+
+- `pnpm storybook`에서 **Piano world → Windflower Meadow → Walk**를 열어요. 게임의 이동, 점프와 시점 회전을 사용해요. 미리보기의 위치 선택과 전경 버튼은 실제 월드 HUD에 들어가지 않아요.
+- `engine/meadow.ts`에서 길과 물가, 빈터 두 곳, 지면과 충돌을 함께 정해요. `ui/meadow/field.ts`에서 풀과 꽃을 심고 거리와 카메라 방향에 맞게 나눠 그려요.
+- 클라이언트 루트에서 Blender 4.5로 `blender -b -t 2 -P scripts/model-meadow.py`를 실행하면 풍차와 식생, 돌담 등 20개 모델이 `public/world/models/meadow.glb`로 저장돼요.
+- 초원은 입장 권한이 연결되기 전까지 미리보기에서만 열려요. 게스트용 지역 링크와 서버 채널은 추가하지 않았어요.
+
 ### 그랜드 홀 식생과 그림자
 
 - 나무는 한 그루씩 화면, 수면 반사, 태양의 시야에 들어오는지 확인한 뒤 수종과 상세 단계별로 묶어 그려요. `ui/island/tree-batch.ts`가 줄기와 잎을 같은 순서로 채워요. 태양은 화면과 별도 목록을 써서 화면 밖 나무의 그림자도 남아요. 낚시 시야를 가리는 나무를 숨기거나 복원할 때는 두 목록을 모두 갱신해요.

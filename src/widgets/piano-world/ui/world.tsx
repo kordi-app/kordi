@@ -209,11 +209,11 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   const renderer = useThree((state) => state.gl);
   const planes = useMemo(createForeground, []);
   useLayoutEffect(() => {
-    if (!island && !village) return;
+    if (!island) return;
     const previous = renderer.localClippingEnabled;
     renderer.localClippingEnabled = true;
     return () => { renderer.localClippingEnabled = previous; };
-  }, [island, village, renderer]);
+  }, [island, renderer]);
   const shadowDistance = keep ? KEEP_SHADOW_DISTANCE : SHADOW_DISTANCE;
   /** solid ground beyond the keys (the island's, the dream sea's, the cave's) */
   const terrain = region.terrain ? TERRAINS[region.terrain] : null;
@@ -712,7 +712,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
         camera.updateProjectionMatrix();
       }
     }
-    if (island || village) updateForeground(planes, camera.position, lookTarget.current, s.pos.y, near);
+    if (island) updateForeground(planes, camera.position, lookTarget.current, s.pos.y, near);
     camera.lookAt(lookTarget.current);
     // A drum launches the character well above the ground the camera still sees.
     weatherCenter.set(s.pos.x, lookTarget.current.y - .6, s.pos.z);
@@ -791,7 +791,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       <hemisphereLight ref={hemi} args={[region.theme.sky, region.theme.ground, region.theme.ambient * 0.89]} />
       {outdoors && <pointLight ref={moonFill} color="#ffe4cc" distance={7} decay={2} intensity={0} />}
 
-      <Foreground.Provider value={planes}>
+      <Foreground.Provider value={island ? planes : null}>
         <CastPreviewContext.Provider value={castPreview}>
           <FishingSightContext.Provider value={fishingSight}>
             <RegionScene

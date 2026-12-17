@@ -1,0 +1,97 @@
+.field {
+  position: relative;
+  isolation: isolate;
+  height: 100dvh;
+  overflow: hidden;
+  color: #fffbe9;
+  background: #c6e8f3;
+  font-family: "Apple SD Gothic Neo", sans-serif;
+}
+.field canvas {
+  touch-action: none;
+  outline: none;
+}
+.heading,
+.routes {
+  position: absolute;
+  text-shadow:
+    0 1px 4px #1f361b,
+    0 0 8px #1832278c;
+  pointer-events: none;
+}
+.heading {
+  top: 4%;
+  left: 4%;
+  display: grid;
+  gap: 3px;
+}
+.heading span {
+  font: 600 11px Georgia;
+  letter-spacing: 0.16em;
+}
+.heading strong {
+  font-size: clamp(20px, 2.1vw, 29px);
+  letter-spacing: -0.03em;
+}
+.routes {
+  bottom: max(3%, env(safe-area-inset-bottom));
+  left: 5%;
+  width: 90%;
+  text-align: center;
+  font-size: 13px;
+}
+.routes nav {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.routes button,
+.panorama {
+  cursor: pointer;
+  pointer-events: auto;
+  background: #142e26bb;
+  border: 1px solid #fff3c180;
+  color: inherit;
+  border-radius: 22px;
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 16px;
+  backdrop-filter: blur(9px);
+}
+.panorama {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  font-size: 13px;
+}
+.panorama:hover,
+.panorama[aria-pressed="true"],
+.routes button:hover,
+.routes button:focus-visible {
+  background: #fff7d9;
+  color: #284231;
+}
+.touch {
+  display: none;
+}
+@media (pointer: coarse), (hover: none), (max-width: 630px) {
+  .desk {
+    display: none;
+  }
+  .touch {
+    display: inline;
+  }
+}
+@media (max-width: 630px) {
+  .routes button,
+  .panorama {
+    font-size: 12px;
+    padding: 8px 11px;
+  }
+  .routes nav {
+    max-width: 295px;
+    margin: 0 auto 7px;
+  }
+}
