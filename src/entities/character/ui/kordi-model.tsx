@@ -114,6 +114,14 @@ const PARTS = {
   body: makeBody(),
   arm: makeArm(),
 };
+// Same pivots and face shader, fewer rings when a visitor occupies only
+// a small part of the screen. Share these meshes across the entire crowd.
+const DISTANT = {
+  foot: makeFoot(true),
+  ankle: new THREE.SphereGeometry(1, 10, 8),
+  body: makeBody(true),
+  arm: makeArm(true),
+};
 const SKIN = {
   foot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52 }),
   ankle: new THREE.MeshStandardMaterial({ color: "#b58d66", roughness: 0.65 }),
@@ -156,6 +164,7 @@ export const KordiModel = forwardRef<
   {
     motion: MutableRefObject<KordiMotion>;
     scale?: number;
+    distant?: boolean;
     appearance?: Appearance;
     tailoring?: TailorLook;
     fishing?: RefObject<FishingMotion>;
@@ -164,7 +173,7 @@ export const KordiModel = forwardRef<
     /** 0–1 (or a ref to it): how dark it is around Kordi (a pet glows at night) */
     glow?: number | RefObject<number>;
   }
->(function KordiModel({ motion, scale = 1, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, glow = 0 }, ref) {
+>(function KordiModel({ motion, scale = 1, distant = false, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, glow = 0 }, ref) {
   const { skin, setBlink } = useMemo(() => bodySkin(appearance.body, appearance.face), [appearance.body, appearance.face]);
   useEffect(() => () => skin.dispose(), [skin]);
   const idle = useRef({ age: 0, nextBlink: 0, weight: 0, reduced: false });
@@ -176,10 +185,12 @@ export const KordiModel = forwardRef<
     pref.addEventListener("change", update);
     return () => pref.removeEventListener("change", update);
   }, []);
-  const sculpt = useWardrobeSculpt("kordi");
-  const footGeometry = sculpt?.find((part) => part.name === "Boot")?.geometry ?? PARTS.foot;
-  const armGeometry = sculpt?.find((part) => part.name === "Mitten")?.geometry ?? PARTS.arm;
-  const bodyGeometry = sculpt?.find((part) => part.name === "Body")?.geometry ?? PARTS.body;
+  const wardrobe = useWardrobeSculpt("kordi");
+  const sculpt = distant ? null : wardrobe;
+  const parts = distant ? DISTANT : PARTS;
+  const footGeometry = sculpt?.find((part) => part.name === "Boot")?.geometry ?? parts.foot;
+  const armGeometry = sculpt?.find((part) => part.name === "Mitten")?.geometry ?? parts.arm;
+  const bodyGeometry = sculpt?.find((part) => part.name === "Body")?.geometry ?? parts.body;
   const leftFoot = useRef<THREE.Mesh>(null);
   const rightFoot = useRef<THREE.Mesh>(null);
   const leftAnkle = useRef<THREE.Mesh>(null);
@@ -288,8 +299,8 @@ export const KordiModel = forwardRef<
       <group ref={squash}>
       <mesh ref={leftFoot} position={[-0.189, 0.064, 0.04]} castShadow geometry={footGeometry} material={SKIN.foot} />
       <mesh ref={rightFoot} position={[0.189, 0.064, 0.04]} castShadow geometry={footGeometry} material={SKIN.foot} />
-      <mesh ref={leftAnkle} position={[-0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={PARTS.ankle} material={SKIN.ankle} />
-      <mesh ref={rightAnkle} position={[0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={PARTS.ankle} material={SKIN.ankle} />
+      <mesh ref={leftAnkle} position={[-0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={parts.ankle} material={SKIN.ankle} />
+      <mesh ref={rightAnkle} position={[0.18, 0.18, 0]} scale={[0.083, 0.10, 0.087]} geometry={parts.ankle} material={SKIN.ankle} />
 
       <group ref={body}>
         <mesh castShadow geometry={bodyGeometry} material={skin} />

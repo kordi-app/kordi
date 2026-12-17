@@ -117,6 +117,7 @@ function drawMirror(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.C
 
 export function WaterReflection() {
   const last = useRef({ sea: -Infinity, inland: -Infinity });
+  const lastView = useMemo(() => ({ sea: new THREE.Matrix4(), inland: new THREE.Matrix4() }), []);
   const targets = useMemo(() => {
     function makeTarget() {
       // These reduced mirrors are blurred in the water shader. A multisample
@@ -158,7 +159,7 @@ export function WaterReflection() {
       if (!waterInView(frustum, water)) {
         mirrors[water].uReflOn.value = 0;
         last.current[water] = -Infinity;
-      } else if (mirrorTick(now, last.current[water], true, target.width !== width || target.height !== height)
+      } else if (mirrorTick(now, last.current[water], true, target.width !== width || target.height !== height, lastView[water].equals(view))
         && (next === null || last.current[water] < last.current[next])) {
         next = water;
       }
@@ -170,6 +171,7 @@ export function WaterReflection() {
       mirrors[next].uReflTexel.value.set(1 / width, 1 / height);
     }
     drawMirror(gl, scene, camera, target, next);
+    lastView[next].copy(view);
     last.current[next] = now;
     mirrors[next].uReflOn.value = 1;
   });

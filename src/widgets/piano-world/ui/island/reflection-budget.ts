@@ -1,4 +1,4 @@
-import { Box3, type Frustum, Vector3 } from "three";
+import { Box3, type Frustum, type Mesh, Vector3 } from "three";
 import { STREAM_SECTIONS } from "../../engine/island";
 import { POOL, SEA, STREAM_LEVEL } from "../../engine/water";
 import { SEA_MESH } from "./sea-surface";
@@ -41,14 +41,36 @@ for (let start = 0; start < STREAM_SECTIONS.length - 1; start += 6) {
 export type ReflectionWater = "sea" | "inland";
 export const REFLECTION_WATERS = ["sea", "inland"] as const;
 
-export function waterInView(frustum: Frustum, water?: ReflectionWater) {
+export function waterInView(frustum: Pick<Frustum, "intersectsBox">, water?: ReflectionWater) {
   if (water !== "inland" && seaPatches.some((patch) => frustum.intersectsBox(patch))) return true;
   return water !== "sea" && inlandPatches.some((patch) => frustum.intersectsBox(patch));
+}
+
+// The sea is a single indexed PlaneGeometry rotated onto XZ. Each row of
+// indices advances towards +Z. Clip whole rows, preserving the wave grid,
+// its diagonals and the sampling used by fish, foam and floats.
+const rowCount = SEA_MESH.depth / SEA_MESH.step;
+const rowIndices = 6 * SEA_MESH.width / SEA_MESH.step;
+const rows = Array.from({ length: rowCount }, (_, i) => {
+  const z = i * SEA_MESH.step - halfZ;
+  return bounds(-halfX, halfX, z, z + SEA_MESH.step);
+});
+
+export function visibleSeaRows(this: Mesh, frustum: Parameters<Mesh["intersectsFrustum"]>[0]) {
+  if (!waterInView(frustum, "sea")) return false;
+  let first = 0;
+  while (first < rowCount && !frustum.intersectsBox(rows[first])) first++;
+  if (first === rowCount) return false;
+  let last = rowCount - 1;
+  while (last > first && !frustum.intersectsBox(rows[last])) last--;
+  this.geometry.setDrawRange(first * rowIndices, (last - first + 1) * rowIndices);
+  return true;
 }
 
 /** Roughly 30 updates a second, with a small margin for the 60 Hz clock. */
 export const MIRROR_INTERVAL = .032;
 
-export function mirrorTick(now: number, last: number, visible: boolean, resized: boolean) {
-  return visible && (resized || now - last >= MIRROR_INTERVAL);
+export function mirrorTick(now: number, last: number, visible: boolean, resized: boolean, still = false) {
+  // Ripples keep animating each frame even when the blurred mirror is reused.
+  return visible && (resized || now - last >= MIRROR_INTERVAL * (still ? 2 : 1));
 }

@@ -3,6 +3,7 @@
 import { wornRock } from "../worn-rock";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { intersectsScenery } from "./hall-render";
 import { ISLAND_BOUNDS, STREAM, hash, streamBankX } from "../../engine/island";
 import { TREES, woodland } from "../../engine/nature";
 import { HALL_FRONT_PIER } from "../../engine/hall-pier";
@@ -328,11 +329,11 @@ export function IslandDressing() {
   useEffect(() => () => surfMaterial.dispose(), [surfMaterial]);
   return (
     <group>
-      <mesh name="fishing-obstacle" geometry={stones} receiveShadow>
+      <mesh intersectsFrustum={intersectsScenery} name="fishing-obstacle" geometry={stones} receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.72} />
       </mesh>
       {bands.map(({ key, geometry, smooth, fishingObstacle }) => (
-        <mesh key={key} name={fishingObstacle ? "fishing-obstacle" : undefined} geometry={geometry} material={smooth ? surfMaterial : material} receiveShadow />
+        <mesh key={key} intersectsFrustum={intersectsScenery} name={fishingObstacle ? "fishing-obstacle" : undefined} geometry={geometry} material={smooth ? surfMaterial : material} receiveShadow />
       ))}
     </group>
   );

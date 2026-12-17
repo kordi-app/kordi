@@ -3,6 +3,7 @@
 import { wornRock } from "../worn-rock";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { intersectsScenery } from "./hall-render";
 import { ILLUSORY_WALL } from "../../engine/cave";
 import { CAVE, CLIFF, CRYSTALS, hash } from "../../engine/island";
 import { POOL } from "../../engine/water";
@@ -275,7 +276,7 @@ export function RavineCliff({ models }: { models: HallFallsMeshes | null }) {
 
   return <>
     {models
-      ? <mesh geometry={models.Ravine_Cliff} material={strata} position={[POOL.x, 0, CLIFF.front]} castShadow receiveShadow />
+      ? <mesh intersectsFrustum={intersectsScenery} geometry={models.Ravine_Cliff} material={strata} position={[POOL.x, 0, CLIFF.front]} castShadow receiveShadow />
       : <FallbackCliff />}
     <instancedMesh ref={rocks} args={[stone, undefined, ROCKS.length]} castShadow receiveShadow>
       <meshStandardMaterial roughness={0.86} vertexColors />

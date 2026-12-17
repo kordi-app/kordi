@@ -3,6 +3,7 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { intersectsScenery } from "./hall-render";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
 import { useWorldMotion } from "../hooks/use-world-motion";
@@ -402,6 +403,7 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
         mesh.visible = mesh.count > 0;
         if (!mesh.visible) continue;
         const bounds = mesh === nearA || mesh === nearB ? nearBounds : farBounds;
+        mesh.boundingBox = (mesh.boundingBox ?? new THREE.Box3()).copy(bounds).expandByScalar(.5);
         mesh.boundingSphere = bounds.getBoundingSphere(mesh.boundingSphere ?? new THREE.Sphere());
         mesh.boundingSphere.radius += .5; // allow for the wind shader
         mesh.instanceMatrix.needsUpdate = true;
@@ -440,11 +442,11 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
 
   return batches.map(({ key, cells, meshes }) => (
     <group key={key}>
-      <instancedMesh ref={meshes[0]} args={[lowTrunk, bark, cells.length]} castShadow receiveShadow />
-      <instancedMesh ref={meshes[1]} args={[lowLeaf, canopy, cells.length]} castShadow receiveShadow />
+      <instancedMesh intersectsFrustum={intersectsScenery} ref={meshes[0]} args={[lowTrunk, bark, cells.length]} castShadow receiveShadow />
+      <instancedMesh intersectsFrustum={intersectsScenery} ref={meshes[1]} args={[lowLeaf, canopy, cells.length]} castShadow receiveShadow />
       {highTrunk && highLeaf && <>
-        <instancedMesh ref={meshes[2]} name="detailed-tree-bark" args={[highTrunk, bark, cells.length]} castShadow receiveShadow />
-        <instancedMesh ref={meshes[3]} name="detailed-tree-canopy" args={[highLeaf, canopy, cells.length]} castShadow receiveShadow />
+        <instancedMesh intersectsFrustum={intersectsScenery} ref={meshes[2]} name="detailed-tree-bark" args={[highTrunk, bark, cells.length]} castShadow receiveShadow />
+        <instancedMesh intersectsFrustum={intersectsScenery} ref={meshes[3]} name="detailed-tree-canopy" args={[highLeaf, canopy, cells.length]} castShadow receiveShadow />
       </>}
     </group>
   ));

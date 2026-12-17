@@ -6,10 +6,10 @@ const profile = new THREE.SplineCurve([
   [0, 0.076], [0.16, 0.079], [0.29, 0.092], [0.39, 0.127], [0.46, 0.198],
   [0.498, 0.32], [0.51, 0.47], [0.506, 0.62], [0.50, 0.78], [0.498, 0.93],
   [0.482, 1.065], [0.439, 1.19], [0.363, 1.29], [0.255, 1.37], [0.13, 1.415], [0, 1.43],
-].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(60);
+].map(([r, y]) => new THREE.Vector2(r, y)));
 
-export function makeBody() {
-  const geometry = new THREE.LatheGeometry(profile, 72).scale(1, 1, DEPTH);
+export function makeBody(distant = false) {
+  const geometry = new THREE.LatheGeometry(profile.getPoints(distant ? 30 : 60), distant ? 36 : 72).scale(1, 1, DEPTH);
   const positions = geometry.getAttribute("position");
   const colors = [];
   const warm = new THREE.Color("#e4d0be");
@@ -23,8 +23,8 @@ export function makeBody() {
 }
 
 /** Low, rounded toe and a higher heel, with a warm welt just above the flat sole. */
-export function makeFoot() {
-  const geometry = new THREE.SphereGeometry(1, 32, 20);
+export function makeFoot(distant = false) {
+  const geometry = new THREE.SphereGeometry(1, distant ? 16 : 32, distant ? 10 : 20);
   const positions = geometry.getAttribute("position");
   const sole = new THREE.Color("#96704d"), upper = new THREE.Color("#d1a577");
   const welt = new THREE.Color("#e0bc92"), tint = new THREE.Color();
@@ -43,11 +43,11 @@ export function makeFoot() {
 }
 
 /** A pear-shaped mitten, pivoting at the narrow shoulder end. */
-export function makeArm() {
+export function makeArm(distant = false) {
   const profile = new THREE.SplineCurve([
     [0, -0.31], [0.08, -0.285], [0.119, -0.20], [0.11, -0.115], [0.087, -0.035], [0.062, 0.025], [0, 0.065],
-  ].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(22);
-  const geometry = new THREE.LatheGeometry(profile, 24).scale(1, 1, 0.9);
+  ].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(distant ? 12 : 22);
+  const geometry = new THREE.LatheGeometry(profile, distant ? 14 : 24).scale(1, 1, 0.9);
   const positions = geometry.getAttribute("position");
   const colors = [];
   for (let i = 0; i < positions.count; i++) {
