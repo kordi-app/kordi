@@ -2,9 +2,10 @@
 
 import { useEffect, useLayoutEffect } from "react";
 import { useLoader, useThree } from "@react-three/fiber";
-import { PMREMGenerator, type Light as SceneLight, type Material, type Mesh, type Texture } from "three";
+import { PMREMGenerator, type Light as SceneLight } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { modelStats, reviewSheet, type ModelReview } from "./model-review";
+import { releaseModel } from "./model-review";
 import { RIG, type Light } from "./studio-lighting";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
@@ -50,19 +51,7 @@ export function SessionGlb({ url, light, reflections, onLoad }: {
   }, [gl, invalidate, onLoad, scene, studio]);
 
   useEffect(() => () => {
-    const materials = new Set<Material>();
-    const textures = new Set<Texture>();
-    scene.traverse((object) => {
-      const mesh = object as Mesh;
-      if (!mesh.isMesh) return;
-      mesh.geometry.dispose();
-      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material);
-    });
-    for (const material of materials) {
-      for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
-      material.dispose();
-    }
-    for (const texture of textures) texture.dispose();
+    releaseModel(scene);
     useLoader.clear(GLTFLoader, url);
   }, [scene, url]);
 

@@ -1,9 +1,12 @@
 import { fileURLToPath } from "node:url";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants.js";
+import { prepareStudioPublic, studioBuild } from "../../scripts/studio-catalog.mjs";
 import type { NextConfig } from "next";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
-export default {
+const config = {
+  env: { NEXT_PUBLIC_STUDIO_BUILD: studioBuild },
   turbopack: { root },
   outputFileTracingRoot: root,
   async headers() {
@@ -16,3 +19,10 @@ export default {
     ] }];
   },
 } satisfies NextConfig;
+
+export default function adminConfig(phase: string) {
+  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_BUILD) {
+    prepareStudioPublic(fileURLToPath(new URL("./public/", import.meta.url)));
+  }
+  return config;
+}

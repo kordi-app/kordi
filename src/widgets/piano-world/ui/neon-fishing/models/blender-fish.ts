@@ -7,13 +7,13 @@ type BlenderFish = {
   sweep?: number;
   finFlex?: number;
 };
-const assets = new Map<Fish, Promise<BlenderFish | null>>();
+const assets = new Map<string, Promise<BlenderFish | null>>();
 
 /** The catch and the catalogue use the same Blender asset. Keep its basis unposed. */
-export function loadBlenderFish(fish: Fish) {
-  let asset = assets.get(fish);
+export function loadBlenderFish(fish: Fish, url = `/world/fish/models/${fish}.glb`) {
+  let asset = assets.get(url);
   if (!asset) {
-    asset = new GLTFLoader().loadAsync(`/world/fish/models/${fish}.glb`).then(({ scene }) => {
+    asset = new GLTFLoader().loadAsync(url).then(({ scene }) => {
       const object = scene.getObjectByName(fish);
       if (!(object instanceof Mesh)) return null;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -24,7 +24,7 @@ export function loadBlenderFish(fish: Fish) {
         finFlex: object.morphTargetDictionary?.FinFlex,
       };
     }).catch(() => null);
-    assets.set(fish, asset);
+    assets.set(url, asset);
   }
   return asset;
 }

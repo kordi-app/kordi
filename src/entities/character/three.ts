@@ -6,3 +6,4 @@ export { CrownMesh } from "./ui/crown-mesh";
 export { Accessory } from "./ui/character-parts";
 export { WhaleSculpt } from "./ui/whale-sculpt";
 export { FishingRod } from "./ui/fishing-rod";
+export { WardrobeModelUrls } from "./ui/blender-wardrobe";

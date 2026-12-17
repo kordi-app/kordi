@@ -28,3 +28,9 @@ Blender 4.5 LTS로 확인했습니다. macOS에서는 `/Applications/Blender.app
 codex mcp add blender --env DISABLE_TELEMETRY=true -- "$(command -v uvx)" --python 3.12 --from mcp-for-blender==2.5.2 mcp-for-blender
 codex mcp add kordi_studio -- "$(command -v node)" "$PWD/apps/asset-studio/preview-mcp.mjs"
 ```
+
+### 에셋 라이브러리와 최신화
+
+[에셋 라이브러리](http://127.0.0.1:6010/?preview=library)는 `public/world` 아래의 GLB를 재귀적으로 찾습니다. 개발 서버는 파일 변경 시 목록 캐시를 비우고 열린 화면은 3초마다 변경을 확인합니다. 같은 경로의 파일을 교체해도 내용 해시로 새 버전을 구분합니다. 게임 장면은 실제 게임 컴포넌트를 가져오므로 소스 수정 시 Vite가 갱신합니다. 독립 정적 배포판은 `pnpm studio:build`로 다시 빌드합니다.
+
+목록에서 여러 GLB를 선택하고 **선택 렌더**를 누르세요. 빠른 렌더는 1280×960 PNG, 로컬 Blender Cycles는 1920×1080 PNG를 만듭니다. **최적화 후보**는 삼각형 25,000개 이상 또는 용량 1 MiB 이상을 표시합니다. [운영 검사소 사용법](../admin/README.md#게임-에셋-라이브러리)

@@ -4,12 +4,22 @@ import { inspectGlb } from "./glb-validation.mjs";
 
 export type RenderBridge = { url: string; code: string };
 
-export async function renderPng(modelUrl: string, bridge: RenderBridge | undefined, view: View,
-  light: Light, transparent: boolean, signal: AbortSignal) {
-  const model = await fetch(modelUrl, { signal, cache: "no-store" });
+export async function loadStudioGlb(modelUrl: string, signal: AbortSignal, revision?: string) {
+  const model = await fetch(modelUrl, { signal, cache: revision ? "default" : "no-store" });
   if (!model.ok) throw new Error("Model unavailable");
   const bytes = await model.arrayBuffer();
   inspectGlb(new Uint8Array(bytes));
+  if (revision) {
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const id = Array.from(hash.slice(0, 8), byte => byte.toString(16).padStart(2, "0")).join("");
+    if (id !== revision) throw new Error("Model changed");
+  }
+  return bytes;
+}
+
+export async function renderPng(modelUrl: string, bridge: RenderBridge | undefined, view: View,
+  light: Light, transparent: boolean, signal: AbortSignal, revision?: string) {
+  const bytes = await loadStudioGlb(modelUrl, signal, revision);
   const query = new URLSearchParams({ light, yaw: String(view.yaw), pitch: String(view.pitch),
     background: transparent ? "transparent" : "floor" });
   const headers = new Headers({ "Content-Type": "model/gltf-binary" });

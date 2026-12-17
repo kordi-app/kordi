@@ -379,3 +379,32 @@ test("Meshy waits for a design choice and also accepts a photo as the shape", as
   expect(models[1].referenceJpeg).toMatch(/^\/9j\//);
   expect(imageRequests).toBe(2);
 });
+
+test("studio library loads the deployed game assets, preserves a selection and detects a new code deployment", async ({ page }) => {
+  await page.goto("/studio");
+  await signIn(page);
+  const tab = page.getByRole("button", { name: "에셋 라이브러리" });
+  await tab.click();
+  const search = page.getByRole("searchbox", { name: "에셋 검색" });
+  await search.fill("koi.glb");
+  const selected = page.getByRole("checkbox", { name: "비단잉어 선택" });
+  await selected.check();
+  await page.getByRole("button", { name: "비단잉어 열기" }).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/TailSweep/)).toBeVisible({ timeout: 12000 });
+  await expect(dialog.getByRole("button", { name: "Full HD 렌더" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "게임에서 보기" }).click();
+  await expect(dialog.getByRole("button", { name: "왼쪽으로 돌려보기" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "팀 모델", exact: true }).click();
+  await tab.click();
+  await expect(selected).toBeChecked();
+  await expect(page.getByRole("button", { name: "새 버전 열기" })).toHaveCount(0);
+  await page.route("**/studio-catalog.json", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: { ...await response.json(), build: "updated-code" } });
+  });
+  await page.getByRole("button", { name: "최신 확인" }).click();
+  await expect(page.getByRole("button", { name: "새 버전 열기" })).toBeVisible();
+  await expect(selected).toBeChecked();
+});

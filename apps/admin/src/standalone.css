@@ -1,4 +1,8 @@
 @import "../../../src/app/globals.css";
 @source "../../../src/shared/ui";
 @source "../../../src/widgets/piano-world/ui/asset-studio/studio-session-preview.tsx";
+@source "../../../src/widgets/piano-world/ui/asset-studio/studio-library.tsx";
+@source "../../../src/widgets/piano-world/ui/asset-studio/library-*.tsx";
 @source "./";
+
+.kordi-editor .kordi-editor-modes { flex-wrap: wrap; }

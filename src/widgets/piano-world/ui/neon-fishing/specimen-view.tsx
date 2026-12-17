@@ -16,7 +16,7 @@ export function FishPlate({ fish, className, src }: { fish: Fish; className: str
   );
 }
 
-export function FishSpecimen({ fish, record, history }: { fish: Fish; record?: FishRecord; history?: boolean }) {
+export function FishSpecimen({ fish, record, history, modelUrl }: { fish: Fish; modelUrl?: string; record?: FishRecord; history?: boolean }) {
   const color = record?.last.color;
   const filter = color === "gold" ? "sepia(1) saturate(3.2) brightness(1.2)" :
     color === "pearl" ? "saturate(.28) brightness(1.5)" : undefined;
@@ -52,8 +52,8 @@ export function FishSpecimen({ fish, record, history }: { fish: Fish; record?: F
     };
   }, []);
   useEffect(() => {
-    if (ready) studio.current?.show(fish);
-  }, [fish, ready]);
+    if (ready) studio.current?.show(fish, modelUrl);
+  }, [fish, modelUrl, ready]);
   return (
     <div className={book.specimen}>
       <div
