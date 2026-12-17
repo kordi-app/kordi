@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
-import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES } from "./hall-pier-physics";
-import { HALL_WALK_BOUNDS, hallFishingCastAt } from "./hall-shore";
+import { DEEP_PIERS, HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
+import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
+import { HALL_WALK_BOUNDS, hallFishingCastAt, hallFishingDefault, isFishingWater } from "./hall-shore";
+import { touchesFishingRock } from "./fishing-rocks";
 import { SPAWN } from "./layout";
 import { ISLAND_BOUNDS } from "./island";
 import { ISLAND_TERRAIN } from "./nature";
@@ -9,7 +10,7 @@ import { BODY_RADIUS, groundAt, idleInput } from "./physics";
 import { createPlayerSim, jumpAndFall, walk } from "./player";
 import { REGIONS } from "./regions";
 import { terrainBlocked } from "./terrain";
-import { SEA, SPLASH_STRENGTH, createWade, stepWade, waterLevelAt } from "./water";
+import { SEA, SPLASH_STRENGTH, createWade, seaDistance, stepWade, waterLevelAt } from "./water";
 import { WORLD_CONTRACT } from "./world-contract";
 
 function walker(x: number, z: number, players: { x: number; y?: number; z: number }[] = []) {
@@ -28,6 +29,27 @@ function walker(x: number, z: number, players: { x: number; y?: number; z: numbe
   }
   return { sim, advance };
 }
+
+it.each(DEEP_PIERS)("walks out to $id and back without jumping", pier => {
+  const { outX, outZ, approachX, approachZ } = pier;
+  const { sim, advance } = walker(approachX - outX * 2, approachZ - outZ * 2);
+  advance(outX, outZ, 6);
+  expect(sim.pos.x).toBeCloseTo(pier.x + outX * (pier.tip - BODY_RADIUS), 0);
+  expect(sim.pos.z).toBeCloseTo(pier.z + outZ * (pier.tip - BODY_RADIUS), 0);
+  expect(sim.pos.y).toBeCloseTo(.067);
+  expect(onHallPierDeck(sim.pos.x, sim.pos.z)).toBe(true);
+  expect(isFishingWater(false, sim.pos)).toBe(false);
+  const rack = { x: pier.x - outZ * pier.rackOffset, z: pier.z + outX * pier.rackOffset };
+  expect(terrainBlocked(ISLAND_TERRAIN, rack.x, rack.z, .067)).toBe(true);
+  for (const heading of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const aim = hallFishingDefault(sim.pos.x, sim.pos.z, heading)!;
+    expect(aim.site).toBe(pier.id === "deepFront" || pier.id === "deepEast" ? "front" : "north");
+    expect(seaDistance(aim.targetX, aim.targetZ)).toBeGreaterThan(13);
+    expect(touchesFishingRock({ x: aim.targetX, z: aim.targetZ }, .65)).toBe(false);
+  }
+  advance(-outX, -outZ, 6);
+  expect((sim.pos.x - approachX) * outX + (sim.pos.z - approachZ) * outZ).toBeLessThan(0);
+});
 
 describe.each([
   { name: "north", pier: HALL_PIER, edges: HALL_PIER_EDGES, out: -1, coast: ISLAND_BOUNDS.zMin, site: "north" },

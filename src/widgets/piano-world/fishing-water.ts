@@ -3,7 +3,7 @@ import { touchesFishingRock } from "./engine/fishing-rocks";
 import type { CastTarget } from "./fishing-target";
 import { WORLD_DAY, worldDaylight } from "./world-clock";
 import { clearSeaDisc, fishingHabitat, isFishingWater } from "./engine/hall-shore";
-import { seaDistance, STREAM_ROCKS } from "./engine/water";
+import { seaDepth, seaDistance, STREAM_ROCKS } from "./engine/water";
 import { FISH, fishPeriod, seasonalFishAt, type Fish, type FishingSite } from "./lib/fishing-catalog";
 
 import { MAX_TRAVEL, routePose, routeRange, swimRoute, type Pursuer, type SwimRoute } from "./swim-route";
@@ -83,7 +83,9 @@ export function shadowSpecies(site: FishingSite, shadow: Pick<FishShadow, "cellX
   const roll = home && habitat === "spring" ? springRoll(home, hourSeed, generation)
     : mixSeed(Math.imul(shadow.cellX, 0x632be5ab) ^ Math.imul(shadow.cellZ, 0x9e3779b1)
       ^ hourSeed ^ Math.imul(generation, 0x7f4a7c15)) / 0x1_0000_0000;
-  const draw = (time: number) => seasonalFishAt(site, roll, time, habitat, home ? seaDistance(home.x, home.z) : 0);
+  const shore = home && site !== "stream" ? seaDistance(home.x, home.z) : 0;
+  const depth = home && shore > 0 ? seaDepth(home.x, home.z, shore) : 0;
+  const draw = (time: number) => seasonalFishAt(site, roll, time, habitat, shore, depth);
   const start = hour * 3_600_000;
   const resident = draw(start);
   const arrival = at - (1 + mixSeed(shadow.cellX ^ Math.imul(shadow.cellZ, 31)) % 60) * 5000;

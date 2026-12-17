@@ -1,5 +1,6 @@
 import { hash } from "../../engine/island";
 import { lerpAngle, wrapAngle } from "../../engine/physics";
+import type { Glide } from "./flying-fish";
 
 type Point = { x: number; z: number };
 type Water = (p: Point) => boolean;
@@ -37,6 +38,7 @@ export function makeFollowers(seed: number) {
     lag: 85 + i * 93 + hash(seed, i + 5) * 67,
     speed: .72 + hash(seed, i + 12) * .61,
     size: .61 + hash(seed, i + 16) * .24,
+    glide: undefined as Glide | undefined,
     detour: undefined as Detour | undefined,
     heading: NaN, bank: 0, tailBank: 0, course: NaN, x: 0, z: 0, pace: 0,
     next: { x: 0, z: 0 },

@@ -238,6 +238,13 @@ const FRAGMENT = /* glsl */ `
     // depth falls off exponentially: a clear shallow shelf, then the blue deepens steadily
     float reach = uMode < 0.5 ? 7.0 : 1.1;
     float bedDepth = shore;
+    if (uMode < .5 && shore > 5.0) {
+      // Match seaDepth. Only the surf follows the scallops at the sand's edge.
+      float distanceOut = coastDistance(p, uShore);
+      float contour = 2.0 * sin(dot(p, vec2(.18, .11))) + 1.6 * cos(dot(p, vec2(-.07, .21)));
+      float shelf = distanceOut + clamp((distanceOut - 6.0) / 8.0, 0.0, 1.0) * contour;
+      bedDepth = mix(shore, shelf, smoothstep(5.0, 8.0, shore));
+    }
 #ifdef STREAM_BED
     float side = clamp(vChannel.x / vChannel.y, -1.0, 1.0);
     float gravel = max(0.0, vChannel.z * side);
@@ -246,6 +253,7 @@ const FRAGMENT = /* glsl */ `
 #endif
     float depth = 1.0 - exp(-bedDepth / reach);
     vec3 water = mix(uShallow, uDeep, depth);
+    if (uMode < .5) water *= mix(vec3(1.), vec3(.58, .71, .92), smoothstep(9., 16., bedDepth));
     // a band of lighter turquoise where the shelf drops off
     water += (uShallow - uDeep) * 0.18 * smoothstep(0.25, 0.5, depth) * smoothstep(0.85, 0.5, depth) * (1.0 - uDark);
     // see-through shallows: by the shore the bed shows, sand and pebbles, wobbling under the ripples

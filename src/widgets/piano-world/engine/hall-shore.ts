@@ -1,31 +1,24 @@
 import { inSpring, nearSpring, SPRING } from "./summit-water";
 import type { CastTarget } from "../fishing-target";
-import { HALL_FRONT_PIER, HALL_PIER } from "./hall-pier";
-import { HALL_FRONT_PIER_EDGES, HALL_PIER_EDGES, onHallPierDeck } from "./hall-pier-physics";
+import { HALL_PIERS } from "./hall-pier";
+import { onHallPierDeck } from "./hall-pier-physics";
 import { touchesFishingRock } from "./fishing-rocks";
 import { nearFishingReef, onFishingReef } from "./hall-reefs";
 import { BRIDGE_DEPTH, streamSection } from "./island";
 import { seaDistance, SEA, STREAM_LEVEL, STREAM_ROCKS, waterLevelAt } from "./water";
 
-export const HALL_WALK_BOUNDS = { x: SEA.halfX, zMin: HALL_PIER_EDGES.tipZ, zMax: HALL_FRONT_PIER_EDGES.tipZ };
+const tipZ = HALL_PIERS.map(pier => pier.z + pier.tip * pier.outZ);
+export const HALL_WALK_BOUNDS = {
+  x: Math.max(SEA.halfX, ...HALL_PIERS.map(pier => Math.abs(pier.x + pier.tip * pier.outX))),
+  zMin: Math.min(...tipZ), zMax: Math.max(...tipZ),
+};
 export const HALL_CAST_LENGTH = 4.6;
 export const HALL_AIM_RANGE = 9;
 const MIN_SEA_DEPTH = .55;
-const decks = [[HALL_PIER, HALL_PIER_EDGES], [HALL_FRONT_PIER, HALL_FRONT_PIER_EDGES]] as const;
 
-/** Stay on the actual sand or the planking over the water, including the northern and southern wings. */
+/** Keep the entire footprint on the dry beach or on the planks. */
 export function onHallWalkableShore(x: number, z: number, radius: number) {
-  // The visual surf washes back and forth a little inside the coastline's centre line.
-  if (seaDistance(x, z) <= -0.75 - radius) return true;
-  for (const [pier, edges] of decks) {
-    const out = Math.sign(pier.z - pier.approachZ);
-    if ((z - pier.approachZ) * out < 0 || (z - edges.tipZ) * out > -radius) continue;
-    const onPlatform = (z - edges.platformZ) * out >= radius;
-    const left = onPlatform ? edges.platformLeft : edges.left;
-    const right = onPlatform ? edges.platformRight : edges.right;
-    if (x >= left + radius && x <= right - radius) return true;
-  }
-  return false;
+  return seaDistance(x, z) <= -.75 - radius || onHallPierDeck(x, z, -radius);
 }
 
 export function sharedFishingEdge(x: number, z: number) {

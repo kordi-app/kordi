@@ -79,7 +79,7 @@ export const IslandScene = memo(function IslandScene({
       <NightLights />
       <Zone x={HALL_TAILOR.x} z={HALL_TAILOR.z} player={player} uncull={inspect}><TailorStall /></Zone>
       {HALL_PIERS.map(pier => (
-        <Zone key={pier.z} x={pier.x} z={pier.z} player={player} uncull={inspect}><HallFishingPier pier={pier} /></Zone>
+        <Zone key={pier.id} x={pier.x} z={pier.z} player={player} uncull={inspect}><HallFishingPier pier={pier} /></Zone>
       ))}
       <Zone x={STREAM.x + 2} z={0} player={player} uncull={inspect}>
         <XyloBridge />

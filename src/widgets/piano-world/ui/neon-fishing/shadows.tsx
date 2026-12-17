@@ -7,7 +7,9 @@ import type { FishingMotion } from "@/entities/character";
 import { isFishingWater } from "../../engine/hall-shore";
 import { SPRING } from "../../engine/summit-water";
 import { streamSection } from "../../engine/island";
-import { SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
+import { addWaterRipple, SEA, STREAM_LEVEL, seaDistance } from "../../engine/water";
+import { advanceGlide } from "./flying-fish";
+import { createGliders } from "./flying-fish-layer";
 import { advanceCentre, followTurn, makeFollowers, steer, swimHeading, trackSwim, type TurnState } from "./school-motion";
 import { lerpAngle } from "../../engine/physics";
 import { debugSeam } from "../../lib/debug-seam";
@@ -144,6 +146,11 @@ export function FishingShadows({ position, stream, fishing, collection }: {
   const alarmPose = useRef({ x: 0, z: 0, facing: 0 });
   const swimPose = useRef({ x: 0, z: 0, facing: 0 });
   const assets = useMemo(createShadowLayer, []);
+  const gliders = useMemo(createGliders, []);
+  useEffect(() => {
+    const restore = excludeFromWaterReflection(gliders.mesh);
+    return () => { restore?.(); gliders.dispose(); };
+  }, [gliders]);
   useEffect(() => {
     let active = true;
     const texture = new THREE.TextureLoader().load("/world/fish/relief-v1.png", map => {
@@ -166,6 +173,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
   useFrame(({ clock, camera }, dt) => {
     const layer = mesh.current;
     if (!layer) return;
+    gliders.mesh.count = 0;
     const now = Date.now(), state = fishing?.current;
     const summit = position.y > 10 && Math.abs(position.x - SPRING.x) < 19 && Math.abs(position.z - SPRING.z) < 19;
     const creek = stream ?? (summit || (Math.abs(position.z) < 26 && Math.abs(position.x - streamSection(position.z).x) < 18));
@@ -299,14 +307,25 @@ export function FishingShadows({ position, stream, fishing, collection }: {
           const startled = smooth(alarm, lag, lag + 410) * (1 - smooth(alarm, lag + 500, lag + 1800));
           const scatter = reduced ? 0 : Math.max(startled, fish.chase ? schoolAlarm(fish.chase, now - offset - lag, swam, alarmPose.current) : 0);
           const previousHeading = member.heading;
-          steer(member, fish.followers, swam, facing, dt, time, scatter, reduced, fish.water);
+          const airborne = member.glide !== undefined;
+          const gliding = fish.species === "flyingfish" && advanceGlide(member, swam, fish.phase, time, dt, fish.water,
+            !reduced && (airborne || (visibility > .9 && !fish.resting && Math.hypot(position.x - swam.x, position.z - swam.z) < 10)));
+          if (!gliding) steer(member, fish.followers, swam, facing, dt, time, scatter, reduced, fish.water);
+          if (gliding && airborne !== !!member.glide) addWaterRipple(member.x, member.z, time, airborne ? .65 : .35);
+          let shade = 1;
+          if (member.glide) {
+            const glide = member.glide;
+            const progress = (time - glide.start) / glide.duration;
+            shade -= .76 * smooth(Math.min(progress, 1 - progress), 0, .2);
+            gliders.draw(glide, member.x, member.z, member.heading, fish.profile[1] * fishMeasurements.flyingfish[5] * member.size, time);
+          }
           const delta = Number.isFinite(previousHeading) ? member.heading - previousHeading : 0;
           const rate = Math.sin(delta) / Math.max(.001,dt);
           member.bank += (Math.max(-1, Math.min(1, rate*.24)) - member.bank) * (1-Math.exp(-dt*11));
           // Dive one at a time just before the next resident can appear.
           const fade = fish.resting ? smooth(fish.resting.until - now, lag * 2, lag * 2 + 1200) : 1;
           place(member.x, member.z, member.heading, fish.profile, fish.swim,
-            visibility * .78 * fade, 0, -1, member.size, member.phase, fish.tile, member.bank, member);
+            visibility * .78 * fade * shade, 0, -1, member.size, member.phase, fish.tile, member.bank, member);
         }
       }
     }
@@ -436,6 +455,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       place(x, z, heading, cue.profile, cue.swim, fade, cue.tint, -1, 1, cue.phase, cue.tile, bank, cue, approach * (leave ? 1 - smooth(elapsed, 0, 380) : 1));
     }
     layer.count = count;
+    if (gliders.mesh.count) gliders.mesh.instanceMatrix.needsUpdate = true;
     if (count) {
       layer.instanceMatrix.clearUpdateRanges();
       layer.instanceMatrix.addUpdateRange(0, count * 16);
@@ -446,5 +466,8 @@ export function FishingShadows({ position, stream, fishing, collection }: {
     }
   });
 
-  return <instancedMesh name="fish-shadows" ref={attach} args={[assets.geometry, assets.material, SHADOW_CAP]} frustumCulled={false} renderOrder={4} />;
+  return <>
+    <instancedMesh name="fish-shadows" ref={attach} args={[assets.geometry, assets.material, SHADOW_CAP]} frustumCulled={false} renderOrder={4} />
+    <primitive object={gliders.mesh} />
+  </>;
 }

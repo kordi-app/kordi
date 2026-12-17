@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useRef, useState } from "react";
 import { expect, userEvent } from "storybook/test";
-import { Vector3, type InstancedMesh } from "three";
+import { PlaneGeometry, Vector3, type InstancedMesh } from "three";
+import { SEA } from "../../engine/water";
+import { SEA_MESH } from "../island/sea-surface";
+import { useBuilt } from "../island/shared";
+import { Water } from "../island/water";
 import { oceanShadowPose, schoolRevision } from "../../fishing-water";
 import { applyFishing, emptyFishingLedger } from "../../lib/neon-fishing";
 import { synchronizeWorld, worldNow } from "../../world-clock";
@@ -46,6 +50,7 @@ function FlyingFish() {
       <div className="min-w-0" style={{ height: 460 }}>
         <Canvas orthographic camera={{ zoom: 110, rotation: [-Math.PI / 2, 0, 0] }}>
           <color attach="background" args={["#85d3df"]} />
+          <ambientLight intensity={2} />
           <FishingShadows position={pier} collection={ledger} />
           <WatchSchool report={setCount} />
         </Canvas>
@@ -69,6 +74,47 @@ const meta = {
 export default meta;
 
 export const BeforeCatch: StoryObj<typeof meta> = {};
+
+const deepWater = new Vector3(29, .067, 63);
+const glideAt = 1797567300000;
+const shoal = updateSchool({ x: Infinity, z: Infinity, school: -1, shadows: [] },
+  deepWater, "front", schoolRevision(glideAt), glideAt).shadows.find(f => f.key === "7:16")!;
+const shore: [number, number, number, number] = [SEA.halfX, SEA.zMin, SEA.zMax, SEA.radius];
+
+function OverWater({ onFlight }: { onFlight: (count: number) => void }) {
+  const last = useRef(0);
+  const sea = useBuilt(() => new PlaneGeometry(SEA_MESH.width, SEA_MESH.depth,
+    SEA_MESH.width / SEA_MESH.step, SEA_MESH.depth / SEA_MESH.step).rotateX(-Math.PI / 2));
+  useFrame(({ camera, scene }) => {
+    const pose = oceanShadowPose(shoal, worldNow(), shoal.water, { x: 0, z: 0, facing: 0 });
+    camera.position.set(pose.x + 1, 4.1, pose.z - 6.3);
+    camera.lookAt(pose.x, 0, pose.z);
+    const count = (scene.getObjectByName("gliding-flying-fish") as InstancedMesh).count;
+    if (count !== last.current) onFlight(count);
+    last.current = count;
+  });
+  return <Water kind="sea" geometry={sea} shore={shore} position={[0, SEA.level, 0]} />;
+}
+
+export const GlidingSchool: StoryObj<typeof meta> = {
+  beforeEach() {
+    synchronizeWorld(glideAt);
+  },
+  render: function GlideDemo() {
+    const [count, report] = useState(0);
+    return <div className="mx-auto max-w-3xl">
+      <div style={{ height: 480 }}>
+        <Canvas camera={{ fov: 39 }}>
+          <ambientLight intensity={1.25} />
+          <directionalLight position={[3, 5, -2]} intensity={2.2} />
+          <FishingShadows position={deepWater} />
+          <OverWater onFlight={report} />
+        </Canvas>
+      </div>
+      <output>활공 중인 날치 {count}마리</output>
+    </div>;
+  },
+};
 
 export const AfterCatch: StoryObj<typeof meta> = {
   play: async ({ canvas }) => {

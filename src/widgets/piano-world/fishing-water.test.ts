@@ -1,9 +1,10 @@
 import { touchesFishingRock } from "./engine/fishing-rocks";
 import { describe, expect, it } from "vitest";
-import { isFishingWater } from "./engine/hall-shore";
-import { seaDistance } from "./engine/water";
+import { hallFishingTargetAt, isFishingWater } from "./engine/hall-shore";
+import { applyFishing, emptyFishingLedger } from "./lib/neon-fishing";
+import { seaDepth, seaDistance } from "./engine/water";
 import { FISH, seasonalFishAt } from "./lib/fishing-catalog";
-import { planEncounter } from "./lib/fishing-encounter";
+import { planEncounter, SPLASH_MS } from "./lib/fishing-encounter";
 import { oceanShadowPose, schoolNear, swimRange, visibleSchool, SHADOW_CACHE_RADIUS, SHADOW_CACHE_UPDATE, SHADOW_COOLDOWN_MS, SHADOW_PROFILES, SWIM_STYLE, shadowAtCell, shadowCooldownOpacity, shadowForCast, shadowOpacity, shadowReleaseOpacity, shadowsNear, shadowSpecies, shadowSwimStyle } from "./fishing-water";
 
 describe("fishing habitats", () => {
@@ -142,6 +143,8 @@ it("keeps the surf empty and excludes a manta from a shallow cell even with paid
 
 it.each([
   ["front", 3, 14, 1796706000000, "seahorse", 13.3101416571, 56.4376156330],
+  ["front", 6, 17, 1796706000000, "parrotfish", 24.8722242010, 68.2695885930],
+  ["north", 8, -26, 1796706000000, "cod", 34.3300102156, -101.8975595084],
   ["stream", 10, -4, 1796799600000, "crayfish", 42.3229386062, -13.7884994116],
 ] as const)("matches the server's %s school and splash position", (site, cx, cz, at, species, x, z) => {
   const home = shadowAtCell(cx, cz)!;
@@ -151,6 +154,42 @@ it.each([
   expect(pose.x).toBeCloseTo(x, 7);
   expect(pose.z).toBeCloseTo(z, 7);
   expect(oceanShadowPose(fish, at + 860 + 192000, fish.water, { ...pose })).not.toEqual(pose);
+});
+
+it.each([
+  ["front", 26, 63, "7:17", "barracuda", 1796706000000],
+  ["north", 36, -93, "8:-25", "dogfish", 1796706000000],
+  ["front", 121, 4, "33:0", "barracuda", 1796713200000],
+  ["north", -121, -32, "-31:-10", "atlanticSalmon", 1796706000000],
+] as const)("catches the visible %s fish from (%s, %s) with starter tackle", (site, x, z, key, fish, at) => {
+  const home = visibleSchool(site, { x, z }, at).find(f => f.key === key)!;
+  expect(home.species).toBe(fish);
+  const pose = oceanShadowPose(home, at + SPLASH_MS, home.water, { x: 0, z: 0, facing: 0 });
+  const target = { x: pose.x + .8 * Math.sin(pose.facing), z: pose.z + .8 * Math.cos(pose.facing) };
+  expect(hallFishingTargetAt(x, z, target)?.site).toBe(site);
+  const line = { id: "deep", site };
+  const cast = applyFishing(emptyFishingLedger(), { ...line, type: "cast", at, target, hunt: true,
+    live: true, waitRoll: 0, fishRoll: 0 }).ledger;
+  const bite = applyFishing(cast, { ...line, type: "search", at: at + SPLASH_MS, habitat: "open",
+    localWater: point => isFishingWater(false, point) }, () => .6).ledger;
+  expect(bite.cast?.shadow).toBe(key);
+  const reeled = applyFishing(bite, { ...line, type: "reel", at: bite.cast!.bite + 300 });
+  expect(reeled.receipt).toEqual({ type: "caught", fish });
+  expect(reeled.ledger.basket[fish]).toBe(1);
+});
+
+it.each(["front", "north"] as const)("blends the %s species across the shelf without changing bait or tackle", site => {
+  const at = Date.UTC(2026, 11, 8, 3);
+  const sample = (depth: number) => Array.from({ length: 2000 }, (_, i) =>
+    FISH[seasonalFishAt(site, (i + .5) / 2000, at, undefined, 12, depth)].minShore);
+  const coast = sample(2), shelf = sample(7), slope = sample(12), deep = sample(17);
+  const offshore = (fish: number[]) => fish.filter(min => min >= 5.5).length;
+  expect(coast.filter(min => min <= 2.5).length).toBeGreaterThan(shelf.filter(min => min <= 2.5).length);
+  expect(offshore(slope)).toBeGreaterThan(offshore(shelf));
+  expect(offshore(deep)).toBeGreaterThan(offshore(slope));
+  expect(deep.some(min => min < 5.5)).toBe(true);
+  expect(seaDepth(26, 67)).toBeGreaterThan(16);
+  expect(seaDepth(36, -97)).toBeGreaterThan(16);
 });
 
 it("concentrates fish only in suitable habitat without overriding the day or shore limits", () => {
@@ -234,8 +273,8 @@ it("can hook the passing hammerhead beyond the old ten-unit search circle", () =
 
 it.each([
   ["front", 1, 15, 1796713200000, "hammerhead", 10, 14],
-  ["north", -2, -25, 1796702400000, "sardine", 6, 11],
-  ["north", -4, -24, 1796702400000, "rockfish", .2, 1],
+  ["north", -2, -25, 1796709600000, "sardine", 6, 11],
+  ["north", -4, -24, 1796752800000, "rockfish", .2, 1],
   ["stream", 12, 3, 1796785200000, "trout", 4, 7],
 ] as const)("scales the %s route of cell %i,%i to its habitat", (site, x,z, at, species, min, max) => {
   const [f] = schoolNear(site, shadowAtCell(x,z)!, .01, at, isFishingWater.bind(null, site === "stream"));

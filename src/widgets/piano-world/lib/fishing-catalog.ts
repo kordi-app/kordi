@@ -125,12 +125,28 @@ export function springFishAt(roll: number, now: number): Fish {
   return SPRING_FISH[SPRING_FISH.length - 1];
 }
 
-export function seasonalFishAt(site: FishingSite, roll: number, now: number, habitat?: string, shoreDistance = 0): Fish {
+// Oceanic fish remain common beyond the shelf. Keep a few coastal visitors.
+function offshoreAffinity(minShore: number, bed: string) {
+  if (minShore >= 5.5) return 3.5;
+  if (bed === "open" && minShore >= 2.5) return 1;
+  return minShore >= 3.5 ? .45 : .08;
+}
+
+// Apply depth only when drawing a resident. Mirror HarborCatalog.seasonalAt.
+export function seasonalFishAt(site: FishingSite, roll: number, now: number, habitat?: string, shoreDistance = 0, depth = shoreDistance): Fish {
   if (site === "stream" && habitat === "spring") return springFishAt(roll, now);
-  // Only local concentrations change. The base table still applies in open water.
-  const weight = (id: Fish) => catchWeight(id, now) *
-    (habitat === "rocks" && id === "crayfish" ? 3 : habitat === FISH[id].habitat && shoreDistance >= FISH[id].minShore ? 2 : 1);
+  const shallow = site !== "stream" && depth > 0 ? Math.max(0, 3 - depth) : 0;
+  const offshore = site !== "stream" ? Math.min(1, Math.max(0, (depth - 9) / 7)) : 0;
+  const localWeight = (id: Fish, weight: number) => {
+    if (habitat === "rocks" && id === "crayfish") return weight * 3;
+    const { minShore, habitat: bed } = FISH[id];
+    if (habitat === bed && shoreDistance >= minShore) weight *= 2;
+    if (shallow && minShore <= 2.5) weight *= 1 + shallow;
+    if (!offshore) return weight;
+    return weight * (1 + offshore * (offshoreAffinity(minShore, bed) - 1));
+  };
   const fish = FISH_BY_SITE[site].filter(id => catchWeight(id, now) > 0);
+  const weight = (id: Fish) => localWeight(id, catchWeight(id, now));
   let ticket = roll * fish.reduce((sum, id) => sum + weight(id), 0);
   for (const id of fish) {
     ticket -= weight(id);

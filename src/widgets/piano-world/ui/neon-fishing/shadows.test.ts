@@ -11,7 +11,7 @@ const empty = () => ({ x: Infinity, z: Infinity, school: -1, shadows: [] });
 
 it.each([
   [1797520500000, "2:13", "emperorAngel"],
-  [1797538500000, "2:15", "sergeantMajor"],
+  [1797567300000, "1:13", "sergeantMajor"],
   [1797891300000, "0:13", "flyingfish"],
   [1797952500000, "-2:13", undefined],
 ] as const)("keeps the swimming followers when a flying fish is caught at %i in %s", (at, key, next) => {

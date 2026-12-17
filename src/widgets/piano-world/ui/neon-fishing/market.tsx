@@ -94,9 +94,10 @@ function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
 
   if (location === "pier") {
     const front = pier === HALL_FRONT_PIER;
-    const land = -Math.abs(pier.z - pier.approachZ);
+    const land = -pier.length;
     const { tip, platformStart } = pier;
-    const grain = front ? ["#c49a6e", "#cfa879", "#bc9369"] : ["#936854", "#886350", "#996f57"];
+    const grain = pier.deep ? ["#ad8562", "#b9916b", "#a87a55"]
+      : front ? ["#c49a6e", "#cfa879", "#bc9369"] : ["#936854", "#886350", "#996f57"];
     let plankIndex = 0;
     function plank(x: number, z: number, width: number, length: number, color: string) {
       const board = new THREE.BoxGeometry(width, .1, length);
@@ -148,7 +149,31 @@ function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
       beam([platformStart + 0.13, 0.5, inner], [platformStart + 0.13, 0.37, mid], 0.025, 0.025, "#bfa98b");
       beam([platformStart + 0.13, 0.37, mid], [platformStart + 0.13, 0.5, outer], 0.025, 0.025, "#bfa98b");
     }
-    if (front) {
+    if (pier.deep) {
+      // Matching blue pennants mark the entrance and the far end from either bank.
+      for (const [x, z] of [[land + .35, pier.width / 2 - .12], [platformStart + .22, -pier.platformWidth / 2 + .12]]) {
+        const side = Math.sign(z);
+        beam([x, 0, z], [x, 2.75, z], .069, .047, "#28596a");
+        oval(x, 2.78, z, .09, .09, .09, brass);
+        for (const [a, b, color] of [[0, .2, "#167fba"], [.2, .38, "#fff0ca"], [.38, 1, "#167fba"]] as const) {
+          const cloth = new THREE.BoxGeometry(.025, .67, 1, 1, 1, 6);
+          const vertices = cloth.attributes.position;
+          for (let i = 0; i < vertices.count; i++) {
+            const t = THREE.MathUtils.lerp(a, b, .5 + vertices.getZ(i));
+            vertices.setXYZ(i, vertices.getX(i) + .13 * Math.sin(t * 5),
+              vertices.getY(i) * (1 - .97 * t) - t * .14, .04 + t * 1.19);
+          }
+          if (side < 0) cloth.rotateY(Math.PI);
+          cloth.computeVertexNormals();
+          place(cloth, x, 2.32, z, color);
+        }
+      }
+      for (const side of [-1, 1]) {
+        box(tip - .18, -.22, side * 1.7, .32, .36, 2.8, "#24617a");
+        box(tip - .18, -.15, side * 1.7, .34, .07, 2.82, cream);
+      }
+    }
+    if (front || pier.deep) {
       // Keep the open casting edge continuous, with crossbeams and pilings below the floor.
       for (const x of [platformStart + 0.25, (platformStart + tip) / 2, tip - 0.18]) {
         box(x, -0.145, 0, 0.22, 0.22, pier.platformWidth - 0.2, wood);

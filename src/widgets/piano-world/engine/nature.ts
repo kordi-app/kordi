@@ -70,7 +70,8 @@ export const FLOWER_BEDS: readonly { x: number; z: number; w: number; d: number 
 
 /** Places scenery never covers (water, paths, the plaza, the instruments). */
 const GROUND_CLEAR: Area[] = [
-  ...HALL_PIERS.map(pier => rect(pier.x, pier.approachZ, pier.width, 4, 0.5)), // keep both gangways clear
+  ...HALL_PIERS.map(pier => rect(pier.approachX, pier.approachZ,
+    pier.outX ? 4 : pier.width, pier.outX ? pier.width : 4, .5)),
   ...FLOWER_BEDS.map((b) => rect(b.x, b.z, b.w, b.d, 0.25)), // the beds have their own planting
   { x0: -36, x1: 36, z0: -9, z1: 15.5 }, // keyboard plaza
   ...PATHS.map((p) => rect(p.x, p.z, p.w, p.d, 0.3)),

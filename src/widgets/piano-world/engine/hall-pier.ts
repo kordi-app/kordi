@@ -1,20 +1,17 @@
-/** Dimensions shared by the deck mesh, its walkable footprint and the gangway rails. */
-const pierShape = {
-  width: 4.6,
-  platformWidth: 9.4,
-  platformStart: -2.85,
-  tip: 2.4,
-  rackOffset: 4.44,
-} as const;
+import { WORLD_CONTRACT } from "./world-contract";
 
-/** The Grand Hall's northern fishing pier, just east of the bell tower. */
-export const HALL_PIER = { ...pierShape, x: 16, z: -79.2, approachZ: -67.5, angle: Math.PI / 2 } as const;
+/** The deck mesh faces local +X. Both the physics and the mesh use the same
+ * axis-aligned path from the shore to the centre of the platform. */
+function boardwalk(id: keyof typeof WORLD_CONTRACT.piers) {
+  const pier = WORLD_CONTRACT.piers[id];
+  const dx = pier.x - pier.approachX, dz = pier.z - pier.approachZ;
+  const outX = Math.sign(dx), outZ = Math.sign(dz);
+  return { ...pier, id, outX, outZ, length: Math.hypot(dx, dz), angle: Math.atan2(-outZ, outX),
+    rackOffset: pier.platformWidth / 2 - .26, deep: id.startsWith("deep") };
+}
 
-/** Follow the path straight from the plaza to the front beach. */
-export const HALL_FRONT_PIER = {
-  ...pierShape, width: 8, platformWidth: 18, platformStart: -5.6, rackOffset: 8.74,
-  x: -2.5, z: 50.3, approachZ: 37.5, angle: -Math.PI / 2,
-} as const;
-
-export const HALL_PIERS = [HALL_PIER, HALL_FRONT_PIER] as const;
+export const HALL_PIER = boardwalk("north");
+export const HALL_FRONT_PIER = boardwalk("front");
+export const DEEP_PIERS = [boardwalk("deepNorth"), boardwalk("deepFront"), boardwalk("deepEast"), boardwalk("deepWest")] as const;
+export const HALL_PIERS = [HALL_PIER, HALL_FRONT_PIER, ...DEEP_PIERS] as const;
 export type HallPier = (typeof HALL_PIERS)[number];
