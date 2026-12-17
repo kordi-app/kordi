@@ -3,7 +3,7 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { intersectsScenery } from "../frame/scenery";
+import { SUN_ONLY } from "../frame/scenery";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
 import { useWorldMotion } from "../hooks/use-world-motion";
@@ -12,16 +12,16 @@ import { makeSceneMeshesHook } from "../scene-mesh-kit";
 import { blocksFishingSight, FishingSightContext } from "../neon-fishing/fishing-sight";
 import { flowerPetals, flowerStem, grassTuft, shrubSprigs } from "./ground-plants";
 import { useHallFallsMeshes, type HallFallsMeshes } from "./hall-falls-assets";
-import { fillMeadow, MeadowView, type PlantInstance } from "./meadow-view";
-import { excludeFromWaterReflection } from "./water-reflection";
+import { fillFoliage, fillMeadow, MeadowView, type PlantInstance } from "./meadow-view";
+import { excludeFromWaterReflection, MIRROR_ONLY } from "./water-reflection";
 import { weatheredStone } from "./weathered-stone";
 import { hash } from "../../engine/island";
 import { HALL_AQUARIUM } from "../../engine/hall-aquarium";
-import { spatialBatches } from "../../engine/spatial-batches";
+import { treeBatch, treeDetail } from "./tree-batch";
 import { BED_FLOWERS, BLOSSOMS, BUSHES, GRASS as ALL_GRASS, WILD_FLOWERS, ROCKS, TREES, woodland, type Tree } from "../../engine/nature";
 
 /**
- * Trees use spatial batches for shadows and reflections. Small plants share
+ * Trees pack separate instance lists for each camera and the sun. Small plants share
  * a few visible instance lists that only change when the camera moves.
  */
 
@@ -332,84 +332,48 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
     const euler = new THREE.Euler(0, 0, 0, "YXZ");
     const at = new THREE.Vector3(), size = new THREE.Vector3();
     const p: Pose = { sink: 0, tiltX: 0, tiltZ: 0, sx: 1, sy: 1, sz: 1 };
-    return spatialBatches(items, 28).map(({ key, items, indices }) => {
-      const cells = items.map((item, localIndex) => {
-        const i = indices[localIndex];
-        upright(item, i, p);
-        pose(item, i, p);
-        q.setFromEuler(euler.set(p.tiltX, item.turn, p.tiltZ));
-        at.set(item.x, -p.sink, item.z);
-        size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
-        const matrix = new THREE.Matrix4().compose(at, q, size);
-        const treeBounds = localBounds.clone().applyMatrix4(matrix).expandByScalar(0.28);
-        color(i, tone);
-        const leaf = tone.clone();
-        trunkColor(i, tone);
-        return { matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z, bounds: treeBounds, hidden: false, level: -1 };
-      });
+    const cells = items.map((item, i) => {
+      upright(item, i, p);
+      pose(item, i, p);
+      q.setFromEuler(euler.set(p.tiltX, item.turn, p.tiltZ));
+      at.set(item.x, -p.sink, item.z);
+      size.set(item.scale * p.sx, item.scale * p.sy, item.scale * p.sz);
+      const matrix = new THREE.Matrix4().compose(at, q, size);
+      const bounds = localBounds.clone().applyMatrix4(matrix).expandByScalar(.28);
+      color(i, tone);
+      const leaf = tone.clone();
+      trunkColor(i, tone);
       return {
-        key,
-        cells,
-        nearBounds: new THREE.Box3(),
-        farBounds: new THREE.Box3(),
-        meshes: Array.from({ length: 4 }, () => ({ current: null as THREE.InstancedMesh | null })),
+        matrix, leaf, trunk: tone.clone(), x: item.x, z: item.z, bounds,
+        hidden: false, inRange: true, detailed: false, detailedShadow: false,
       };
     });
-  }, [items, color, pose, lowTrunk, lowLeaf, highTrunk, highLeaf]);
+    const groups = [];
+    const masks = [1];
+    if (!inspect && quality.shadows) masks.push(SUN_ONLY);
+    if (!inspect && quality.tier === "high") masks.push(MIRROR_ONLY);
+    for (const mask of masks) {
+      const level = mask === SUN_ONLY ? "detailedShadow" : "detailed";
+      groups.push({ mask, trunk: lowTrunk, leaf: lowLeaf, ...treeBatch(cells, level, false, inspect) });
+      if (highTrunk && highLeaf) {
+        groups.push({ mask, trunk: highTrunk, leaf: highLeaf, ...treeBatch(cells, level, true, inspect) });
+      }
+    }
+    return { cells, groups };
+  }, [items, color, pose, lowTrunk, lowLeaf, highTrunk, highLeaf, inspect]);
 
   const detailed = Boolean(highTrunk && highLeaf);
   const shortRange = !inspect && quality.tier === "minimal";
   const update = ({ x, z }: THREE.Vector3Like) => {
     const range = quality.tier === "high" ? 35 : 25;
-    for (const { cells, nearBounds, farBounds, meshes } of batches) {
-      const farA = meshes[0].current, farB = meshes[1].current;
-      const nearA = meshes[2].current, nearB = meshes[3].current;
-      if (!farA || !farB) continue;
-      // Offscreen trees still cast shadows and appear in the water. Keep
-      // their light versions beyond a buffer around the visible crowns.
-      let changed = false;
-      for (const item of cells) {
-        const distance = (item.x - x) ** 2 + (item.z - z) ** 2;
-        const visible = !item.hidden && (!shortRange || distance <= 68 ** 2);
-        const detailedTree = nearA && nearB && distance < range ** 2 && (inspect || view.frustum.intersectsBox(item.bounds));
-        const level = !visible ? 0 : detailedTree ? 2 : 1;
-        if (level !== item.level) {
-          changed = true;
-          item.level = level;
-        }
-      }
-      if (!changed) continue;
-      // A far tree on the other side of a cell shouldn't keep the entire
-      // detailed batch in the camera, shadow map or reflection.
-      nearBounds.makeEmpty();
-      farBounds.makeEmpty();
-      let nearCount = 0, farCount = 0;
-      for (const item of cells) {
-        if (!item.level) continue;
-        const near = item.level === 2;
-        const trunk = near ? nearA! : farA, leaf = near ? nearB! : farB;
-        (near ? nearBounds : farBounds).union(item.bounds);
-        const i = near ? nearCount++ : farCount++;
-        trunk.setMatrixAt(i, item.matrix);
-        leaf.setMatrixAt(i, item.matrix);
-        trunk.setColorAt(i, item.trunk);
-        leaf.setColorAt(i, item.leaf);
-      }
-      farA.count = farB.count = farCount;
-      if (nearA && nearB) nearA.count = nearB.count = nearCount;
-      for (const ref of meshes) {
-        const mesh = ref.current;
-        if (!mesh) continue;
-        mesh.visible = mesh.count > 0;
-        if (!mesh.visible) continue;
-        const bounds = mesh === nearA || mesh === nearB ? nearBounds : farBounds;
-        mesh.boundingBox = (mesh.boundingBox ?? new THREE.Box3()).copy(bounds).expandByScalar(.5);
-        mesh.boundingSphere = bounds.getBoundingSphere(mesh.boundingSphere ?? new THREE.Sphere());
-        mesh.boundingSphere.radius += .5; // allow for the wind shader
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      }
+    for (const tree of batches.cells) {
+      const distance = (tree.x - x) ** 2 + (tree.z - z) ** 2;
+      tree.inRange = !shortRange || distance <= 68 ** 2;
+      tree.detailed = detailed && treeDetail(distance, range, tree.detailed) &&
+        (inspect || view.frustum.intersectsBox(tree.bounds));
+      tree.detailedShadow = tree.detailed && treeDetail(distance, 22, tree.detailedShadow);
     }
+    for (const group of batches.groups) group.invalidate();
   };
   useLayoutEffect(() => {
     view.refresh(camera, 6);
@@ -426,13 +390,11 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
       occluder.active = fishing;
       // Skip only trees on the finite camera-to-angler or camera-to-float lines.
       // Physics keeps the trees solid. The normal batches restore them when fishing ends.
-      for (const { cells } of batches) {
-        for (const tree of cells) {
-          const hidden = fishing && sight ? blocksFishingSight(sight, tree.bounds, occluder.hit) : false;
-          if (hidden === tree.hidden) continue;
-          tree.hidden = hidden;
-          hiddenChanged = true;
-        }
+      for (const tree of batches.cells) {
+        const hidden = fishing && sight ? blocksFishingSight(sight, tree.bounds, occluder.hit) : false;
+        if (hidden === tree.hidden) continue;
+        tree.hidden = hidden;
+        hiddenChanged = true;
       }
     }
     if (((detailed || shortRange) && view.refresh(camera, 6)) || hiddenChanged) {
@@ -440,16 +402,20 @@ function TreeStand({ items, color, pose, low, high, bark, canopy, inspect }: {
     }
   });
 
-  return batches.map(({ key, cells, meshes }) => (
-    <group key={key}>
-      <instancedMesh intersectsFrustum={intersectsScenery} ref={meshes[0]} args={[lowTrunk, bark, cells.length]} castShadow receiveShadow />
-      <instancedMesh intersectsFrustum={intersectsScenery} ref={meshes[1]} args={[lowLeaf, canopy, cells.length]} castShadow receiveShadow />
-      {highTrunk && highLeaf && <>
-        <instancedMesh intersectsFrustum={intersectsScenery} ref={meshes[2]} name="detailed-tree-bark" args={[highTrunk, bark, cells.length]} castShadow receiveShadow />
-        <instancedMesh intersectsFrustum={intersectsScenery} ref={meshes[3]} name="detailed-tree-canopy" args={[highLeaf, canopy, cells.length]} castShadow receiveShadow />
-      </>}
-    </group>
-  ));
+  return batches.groups.map(({ mask, trunk, leaf, bark: trunkRef, foliage, intersects }) => {
+    const props = {
+      intersectsFrustum: intersects, "layers-mask": mask,
+      castShadow: mask === SUN_ONLY || inspect, receiveShadow: mask !== SUN_ONLY,
+    };
+    const near = trunk === highTrunk;
+    const screenOnly = mask === 1 && !inspect && quality.tier === "high";
+    return <group key={mask + "-" + near} ref={screenOnly ? excludeFromWaterReflection : undefined}>
+      <instancedMesh {...props} ref={trunkRef} name={near && mask === 1 ? "detailed-tree-bark" : ""}
+        args={[trunk, bark, items.length]} />
+      <instancedMesh {...props} ref={foliage} name={near && mask === 1 ? "detailed-tree-canopy" : ""}
+        args={[leaf, canopy, items.length]} />
+    </group>;
+  });
 }
 
 function Trees({ inspect }: { inspect: boolean }) {
@@ -500,6 +466,9 @@ function UndergrowthBatch({ models, instances, inspect }: {
   instances: Record<"grass" | "bushes" | "flowers" | "rocks", PlantInstance[]>;
   inspect: boolean;
 }) {
+  const distant = !inspect && quality.tier === "high" ? models : null;
+  const farGrass = useRef<THREE.InstancedMesh>(null);
+  const farBushes = useRef<THREE.InstancedMesh>(null);
   const grass = useRef<THREE.InstancedMesh>(null);
   const bushes = useRef<THREE.InstancedMesh>(null);
   const rocks = useRef<THREE.InstancedMesh>(null);
@@ -543,22 +512,27 @@ function UndergrowthBatch({ models, instances, inspect }: {
     } else {
       // The mirror can render before the first main-camera update.
       bushes.current!.visible = false;
+      if (farBushes.current) farBushes.current.visible = false;
     }
   }, [instances, inspect]);
   useFrame(({ camera }) => {
     if (inspect || !view.refresh(camera, 3)) return;
-    fillMeadow(instances.grass, view.frustum, grass.current!);
+    fillFoliage(instances.grass, view.frustum, grass.current!, farGrass.current, camera.position, 22);
     fillMeadow(instances.flowers, view.frustum, petals.current!, stems.current!);
     // Leave space for bushes just beyond the image to cast shadows onto it.
     view.expand(4);
-    fillMeadow(instances.bushes, view.frustum, bushes.current!);
+    fillFoliage(instances.bushes, view.frustum, bushes.current!, farBushes.current, camera.position, 25);
   });
   return (
     <group name={models ? "Blender meadow and shrubs" : "Fallback meadow and shrubs"}>
       <instancedMesh ref={bushes} args={[plants.bush, assets.bushMaterial, instances.bushes.length]} frustumCulled={false} castShadow receiveShadow />
+      {distant && <instancedMesh ref={farBushes} args={[distant.Bramble_Low, assets.bushMaterial, instances.bushes.length]}
+        frustumCulled={false} castShadow receiveShadow />}
       <instancedMesh name="nature-rocks" ref={rocks} args={[plants.rock, assets.rockMaterial, ROCKS.length]} castShadow receiveShadow />
       <group ref={excludeFromWaterReflection}>
         <instancedMesh ref={grass} args={[plants.tuft, assets.grassMaterial, instances.grass.length]} frustumCulled={false} receiveShadow />
+        {distant && <instancedMesh ref={farGrass} args={[distant.Meadow_Grass_Low, assets.grassMaterial, instances.grass.length]}
+          frustumCulled={false} receiveShadow />}
         <instancedMesh ref={stems} args={[assets.stem, assets.stemMaterial, instances.flowers.length]} frustumCulled={false} />
         <instancedMesh ref={petals} args={[assets.bloom, assets.petalMaterial, instances.flowers.length]} frustumCulled={false} />
       </group>

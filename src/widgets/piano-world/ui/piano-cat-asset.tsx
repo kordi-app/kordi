@@ -3,7 +3,8 @@
 import { Component, Suspense, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { AnimationMixer, MathUtils, type AnimationAction, type Mesh } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { HallModelLoader, reducedGeometry } from "./hall-model-loader";
+import { SUN_ONLY } from "./frame/scenery";
 import { markModel } from "@/shared/lib/model-source";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { PianoCatModel, type CatPose } from "./piano-cat-model";
@@ -12,15 +13,19 @@ import { useWorldModelUrl } from "./world-model-url";
 const CLIPS = ["Idle", "Walk", "Sit", "Pet"] as const;
 export type CatPreviewMotion = "idle" | "walk" | "sit" | "pet";
 
-function RiggedTabby({ url, pose }: { url: string; pose: RefObject<CatPose> }) {
-  const gltf = useLoader(GLTFLoader, url);
+type TabbyProps = { pose: RefObject<CatPose>; hallShadows?: boolean };
+
+function RiggedTabby({ url, pose, hallShadows }: TabbyProps & { url: string }) {
+  const gltf = useLoader(HallModelLoader, url);
   const { model, clips, setBlink } = useMemo(() => {
     const model = clone(gltf.scene);
+    let body: Mesh | undefined;
     const lids: { values: number[]; index: number }[] = [];
     model.traverse((object) => {
       const mesh = object as Mesh;
       if (mesh.isMesh) {
         markModel(mesh.geometry, "models/piano-tabby.glb");
+        if (hallShadows && reducedGeometry(mesh.geometry)) body = mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         const blink = mesh.morphTargetDictionary?.Blink;
@@ -29,6 +34,18 @@ function RiggedTabby({ url, pose }: { url: string; pose: RefObject<CatPose> }) {
         }
       }
     });
+    if (body) {
+      // The continuous skin already includes the ears, paws and tail. The
+      // separate eye, whisker and blush details stay in the colour pass only.
+      const skin = body;
+      const caster = skin.clone(false);
+      caster.name = "tabby-shadow";
+      caster.geometry = reducedGeometry(skin.geometry)!;
+      caster.layers.mask = SUN_ONLY;
+      caster.receiveShadow = false;
+      model.traverse(o => { if (o.castShadow) o.castShadow = false; });
+      skin.parent!.add(caster);
+    }
     const clips = CLIPS.map((name) => {
       const clip = gltf.animations.find((clip) => clip.name === name);
       if (!clip) throw new Error(`Missing tabby animation: ${name}`);
@@ -38,7 +55,7 @@ function RiggedTabby({ url, pose }: { url: string; pose: RefObject<CatPose> }) {
       for (const lid of lids) lid.values[lid.index] = amount;
     };
     return { model, clips, setBlink };
-  }, [gltf]);
+  }, [gltf, hallShadows]);
   const runtime = useRef<{ mixer: AnimationMixer; actions: AnimationAction[] } | null>(null);
   const blend = useRef({ sit: 0, pet: 0, sitTime: 0, petTime: 0 });
 
@@ -90,9 +107,9 @@ class CatLoadBoundary extends Component<{ children: ReactNode; fallback: ReactNo
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export function PianoCatAsset({ pose }: { pose: RefObject<CatPose> }) {
+export function PianoCatAsset({ pose, hallShadows }: TabbyProps) {
   const modelUrl = useWorldModelUrl("piano-tabby.glb");
   return <CatLoadBoundary key={modelUrl} fallback={<PianoCatModel pose={pose} />}>
-    <Suspense fallback={null}><RiggedTabby url={modelUrl} pose={pose} /></Suspense>
+    <Suspense fallback={null}><RiggedTabby url={modelUrl} pose={pose} hallShadows={hallShadows} /></Suspense>
   </CatLoadBoundary>;
 }

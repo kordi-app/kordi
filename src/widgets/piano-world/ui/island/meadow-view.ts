@@ -26,7 +26,7 @@ export class MeadowView {
   }
 }
 
-export type PlantInstance = { centre: Vector3; matrix: Matrix4; color: Color };
+export type PlantInstance = { simple?: boolean; centre: Vector3; matrix: Matrix4; color: Color };
 
 /** Pack the visible prefix only. A second mesh can share the placement (stems and petals). */
 export function fillMeadow(
@@ -42,6 +42,28 @@ export function fillMeadow(
   }
   upload(mesh, count);
   if (stems) upload(stems, count);
+}
+
+/** Reuse the lighter authored plant variants outside the near field. Plants
+ * transition individually and retain their original transforms and tint. */
+export function fillFoliage(
+  plants: readonly PlantInstance[], view: Frustum, near: InstancedMesh, far: InstancedMesh | null,
+  eye: Vector3, range: number,
+) {
+  if (!far) return fillMeadow(plants, view, near);
+  let nearCount = 0, farCount = 0;
+  for (const plant of plants) {
+    const p = plant.centre;
+    if (!view.containsPoint(p)) continue;
+    const distance = (p.x - eye.x) ** 2 + (p.z - eye.z) ** 2;
+    plant.simple = distance > (plant.simple === false ? range + 2 : range) ** 2;
+    const mesh = plant.simple ? far : near;
+    const i = plant.simple ? farCount++ : nearCount++;
+    mesh.setMatrixAt(i, plant.matrix);
+    mesh.setColorAt(i, plant.color);
+  }
+  upload(near, nearCount);
+  upload(far, farCount);
 }
 
 function upload(mesh: InstancedMesh, count: number) {

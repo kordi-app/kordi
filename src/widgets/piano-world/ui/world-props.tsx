@@ -296,6 +296,7 @@ export function DiscoBall({ item, party }: { item: InteractableDef; party: boole
  * world interactions. Its rig handles the look and planted paws separately.
  */
 export function PianoCat({
+  hallShadows = false,
   petting,
   walkedAt,
   onKey,
@@ -304,6 +305,7 @@ export function PianoCat({
   inspect = false,
   previewMotion,
 }: {
+  hallShadows?: boolean;
   petting: boolean;
   walkedAt: number | null;
   onKey: (midi: number | null) => void;
@@ -398,6 +400,6 @@ export function PianoCat({
   }, -1);
 
   return <group ref={group} position={inspect ? [0, 0, 0] : [CAT_HOME.x, 0, CAT_HOME.z]}>
-    <PianoCatAsset pose={pose} />
+    <PianoCatAsset pose={pose} hallShadows={hallShadows} />
   </group>;
 }

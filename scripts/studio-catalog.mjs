@@ -19,7 +19,7 @@ function geometryStats(bytes) {
   // Count each original vertex/index/morph buffer view once, even for repeated meshes.
   const views = new Set();
   const counts = json.meshes.map(mesh => mesh.primitives.reduce((sum, p) => {
-    for (const index of [p.indices, ...Object.values(p.attributes), ...(p.targets ?? []).flatMap(Object.values)]) {
+    for (const index of [p.indices, p.extras?.kordiLodIndex, ...Object.values(p.attributes), ...(p.targets ?? []).flatMap(Object.values)]) {
       const accessor = json.accessors[index];
       if (accessor?.bufferView != null) views.add(accessor.bufferView);
       if (accessor?.sparse) {

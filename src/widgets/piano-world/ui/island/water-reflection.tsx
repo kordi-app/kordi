@@ -44,7 +44,9 @@ export function excludeFromWaterReflection(surface: THREE.Object3D | null) {
 }
 
 // scratch, reused every frame
+export const MIRROR_ONLY = 1 << 2;
 const mirror = new THREE.PerspectiveCamera();
+mirror.layers.mask |= MIRROR_ONLY;
 const eye = new THREE.Vector3();
 const ahead = new THREE.Vector3();
 const up = new THREE.Vector3();

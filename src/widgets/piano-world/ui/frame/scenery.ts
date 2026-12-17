@@ -1,5 +1,9 @@
 import { Box3, InstancedMesh, Vector3, type Mesh, type Vector3Like } from "three";
 
+// Layer zero is shared by the world, mirror and sun. Layer one is only
+// enabled on the hall shadow camera for geometry used exclusively as casters.
+export const SUN_ONLY = 1 << 1;
+
 /** Reuse a sun map between animation ticks. Follow steps, jumps and warps immediately. */
 export class SunShadowBudget {
   private last = -Infinity;

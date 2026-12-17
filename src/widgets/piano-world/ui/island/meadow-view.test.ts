@@ -1,6 +1,6 @@
 import { Color, InstancedMesh, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
-import { fillMeadow, MeadowView } from "./meadow-view";
+import { fillFoliage, fillMeadow, MeadowView } from "./meadow-view";
 
 function plant(x: number, z: number, tint: string) {
   return { centre: new Vector3(x, .45, z), matrix: new Matrix4().makeTranslation(x, 0, z), color: new Color(tint) };
@@ -55,4 +55,25 @@ it("reuses the padded view for small movements and refreshes after zoom, rotatio
   expect(view.frustum.containsPoint(nearEdge)).toBe(false);
   view.expand(4);
   expect(view.frustum.containsPoint(nearEdge)).toBe(true);
+});
+
+it("preserves grass placement across near and distant batches with a stable transition", () => {
+  const plants = [plant(2, -10, "#ff0000"), plant(-3, -30, "#00ff00"), plant(0, 10, "#0000ff")];
+  const view = new MeadowView();
+  const camera = new PerspectiveCamera(45, 1.6, .1, 150);
+  view.refresh(camera, 0);
+  const near = new InstancedMesh(undefined, undefined, 3);
+  const far = new InstancedMesh(undefined, undefined, 3);
+  const fill = (z: number) => fillFoliage(plants, view.frustum, near, far, new Vector3(0, 0, z), 22);
+  fill(0);
+  expect([near.count, far.count]).toEqual([1, 1]);
+  const matrix = new Matrix4();
+  far.getMatrixAt(0, matrix);
+  expect(matrix).toEqual(plants[1].matrix);
+  fill(-10);
+  expect([near.count, far.count]).toEqual([2, 0]);
+  fill(-7);
+  expect([near.count, far.count]).toEqual([2, 0]);
+  near.getMatrixAt(1, matrix);
+  expect(matrix).toEqual(plants[1].matrix);
 });

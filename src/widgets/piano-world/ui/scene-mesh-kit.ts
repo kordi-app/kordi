@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Mesh, type BufferGeometry } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { HallModelLoader } from "./hall-model-loader";
 import { markModel } from "@/shared/lib/model-source";
 import { useWorldModelUrl } from "./world-model-url";
 
@@ -21,7 +21,7 @@ export function makeSceneMeshesHook<const Parts extends readonly string[]>(
     if (cached) return Promise.resolve(cached);
     const request = pending.get(url);
     if (request) return request;
-    const next = new GLTFLoader().loadAsync(url).then(({ scene }) => {
+    const next = new HallModelLoader().loadAsync(url).then(({ scene }) => {
       const entries = names.map((name) => {
         const mesh = scene.getObjectByName(name);
         if (!(mesh instanceof Mesh)) throw new Error(`Missing model part ${name} in ${url}`);

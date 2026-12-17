@@ -3,7 +3,9 @@
 import { wornRock } from "../worn-rock";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { intersectsScenery } from "../frame/scenery";
+import { intersectsScenery, SUN_ONLY } from "../frame/scenery";
+import { reducedGeometry } from "../hall-model-loader";
+import { excludeFromWaterReflection, MIRROR_ONLY } from "./water-reflection";
 import { ILLUSORY_WALL } from "../../engine/cave";
 import { CAVE, CLIFF, CRYSTALS, hash } from "../../engine/island";
 import { POOL } from "../../engine/water";
@@ -247,7 +249,8 @@ const ROCKS = (() => {
   return out;
 })();
 
-export function RavineCliff({ models }: { models: HallFallsMeshes | null }) {
+export function RavineCliff({ models, hall }: { models: HallFallsMeshes | null; hall: boolean }) {
+  const proxy = hall && models ? reducedGeometry(models.Ravine_Cliff) : undefined;
   const rocks = useRef<THREE.InstancedMesh>(null);
   const strata = useBuilt(() => cliffMaterial());
   const stone = useMemo(() => models?.Shore_Stone ?? weatheredStone(11, true), [models]);
@@ -276,7 +279,12 @@ export function RavineCliff({ models }: { models: HallFallsMeshes | null }) {
 
   return <>
     {models
-      ? <mesh intersectsFrustum={intersectsScenery} geometry={models.Ravine_Cliff} material={strata} position={[POOL.x, 0, CLIFF.front]} castShadow receiveShadow />
+      ? <group position={[POOL.x, 0, CLIFF.front]}>
+          <mesh ref={proxy ? excludeFromWaterReflection : undefined} intersectsFrustum={intersectsScenery}
+            geometry={models.Ravine_Cliff} material={strata} castShadow={!proxy} receiveShadow />
+          {proxy && <mesh layers-mask={SUN_ONLY | MIRROR_ONLY} intersectsFrustum={intersectsScenery}
+            geometry={proxy} material={strata} castShadow receiveShadow />}
+        </group>
       : <FallbackCliff />}
     <instancedMesh ref={rocks} args={[stone, undefined, ROCKS.length]} castShadow receiveShadow>
       <meshStandardMaterial roughness={0.86} vertexColors />

@@ -23,7 +23,7 @@ import { skyAt } from "../engine/day-night";
 import { islandHits } from "../engine/island";
 import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from "../audio/island-ambience";
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
-import { SunShadowBudget } from "./frame/scenery";
+import { SUN_ONLY, SunShadowBudget } from "./frame/scenery";
 import { HallShaderWarmup } from "./island/hall-render";
 import { followHall, createHallCamera } from "./island/hall-camera";
 import { cargo } from "../engine/citadel";
@@ -775,6 +775,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
         color={region.theme.sunColor}
         castShadow
         shadow-mapSize={[quality.shadowMap, quality.shadowMap]}
+        shadow-camera-layers-mask={island ? 1 | SUN_ONLY : 1}
         shadow-camera-left={-SHADOW_EXTENT}
         shadow-camera-right={SHADOW_EXTENT}
         shadow-camera-top={SHADOW_EXTENT}
@@ -819,6 +820,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
           case "cat":
             return (
               <PianoCat
+                hallShadows={island && quality.shadows}
                 key={item.id}
                 petting={interaction.petting}
                 walkedAt={interaction.catWalkedAt}

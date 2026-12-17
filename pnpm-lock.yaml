@@ -136,6 +136,9 @@ importers:
       lightningcss-darwin-x64:
         specifier: ^1.32.0
         version: 1.32.0
+      meshoptimizer:
+        specifier: 1.1.1
+        version: 1.1.1
       openapi-typescript:
         specifier: 7.13.0
         version: 7.13.0(typescript@5.9.3)

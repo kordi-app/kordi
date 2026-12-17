@@ -58,7 +58,7 @@ function shardMaterial() {
   return material;
 }
 
-export function HarpFalls() {
+export function HarpFalls({ hall = false }: { hall?: boolean }) {
   const models = useHallFallsMeshes();
   const foreground = useForeground(models);
   const poolGeometry = useMemo(() => {
@@ -112,7 +112,7 @@ export function HarpFalls() {
   const caveWidth = CAVE.x1 - CAVE.x0;
   return (
     <group ref={foreground}>
-      <RavineCliff models={models} />
+      <RavineCliff models={models} hall={hall} />
       <FallsTrail />
       <CrystalPassage />
       <Cascade sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
