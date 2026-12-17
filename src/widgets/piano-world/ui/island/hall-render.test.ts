@@ -3,7 +3,8 @@ import {
   PerspectiveCamera, Points, Scene, Vector3, type WebGLRenderer,
 } from "three";
 import { expect, it } from "vitest";
-import { HallShaderWarmup, HallSunShadow, intersectsScenery } from "./hall-render";
+import { SunShadowBudget, intersectsScenery } from "../frame/scenery";
+import { HallShaderWarmup } from "./hall-render";
 
 it("prepares the hidden sea and particles once in small batches without changing the scene graph", () => {
   const scene = new Scene();
@@ -41,7 +42,7 @@ it("prepares the hidden sea and particles once in small batches without changing
 });
 
 it("shares a shadow map across idle frames and refreshes on movement, jumps and clock resets", () => {
-  const shadow = new HallSunShadow();
+  const shadow = new SunShadowBudget();
   const pos = new Vector3();
   expect(shadow.update(1, pos)).toBe(true);
   expect(shadow.update(1.016, pos)).toBe(false);

@@ -1,4 +1,4 @@
-import { InstancedMesh, Vector3 } from "three";
+import { Frustum, InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { cask, compassRose, planter, spool } from "./craft";
 import { sailcloth } from "./sailcloth";
@@ -113,5 +113,54 @@ it("simplifies the hoops and windings without changing the height of the props",
       near.dispose();
       far.dispose();
     }
+  }
+});
+
+it("skips a long beam behind the camera without hiding it from the light", () => {
+  const b = new Workshop();
+  b.box(0, 0, 12, 60, 1, 2, "#777777");
+  const region = b.build();
+  try {
+    const [beam] = region.group.children as InstancedMesh[];
+    const projection = new PerspectiveCamera(45, 1.6, .1, 150).projectionMatrix;
+    const view = new Frustum().setFromProjectionMatrix(projection);
+    expect(view.intersectsObject(beam)).toBe(true);
+    expect(beam.intersectsFrustum(view)).toBe(false);
+    const reverse = projection.clone().multiply(new Matrix4().makeRotationY(Math.PI));
+    expect(beam.intersectsFrustum(view.setFromProjectionMatrix(reverse))).toBe(true);
+    expect(beam.visible && beam.castShadow).toBe(true);
+  } finally {
+    region.dispose();
+  }
+});
+
+it("bounds wind in local space for scaled and turned sails at both detail levels", () => {
+  const b = new Workshop();
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+  b.stamp("sail", [4, 3, 2], [2, 6, 5], "#fff", turn);
+  const region = b.build();
+  try {
+    const [sail] = region.group.children as InstancedMesh[];
+    const near = sail.geometry;
+    const transform = new Matrix4();
+    sail.getMatrixAt(0, transform);
+    for (const x of [4, 100]) {
+      region.updateDetail(new Vector3(x, 3, 2));
+      expect(sail.geometry === near).toBe(x === 4);
+      const { position, wind } = sail.geometry.attributes;
+      const point = new Vector3();
+      for (let i = 0; i < position.count; i++) {
+        for (const sign of [-1, 1]) {
+          point.fromBufferAttribute(position, i);
+          point.y += sign * .115 * wind.getY(i);
+          point.z += sign * 1.28 * wind.getY(i);
+          point.applyMatrix4(transform);
+          expect(sail.boundingBox!.containsPoint(point)).toBe(true);
+          expect(sail.boundingSphere!.containsPoint(point)).toBe(true);
+        }
+      }
+    }
+  } finally {
+    region.dispose();
   }
 });

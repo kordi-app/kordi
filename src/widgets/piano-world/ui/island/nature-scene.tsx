@@ -3,7 +3,7 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { intersectsScenery } from "./hall-render";
+import { intersectsScenery } from "../frame/scenery";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { quality } from "../quality";
 import { useWorldMotion } from "../hooks/use-world-motion";

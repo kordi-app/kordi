@@ -6,6 +6,7 @@ import { lamplight } from "./lamplight";
 import { wornRock } from "../worn-rock";
 import { seaRock, weathered } from "./weathering";
 import { rigging, sailcloth } from "./sailcloth";
+import { intersectsScenery } from "../frame/scenery";
 import { softenShadows } from "./visibility";
 
 export type Point = [number, number, number];
@@ -122,6 +123,35 @@ function batchName(kind: Form, [x, y, z]: Point) {
   return [kind, Math.floor((x + 20) / 48), Math.floor((z + 24) / 48), kind === "box" && y > 28].join("/");
 }
 
+// Keep LOD distances tied to the original near model. Both detail levels
+// and the full travel of a sail must fit inside the visibility bounds.
+function setBatchBounds(mesh: THREE.InstancedMesh, far: THREE.BufferGeometry | null) {
+  mesh.computeBoundingBox();
+  const nearBounds = mesh.boundingBox!;
+  const wind = mesh.geometry.getAttribute("wind");
+  if (far || wind) {
+    const local = mesh.geometry.boundingBox!.clone();
+    if (far) {
+      if (!far.boundingBox) far.computeBoundingBox();
+      local.union(far.boundingBox!);
+    }
+    if (wind) {
+      // The rigging shader displaces the cloth before instance scale and rotation.
+      let amplitude = 0;
+      for (let i = 0; i < wind.count; i++) amplitude = Math.max(amplitude, wind.getY(i));
+      local.expandByVector(new THREE.Vector3(0, .115 * amplitude, 1.28 * amplitude));
+    }
+    const box = new THREE.Box3(), matrix = new THREE.Matrix4();
+    mesh.boundingBox = new THREE.Box3();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      mesh.boundingBox.union(box.copy(local).applyMatrix4(matrix));
+    }
+  }
+  mesh.boundingSphere = mesh.boundingBox!.getBoundingSphere(new THREE.Sphere());
+  return nearBounds;
+}
+
 export class Workshop {
   private stamps = new Map<string, { kind: Form; parts: Stamp[] }>();
   private up = new THREE.Vector3(0, 1, 0);
@@ -200,7 +230,7 @@ export class Workshop {
       shapesInUse.set(make, geometry);
       return geometry;
     }
-    const detail: { mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[] = [];
+    const detail: { mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; nearBounds: THREE.Box3 }[] = [];
     const lastEye = new THREE.Vector3(Infinity, Infinity, Infinity);
     const plain = softenShadows(
       patina ? weathered(patina, false) : new THREE.MeshStandardMaterial({ roughness: 0.79, flatShading: true }),
@@ -246,15 +276,11 @@ export class Workshop {
       mesh.receiveShadow = kind !== "glow";
       mesh.castShadow = mesh.receiveShadow && kind !== "compass" && kind !== "fallen" && kind !== "twig" &&
         kind !== "stringcourse" && kind !== "cornice" && kind !== "rock";
-      // A scaled unit sphere overestimates the width of tall towers and the
-      // height of long beams. Use the tighter of the two enclosing spheres.
-      mesh.computeBoundingBox();
-      mesh.computeBoundingSphere();
-      const bounds = mesh.boundingBox!.getBoundingSphere(new THREE.Sphere());
-      if (bounds.radius < mesh.boundingSphere!.radius) mesh.boundingSphere = bounds;
-      if (mesh.customDepthMaterial) mesh.boundingSphere!.radius += .32;
       const coarse = distant[kind];
-      if (coarse) detail.push({ mesh, near: geometry, far: shared(coarse) });
+      const far = coarse ? shared(coarse) : null;
+      const nearBounds = setBatchBounds(mesh, far);
+      if (far) detail.push({ mesh, near: geometry, far, nearBounds });
+      mesh.intersectsFrustum = intersectsScenery;
       group.add(mesh);
     }
     const halos = lamps.length ? lamplight(lamps) : null;
@@ -266,11 +292,11 @@ export class Workshop {
         if (cloth) cloth.time.value = elapsedTime;
         if (lastEye.distanceToSquared(eye) < .25) return;
         lastEye.copy(eye);
-        for (const { mesh, near, far } of detail) {
+        for (const { mesh, near, far, nearBounds } of detail) {
           // Use the nearest edge of the entire batch. A dead band avoids
           // alternating levels when the camera settles near a threshold.
           const distance = mesh.geometry === near ? 20 : 17;
-          mesh.geometry = mesh.boundingBox!.distanceToPoint(eye) < distance ? near : far;
+          mesh.geometry = nearBounds.distanceToPoint(eye) < distance ? near : far;
         }
       },
       dispose() {

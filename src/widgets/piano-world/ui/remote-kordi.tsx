@@ -37,7 +37,7 @@ export function RemoteKordi({
   name,
   remotes,
   course,
-  hall = false,
+  distanceLod = false,
   keys,
   car = fallsLift,
   glow = 0,
@@ -47,7 +47,7 @@ export function RemoteKordi({
   remotes: RefObject<Map<string, RemotePlayer>>;
   /** on the jump course the floor is platforms, not keys */
   course: boolean;
-  hall?: boolean;
+  distanceLod?: boolean;
   /** the region's stretch of keyboard */
   keys?: KeyRange;
   /** how dark it is here (a pet glows at night), kept current by the scene */
@@ -131,9 +131,9 @@ export function RemoteKordi({
     group.current.position.copy(pos.current);
     group.current.rotation.y = pose.h;
     const distance = camera.position.distanceTo(pos.current);
-    // Keep a two-unit buffer so running or turning at the boundary doesn't
-    // keep switching meshes. Local Kordi and other regions keep full detail.
-    const reduce = hall && distance > (distant ? 20 : 22);
+    // Scale both thresholds with the lens so the switch happens at a similar
+    // screen size in the hall and the keep. The gap prevents flicker.
+    const reduce = distanceLod && distance > (distant ? 20 : 22) * camera.zoom;
     if (reduce !== distant) setDistant(reduce);
     if (tag.current) {
       const far = THREE.MathUtils.smoothstep(distance, TAG_NEAR, TAG_FAR);
@@ -169,7 +169,7 @@ export function RemoteKordi({
   const labelLift = crownLabelLift(look.hat, tailoring);
   return (
     <group ref={group}>
-      <KordiModel distant={hall && distant} fishing={holdingRod?fishing:undefined} motion={motion} scale={SCALE} appearance={look} tailoring={tailoring} glow={glow} />
+      <KordiModel distant={distanceLod && distant} fishing={holdingRod?fishing:undefined} motion={motion} scale={SCALE} appearance={look} tailoring={tailoring} glow={glow} />
       {/* name tag floats above the head and always faces the camera */}
       <sprite position={[0, 2.78 + labelLift, 0]} scale={[0.40 * aspect, 0.40, 1]}>
         <spriteMaterial ref={tag} map={texture} toneMapped={false} transparent depthWrite={false} />

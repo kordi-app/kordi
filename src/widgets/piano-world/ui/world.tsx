@@ -23,7 +23,8 @@ import { skyAt } from "../engine/day-night";
 import { islandHits } from "../engine/island";
 import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from "../audio/island-ambience";
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
-import { HallShaderWarmup, HallSunShadow } from "./island/hall-render";
+import { SunShadowBudget } from "./frame/scenery";
+import { HallShaderWarmup } from "./island/hall-render";
 import { followHall, createHallCamera } from "./island/hall-camera";
 import { cargo } from "../engine/citadel";
 import { createKeepCamera, defaultPitch, followKeep, keepZoom } from "./citadel/framing";
@@ -200,8 +201,9 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   /** How strongly luminous gear and pets show here. The island follows the shared clock. */
   const nightGlow = useRef(0);
   const island = region.island === true;
-  const hallRender = useMemo(() => island ? { shaders: new HallShaderWarmup(), sun: new HallSunShadow() } : null, [island]);
+  const hallShaders = useMemo(() => island ? new HallShaderWarmup() : null, [island]);
   const keep = region.id === "citadel";
+  const sunBudget = useMemo(() => island || keep ? new SunShadowBudget() : null, [island, keep]);
   const renderer = useThree((state) => state.gl);
   const planes = useMemo(createForeground, []);
   useLayoutEffect(() => {
@@ -296,7 +298,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     if (island) tickSky(skyClock);
 
     const now = state.clock.getElapsedTime();
-    hallRender?.shaders.step(state.gl, scene, camera);
+    hallShaders?.step(state.gl, scene, camera);
     perFrame.current ??= {
       ctx: { s, dt, now, region, events, fx: null, sendPositionNow: false, lift: null },
       inputs: {
@@ -601,7 +603,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
         : 0.20 + 0.8 * nightGlow.current;
     }
     if (light.current) {
-      light.current.shadow.autoUpdate = hallRender?.sun.update(now, s.pos) ?? true;
+      light.current.shadow.autoUpdate = sunBudget?.update(now, s.pos) ?? true;
       aimSunLight(light.current, sunAim.current, s.pos, { extent: SHADOW_EXTENT, mapSize: quality.shadowMap, distance: shadowDistance });
     }
 
@@ -887,7 +889,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       ) : null}
       <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat, display.tailoring)} /> : null}</group>
       {others.map((other) => (
-        <RemoteKordi key={other.id} id={other.id} name={other.name} hall={island} remotes={remotes} course={course !== null} car={keep ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
+        <RemoteKordi key={other.id} id={other.id} name={other.name} distanceLod={island || keep} remotes={remotes} course={course !== null} car={keep ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
       ))}
     </>
   );

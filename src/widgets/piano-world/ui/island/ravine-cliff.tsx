@@ -3,7 +3,7 @@
 import { wornRock } from "../worn-rock";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { intersectsScenery } from "./hall-render";
+import { intersectsScenery } from "../frame/scenery";
 import { ILLUSORY_WALL } from "../../engine/cave";
 import { CAVE, CLIFF, CRYSTALS, hash } from "../../engine/island";
 import { POOL } from "../../engine/water";

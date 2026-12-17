@@ -3,7 +3,7 @@
 import { wornRock } from "../worn-rock";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { intersectsScenery } from "./hall-render";
+import { intersectsScenery } from "../frame/scenery";
 import { ISLAND_BOUNDS, STREAM, hash, streamBankX } from "../../engine/island";
 import { TREES, woodland } from "../../engine/nature";
 import { HALL_FRONT_PIER } from "../../engine/hall-pier";
