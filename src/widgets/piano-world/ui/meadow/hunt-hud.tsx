@@ -47,6 +47,7 @@ export function HuntHud({
   onGesture: () => void;
 }) {
   const { clear, stats } = session;
+  const { attach: attachNumbers } = session.damage;
   const view = useStoreValue(stats);
   const labels = english
     ? { cut: "Attack", chord: "Chord slash", health: "HP potion", focus: "FP potion" }
@@ -90,6 +91,7 @@ export function HuntHud({
   }, [clear, session, onGesture]);
   return (
     <>
+      <div ref={attachNumbers} className={styles.numbers} aria-hidden />
       <div className={styles.hunt} data-hunt="">
         {view.failed && (
           <span role="alert">

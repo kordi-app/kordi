@@ -18,6 +18,7 @@ import { KordiFaceSample, type Appearance } from "@/entities/character";
 import {
   attributes,
   calculateStats,
+  damageRange,
   initialGrowth,
   remaining,
   type Attribute,
@@ -129,8 +130,13 @@ function StatSheet({ profile, growth, onApply }: SheetProps) {
           {attributes.map((key) => {
             const [Icon, effect] = rows[key];
             const pending = draft[key] !== growth.attributes[key];
-            const format = (value: number) =>
-              effect === "skillCooldown" ? t("seconds", { time: value.toFixed(2) }) : value;
+            const format = (value: number) => {
+              if (effect === "attack" || effect === "skillDamage") {
+                const { min, max } = damageRange(value);
+                return `${min}–${max}`;
+              }
+              return effect === "skillCooldown" ? t("seconds", { time: value.toFixed(2) }) : value;
+            };
             const stat = t(key);
             return (
               <div className={styles.row} key={key} data-changed={pending || undefined}>

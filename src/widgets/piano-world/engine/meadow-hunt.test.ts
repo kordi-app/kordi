@@ -18,8 +18,8 @@ import { idleInput } from "./physics";
 import { createPlayerSim, walk } from "./player";
 import { buildTerrain, terrainBlocked } from "./terrain";
 
-function trial(x = 0, z = 10) {
-  const h = createHunt();
+function trial(x = 0, z = 10, random = () => 0.5) {
+  const h = createHunt(random);
   const p = { x, z, y: 0 };
   // Start the combat trials after the field has populated, before moving into range.
   stepHunt(h, formingTime, { x: 0, y: 0, z: 28 }, 0, false);
@@ -37,6 +37,48 @@ function trial(x = 0, z = 10) {
 }
 
 describe("Windflower Meadow combat", () => {
+  it("rolls each cut on contact and reports only the HP lost on the last hit", () => {
+    const rolls = [0, 0.5, 0.999];
+    const { h, run, first, hits } = trial(0, 10, () => rolls.shift()!);
+    h.held = true;
+    run(0.1);
+    expect(rolls).toHaveLength(3);
+    run(1);
+    expect(hits.map(hit => hit.damage)).toEqual([9, 10, 11]);
+    expect(first.hp).toBe(0);
+    expect(rolls).toHaveLength(0);
+
+    const last = trial(0, 10, () => 0.999);
+    last.first.hp = 2;
+    last.h.buffer = "chord";
+    last.run(0.3);
+    expect(last.hits).toMatchObject([{ damage: 2, fatal: true }]);
+    expect(last.first.hp).toBe(0);
+  });
+
+  it("allows a fourth hit when three low rolls leave the slime alive", () => {
+    const { h, run, first, hits } = trial(0, 10, () => 0);
+    h.held = true;
+    run(1.06);
+    expect(first.hp).toBe(3);
+    run(0.6);
+    expect(hits.filter(hit => hit.source === "player").map(hit => hit.damage)).toEqual([9, 9, 9, 3]);
+    expect(first.hp).toBe(0);
+  });
+
+  it("rolls independently for each slash target and again for the pet", () => {
+    const rolls = [0, 0.999, 0];
+    const { h, run, hits } = trial(3, -13, () => rolls.shift()!);
+    h.buffer = "chord";
+    run(0.5, true);
+    expect(hits.map(hit => [hit.source, hit.damage])).toEqual([
+      ["player", 18], ["player", 22], ["pet", 2],
+    ]);
+    expect(h.slimes[3].hp + h.slimes[4].hp).toBe(18);
+    expect(h.fp).toBe(hunter.fp - hunter.skillCost);
+    expect(rolls).toHaveLength(0);
+  });
+
   it("spawns on walkable ground and never attacks a passerby", () => {
     const { h, run, hits } = trial();
     for (const s of h.slimes)

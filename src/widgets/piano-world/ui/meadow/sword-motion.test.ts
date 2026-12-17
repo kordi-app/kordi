@@ -42,7 +42,7 @@ it("does not snap to a slime behind the player or redirect an aimed skill", () =
 });
 
 it("uses movement to turn before impact and releases the locked direction on follow-through", () => {
-  const h = createHunt();
+  const h = createHunt(() => 0.5);
   stepHunt(h, formingTime, player, 0, false);
   h.intent = Math.PI;
   h.buffer = "cut";

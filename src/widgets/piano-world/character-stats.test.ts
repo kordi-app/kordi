@@ -1,6 +1,17 @@
 import { expect, it } from "vitest";
-import { initialGrowth } from "./character-stats";
+import { damageRange, initialGrowth, rollDamage } from "./character-stats";
 import { applyFishing, emptyFishingLedger, levelPrice, levelTotal } from "./lib/neon-fishing";
+
+it.each([[3, 2, 4], [10, 9, 11], [20, 18, 22], [36, 32, 40]])(
+  "rolls the same inclusive range as the stat sheet for power %i", (power, min, max) => {
+    expect(damageRange(power)).toEqual({ min, max });
+    expect(rollDamage(power, 0, () => 0)).toBe(min);
+    expect(rollDamage(power, 0, () => 0.5)).toBe(power);
+    expect(rollDamage(power, 0, () => 0.999)).toBe(max);
+    expect(rollDamage(power, 1, () => 0.5)).toBe(power - 1);
+    expect(rollDamage(power, 100, () => 0)).toBe(1);
+  },
+);
 
 it("only quotes a positive increasing, configured level price", () => {
   expect(levelPrice(1, null)).toBeNull();

@@ -118,6 +118,8 @@ export const GuestStats: StoryObj<typeof meta> = {
     await userEvent.click(trigger);
     const dialog = within(await screen.findByRole("dialog"));
     await expect(dialog.getByText("Lv. 1")).toBeVisible();
+    await expect(dialog.getByText("9–11")).toBeVisible();
+    await expect(dialog.getByText("18–22")).toBeVisible();
     await expect(dialog.getByRole("button", { name: /생명력 올리기|Increase Vigor/i })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

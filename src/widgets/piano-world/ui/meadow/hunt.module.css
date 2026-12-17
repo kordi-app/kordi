@@ -1,3 +1,57 @@
+.numbers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.numbers span {
+  --ink: #422335;
+  --edge: #d96622;
+  --light: #fff8bc;
+  --mid: #ffdc55;
+  --base: #ffa239;
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: ui-rounded, "Arial Black", system-ui, sans-serif;
+  font-weight: 1000;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -.045em;
+  color: var(--edge);
+  -webkit-text-stroke: .17em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 .075em var(--ink), 0 .11em .1em #180f206b;
+}
+.numbers span[data-kind="chord"] {
+  --ink: #10293d;
+  --edge: #168899;
+  --light: #dcffff;
+  --mid: #7dffea;
+  --base: #2fdae1;
+}
+/* The face sits just above the coloured bevel and the dark outer stroke. */
+.numbers span::before {
+  content: attr(data-amount);
+  position: absolute;
+  inset: -.055em 0 auto;
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: .027em var(--light);
+  background: linear-gradient(#fff 20%, var(--light) 46%, var(--mid) 48%, var(--base) 85%);
+  background-clip: text;
+}
+.numbers span:not([data-kind="pet"])::after {
+  content: "";
+  position: absolute;
+  top: -.08em;
+  right: -.22em;
+  width: .36em;
+  height: .42em;
+  background: #fff;
+  clip-path: polygon(50% 0, 62% 37%, 100% 50%, 62% 61%, 50% 100%, 38% 61%, 0 50%, 38% 37%);
+}
 .hunt {
   position: absolute;
   right: calc(1.5rem + env(safe-area-inset-right));

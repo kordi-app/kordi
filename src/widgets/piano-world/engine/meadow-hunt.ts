@@ -1,7 +1,7 @@
 import { lerpAngle } from "./physics";
 import { randomStream } from "./meadow";
 import economy from "@/shared/config/world-economy.json";
-import { calculateStats, initialGrowth, type Allocation } from "../character-stats";
+import { calculateStats, initialGrowth, rollDamage, type Allocation } from "../character-stats";
 
 // Transient, per-player playtest. Nothing here grants inventory, currency or XP.
 export const slimeStats = { hp: 30, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
@@ -52,8 +52,9 @@ function spawn(x: number, z: number, id: number) {
     jump: null as (Point & { fromX: number; fromZ: number; age: number }) | null,
   };
 }
-export function createHunt() {
+export function createHunt(damageRandom = Math.random) {
   return {
+    damageRandom,
     // One isolated target on arrival, then a cluster along the north fork.
     slimes: [
       spawn(0, 7.75, 0),
@@ -140,8 +141,9 @@ function begin(h: Hunt, player: Point, skill: boolean) {
   h.started = true;
 }
 
-function hurt(h: Hunt, s: Slime, p: Point, amount: number, pet: boolean) {
-  const damage = Math.min(s.hp, amount - slimeStats.defense);
+function hurt(h: Hunt, s: Slime, p: Point, power: number, pet: boolean) {
+  // Roll once per target at contact. The same HP loss drives the hit effect, even on a kill.
+  const damage = Math.min(s.hp, rollDamage(power, slimeStats.defense, h.damageRandom));
   s.hp -= damage;
   s.hurt = 0.25;
   s.impact = Math.atan2(p.x - s.x, p.z - s.z) - s.yaw;

@@ -85,7 +85,7 @@
 .row > svg { color: var(--menu-gold); flex: none; }
 .row h4 { font-weight: 550; font-size: 1rem; }
 .row p { font-size: .8rem; color: var(--menu-muted); }
-.row p span { margin-left: .25rem; color: var(--menu-ink); }
+.row p span { margin-left: .25rem; color: var(--menu-ink); white-space: nowrap; }
 .row p strong { display: inline-flex; align-items: center; gap: .25rem; margin-left: .25rem; color: var(--menu-accent); }
 .row[data-changed] { background: linear-gradient(90deg, transparent, var(--menu-selected), transparent); }
 .row[data-changed] .stepper strong { color: var(--menu-accent); }

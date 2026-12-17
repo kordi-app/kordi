@@ -1,7 +1,8 @@
-import { Color, Group, InstancedMesh, Mesh, RingGeometry, Sprite, Vector3 } from "three";
-import { expect, it } from "vitest";
+import { Color, Group, InstancedMesh, Mesh, PerspectiveCamera, RingGeometry, Sprite, Vector3 } from "three";
+import { expect, it, vi } from "vitest";
 import { createHunt, formingTime, stepHunt } from "../../engine/meadow-hunt";
 import { buildBattle } from "./battle";
+import { createDamageNumbers } from "./damage-numbers";
 
 function encounter() {
   const source = new Group();
@@ -21,7 +22,7 @@ function encounter() {
   return { h, view, tick, p, slime: h.slimes[0] };
 }
 
-it("keeps the windup, leap and impact clear of ground markers, labels and damage sprites", () => {
+it("keeps ground markers and labels out of the scene and splashes on player injury", () => {
   const { h, view, tick } = encounter();
   try {
     tick(formingTime);
@@ -47,6 +48,41 @@ it("keeps the windup, leap and impact clear of ground markers, labels and damage
     expect(sources).toEqual(new Set(["player", "pet", "slime"]));
     expect(h.hp).toBe(95);
   } finally {
+    view.dispose();
+  }
+});
+
+it("shows actual sword and pet hits in the HUD, then expires them without showing the counterattack", () => {
+  const { h, view, tick } = encounter();
+  const numbers = createDamageNumbers();
+  const camera = new PerspectiveCamera(45, 1, 0.1, 150);
+  camera.position.set(0, 12, 24);
+  camera.lookAt(0, 1, 10);
+  const created: HTMLSpanElement[] = [];
+  const remove = vi.fn();
+  vi.stubGlobal("document", {
+    createElement: (tag: string) => tag === "div"
+      ? { append: (node: HTMLSpanElement) => created.push(node), replaceChildren: vi.fn() }
+      : { dataset: {}, style: {}, remove },
+  });
+  try {
+    numbers.attach(document.createElement("div"));
+    tick(formingTime);
+    h.facing = Math.PI;
+    h.buffer = "cut";
+    const expected: string[] = [];
+    for (let frame = 0; frame < 90; frame++) {
+      tick(1 / 60);
+      numbers.step(h, camera, { width: 600, height: 600 }, true);
+      for (const hit of h.hits) if (hit.source !== "slime") expected.push(String(hit.damage));
+    }
+    expect(h.hp).toBe(95);
+    expect(created.map(node => node.dataset.kind)).toEqual(["cut", "pet"]);
+    expect(created.map(node => node.textContent)).toEqual(expected);
+    expect(remove).toHaveBeenCalledTimes(2);
+  } finally {
+    numbers.attach(null);
+    vi.unstubAllGlobals();
     view.dispose();
   }
 });

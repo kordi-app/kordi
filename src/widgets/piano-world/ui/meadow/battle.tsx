@@ -8,6 +8,7 @@ import { placePlayer, type PlayerSim } from "../../engine/player";
 import { HallModelLoader } from "../hall-model-loader";
 import { useWorldModelUrl } from "../world-model-url";
 import { useBuilt } from "../island/shared";
+import { useWorldMotion } from "../hooks/use-world-motion";
 import type { Session } from "./session";
 import { BladeTrail } from "./blade-trail";
 import { swingPose } from "./sword-motion";
@@ -204,18 +205,20 @@ export function Battle({
 }) {
   const models = useShapes();
   const view = useBuilt(() => buildBattle(models, session.fight));
+  const motion = useWorldMotion();
   const audio = useRef<ReturnType<typeof createHuntAudio> | null>(null);
   useEffect(() => {
     const bank = createHuntAudio();
     audio.current = bank;
     return () => bank.dispose();
   }, []);
-  useFrame((_, raw) => {
+  useFrame(({ camera, size }, raw) => {
     const s = sim.current;
     const h = session.fight;
     const dt = session.active && !document.hidden ? T.MathUtils.clamp(raw, 0, 0.05) : 0;
     if (dt) {
       advance(session, s, dt, pet);
+      session.damage.step(h, camera, size, motion.matches);
       if (sound) audio.current?.step(h);
     }
     view.step(s.pos, dt);
