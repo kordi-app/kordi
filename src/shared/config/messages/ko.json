@@ -58,6 +58,25 @@
     "bossa": "보사노바 음반 · 밟으면 가볍게 밀고 당기는 보사노바로 바뀌어요.",
     "ballad": "발라드 음반 · 밟으면 여운이 긴 느린 곡으로 바뀌어요."
   },
+  "worldPerformance": {
+    "title": "월드 성능",
+    "close": "성능 패널 닫기",
+    "frame": "프레임",
+    "peak": "최대",
+    "cpu": "게임 갱신과 렌더 명령 제출에 걸린 시간",
+    "gpu": "지원 기기에서 측정한 최근 GPU 처리 시간",
+    "triangles": "삼각형",
+    "calls": "드로우콜",
+    "players": "플레이어",
+    "history": "끊김 기록",
+    "export": "JSON 저장",
+    "reset": "초기화",
+    "empty": "기록된 끊김이 없습니다.",
+    "note": "최근 20건을 이 기기에만 저장합니다.",
+    "unsupported": "미지원",
+    "position": "위치",
+    "direction": "방향"
+  },
   "neonFishing": {
     "foodLabel": "먹이",
     "food_basic": "기본 채비",

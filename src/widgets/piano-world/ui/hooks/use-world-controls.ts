@@ -20,6 +20,7 @@ interface ControlHandlers {
   allowPanelMovement?: boolean;
   /** first gesture: unlock audio */
   onGesture: () => void;
+  onTogglePerformance: () => void;
   /** E / Enter; return true if it did something (so the key is swallowed) */
   onInteract: () => boolean;
   /** 1–4 */
@@ -83,6 +84,11 @@ export function useWorldControls(handlers: ControlHandlers) {
     // Fields keep their keys, and Space/Enter on a focused button or link activate it.
     if (!visibleRef.current || shouldIgnoreKey(e)) return;
     const inDialog = e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], dialog[open]');
+    if (e.code === "F3" && !e.shiftKey && !inDialog && !inventoryOpen) {
+      e.preventDefault();
+      if (!e.repeat) handlers.onTogglePerformance();
+      return;
+    }
     const shortcut = WORLD_SHORTCUTS.find(({ key }) => e.code === `Key${key}`);
     if (shortcut && !e.repeat && !e.shiftKey && (inventoryOpen || (!handlers.panelOpen && !inDialog))) {
       e.preventDefault();

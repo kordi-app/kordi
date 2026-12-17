@@ -55,6 +55,9 @@ import { NoteDisplay, RegionLabel, StatusStack } from "./hud/status";
 import { TouchControls } from "./hud/touch-controls";
 import { WorldReplaced } from "./world-replaced";
 import { WorldLoading } from "./hud/world-loading";
+import { FrameProbe } from "./frame/frame-probe";
+import { PerformancePanel } from "./hud/performance-panel";
+import { useWorldMetrics } from "./hooks/use-world-metrics";
 import { FirstFrames } from "./first-frames";
 import { ChordCardPanel, WarpPanel, WishPanel } from "./interaction-panels";
 import { World, type WorldDisplay, type WorldEvents } from "./world";
@@ -101,6 +104,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const [playerPos] = useState(() => new Vector3(SPAWN.x, CASE_H, SPAWN.z));
   const [moving, setMoving] = useState(false);
   const adaptive = useAdaptiveQuality();
+  const { metrics, performanceOpen, togglePerformance } = useWorldMetrics();
   const [celebrate, setCelebrate] = useState(0);
   const bumpCelebrate = useCallback(() => setCelebrate((n) => n + 1), []);
 
@@ -268,6 +272,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
     allowPanelMovement: fishingReady && !isMobile,
     suspended: menuOpen,
     onGesture: startAudio,
+    onTogglePerformance: togglePerformance,
     onInteract: () => {
       if (panelRef.current) return false;
       if (nearbyRef.current) {
@@ -589,6 +594,10 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
             display={display}
             events={events}
           />
+          {visible && !drawing && (
+            <FrameProbe metrics={metrics} region={region.id} position={playerPos}
+              players={others.length + 1} open={performanceOpen} />
+          )}
           <FirstFrames key={region.id} onDrawn={() => setDrawnRegion(region.id)} />
         </Suspense>
       </Canvas>
@@ -599,6 +608,9 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
           <div data-fishing-catch className="pointer-events-none absolute left-1/2 top-[12%] z-[60] -translate-x-1/2 whitespace-nowrap rounded-full border border-[#e7ca8a] bg-[#182932]/95 px-4 py-1.5 text-center text-sm text-[#ffe1a3] shadow-lg" aria-hidden>
             <strong>{fishingCopy("caught", { fish: fishingCopy(catchCard) })}</strong>
           </div>
+        )}
+        {performanceOpen && !menuOpen && (
+          <PerformancePanel metrics={metrics} region={region.id} regions={copy.regions} onClose={togglePerformance} />
         )}
         <WorldShortcuts moving={moving && !inventoryOpen && !panel}>
           {region.id === "citadel" && <KeepGuide position={playerPos} />}

@@ -58,6 +58,25 @@
     "bossa": "Bossa nova records · Step here for a softer, syncopated groove.",
     "ballad": "Ballad records · Step here for a slower set with room to breathe."
   },
+  "worldPerformance": {
+    "title": "World performance",
+    "close": "Close performance panel",
+    "frame": "Frame",
+    "peak": "Peak",
+    "cpu": "Time to update the game and submit render commands",
+    "gpu": "Latest GPU sample on supported devices",
+    "triangles": "Triangles",
+    "calls": "Draw calls",
+    "players": "Players",
+    "history": "Frame spikes",
+    "export": "Save JSON",
+    "reset": "Reset",
+    "empty": "No spikes recorded.",
+    "note": "The last 20 spikes stay on this device.",
+    "unsupported": "N/A",
+    "position": "Position",
+    "direction": "Heading"
+  },
   "neonFishing": {
     "foodLabel": "Bait",
     "food_basic": "Basic rig",
