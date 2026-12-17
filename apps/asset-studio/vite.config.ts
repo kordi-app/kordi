@@ -19,6 +19,7 @@ export default defineConfig({
     "three/examples/jsm/controls/OrbitControls.js",
     "three/examples/jsm/controls/TransformControls.js",
     "three/examples/jsm/exporters/GLTFExporter.js",
+    "three/examples/jsm/environments/RoomEnvironment.js",
     "three/examples/jsm/geometries/ParametricGeometry.js",
     "three/examples/jsm/geometries/RoundedBoxGeometry.js",
     "three/examples/jsm/math/ImprovedNoise.js",

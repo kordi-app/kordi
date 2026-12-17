@@ -14,7 +14,7 @@ test("the deployed studio can preflight the paired AI routes", async (t) => {
   await server.listen();
   const base = `http://127.0.0.1:${server.httpServer.address().port}`;
   const origin = "https://kordi-admin.vercel.app";
-  for (const [route, method] of [["status", "GET"], ["props", "POST"]]) {
+  for (const [route, method] of [["status", "GET"], ["props", "POST"], ["render", "POST"]]) {
     const url = `${base}/__studio/ai/${route}`;
     const response = await fetch(url, {
       method: "OPTIONS",
@@ -86,4 +86,23 @@ test("Meshy polls the created task and retrieves a standalone GLB without forwar
   publishedModels = ["replacement-mesh"];
   await assert.rejects(meshyGlb({ prompt: "small bell", model: "future-mesh" }, AbortSignal.timeout(5000)), { reason: "unknown-model" });
   assert.equal(calls.at(-1), schemaUrl);
+});
+
+test("local renders reject foreign origins, invalid settings and invalid or oversized inputs before Blender", async (t) => {
+  const server = await createServer({
+    root: fileURLToPath(new URL("../", import.meta.url)),
+    logLevel: "silent", server: { port: 0, hmr: false },
+  });
+  t.after(() => server.close());
+  await server.listen();
+  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  const render = origin + "/__studio/ai/render?light=studio&background=floor&pitch=10&yaw=15";
+  const headers = { Origin: origin, "Content-Type": "model/gltf-binary" };
+  const body = Buffer.from("invalid");
+  const request = { method: "POST", headers, body };
+  assert.equal((await fetch(render, { ...request, headers: { ...headers, Origin: "https://example.com" } })).status, 403);
+  assert.equal((await fetch(render, { ...request, headers: { ...headers, "Content-Type": "text/plain" } })).status, 415);
+  assert.equal((await fetch(render.replace("studio&", "other&"), request)).status, 400);
+  assert.equal((await fetch(render, request)).status, 400);
+  assert.equal((await fetch(render, { ...request, body: Buffer.alloc(24 * 1024 * 1024 + 1) })).status, 413);
 });

@@ -229,8 +229,8 @@
   min-height: 22rem;
 }
 .kordi-editor .kordi-ops-preview > p { align-self: center; justify-self: center; color: var(--muted-foreground); background: transparent; border: 0; text-align: center; }
-.kordi-editor .kordi-ops-preview > section { display: flex; flex-direction: column; border: 0; background: transparent; }
-.kordi-editor .kordi-ops-preview [role="img"] { flex: 1; background: var(--editor-canvas); }
+.kordi-editor .kordi-ops-preview > section { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; border: 0; background: transparent; }
+.kordi-editor .kordi-ops-preview [role="img"] { flex: 1 0 14rem; background: var(--editor-canvas); }
 .kordi-editor .kordi-ops-preview [role="group"] { width: fit-content; align-self: center; justify-content: center; margin: .5rem; padding: .375rem; border-radius: .625rem; background: var(--ops-surface); }
 .kordi-editor-status { padding: .5rem 1rem; }
 @container editor (min-width: 42rem) {

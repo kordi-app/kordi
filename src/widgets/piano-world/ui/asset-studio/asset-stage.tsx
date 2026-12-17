@@ -11,6 +11,8 @@ import { CLIP_SECONDS, FRAME_COUNT, samplePose, type Clip } from "./motion";
 import { addSwimTargets } from "./fish-motion";
 import { buildLamp, disposeLamp } from "./lamp-model";
 import { LAMP_COLORS, type LampRecipe } from "./lamp-recipe";
+import { RIG, type Light } from "./studio-lighting";
+import type { ModelReview } from "./model-review";
 import { SceneEditor, fitDistance, type Framing, type NodeRow, type Selection, type Transform } from "./scene-editor";
 import { REGIONS } from "../../engine/regions";
 import type { CatPreviewMotion } from "../piano-cat-asset";
@@ -27,18 +29,12 @@ export type Asset =
   | { kind: "pet" }
   | { kind: "fish"; id: Fish }
   | { kind: "lamp"; recipe: LampRecipe }
-  | { kind: "session-glb"; id: string; url: string }
+  | { kind: "session-glb"; id: string; url: string; reflections: boolean; onLoad: (review: ModelReview) => void }
   | WorldAsset;
 
 export const isWorldAsset = (asset: Asset): asset is WorldAsset => asset.kind === "region" || asset.kind === "prop" || asset.kind === "portal";
 
-export const LIGHTS = ["studio", "dusk", "night"] as const;
-export type Light = (typeof LIGHTS)[number];
-const RIG = {
-  studio: { backdrop: "#303943", floor: "#424c56", sky: "#ffffff", ground: "#afafbd", hemi: 1.65, key: "#fff2dd", strength: 2.25, rim: "#cce6ff", glow: 0 },
-  dusk: { backdrop: "#45323d", floor: "#5c454d", sky: "#ffcaab", ground: "#6e4255", hemi: 0.95, key: "#ffab6c", strength: 2, rim: "#bcb0ff", glow: 0.35 },
-  night: { backdrop: "#161c30", floor: "#242c45", sky: "#9ab1ff", ground: "#41345c", hemi: 0.55, key: "#a9c4ff", strength: 0.68, rim: "#9b9fff", glow: 1 },
-};
+export { LIGHTS, type Light } from "./studio-lighting";
 
 export type View = { yaw: number; pitch: number; zoom: number };
 export const HOME_VIEW: View = { yaw: 24, pitch: 12, zoom: 100 };
@@ -264,11 +260,11 @@ function Scene({ editorCanvas, asset, view, light, clip, playing, active = false
       <hemisphereLight args={[rig.sky, rig.ground, rig.hemi]} />
       <directionalLight color={rig.key} intensity={rig.strength} position={[3, 5, 4]} castShadow shadow-normalBias={0.014} />
       <directionalLight color={rig.rim} intensity={light === "night" ? 1.2 : 1.65} position={[-3, 2, -4]} />
-      {!worldAsset && !editorCanvas && <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.026, 0]}>
+      {!sessionGlb && !worldAsset && !editorCanvas && <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.026, 0]}>
         <planeGeometry args={[120, 120]} />
         <meshStandardMaterial color={rig.floor} roughness={0.96} />
       </mesh>}
-      {!worldAsset && !editorCanvas && <gridHelper args={[10, 20, "#83909d", "#52616d"]} position={[0, -0.018, 0]} />}
+      {!sessionGlb && !worldAsset && !editorCanvas && <gridHelper args={[10, 20, "#83909d", "#52616d"]} position={[0, -0.018, 0]} />}
       {editorCanvas?.grid && <gridHelper args={[50, 100, "#b9c6d1", "#d9dbdd"]} position={[0, -.02, 0]} />}
       <box3Helper ref={helper} args={[outline, "#ffdf87"]} visible={false} />
       <group ref={stage}>
@@ -278,7 +274,8 @@ function Scene({ editorCanvas, asset, view, light, clip, playing, active = false
           {asset.kind === "pet" && <group scale={1.8}><WhaleSculpt stroke={stroke} calf glow={rig.glow} /></group>}
           {asset.kind === "fish" && <StudioFish id={asset.id} motion={motion} swimming={clip === "swim"} />}
           {asset.kind === "lamp" && <LampModel recipe={asset.recipe} light={light} />}
-          {asset.kind === "session-glb" && <Suspense fallback={null}><SessionGlb url={asset.url} /></Suspense>}
+          {asset.kind === "session-glb" && <Suspense fallback={null}><SessionGlb url={asset.url} onLoad={asset.onLoad}
+            reflections={asset.reflections} light={light} /></Suspense>}
           {worldAsset && <Suspense fallback={null}><WorldAssetView asset={asset} active={active} catMotion={catMotion} /></Suspense>}
         </group>
       </group>

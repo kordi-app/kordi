@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Box, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
-import { GLB_TYPE, isStudioFilename, MAX_PREVIEW_BYTES, STUDIO_PREVIEW_PATH, studioState, type StudioModel, type StudioState } from "./studio-api";
+import { GLB_TYPE, isStudioFilename, MAX_PREVIEW_BYTES, STUDIO_BRIDGE, STUDIO_PREVIEW_PATH, studioState, type StudioModel, type StudioState } from "./studio-api";
 import "./admin.css";
 
 const ModelPreview = dynamic(
@@ -26,6 +26,7 @@ export function StudioUnavailable() {
 }
 
 export function AdminStudio({ initial }: { initial: StudioState }) {
+  const [pairingCode, setPairingCode] = useState("");
   const [creating, setCreating] = useState(false);
   const [canvas, setCanvas] = useState({ background: "#f5f5f5", grid: true });
   const [sidebar, setSidebar] = useState(true);
@@ -178,7 +179,7 @@ export function AdminStudio({ initial }: { initial: StudioState }) {
         </header>
         <div className="kordi-editor-content">
           {connectionLost && <p role="status" className="kordi-editor-status">검사소에 다시 연결하는 중이에요.</p>}
-          {visited && <div hidden={!creating}><Generator canvas={canvas} onShare={share} sharing={upload === "pending"}>{creating && viewportSettings}</Generator>
+          {visited && <div hidden={!creating}><Generator onPair={setPairingCode} canvas={canvas} onShare={share} sharing={upload === "pending"}>{creating && viewportSettings}</Generator>
             {shareFrom === "draft" && error && <p role="alert">{error}</p>}
             {shareFrom === "draft" && upload === "done" && <p role="status">모델을 공유했어요.</p>}
           </div>}
@@ -200,7 +201,7 @@ export function AdminStudio({ initial }: { initial: StudioState }) {
               {!creating && viewportSettings}
             </section>
             <div className="kordi-ops-preview">
-              {snapshot ? <ModelPreview key={snapshot.revision}
+              {snapshot ? <ModelPreview bridge={{ url: STUDIO_BRIDGE, code: pairingCode }} key={snapshot.revision}
                 snapshot={{ ...snapshot, label: snapshot.file.replace(/\.glb$/i, "") }} locale="ko"
                 editorCanvas={canvas} modelUrl={`${STUDIO_PREVIEW_PATH}/${snapshot.revision}`} />
                 : <p className="kordi-ops-block" role="status">아직 공유한 모델이 없어요.</p>}

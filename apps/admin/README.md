@@ -42,4 +42,6 @@ docker exec -it kordi-api-1 java -jar /app/app.jar --set-studio-credentials
 
 Meshy 요청은 개인 API 크레딧을 사용합니다. 키는 로컬 연결 서버에서만 읽습니다. 브라우저에서 대기를 중단해도 이미 접수된 작업은 Meshy에서 계속될 수 있습니다. [Meshy Text to 3D 문서](https://docs.meshy.ai/en/api/v2/text-to-3d)
 
+팀 모델과 AI 초안에서 조명을 바꾸고 **검수표 PNG**로 12컷을 저장할 수 있습니다. **Full HD 렌더**는 `pnpm studio:connect`를 실행한 뒤 **AI로 만들기**에서 연결 코드를 입력하면 양쪽에서 활성화됩니다. 선택한 GLB를 이 컴퓨터의 [Blender 렌더 워커](../asset-studio/README.md#조명-검수와-png-저장)로 보내 PNG를 내려받습니다. 렌더할 때 AI 생성 크레딧을 사용하거나 모델을 팀에 게시하지 않습니다.
+
 초안은 탭에 보관됩니다. **GLB 저장**으로 내려받거나 4MB 이하 파일을 **초안 팀에 공유**로 게시할 수 있습니다.
