@@ -60,7 +60,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .button::after { transition: opacity 120ms ease-out; }
-  .group > * { transition: opacity 180ms ease-out; }
+  /* Prepare just the small HUD elements before the first walking fade. */
+  .group > * { will-change: opacity; transition: opacity 180ms ease-out; }
   /* Let a short step or a double-tap pass without flickering. */
   .group[data-hud-motion="moving"] > * {
     opacity: .2;

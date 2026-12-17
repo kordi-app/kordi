@@ -64,6 +64,14 @@ function PresencePanel({ info, copy }: { info: PresenceInfo; copy: StatusCopy })
   );
 }
 
+// Lay out each state once. Changing the text and SVG on the first gesture
+// otherwise forces a new layout while the camera starts turning.
+const soundStates = [
+  ["off", "soundOff", VolumeX],
+  ["loading", "soundLoading", VolumeX],
+  ["on", "soundOn", Volume2],
+] as const;
+
 /** Desktop presence and audio, clear of the world interaction prompt. */
 export function StatusStack({
   info,
@@ -74,14 +82,16 @@ export function StatusStack({
   audio: AudioState;
   copy: StatusCopy;
 }) {
-  const audioLabel = audio === "on" ? copy.soundOn : audio === "loading" ? copy.soundLoading : copy.soundOff;
-  const AudioIcon = audio === "on" ? Volume2 : VolumeX;
   return (
     <div className={overlay.status} data-world-status="">
       <PresencePanel info={info} copy={copy} />
-      <div className={overlay.statusLine}>
-        <AudioIcon aria-hidden />
-        <span className="hud-compact:sr-only">{audioLabel}</span>
+      <div className={overlay.sound}>
+        {soundStates.map(([state, label, Icon]) => (
+          <div key={state} className={overlay.statusLine} aria-hidden={state !== audio}>
+            <Icon aria-hidden />
+            <span className="hud-compact:sr-only">{copy[label]}</span>
+          </div>
+        ))}
       </div>
     </div>
   );

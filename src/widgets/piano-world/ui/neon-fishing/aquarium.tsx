@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { aquariumSwimPath, sampleAquariumSwim, type SwimPose } from "../../engine/aquarium-swim";
 import { HALL_AQUARIUM } from "../../engine/hall-aquarium";
@@ -78,9 +78,23 @@ function Habitat({ theme, donated, join }: { theme: typeof HABITATS[number]; don
   </group>;
 }
 
+// Keep the label laid out when the camera passes it. Switching display
+// on the first turn can stall the frame even though the sign is offscreen.
+function AquariumSign() {
+  const t = useTranslations("neonFishing");
+  const [hidden, setHidden] = useState(false);
+  return (
+    <Html position={[0, 3.02, 0]} center distanceFactor={11} zIndexRange={[20, 0]}
+      onOcclude={setHidden} style={{ pointerEvents: "none", visibility: hidden ? "hidden" : "visible" }}>
+      <span className="block rounded border border-[#c3a674] bg-[#233d40]/92 px-3 py-1 text-sm font-semibold whitespace-nowrap text-[#ffedc9]">
+        {t("aquarium")}
+      </span>
+    </Html>
+  );
+}
+
 /** Donated specimens live here; crafted models go on the brass shelf rather than back in the tank. */
 export function HallAquarium({ donated, models }: { donated: readonly Fish[]; models: readonly Fish[] }) {
-  const t = useTranslations("neonFishing");
   const root = useRef<THREE.Group>(null);
   const fish = useRef(new Map<THREE.Mesh, ReturnType<typeof aquariumSwimPath>>());
   const swim = useRef<SwimPose>({ x: 0, y: 0, z: 0, yaw: null, pitch: 0, roll: 0 });
@@ -116,10 +130,6 @@ export function HallAquarium({ donated, models }: { donated: readonly Fish[]; mo
     {HABITATS.map(theme => <Habitat key={theme.site} theme={theme} donated={donated} join={join} />)}
     {models.map((fish, i) => <ExhibitFish key={fish} fish={fish} replica
       displayX={(i - (models.length - 1) / 2) * Math.min(.55, 6.25 / Math.max(1, models.length - 1))} />)}
-    <Html position={[0, 3.02, 0]} center distanceFactor={11} pointerEvents="none" zIndexRange={[20, 0]}>
-      <span className="block rounded border border-[#c3a674] bg-[#233d40]/92 px-3 py-1 text-sm font-semibold whitespace-nowrap text-[#ffedc9]">
-        {t("aquarium")}
-      </span>
-    </Html>
+    <AquariumSign />
   </group>;
 }

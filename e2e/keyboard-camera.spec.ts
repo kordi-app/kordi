@@ -52,3 +52,30 @@ test("dragging the Grand Hall turns the view and walking follows it without chan
   expect(after.range).toBeCloseTo(initial.range, 6);
   expect(after.pitch).toBeCloseTo(initial.pitch, 6);
 });
+
+test("the aquarium sign follows a full turn without intercepting camera input", async ({ page }) => {
+  await openWorld(page, "hall");
+  const sign = page.getByText("그랜드홀 수족관", { exact: true });
+  await expect(sign).toBeAttached();
+  await expect(sign).toBeHidden();
+  const canvas = (await page.locator("canvas").first().boundingBox())!;
+  const x = canvas.x + canvas.width / 2, y = canvas.y + canvas.height / 2;
+  const start = await where(page);
+  async function turnAround() {
+    for (let step = 0; step < 2; step++) {
+      await page.mouse.move(x - 175, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 174, y, { steps: 10 });
+      await page.mouse.up();
+    }
+  }
+  await turnAround();
+  await expect(sign).toBeVisible();
+  // Approach the cabinet so the label is inside the small test viewport.
+  await teleport(page, { x: 11.8, y: 0, z: 17 });
+  await expect(sign).toBeInViewport();
+  await expect(sign).toHaveCSS("pointer-events", "none");
+  await teleport(page, { x: start.x, y: start.y, z: start.z });
+  await turnAround();
+  await expect(sign).toBeHidden();
+});

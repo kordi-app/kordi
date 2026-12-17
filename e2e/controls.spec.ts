@@ -32,6 +32,37 @@ test("the hall waits for the scene before showing the HUD and starts without a s
   await expect(hall.getByRole("progressbar")).toHaveCount(0);
 });
 
+test("the first gesture switches the sound prompt in place while piano samples load", async ({ page }) => {
+  let release!: () => void;
+  const samples = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/audio/piano/**", async (route) => {
+    await samples;
+    await route.continue();
+  });
+  const status = page.locator("[data-world-status]");
+  const prompt = status.getByText("키를 누르면 소리가 켜져요", { exact: true });
+  const loading = status.getByText("피아노 소리 불러오는 중…", { exact: true });
+  const on = status.getByText("소리 켜짐", { exact: true });
+  await openWorld(page, "hall");
+  await expect(prompt).toBeVisible();
+  await expect(loading).toBeHidden();
+  await expect(on).toBeHidden();
+  const bounds = await status.boundingBox();
+  try {
+    await page.mouse.click(610, 320);
+    await expect(loading).toBeVisible();
+    await expect(prompt).toBeHidden();
+    await expect(on).toBeHidden();
+    expect(await status.boundingBox()).toEqual(bounds);
+  } finally {
+    release();
+  }
+  await expect(on).toBeVisible();
+  await expect(prompt).toBeHidden();
+  await expect(loading).toBeHidden();
+  expect(await status.boundingBox()).toEqual(bounds);
+});
+
 test("the hall label and emotes share the right edge and react to shortcuts", async ({ page }) => {
   await openWorld(page, "hall");
   const world = page.getByRole("region", { name: "그랜드 홀", exact: true });
