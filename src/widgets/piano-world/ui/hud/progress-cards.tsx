@@ -1,11 +1,13 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { JumpIcon } from "./jump-icon";
 import { midiToNoteName } from "@/shared/lib/music";
 import { cn } from "@/shared/lib/utils";
 import { COURSES } from "../../engine/course";
 import type { CourseRun } from "../hooks/course-record";
+import { stages } from "../hooks/use-region-travel";
 import type { PianoWorldCopy } from "../copy";
 import type { Melody } from "../../engine/melodies";
 import type { MelodyProgress } from "../hooks/use-melody-game";
@@ -28,7 +30,7 @@ function withJumpKey(template: string): ReactNode {
 }
 
 /**
- * Shared shape: title + value on top, a progress bar, a hint line. Centered at
+ * Shared shape: title + value on top, a progress bar, an optional hint. Centered at
  * the top on wide screens; on narrower ones it drops below the corner chips
  * (place name and note) so it never covers them.
  */
@@ -44,7 +46,7 @@ function ProgressCard({
   value: ReactNode;
   ratio: number;
   barClass: string;
-  hint: ReactNode;
+  hint?: ReactNode;
   action?: ReactNode;
 }) {
   const titleId = useId();
@@ -81,7 +83,9 @@ function ProgressCard({
           style={{ width: `${percent}%` }}
         />
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground hud-compact:line-clamp-2">{hint}</p>
+      {hint != null && (
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground hud-compact:line-clamp-2">{hint}</p>
+      )}
     </div>
   );
 }
@@ -120,24 +124,16 @@ export function CourseCard({ run, copy, action }: {
   run: CourseRun;
   copy: PianoWorldCopy;
 }) {
-  const justFinished = run.finished;
-  const look = {
-    clouds: { title: copy.courseTitle, hint: withJumpKey(copy.courseHint) },
-    night: { title: copy.nightTitle, hint: copy.nightHint },
-    lagoon: { title: copy.lagoonTitle, hint: copy.lagoonHint },
-    clockwork: { title: copy.clockworkTitle, hint: copy.clockworkHint },
-    symphony: { title: copy.symphonyTitle, hint: copy.symphonyHint },
-    ruins: { title: copy.ruinsTitle, hint: copy.ruinsHint },
-  }[run.course];
+  const t = useTranslations("home.world");
+  const stage = t("stageNumber", { number: stages.indexOf(run.course) + 1 });
 
   return (
     <ProgressCard
       action={action}
-      title={justFinished ? copy.courseDone : look.title}
+      title={run.finished ? copy.courseDone : `${stage} · ${copy.regions[run.course]}`}
       value={run.course === "symphony" ? "✦ " + run.litStars + "/4" : null}
       ratio={run.reached / COURSES[run.course].goalIndex}
       barClass="bg-[var(--menu-gold)]"
-      hint={justFinished ? copy.regions[run.course] : look.hint}
     />
   );
 }

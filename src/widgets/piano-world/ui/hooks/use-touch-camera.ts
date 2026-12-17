@@ -1,16 +1,22 @@
 import { useEffect, useRef } from "react";
-import type { RegionId } from "../../engine/regions";
+import type { RegionDef } from "../../engine/regions";
 import { defaultPitch, maxPitch, minPitch } from "../citadel/framing";
+
+/** Keyboard movement follows the same heading as the mouse-controlled view. */
+export function supportsMouseOrbit(region: RegionDef) {
+  return region.id === "citadel" || region.island === true || !!region.course;
+}
 
 /** Only a pointer that started on the scenery owns the view. A second thumb
  * can still operate the stick independently. Keep the island's orbit separate. */
-export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, region: RegionId) {
-  const keep = region === "citadel";
-  const mouseOrbit = keep || region === "hall";
+export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, region: RegionDef) {
+  const keep = region.id === "citadel";
+  const mouseOrbit = supportsMouseOrbit(region);
   const touch = useRef({ yaw: 0, pitch: defaultPitch });
   const hall = useRef({ yaw: 0, pitch: defaultPitch });
+  const course = useRef({ yaw: 0, pitch: defaultPitch });
   const citadel = useRef({ yaw: 0, pitch: defaultPitch });
-  const orbit = keep ? citadel : region === "hall" ? hall : touch;
+  const orbit = keep ? citadel : region.island ? hall : region.course ? course : touch;
   useEffect(() => {
     if (!enabled) return;
     let drag: { id: number; x: number; y: number; travel: number } | null = null;
@@ -33,7 +39,7 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, regio
       if (locked() || drag?.id !== event.pointerId) return;
       const dx = event.clientX - drag.x,
         dy = event.clientY - drag.y;
-      // Ignore small mouse movements during a click in the Hall.
+      // Ignore small mouse movements during a click.
       if (!keep && event.pointerType === "mouse" && drag.travel === 0 && Math.abs(dx) < 4) return;
       drag.travel += Math.abs(dx) + Math.abs(dy);
       drag.x = event.clientX;

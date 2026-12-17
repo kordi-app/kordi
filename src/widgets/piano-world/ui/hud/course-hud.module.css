@@ -16,7 +16,6 @@
   text-align: left;
 }
 .course p[id] { color: var(--menu-ink); }
-.course p:last-child, .course span { color: var(--menu-muted); }
 .course [role="progressbar"] { height: 4px; background: var(--menu-line); margin-top: 8px; }
 .select {
   position: absolute;
@@ -106,7 +105,6 @@
 @media (max-height: 500px) {
   .stack { top: calc(6px + env(safe-area-inset-top)); gap: 5px; }
   .course { padding-block: 12px; }
-  .course p:last-child { display: none; }
   .notice { padding-block: 6px; }
   .art { height: 44px; width: 44px; }
 }

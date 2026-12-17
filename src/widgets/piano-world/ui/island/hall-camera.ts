@@ -19,20 +19,24 @@ export function followHall(
   yaw: number,
   offset: Vector3Like,
   dt: number,
+  mode: "hall" | "course" = "hall",
 ) {
   const { x, y, z } = player;
   const turn = yaw - state.yaw;
   state.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (state.ready ? 1 - Math.exp(-dt * 12) : 1);
   const ground = Math.min(floor, y + 0.3);
   state.height = state.ready ? MathUtils.damp(state.height, ground, 12, dt) : ground;
-  state.height = MathUtils.clamp(state.height, ground - 0.32, ground + 0.32);
+  // Course landings rise by a whole step at once. Ease through that rise
+  // while keeping the same limit on camera lag during a long fall.
+  state.height = MathUtils.clamp(state.height, mode === "course" ? -Infinity : ground - 0.32, ground + 0.32);
   state.ready = true;
   const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
-  const passage = passageWeight(player) * MathUtils.smoothstep(CLIFF.front - z, -2.1, 2.8);
+  const passage = mode === "hall" ? passageWeight(player) * MathUtils.smoothstep(CLIFF.front - z, -2.1, 2.8) : 0;
   const range = MathUtils.lerp(offset.z, 7, passage);
   eye.set(x + range * sin, state.height + MathUtils.lerp(offset.y, 5.1, passage), z + range * cos);
   aim.set(x - 1.2 * sin, state.height + MathUtils.lerp(0.6, 0.92, passage), z - 1.2 * cos);
 
+  if (mode === "course") return 0.1;
   const tower = Math.abs(x - TOWER.x) < 9 && Math.abs(z - TOWER.z) < 21 && y < TOWER.top + BELFRY.height;
   const falls = x > CLIFF.x0 - 12 && x < CLIFF.x1 + 10 && z < CLIFF.front + 15 && z > CLIFF.back - 21;
   if (!tower && !falls) return 0.1;

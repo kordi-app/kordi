@@ -37,20 +37,6 @@ export interface PianoWorldCopy {
   melodyHint: string;
   melodyDone: string;
   melodyNextSong: string;
-  // hidden course
-  courseTitle: string;
-  courseHint: string;
-  nightTitle: string;
-  /** "{rank}" is replaced */
-  nightHint: string;
-  lagoonTitle: string;
-  clockworkTitle: string;
-  symphonyTitle: string;
-  ruinsTitle: string;
-  lagoonHint: string;
-  clockworkHint: string;
-  symphonyHint: string;
-  ruinsHint: string;
   // the dream sea
   dreamTitle: string;
   dreamHint: string;

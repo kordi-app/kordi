@@ -23,6 +23,23 @@ function frame(player: Vector3, yaw = 0, state = createHallCamera(), fps = 60) {
   return { eye, aim, near };
 }
 
+it("holds a course jump level, eases onto a higher key and follows a long fall", () => {
+  const state = createHallCamera();
+  const eye = new Vector3(), aim = new Vector3();
+  const step = (y: number, floor: number) => {
+    followHall(state, eye, aim, { x: 0, y, z: 0 }, floor, 0, offset, 1 / 60, "course");
+    return eye.y - offset.y;
+  };
+  expect(step(4, 4)).toBe(4);
+  expect(step(5.25, 4)).toBe(4);
+  const landing = step(4.8, 4.8);
+  expect(landing).toBeGreaterThan(4);
+  expect(landing).toBeLessThan(4.2);
+  for (let i = 0; i < 40; i++) step(4.8, 4.8);
+  expect(step(4.8, 4.8)).toBeCloseTo(4.8, 3);
+  expect(step(1, 4.8)).toBeLessThan(1.7);
+});
+
 it("keeps the same offset behind every tree, pipe and lamp without changing body collisions", () => {
   for (const { x, z } of [...TREES, ...PIPES, ...LAMPS]) {
     expect(terrainBlocked(TERRAINS.island, x, z, 0)).toBe(true);

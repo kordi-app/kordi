@@ -7,6 +7,7 @@ test("choose an earlier stage at its start, retain the highest stage and earn no
   const errors = collectErrors(page);
   await seedGuest(page, { bests: { clouds: 1, night: 1, ruins: 1 } });
   await openWorld(page, "lagoon");
+  await expect(page.getByRole("progressbar", { name: "4단계 · 달빛 해파리 정원", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "연습 바로가기" })).toHaveCount(0);
   await expect(page.locator("[data-world-item]")).toHaveCount(0);
   const select = page.getByRole("button", { name: "단계 선택", exact: true });
@@ -21,6 +22,7 @@ test("choose an earlier stage at its start, retain the highest stage and earn no
   await select.click();
   await dialog.getByRole("button", { name: /3단계/ }).click();
   await waitForRegion(page, "ruins");
+  await expect(page.getByRole("progressbar", { name: "3단계 · 폭풍의 신전", exact: true })).toBeVisible();
   await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
   await page.reload();
   await waitForRegion(page, "ruins");

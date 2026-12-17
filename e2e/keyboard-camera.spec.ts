@@ -45,33 +45,35 @@ test("the beach, pier boards and rope rails keep one camera height through jumps
   }
 });
 
-test("dragging the Grand Hall turns the view and walking follows it without changing elevation", async ({ page }) => {
-  await openWorld(page, "hall");
-  const view = () => page.evaluate(() => window.__kordi!.walkView!);
-  const initial = await view();
-  const canvas = (await page.locator("canvas").first().boundingBox())!;
-  const x = canvas.x + canvas.width / 2, y = canvas.y + canvas.height / 2;
-  await page.mouse.click(x, y);
-  await page.mouse.move(x + 175, y);
-  expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true);
-  expect((await view()).yaw).toBeCloseTo(initial.yaw, 6);
-  await page.mouse.down();
-  await page.mouse.move(x - 174, y + 60, { steps: 8 });
-  await page.mouse.up();
-  await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI / 2, 2);
-  const before = await where(page);
-  await page.keyboard.down("w");
-  try {
-    await page.waitForFunction((x) => window.__kordi!.pos.x < x - 1, before.x, { timeout: 5000 });
-  } finally {
-    await page.keyboard.up("w");
-  }
-  expect((await where(page)).z).toBeCloseTo(before.z, 1);
-  const after = await view();
-  expect(after.height).toBeCloseTo(initial.height, 6);
-  expect(after.range).toBeCloseTo(initial.range, 6);
-  expect(after.pitch).toBeCloseTo(initial.pitch, 6);
-});
+for (const region of ["hall", "clouds"]) {
+  test(`dragging in ${region} turns the view and walking follows it without changing elevation`, async ({ page }) => {
+    await openWorld(page, region);
+    const view = () => page.evaluate(() => window.__kordi!.walkView!);
+    const initial = await view();
+    const canvas = (await page.locator("canvas").first().boundingBox())!;
+    const x = canvas.x + canvas.width / 2, y = canvas.y + canvas.height / 2;
+    await page.mouse.click(x, y);
+    await page.mouse.move(x + 175, y);
+    expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true);
+    expect((await view()).yaw).toBeCloseTo(initial.yaw, 6);
+    await page.mouse.down();
+    await page.mouse.move(x - 174, y + 60, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await view()).yaw).toBeCloseTo(Math.PI / 2, 2);
+    const before = await where(page);
+    await page.keyboard.down("w");
+    try {
+      await page.waitForFunction((x) => window.__kordi!.pos.x < x - 1, before.x, { timeout: 5000 });
+    } finally {
+      await page.keyboard.up("w");
+    }
+    expect((await where(page)).z).toBeCloseTo(before.z, 1);
+    const after = await view();
+    expect(after.height).toBeCloseTo(initial.height, 6);
+    expect(after.range).toBeCloseTo(initial.range, 6);
+    expect(after.pitch).toBeCloseTo(initial.pitch, 6);
+  });
+}
 
 test("the aquarium sign follows a full turn without intercepting camera input", async ({ page }) => {
   await openWorld(page, "hall");

@@ -56,7 +56,7 @@ import { KordiModel } from "@/entities/character/three";
 import { Portal as WorldPortal } from "./portal";
 import { FishingShadows } from "./neon-fishing/shadows";
 import type { FishingAim } from "./neon-fishing/aim";
-import { useWorldOrbit } from "./hooks/use-touch-camera";
+import { supportsMouseOrbit, useWorldOrbit } from "./hooks/use-touch-camera";
 import { useFishingAim } from "./neon-fishing/use-fishing-aim";
 import { CastPreviewContext } from "./neon-fishing/cast-preview";
 import { createFishingSight, FishingSightContext, updateFishingSight, visitorFocus } from "./neon-fishing/fishing-sight";
@@ -137,7 +137,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
   const camera = useThree((state) => state.camera);
   const scene = useThree((state) => state.scene);
   const canvas = useThree((state) => state.gl.domElement);
-  const orbit = useWorldOrbit(canvas, orbitMode === "active", region.id);
+  const orbit = useWorldOrbit(canvas, orbitMode === "active", region);
   const hemi = useRef<THREE.HemisphereLight>(null);
 
   const kordi = useRef<THREE.Group>(null);
@@ -344,7 +344,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       s.vx = 0;
       s.vz = 0;
     }
-    const viewYaw = orbitMode === "active" && (keep || island || keys.stickX || keys.stickZ)
+    const viewYaw = orbitMode === "active" && (supportsMouseOrbit(region) || keys.stickX || keys.stickZ)
       ? Math.atan2(camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z)
       : 0;
     const { speed, steering, travelHeading, moving } = walk(s, keys, dt, walkEnv, motion.current, viewYaw);
@@ -609,13 +609,13 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
       aimSunLight(light.current, sunAim.current, s.pos, { extent: SHADOW_EXTENT, mapSize: quality.shadowMap, distance: shadowDistance });
     }
 
-    // The camera follows the ground you stand on (not your jumps); the course climbs with you
+    // Follow the last solid landing through a jump, even above a gap.
     const follow = 1 - Math.exp(-dt * 4);
     // Both the falls and the keep interpolate tread heights. Track the grade
     // through an uphill jump and onto the landing, but never chase a drop.
     const floorY = view.current.fixedFloor ?? s.restY;
     const uphill = s.jumped && view.current.onStairs;
-    const cameraY = course || s.drifting ? s.pos.y : !terrain ? 0
+    const cameraY = s.drifting ? s.pos.y : course ? floorY : !terrain ? 0
       : uphill ? Math.max(floorY, surface?.cameraFloor ?? ground.height) : floorY;
     const { camera: wantCamera, look } = scratch.current;
     const yaw = orbitMode === "off" ? 0 : orbit.current.yaw;
@@ -628,11 +628,8 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
         ? Math.max(12 * nightGlow.current, 8 * (1 - THREE.MathUtils.smoothstep(s.pos.y, 4, 12)))
         : THREE.MathUtils.lerp(10 * nightGlow.current, 9, passage);
     }
-    // Leave the next landing visible beyond the wings on portrait touch screens.
-    const zoom = course && camera instanceof THREE.PerspectiveCamera && camera.aspect < .8
-      ? Math.min(1.46, .8 / camera.aspect) : 1;
-    wantCamera.set(s.pos.x + (cameraOffset.z * sin + cameraOffset.x * cos) * zoom, cameraY + cameraOffset.y * zoom,
-      s.pos.z + (cameraOffset.z * cos - cameraOffset.x * sin) * zoom);
+    wantCamera.set(s.pos.x + cameraOffset.z * sin + cameraOffset.x * cos, cameraY + cameraOffset.y,
+      s.pos.z + cameraOffset.z * cos - cameraOffset.x * sin);
     look.set(s.pos.x - 1.2 * sin, cameraY + 0.6, s.pos.z - 1.2 * cos);
     const freshLevel = atSpring ? SPRING.level : STREAM_LEVEL;
     if (tackle) {
@@ -700,8 +697,9 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     if (keep) {
       followKeep(keepCamera.current, camera.position, lookTarget.current, s.pos, cameraY,
         yaw, cameraOffset, dt, orbit.current.pitch);
-    } else if (island && !tackle) {
-      near = followHall(hallCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt);
+    } else if ((island || course) && !tackle) {
+      near = followHall(hallCamera.current, camera.position, lookTarget.current, s.pos, cameraY, yaw, cameraOffset, dt,
+        course ? "course" : "hall");
     } else {
       hallCamera.current.ready = false;
       camera.position.lerp(wantCamera, follow);
@@ -734,7 +732,7 @@ export const World = memo(function World({ region, arrival, playerPos, input, ta
     }
     if (debugSeam) {
       const flames = flameCrown ? kordi.current?.getObjectByName("crown-flames") : null;
-      debugSeam.walkView = (keep || island || region.id === "neon") && !tackle && kordi.current ? {
+      debugSeam.walkView = (keep || island || course || region.id === "neon") && !tackle && kordi.current ? {
         height: camera.position.y,
         targetY: lookTarget.current.y,
         yaw: Math.atan2(camera.position.x - lookTarget.current.x, camera.position.z - lookTarget.current.z),

@@ -102,7 +102,7 @@ export interface RegionDef {
   id: RegionId;
   instrument: InstrumentId;
   feature: RegionFeature;
-  /** Camera offset from the player; the course wants a lower, side-on view */
+  /** Camera offset from the player at the default heading */
   camera: [x: number, y: number, z: number];
   theme: RegionTheme;
   portals: PortalDef[];
@@ -197,7 +197,7 @@ function encoreRegion(id: "lagoon" | "clockwork" | "symphony", from: RegionId, t
   const course = COURSES[id];
   return {
     // Look over the taller crowns to show more of the first landing.
-    id, instrument, feature: "course", camera: [0, 9.5, 11], course,
+    id, instrument, feature: "course", camera: DEFAULT_CAMERA, course,
     portals: [{ to: from, ...backPortal(course), color: "#ffcf80" }, goalPortal(course, to, accent)],
     theme: {
       background, fog: [20, 62], floor: background, keyboardCase: background,
@@ -328,7 +328,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: "clouds",
     instrument: "synth-pad",
     feature: "course",
-    camera: [0, 4.5, 12],
+    camera: DEFAULT_CAMERA,
     portals: [
       { to: "hall", ...backPortal(CLOUDS), color: "#8f7cff" },
       // at the top, the only way on is into the night (home is back down at the start)
@@ -358,7 +358,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: "night",
     instrument: "synth-pad",
     feature: "course",
-    camera: [0, 4.5, 12],
+    camera: DEFAULT_CAMERA,
     portals: [
       { to: "clouds", ...backPortal(NIGHT), color: "#8f7cff" },
       // past the night, the storm temple
@@ -392,7 +392,7 @@ export const REGIONS: Record<RegionId, RegionDef> = {
     id: "ruins",
     instrument: "organ",
     feature: "course",
-    camera: [0, 4.5, 12],
+    camera: DEFAULT_CAMERA,
     portals: [
       { to: "night", ...backPortal(RUINS), color: "#ffb36a" },
       goalPortal(RUINS, "lagoon", "#ffd36a"),

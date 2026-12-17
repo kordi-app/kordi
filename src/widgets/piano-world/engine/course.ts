@@ -1,6 +1,6 @@
 /**
- * Jump courses: climbs of floating keys seen side-on (like classic 2D jump
- * maps). Steps are solid: you land on their tops, bump your head on their
+ * Jump courses: climbs of floating keys. Steps are solid:
+ * you land on their tops, bump your head on their
  * undersides and can't walk through their sides.
  *
  * On the first three courses laps run left→right on the front row and right→left on a back row, so no
@@ -173,7 +173,7 @@ function buildPlatforms({ steps, rise, baseNote, whiteWidth, behaviors = {} }: L
   }
   // The goal is a wide summit: the treasure up front, the exit portal at the
   // back. Its near edge keeps the same jump from the last step; it grows away
-  // from that step and backward (away from the camera).
+  // from that step and backward.
   const last = platforms[platforms.length - 1];
   const lastForward = Math.floor((steps - 1) / SWEEP) % 2 === 0;
   platforms.push({

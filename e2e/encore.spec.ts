@@ -1,12 +1,22 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { COURSES } from "../src/widgets/piano-world/engine/course";
 import { CAVE_PORTAL } from "../src/widgets/piano-world/engine/island";
+import { REGIONS } from "../src/widgets/piano-world/engine/regions";
 import { collectErrors, jumpUntilUp, openWorld, seedGuest, teleport, waitForRegion, where } from "./world";
+
+async function expectHallView(page: Page) {
+  const view = await page.evaluate(() => window.__kordi!.walkView!);
+  const [, height, range] = REGIONS.hall.camera;
+  expect(view.height).toBeCloseTo(height, 5);
+  expect(view.range).toBeCloseTo(range, 5);
+  expect(view.targetY).toBeCloseTo(.6, 5);
+}
 
 for (const id of ["clouds", "night", "ruins"] as const) {
   test(id + " advances without playing a platform note", async ({ page }) => {
     await seedGuest(page, { bests: { clouds: 1, night: 1 } });
     await openWorld(page, id);
+    await expectHallView(page);
     const p = COURSES[id].platforms.find((step,i) => i > 0 && step.kind === "rest")!;
     await teleport(page, { x: p.x, y: p.y, z: p.z });
     await expect.poll(async () => (await where(page)).y).toBeCloseTo(p.y);
@@ -23,6 +33,7 @@ for (const id of ["lagoon", "clockwork", "symphony"] as const) {
       ...(id !== "lagoon" && { lagoon: 60000 }), ...(id === "symphony" && { clockwork: 60000 }) } });
     await openWorld(page,id);
     await jumpUntilUp(page);
+    await expectHallView(page);
     await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
     await expect(page.getByText("최고 기록", { exact: true })).toHaveCount(0);
     for (const p of course.platforms.filter((p,i) => i === 0 || p.part !== undefined || p.kind === "goal")) {
@@ -70,6 +81,7 @@ test.describe("mobile encore", () => {
     await openWorld(page, "hall");
     await teleport(page, { ...CAVE_PORTAL, y: 0 });
     await waitForRegion(page, "symphony");
+    await expectHallView(page);
     await expect(page.getByText("✦ 0/4")).toBeVisible();
     await expect.poll(async () => (await where(page)).y).toBeCloseTo(0);
     expect(await page.evaluate(() => localStorage.getItem("kordi:v1:world.cleared.symphony"))).toBeNull();

@@ -36,6 +36,7 @@ import { AppearanceMirror } from "@/features/character-customize";
 import { useWorldHarbor } from "./hooks/use-harbor-ledger";
 import { WorldInventory } from "./hud/world-inventory";
 import { WorldShortcuts } from "./hud/world-shortcuts";
+import { supportsMouseOrbit } from "./hooks/use-touch-camera";
 import { useWorldControls } from "./hooks/use-world-controls";
 import type { CaveReplyMessage, CourseRecordMessage, MusicBoxReplyMessage } from "../net/protocol";
 import { useWorldPresence } from "../net/use-world-presence";
@@ -595,7 +596,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
             streamFishing={atStream}
             fishingAim={atWater ? aim : undefined}
             fishingReady={atWater && fishingReady}
-            orbitMode={isMobile || region.island || region.id === "citadel" ? menuOpen || stagesOpen || panel || inventoryOpen || !visible ? "paused" : "active" : "off"}
+            orbitMode={isMobile || supportsMouseOrbit(region) ? menuOpen || stagesOpen || panel || inventoryOpen || !visible ? "paused" : "active" : "off"}
             playerPos={playerPos}
             input={input}
             takeJump={takeJump}
