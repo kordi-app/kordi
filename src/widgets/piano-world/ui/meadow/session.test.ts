@@ -1,5 +1,46 @@
 import { expect, it, vi } from "vitest";
 import { createSession } from "./session";
+import { stepHunt } from "../../engine/meadow-hunt";
+
+it("does not lose the next quick tap when K is pressed with insufficient FP", () => {
+  const session = createSession();
+  session.enable(true);
+  const h = session.fight;
+  h.fp = 4;
+  const tick = () => stepHunt(h, .01, { x: 0, y: 0, z: 28 }, 0, false);
+  session.press("cut");
+  tick();
+  session.press("cut", "keyboard");
+  session.release("keyboard");
+  session.press("chord", "keyboard");
+  for (let i = 0; i < 40; i++) tick();
+  expect(h.swing?.stage).toBe(1);
+  expect(h.held).toBe(false);
+});
+
+it("keeps each attack held until its own release and clears all inputs on pause or defeat", () => {
+  const session = createSession();
+  const h = session.fight;
+  session.enable(true);
+  session.press("cut", "keyboard");
+  session.press("cut", 1);
+  session.release(1);
+  expect(h.held).toBe(true);
+  session.enable(false);
+  expect(h.held).toBe(false);
+  expect(h.buffer).toBeNull();
+  session.enable(true);
+  session.press("cut", 2);
+  session.release(2);
+  expect(h.held).toBe(false);
+  session.press("cut", 3);
+  h.down = 1;
+  session.publish();
+  h.down = 0;
+  session.press("cut", "keyboard");
+  session.release("keyboard");
+  expect(h.held).toBe(false);
+});
 
 it("uses account stock only after a successful receipt and rejects double taps", async () => {
   const consume = vi.fn(async () => true);

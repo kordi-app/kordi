@@ -29,6 +29,7 @@ export type Swing = {
   fromYaw: number;
   yaw: number;
   age: number;
+  freeze: number;
   contact: number;
   duration: number;
   landed: boolean;
@@ -88,7 +89,6 @@ export function createHunt(damageRandom = Math.random, attackSpeed: AttackSpeed 
     time: 0,
     facing: 0,
     intent: null as number | null,
-    freeze: 0,
     combo: 0,
     comboUntil: 0,
     down: 0,
@@ -102,7 +102,8 @@ export function createHunt(damageRandom = Math.random, attackSpeed: AttackSpeed 
     petReady: 0,
     hits: [] as Hit[],
     started: false,
-    connected: false,
+    // Keep the contact frame even if a simultaneous counterattack cancels the swing.
+    impact: null as Swing | null,
   };
 }
 export type Hunt = ReturnType<typeof createHunt>;
@@ -174,6 +175,7 @@ function begin(h: Hunt, player: Point, skill: boolean) {
     fromYaw: h.facing,
     yaw,
     age: 0,
+    freeze: 0,
     contact: swingTiming[stage].contact,
     duration: swingTiming[stage].duration,
     landed: false,
@@ -218,8 +220,8 @@ function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
     if (target) hurt(h, target, p, cutPower(h.limits.attack, swing.stage), false);
   }
   if (!target) return;
-  h.connected = true;
-  h.freeze = swing.stage >= 2 ? 0.065 : 0.032;
+  h.impact = swing;
+  swing.freeze = swing.stage >= 2 ? 0.065 : 0.032;
   if (hasPet && target.hp && h.time >= h.petReady && !h.pet) {
     h.pet = { id: target.id, due: h.time + 0.22 };
     h.petReady = h.time + 1.15;
@@ -339,16 +341,51 @@ function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
   }
 }
 
-/** Called once per frame. Consume the short-lived hit list before the next step. */
 export function restorePotion(h: Hunt, item: "health" | "focus") {
   if (h.down) return;
   const bar = item === "health" ? "hp" : "fp";
   h[bar] = Math.min(h.limits[bar], h[bar] + economy.potions[item].restore);
 }
 
+function advanceSwing(h: Hunt, swing: Swing, p: Point, dt: number, hasPet: boolean) {
+  const previous = swing.age;
+  // Poses, trail and collision share an animation clock. Hit stop uses real time.
+  swing.age += Math.max(0, dt - swing.freeze) * swing.rate;
+  swing.freeze = Math.max(0, swing.freeze - dt);
+  if (swing.age <= swing.contact + 0.045 || previous < swing.contact) {
+    const t = Math.min(1, swing.age / swing.contact);
+    h.facing = lerpAngle(swing.fromYaw, swing.yaw, t * t * (3 - 2 * t));
+  } else if (h.intent !== null) {
+    h.facing = lerpAngle(h.facing, h.intent, 1 - Math.exp(-12 * dt));
+  }
+
+  const { lead, follow } = swingTiming[swing.stage];
+  if (swing.age < swing.contact) {
+    // Remember bodies crossed during the cut, never the wind-up.
+    if (swing.stage !== 3 && swing.age >= swing.contact - lead)
+      swing.graze = cutTarget(h, p, swing.yaw, swing.stage) ?? swing.graze;
+    return;
+  }
+  if (!swing.landed) {
+    const end = swing.contact + follow;
+    if (swing.age <= end || previous < swing.contact) strike(h, swing, p, hasPet);
+    swing.landed = !!h.impact || swing.stage === 3 || swing.age >= end;
+    if (h.impact) {
+      // Only spend this frame's excess on hit stop. A late hit must never rewind.
+      const elapsed = (swing.age - Math.max(previous, swing.contact)) / swing.rate;
+      const held = Math.min(swing.freeze, elapsed);
+      swing.age -= held * swing.rate;
+      swing.freeze -= held;
+    }
+  }
+  if (swing.age >= swing.duration) h.swing = null;
+}
+
+/** Called once per frame. Consume the short-lived hit list before the next step. */
 export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet: boolean) {
   h.hits.length = 0;
-  h.started = h.connected = false;
+  h.started = false;
+  h.impact = null;
   h.time += dt;
   h.invulnerable = Math.max(0, h.invulnerable - dt);
   h.recover = Math.max(0, h.recover - dt);
@@ -368,42 +405,7 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
     begin(h, p, h.buffer === "chord");
     h.buffer = null;
   }
-  const swing = h.swing;
-  if (swing) {
-    const previous = swing.age;
-    // Poses, trail and collision use the same animation clock. Hit stop is real time.
-    swing.age += Math.max(0, dt - h.freeze) * swing.rate;
-    h.freeze = Math.max(0, h.freeze - dt);
-    // Rotate during the wind-up. Hold the strike direction through impact, then
-    // let the next movement turn the feet while the blade follows through.
-    if (swing.age <= swing.contact + 0.045 || previous < swing.contact) {
-      const t = Math.min(1, swing.age / swing.contact);
-      h.facing = lerpAngle(swing.fromYaw, swing.yaw, t * t * (3 - 2 * t));
-    } else if (h.intent !== null) {
-      h.facing = lerpAngle(h.facing, h.intent, 1 - Math.exp(-12 * dt));
-    }
-    if (!swing.landed) {
-      const { lead, follow } = swingTiming[swing.stage];
-      if (swing.age < swing.contact) {
-        // Remember bodies crossed during the cutting motion, never the wind-up.
-        // Deliver damage on the planted frame even if the player has run past.
-        if (swing.stage !== 3 && swing.age >= swing.contact - lead)
-          swing.graze = cutTarget(h, p, swing.yaw, swing.stage) ?? swing.graze;
-      } else {
-        const end = swing.contact + follow;
-        if (swing.age <= end || previous < swing.contact) strike(h, swing, p, hasPet);
-        swing.landed = h.connected || swing.stage === 3 || swing.age >= end;
-        // Only spend this frame's excess on hit stop. A late hit must not
-        // rewind the animation or repeat a hit, sound or pet command.
-        if (h.connected) {
-          const held = Math.min(h.freeze, (swing.age - Math.max(previous, swing.contact)) / swing.rate);
-          swing.age -= held * swing.rate;
-          h.freeze -= held;
-        }
-      }
-    }
-    if (swing.age >= swing.duration) h.swing = null;
-  }
+  if (h.swing) advanceSwing(h, h.swing, p, dt, hasPet);
   if (!hasPet) h.pet = null;
   if (h.pet && h.time >= h.pet.due) {
     const s = h.slimes[h.pet.id];

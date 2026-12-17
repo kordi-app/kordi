@@ -56,7 +56,7 @@ export function HuntHud({
     session.enable(true);
     function key(e: KeyboardEvent) {
       if (e.type === "keyup") {
-        if (matchesKey(e.code, huntKeys.cut)) session.release();
+        if (matchesKey(e.code, huntKeys.cut)) session.release("keyboard");
         return;
       }
       if (
@@ -74,7 +74,7 @@ export function HuntHud({
         if (!matchesKey(e.code, letter)) continue;
         e.preventDefault();
         onGesture();
-        void session.press(action as Action, true);
+        void session.press(action as Action, "keyboard");
       }
     }
     window.addEventListener("keydown", key);
@@ -132,11 +132,11 @@ export function HuntHud({
                   if (e.button !== 0) return;
                   e.currentTarget.setPointerCapture(e.pointerId);
                   onGesture();
-                  void session.press(action, true);
+                  void session.press(action, e.pointerId);
                   e.preventDefault();
                 }}
-                onLostPointerCapture={() => {
-                  if (action === "cut") session.release();
+                onLostPointerCapture={(e) => {
+                  if (action === "cut") session.release(e.pointerId);
                 }}
                 onClick={(e) => {
                   if (!e.detail) {

@@ -79,7 +79,7 @@ it.each(cutsAtFps)("lands each $speed strike on the damage frame at $fps fps", (
       follow = Math.min(follow, pose.twist);
     }
     lift = Math.max(lift, pose.bound);
-    if (!h.connected) continue;
+    if (!h.impact) continue;
     const swing = h.swing!;
     contacts.push(swing.stage);
     expect(swing.age).toBeCloseTo(swing.contact);

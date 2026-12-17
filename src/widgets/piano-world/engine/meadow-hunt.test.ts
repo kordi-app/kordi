@@ -30,7 +30,7 @@ function trial(x = 0, z = 10, random = () => 0.5) {
     for (let i = 0; i < Math.round(seconds * 100); i++) {
       stepHunt(h, 0.01, p, altitude, pet);
       hits.push(...h.hits);
-      if (h.connected) impacts++;
+      if (h.impact) impacts++;
     }
   };
   return { h, p, run, hits, impacts: () => impacts, first: h.slimes[0] };
@@ -223,10 +223,10 @@ describe("Windflower Meadow combat", () => {
         const stop = action === "cut" ? .032 : .065;
         const advance = (dt: number) => stepHunt(h, dt, p, 0, false);
         advance(contact - .01);
-        expect(h.connected).toBe(false);
+        expect(h.impact).toBeNull();
         advance(.025);
-        expect(h.connected).toBe(true);
-        expect(h.freeze).toBeCloseTo(stop - .015, 6);
+        expect(h.impact).toBe(h.swing);
+        expect(h.swing!.freeze).toBeCloseTo(stop - .015, 6);
         expect(h.swing!.age).toBeCloseTo(h.swing!.contact, 6);
         advance(duration - contact + stop - .016);
         expect(h.swing).not.toBeNull();
@@ -427,6 +427,24 @@ describe("Windflower Meadow combat", () => {
     expect(h.revive).toBe(true);
     expect(h.hp).toBe(hunter.hp);
     expect(h.swing).toBeNull();
+  });
+
+  it("keeps a simultaneous chord hit but leaves its hit stop behind on revival", () => {
+    const { h, p, first, run } = trial();
+    h.hp = 5;
+    h.buffer = "chord";
+    run(.21);
+    first.z = p.z - 1;
+    stepHunt(h, .02, p, 0, false);
+    expect(h.hits.map(hit => hit.source)).toEqual(["player", "slime"]);
+    expect(h.impact?.stage).toBe(3);
+    expect(h.swing).toBeNull();
+    expect(h.down).toBeGreaterThan(0);
+    p.z = 28;
+    run(1.3);
+    h.buffer = "cut";
+    run(.01);
+    expect(h.swing?.age).toBeCloseTo(.01);
   });
 });
 

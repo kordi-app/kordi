@@ -179,6 +179,9 @@ test("equipping from the bag updates the independent equipment window", async ({
   await page.keyboard.press("Enter");
   const gear = page.getByRole("dialog", { name: "장비창" });
   const slots = gear.getByRole("region", { name: "장착 슬롯" });
+  await expect(slots.getByText("카덴스")).toBeInViewport();
+  await expect(slots.getByText("공격 속도")).toBeInViewport();
+  await expect(slots.getByText("보통", { exact: true })).toBeInViewport();
   await expect(slots.getByText("기본 낚싯대")).toBeVisible();
   await expect(gear.getByRole("tablist")).toHaveCount(0);
   const hat = slots.getByRole("button", { name: "모자 · 베레모 · 해제" });

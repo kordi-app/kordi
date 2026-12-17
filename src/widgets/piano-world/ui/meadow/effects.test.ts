@@ -52,6 +52,31 @@ it("keeps ground markers and labels out of the scene and splashes on player inju
   }
 });
 
+it("updates only live splash instances and keeps the last frame while paused", () => {
+  const { h, p, tick, view } = encounter();
+  try {
+    const shards = view.group.children.find(child => child instanceof InstancedMesh) as InstancedMesh;
+    tick(formingTime);
+    expect(shards.visible).toBe(false);
+    h.facing = Math.PI;
+    h.buffer = "cut";
+    tick(.12);
+    expect(shards.count).toBe(10);
+    expect(shards.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 10 * 16 }]);
+    expect(shards.instanceColor?.updateRanges).toEqual([{ start: 0, count: 10 * 3 }]);
+    const version = shards.instanceMatrix.version;
+    view.step(p, 0);
+    expect(shards.instanceMatrix.version).toBe(version);
+    tick(.03);
+    expect(shards.count).toBe(8);
+    expect(shards.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 8 * 16 }]);
+    tick(.3);
+    expect(shards.visible).toBe(false);
+  } finally {
+    view.dispose();
+  }
+});
+
 it("shows actual sword and pet hits in the HUD, then expires them without showing the counterattack", () => {
   const { h, view, tick } = encounter();
   const numbers = createDamageNumbers();

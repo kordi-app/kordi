@@ -2,7 +2,9 @@ import { createSwordPose } from "./sword-motion";
 import { createDamageNumbers } from "./damage-numbers";
 import { createValueStore } from "@/shared/lib/react/value-store";
 import type { Potion, PotionStock } from "../../lib/neon-fishing";
-import { restorePotion, createHunt, type Hunt, type Action } from "../../engine/meadow-hunt";
+import { restorePotion, createHunt, hunter, type Hunt, type Action } from "../../engine/meadow-hunt";
+
+type AttackInput = "keyboard" | number;
 
 function read(h: Hunt, drinking = false, failed = false) {
   return {
@@ -23,6 +25,7 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
   const pose = createSwordPose();
   const damage = createDamageNumbers();
   const stats = createValueStore(read(fight));
+  const heldCuts = new Set<AttackInput>();
   let active = false;
   let version = 0;
   let drinking = false;
@@ -45,6 +48,7 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
     }
   }
   function clear() {
+    heldCuts.clear();
     fight.buffer = null;
     fight.held = false;
   }
@@ -65,16 +69,23 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
       active = on;
       if (!on) clear();
     },
-    press(action: Action, hold = false) {
+    press(action: Action, input?: AttackInput) {
       if (!active || fight.down) return;
       if (action === "health" || action === "focus") {
         return drink(action);
       }
+      // Match the disabled HUD button. An unaffordable shortcut must not
+      // displace a basic cut already waiting for the current swing to finish.
+      if (action === "chord" && fight.fp < hunter.skillCost) return;
       fight.buffer = action;
-      if (hold && action === "cut") fight.held = true;
+      if (action === "cut" && input !== undefined) {
+        heldCuts.add(input);
+        fight.held = true;
+      }
     },
-    release() {
-      fight.held = false;
+    release(input: AttackInput) {
+      heldCuts.delete(input);
+      if (!heldCuts.size) fight.held = false;
     },
     pose,
     steer(heading: number | null) {
@@ -84,6 +95,7 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
     },
     publish() {
       const old = stats.get();
+      if (fight.down && !old.down) clear();
       if (
         old.maxHp !== fight.limits.hp ||
         old.maxFp !== fight.limits.fp ||

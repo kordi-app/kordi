@@ -32,7 +32,7 @@ export function createDamageNumbers() {
     const { width, height } = viewport;
     for (const hit of h.hits) {
       if (hit.source === "slime") continue;
-      const kind = hit.source === "pet" ? "pet" : h.swing?.stage === 3 ? "chord" : "cut";
+      const kind = hit.source === "pet" ? "pet" : h.impact?.stage === 3 ? "chord" : "cut";
       const scale = kind === "pet" ? .78 : kind === "chord" ? 1.16 : 1;
       const size = Math.round(Math.max(26, Math.min(36, height * .042)) * scale * (hit.critical ? 1.25 : 1));
       const node = document.createElement("span");

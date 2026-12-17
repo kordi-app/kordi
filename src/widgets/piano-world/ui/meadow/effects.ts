@@ -2,6 +2,7 @@ import * as T from "three";
 import { fieldHeight } from "../../engine/meadow";
 import { reach, type Hunt } from "../../engine/meadow-hunt";
 import type { PlayerSim } from "../../engine/player";
+import { showInstances } from "./instances";
 
 // The skill releases a curved wave from the edge. Sweep it across the
 // sector in the same direction as the sword instead of filling the floor.
@@ -54,12 +55,13 @@ export function buildEffects(parent: T.Group) {
   let released: Hunt["swing"] = null;
   const shards = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 96);
   shards.frustumCulled = false;
-  shards.count = 0;
+  shards.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  showInstances(shards, 0);
   const transform = new T.Object3D();
-  const color = new T.Color();
+  const mint = new T.Color("#68ffda"), ivory = new T.Color("#fffde2"), gold = new T.Color("#ffca72");
   parent.add(wave, shards);
   let cursor = 0;
-  const bursts = Array.from({ length: 96 }, () => ({
+  const bursts = Array.from({ length: shards.instanceMatrix.count }, () => ({
     x: 0,
     y: 0,
     z: 0,
@@ -86,41 +88,42 @@ export function buildEffects(parent: T.Group) {
           released = swing;
         }
       }
-      if (dt)
-        for (const event of h.hits) {
-          const injury = event.source === "slime";
-          const y = injury ? p.y + 1.2 : fieldHeight(event.x, event.z) + 0.74 + h.slimes[event.target].height;
-          const death = !injury && event.fatal;
-          // A slime leaves a short splash in the direction Kordi was pushed.
-          const bearing = injury ? Math.atan2(h.knockback.z, h.knockback.x) : 0;
-          const heading = Math.atan2(event.x - p.x, event.z - p.z);
-          const tilt = event.source === "pet" ? .84 : [.41, .73, 1.25, .15][swing?.stage ?? 0];
-          for (let i = 0; i < (death ? 21 : injury ? 6 : 10); i++) {
-            const b = bursts[cursor++ % bursts.length];
-            const a = injury ? bearing + (i - 2.5) * 0.34 : i * 2.4 + h.time;
-            const power = 2.5 + 2 * Math.sin(i * 5.42);
-            // Give the cut a white hot centre at the near surface of the
-            // jelly, with two tapered facets aligned to the passing edge.
-            b.glint = !injury && i < 2;
-            const near = injury || (death && i > 5) ? 0 : .72;
-            b.x = event.x - near * Math.sin(heading);
-            b.y = y;
-            b.z = event.z - near * Math.cos(heading);
-            b.age = 0;
-            b.drop = injury || (death && i > 5);
-            if (b.glint) {
-              const angle = tilt + i * Math.PI / 2;
-              const length = i === 0 ? .83 : .38;
-              b.dx = length * Math.cos(angle) * Math.cos(heading);
-              b.dy = length * Math.sin(angle);
-              b.dz = -length * Math.cos(angle) * Math.sin(heading);
-              continue;
-            }
-            b.dx = Math.cos(a) * power;
-            b.dz = Math.sin(a) * power;
-            b.dy = 1.25 + (i % 5) * 0.87;
+      if (!dt || (!shards.count && !h.hits.length)) return;
+      for (const event of h.hits) {
+        const injury = event.source === "slime";
+        const y = injury ? p.y + 1.2 : fieldHeight(event.x, event.z) + 0.74 + h.slimes[event.target].height;
+        const death = !injury && event.fatal;
+        // A slime leaves a short splash in the direction Kordi was pushed.
+        const bearing = injury ? Math.atan2(h.knockback.z, h.knockback.x) : 0;
+        const heading = Math.atan2(event.x - p.x, event.z - p.z);
+        const sin = Math.sin(heading), cos = Math.cos(heading);
+        const tilt = event.source === "pet" ? .84 : [.41, .73, 1.25, .15][h.impact?.stage ?? 0];
+        for (let i = 0; i < (death ? 21 : injury ? 6 : 10); i++) {
+          const b = bursts[cursor++ % bursts.length];
+          const a = injury ? bearing + (i - 2.5) * 0.34 : i * 2.4 + h.time;
+          const power = 2.5 + 2 * Math.sin(i * 5.42);
+          // Give the cut a white hot centre at the near surface of the
+          // jelly, with two tapered facets aligned to the passing edge.
+          b.glint = !injury && i < 2;
+          const near = injury || (death && i > 5) ? 0 : .72;
+          b.x = event.x - near * sin;
+          b.y = y;
+          b.z = event.z - near * cos;
+          b.age = 0;
+          b.drop = injury || (death && i > 5);
+          if (b.glint) {
+            const angle = tilt + i * Math.PI / 2;
+            const length = i === 0 ? .83 : .38;
+            b.dx = length * Math.cos(angle) * cos;
+            b.dy = length * Math.sin(angle);
+            b.dz = -length * Math.cos(angle) * sin;
+            continue;
           }
+          b.dx = Math.cos(a) * power;
+          b.dz = Math.sin(a) * power;
+          b.dy = 1.25 + (i % 5) * 0.87;
         }
+      }
       let count = 0;
       for (const b of bursts) {
         const t = (b.age += dt);
@@ -136,14 +139,10 @@ export function buildEffects(parent: T.Group) {
         transform.scale.set(size, length, size);
         transform.updateMatrix();
         shards.setMatrixAt(count, transform.matrix);
-        shards.setColorAt(count++, color.set(b.drop ? "#68ffda" : b.glint || count % 2 ? "#fffde2" : "#ffca72"));
+        shards.setColorAt(count, b.drop ? mint : b.glint || count % 2 === 0 ? ivory : gold);
+        count++;
       }
-      shards.count = count;
-      shards.visible = count > 0;
-      if (count) {
-        shards.instanceMatrix.needsUpdate = true;
-        if (shards.instanceColor) shards.instanceColor.needsUpdate = true;
-      }
+      showInstances(shards, count);
     },
     dispose() {
       for (const mesh of [wave, shards]) {
