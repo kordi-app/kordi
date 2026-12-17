@@ -150,24 +150,6 @@ function buildMarket(location: "pier" | "market", pier: HallPier = HALL_PIER) {
       beam([platformStart + 0.13, 0.37, mid], [platformStart + 0.13, 0.5, outer], 0.025, 0.025, "#bfa98b");
     }
     if (pier.deep) {
-      // Matching blue pennants mark the entrance and the far end from either bank.
-      for (const [x, z] of [[land + .35, pier.width / 2 - .12], [platformStart + .22, -pier.platformWidth / 2 + .12]]) {
-        const side = Math.sign(z);
-        beam([x, 0, z], [x, 2.75, z], .069, .047, "#28596a");
-        oval(x, 2.78, z, .09, .09, .09, brass);
-        for (const [a, b, color] of [[0, .2, "#167fba"], [.2, .38, "#fff0ca"], [.38, 1, "#167fba"]] as const) {
-          const cloth = new THREE.BoxGeometry(.025, .67, 1, 1, 1, 6);
-          const vertices = cloth.attributes.position;
-          for (let i = 0; i < vertices.count; i++) {
-            const t = THREE.MathUtils.lerp(a, b, .5 + vertices.getZ(i));
-            vertices.setXYZ(i, vertices.getX(i) + .13 * Math.sin(t * 5),
-              vertices.getY(i) * (1 - .97 * t) - t * .14, .04 + t * 1.19);
-          }
-          if (side < 0) cloth.rotateY(Math.PI);
-          cloth.computeVertexNormals();
-          place(cloth, x, 2.32, z, color);
-        }
-      }
       for (const side of [-1, 1]) {
         box(tip - .18, -.22, side * 1.7, .32, .36, 2.8, "#24617a");
         box(tip - .18, -.15, side * 1.7, .34, .07, 2.82, cream);
