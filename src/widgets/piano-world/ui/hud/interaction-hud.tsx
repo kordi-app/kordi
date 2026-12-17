@@ -1,7 +1,7 @@
 "use client";
 
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
-import { Armchair, FishingRod, Hand, Music2, Scissors } from "lucide-react";
+import { Armchair, FishingRod, Hand, Music2, Scissors, Waypoints, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
@@ -75,13 +75,12 @@ export function SpeechBubble({ text }: { text: string | null }) {
 }
 
 /** The same action is available by key, click or tap. */
-function ActionPrompt({ onPress, children, fishing, tailor }: {
+function ActionPrompt({ onPress, children, fishing, icon: Icon }: {
   onPress: () => void;
   children: ReactNode;
   fishing?: boolean;
-  tailor?: boolean;
+  icon?: LucideIcon;
 }) {
-  const Icon = fishing ? FishingRod : tailor ? Scissors : null;
   return (
     <button type="button" {...secondaryTouchButton} onClick={onPress} aria-keyshortcuts="E"
       className={cn(overlay.action, fishing && overlay.rod, HUD_ENTER)}>
@@ -105,7 +104,7 @@ export function InteractPrompt({
   if (!nearby) return null;
   const fishing = nearby === "hallFishing" || nearby === "hallFrontFishing" || nearby === "hallSpringFishing" || nearby === "hallStreamFishing";
   return (
-    <ActionPrompt fishing={fishing} tailor={nearby === "hallTailor"} onPress={() => onInteract(nearby)}>
+    <ActionPrompt fishing={fishing} icon={fishing ? FishingRod : nearby === "hallTailor" ? Scissors : undefined} onPress={() => onInteract(nearby)}>
       {copy.interact[nearby]}
     </ActionPrompt>
   );
@@ -113,5 +112,5 @@ export function InteractPrompt({
 
 /** "E — Warp": shown at a warp stone. */
 export function WarpPrompt({ onUse, copy }: { onUse: () => void; copy: PianoWorldCopy }) {
-  return <ActionPrompt onPress={onUse}>{copy.warpUse}</ActionPrompt>;
+  return <ActionPrompt icon={Waypoints} onPress={onUse}>{copy.warpUse}</ActionPrompt>;
 }

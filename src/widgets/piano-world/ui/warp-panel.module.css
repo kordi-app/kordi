@@ -1,0 +1,78 @@
+.window[role="dialog"] {
+  max-width: 28rem;
+  height: auto;
+  max-height: calc(100dvh - 1rem);
+}
+.destinations { display: grid; gap: 8px; }
+.destination {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 16px 9px 10px;
+  text-align: left;
+  font-size: .9375rem;
+  font-weight: 500;
+  border: 1px solid var(--menu-line);
+  background: var(--menu-tile);
+  touch-action: manipulation;
+}
+.slot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--menu-edge);
+  background: var(--menu-tile);
+  color: var(--menu-gold);
+}
+.destination > svg, .here { margin-left: auto; color: var(--menu-gold); }
+.here {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: .8rem;
+  white-space: nowrap;
+}
+.destination[aria-current] {
+  color: var(--menu-accent);
+  border-color: var(--menu-edge);
+  background: linear-gradient(to right, var(--menu-selected), var(--menu-tile));
+  box-shadow: inset 2px 0 var(--menu-gold);
+}
+.destination:disabled:not([aria-current]) {
+  color: var(--menu-muted);
+  background: transparent;
+}
+.destination:disabled:not([aria-current]) .slot {
+  color: inherit;
+  background: transparent;
+  border: 1px dashed var(--menu-line);
+}
+.hiddenName { letter-spacing: .2em; }
+.hint {
+  margin-top: 16px;
+  color: var(--menu-muted);
+  text-align: center;
+  font-size: .8125rem;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.destination:enabled:is(:focus-visible, :active) {
+  border-color: var(--menu-gold);
+  background: var(--menu-selected);
+}
+@media (hover: hover) {
+  .destination:enabled:hover { border-color: var(--menu-gold); background: var(--menu-selected); }
+}
+@media (max-width: 380px), (max-height: 480px) {
+  .destination { gap: 9px; padding: 6px 9px; min-height: 46px; font-size: .875rem; }
+  .slot { width: 32px; height: 32px; }
+  .here, .hint { font-size: .75rem; }
+}
+@media (max-height: 480px) {
+  .destinations { gap: 4px; }
+  .hint { margin-top: 8px; }
+}

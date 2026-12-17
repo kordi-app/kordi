@@ -3,14 +3,15 @@
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { Tabs } from "@base-ui/react/tabs";
-import { Backpack, BookOpen, Shirt, X } from "lucide-react";
+import { Backpack, BookOpen, Shirt } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
+import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
 import { hasNoteWallet } from "../../lib/neon-fishing";
 import { HarborInventory } from "../harbor-inventory";
 import { WORLD_SHORTCUTS, type InventoryWindow } from "../hooks/use-world-controls";
 import { InventoryWallet } from "./note-balance";
 import { WorldFishGuide } from "./world-fish-guide";
+import { WorldMenuContent } from "./world-menu";
 import dock from "./world-shortcuts.module.css";
 import menu from "./world-menu.module.css";
 
@@ -34,7 +35,6 @@ function InventoryDialog({ kind, shortcut, owner, open, onOpenChange, disabled, 
   const t = useTranslations("home.world");
   const character = useTranslations("character");
   const trigger = useRef<HTMLButtonElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
   const equipment = kind === "equipment";
   const title = t(windows[kind].title);
   const { Icon } = windows[kind];
@@ -46,14 +46,11 @@ function InventoryDialog({ kind, shortcut, owner, open, onOpenChange, disabled, 
       title={`${title} (${shortcut})`} className={dock.button}>
       <kbd aria-hidden="true">{shortcut}</kbd>{title}
     </DialogTrigger>
-    <DialogContent data-world-inventory={kind} initialFocus={close} finalFocus={false} showCloseButton={false}
-      backdropClassName="bg-black/45 supports-backdrop-filter:backdrop-blur-none" className={menu.window}>
-      <header className={menu.heading}>
-        <DialogTitle className={menu.title}><Icon size={22} strokeWidth={1.5} aria-hidden />{title}</DialogTitle>
-        {kind === "inventory" && <h2 className={menu.subtitle}>{character("bag")}</h2>}
-        {kind === "inventory" && hasNoteWallet(owner) && <InventoryWallet owner={owner} />}
-        <DialogClose ref={close} aria-label={closeLabel} className={menu.close}><X size={21} strokeWidth={1.5} aria-hidden /></DialogClose>
-      </header>
+    <WorldMenuContent data-world-inventory={kind} icon={Icon} title={title} closeLabel={closeLabel} finalFocus={false}
+      headingExtra={kind === "inventory" && <>
+        <h2 className={menu.subtitle}>{character("bag")}</h2>
+        {hasNoteWallet(owner) && <InventoryWallet owner={owner} />}
+      </>}>
       {kind === "guide" && <WorldFishGuide owner={owner} />}
       {equipment && <div className={menu.panel}><HarborInventory owner={owner} guest={guest} view="equipment" /></div>}
       {kind === "inventory" &&
@@ -67,7 +64,7 @@ function InventoryDialog({ kind, shortcut, owner, open, onOpenChange, disabled, 
             <HarborInventory owner={owner} guest={guest} view="items" />
           </Tabs.Panel>
         </Tabs.Root>}
-    </DialogContent>
+    </WorldMenuContent>
   </Dialog>;
 }
 

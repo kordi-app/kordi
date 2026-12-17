@@ -790,6 +790,8 @@
         "falls": "하프 폭포"
       },
       "warpTitle": "워프석",
+      "warpProgress": "발견 {count} / {total}",
+      "warpHint": "새 워프석에 가까이 가면 목적지에 추가돼요.",
       "warpUse": "워프석으로 이동",
       "warpHere": "지금 여기",
       "skyFound": "하늘의 별자리를 모두 밝혔어요. 이제 밤마다 내 별자리가 떠요.",

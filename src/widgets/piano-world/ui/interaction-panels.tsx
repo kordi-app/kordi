@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Lock, MapPin, X } from "lucide-react";
+import { Anchor, ChevronRight, Drum, LockKeyhole, MapPin, Piano, Waves, Waypoints, X, type LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Dialog } from "@/shared/ui/dialog";
 import type { ChordCard } from "../engine/chord-cards";
 import type { PianoWorldCopy } from "./copy";
 import { WARP_STONES, type WarpStoneId } from "../engine/island";
 import { HUD_FOCUS } from "./hud/surface";
+import { WorldMenuContent } from "./hud/world-menu";
+import menu from "./hud/world-menu.module.css";
+import warp from "./warp-panel.module.css";
 
 function PanelShell({
   title,
@@ -153,6 +158,13 @@ export function WishPanel({
   );
 }
 
+const stoneIcons = {
+  plaza: Piano,
+  drums: Drum,
+  tower: Anchor,
+  falls: Waves,
+} satisfies Record<WarpStoneId, LucideIcon>;
+
 /** Pick an awake warp stone to jump to. Stones you haven't found yet show as locked. */
 export function WarpPanel({
   from,
@@ -167,57 +179,54 @@ export function WarpPanel({
   onClose: () => void;
   onWarp: (to: WarpStoneId) => void;
 }) {
+  const t = useTranslations("home.world");
+  const discovered = WARP_STONES.filter(({ id }) => id === from || awake.has(id)).length;
   return (
-    <PanelShell title={copy.warpTitle} onClose={onClose} closeLabel={copy.close}>
-      <ul className="mt-4 flex flex-col gap-1.5">
-        {WARP_STONES.map(({ id }) => {
-          const here = id === from;
-          const known = awake.has(id);
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                disabled={here || !known}
-                aria-label={!here && !known ? copy.warpAsleep : undefined}
-                aria-current={here ? "location" : undefined}
-                onClick={() => onWarp(id)}
-                className={cn(
-                  HUD_FOCUS,
-                  "group flex min-h-11 w-full items-center gap-2.5 rounded-control border border-border px-3 py-2 text-left text-sm transition-[background-color,border-color,scale] duration-150 motion-reduce:transition-none",
-                  "enabled:font-medium enabled:text-foreground enabled:hover:border-control-border enabled:hover:bg-muted enabled:active:scale-[0.99] motion-reduce:enabled:active:scale-100",
-                  // where you are is a fact, not a dead end: tinted. A stone you haven't found recedes.
-                  here ? "bg-muted text-foreground" : !known ? "border-dashed bg-muted/30 text-muted-foreground" : undefined,
-                )}
-              >
-                {/* one icon column, so the names line up whatever state the stone is in */}
-                {here ? (
-                  <MapPin aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                ) : known ? (
-                  <span aria-hidden className="mx-1 size-2 shrink-0 rotate-45 rounded-[2px] bg-palette-purple-500" />
-                ) : (
-                  <Lock aria-hidden className="size-4 shrink-0" />
-                )}
-                {here || known ? (
-                  <span className="min-w-0 flex-1 truncate">{copy.warpStones[id]}</span>
-                ) : (
-                  <span aria-hidden className="h-px w-12 border-t border-dashed border-current opacity-50" />
-                )}
-                {here ? (
-                  <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">
-                    {copy.warpHere}
-                  </span>
-                ) : null}
-                {known && !here ? (
-                  <ChevronRight
-                    aria-hidden
-                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                  />
-                ) : null}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </PanelShell>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <WorldMenuContent
+        icon={Waypoints}
+        title={copy.warpTitle}
+        closeLabel={copy.close}
+        className={warp.window}
+        headingExtra={
+          <span className={menu.subtitle}>{t("warpProgress", { count: discovered, total: WARP_STONES.length })}</span>
+        }
+      >
+        <div className={menu.panel}>
+          <ul className={warp.destinations}>
+            {WARP_STONES.map(({ id }) => {
+              const here = id === from;
+              const known = here || awake.has(id);
+              const Icon = known ? stoneIcons[id] : LockKeyhole;
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    disabled={here || !known}
+                    aria-current={here ? "location" : undefined}
+                    aria-label={known ? undefined : copy.warpAsleep}
+                    className={warp.destination}
+                    onClick={() => onWarp(id)}
+                  >
+                    <span className={warp.slot} aria-hidden>
+                      <Icon size={known ? 22 : 17} strokeWidth={1.5} />
+                    </span>
+                    {known ? copy.warpStones[id] : <span className={warp.hiddenName} aria-hidden>???</span>}
+                    {here && (
+                      <span className={warp.here}>
+                        <MapPin size={15} strokeWidth={1.75} aria-hidden />
+                        {copy.warpHere}
+                      </span>
+                    )}
+                    {known && !here && <ChevronRight size={18} strokeWidth={1.5} aria-hidden />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {discovered < WARP_STONES.length && <p className={warp.hint}>{t("warpHint")}</p>}
+        </div>
+      </WorldMenuContent>
+    </Dialog>
   );
 }

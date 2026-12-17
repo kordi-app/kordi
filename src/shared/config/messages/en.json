@@ -790,6 +790,8 @@
         "falls": "Harp Falls"
       },
       "warpTitle": "Warp stones",
+      "warpProgress": "Found {count} / {total}",
+      "warpHint": "Walk up to a new warp stone to unlock it.",
       "warpUse": "Warp",
       "warpHere": "You are here",
       "skyFound": "The whole sky is lit. Your constellation will be up every night now.",
