@@ -25,7 +25,7 @@ function Preview(args: Omit<React.ComponentProps<typeof PerformanceView>, "regio
 const meta = {
   title: "Piano world/HUD/Performance",
   component: Preview,
-  args: { stats: example(true), region: "hall", onClear: fn(), onClose: fn() },
+  args: { stats: example(true), region: "hall", onClear: fn(), onCapture: fn(), onClose: fn() },
 } satisfies Meta<typeof Preview>;
 export default meta;
 

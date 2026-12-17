@@ -30,7 +30,7 @@ export const Selection: Story = {
     select.focus();
     await userEvent.keyboard(" ");
     await expect(canvas.getByRole("checkbox", { name: "비단잉어 선택" })).toBeChecked();
-    await userEvent.click(canvas.getByRole("button", { name: /최적화 후보/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /1 MiB 이상/ }));
     await expect(canvas.getByRole("button", { name: "피아노 고양이 열기" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "선택 렌더 (1)" })).toBeEnabled();
   },

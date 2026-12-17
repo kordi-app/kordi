@@ -3,6 +3,7 @@
 import { createContext, useContext, useCallback, useEffect, useSyncExternalStore } from "react";
 import { Mesh, type BufferGeometry, type Material } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { markModel } from "@/shared/lib/model-source";
 
 /** The studio supplies content-versioned URLs while the game uses the public paths. */
 export const WardrobeModelUrls = createContext<((id: string) => string | undefined) | null>(null);
@@ -35,6 +36,7 @@ export function useWardrobeSculpt(id: string) {
       scene.traverse((object) => {
         if (!(object instanceof Mesh)) return;
         const geometry = object.geometry.clone().applyMatrix4(object.matrixWorld);
+        markModel(geometry, `wardrobe/${id}.glb`);
         const name = object.name.startsWith(`${id}_`) ? object.name.slice(id.length + 1) : object.name;
         meshes.push({ name, geometry, material: object.material });
       });

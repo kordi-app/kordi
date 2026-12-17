@@ -12,11 +12,11 @@ type PanelProps = { region: RegionId; regions: Record<RegionId, string>; onClose
 const ms = (value: number) => value ? value.toFixed(1) + " ms" : "—";
 const number = new Intl.NumberFormat("en-US");
 
-function saveLog(spikes: Snapshot["spikes"]) {
-  const file = new Blob([JSON.stringify({ version: 1, spikes }, null, 2)], { type: "application/json" });
+function saveLog(name: string, data: unknown) {
+  const file = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(file);
-  link.download = "kordi-frames-" + Date.now() + ".json";
+  link.download = "kordi-" + name + "-" + Date.now() + ".json";
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -40,9 +40,10 @@ function FrameGraph({ samples }: { samples: number[] }) {
   );
 }
 
-export function PerformanceView({ stats, region, regions, onClose, onClear }: PanelProps & {
+export function PerformanceView({ stats, region, regions, onClose, onClear, onCapture }: PanelProps & {
   stats: Snapshot;
   onClear: () => void;
+  onCapture: () => void;
 }) {
   const t = useTranslations("worldPerformance");
   const { spikes } = stats;
@@ -82,6 +83,19 @@ export function PerformanceView({ stats, region, regions, onClose, onClear }: Pa
           </div>
         ))}
       </dl>
+      <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-border pt-2">
+        <button type="button" disabled={stats.recording} onClick={onCapture}
+          className={`${HUD_PRESSABLE} flex-1 rounded-md border border-border px-2 py-2 font-medium disabled:opacity-60`}>
+          {stats.recording ? t("recording") : t("capture")}
+        </button>
+        {stats.report && <button type="button" onClick={() => saveLog("assets-" + stats.report?.region, stats.report)}
+          className={`${HUD_PRESSABLE} flex items-center gap-1 rounded-md px-2 py-2 font-medium`}>
+          <Download size={14} aria-hidden />{t("assets")}
+        </button>}
+        <p role="status" className="w-full text-muted-foreground">{stats.report
+          ? t("captured", { region: regions[stats.report.region], count: stats.report.assets.length })
+          : t("assetHint")}</p>
+      </div>
       <details className="mt-3 border-t border-border pt-1">
         <summary className={`${HUD_PRESSABLE} cursor-pointer rounded-md py-2 font-medium`}>
           {t("history")} ({spikes.length})
@@ -106,7 +120,7 @@ export function PerformanceView({ stats, region, regions, onClose, onClear }: Pa
         </ol>
         <div className="mt-2 flex items-center justify-between">
           <button type="button" onClick={onClear} className={`${HUD_PRESSABLE} rounded-md px-2 py-2`}>{t("reset")}</button>
-          <button type="button" disabled={!spikes.length} onClick={() => saveLog(spikes)}
+          <button type="button" disabled={!spikes.length} onClick={() => saveLog("frames", { version: 1, spikes })}
             className={`${HUD_PRESSABLE} flex items-center gap-1 rounded-md border border-border px-2 py-2 font-medium disabled:opacity-50`}>
             <Download size={14} aria-hidden />{t("export")}
           </button>
@@ -122,5 +136,7 @@ export function PerformancePanel({ metrics, ...props }: PanelProps & { metrics: 
     const id = window.setInterval(() => setStats(metrics.snapshot()), 250);
     return () => window.clearInterval(id);
   }, [metrics]);
-  return <PerformanceView {...props} stats={stats} onClear={() => { metrics.clear(); setStats(metrics.snapshot()); }} />;
+  return <PerformanceView {...props} stats={stats}
+    onCapture={() => { metrics.assets.start(); setStats(metrics.snapshot()); }}
+    onClear={() => { metrics.clear(); setStats(metrics.snapshot()); }} />;
 }

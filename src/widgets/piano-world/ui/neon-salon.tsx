@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useLoader } from "@react-three/fiber";
 import { Mesh, PlaneGeometry } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { markModel } from "@/shared/lib/model-source";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { SALON_HOUSE } from "../engine/neon-salon";
 import { useBuilt } from "./island/shared";
@@ -24,7 +25,12 @@ export function NeonSalon({ interior = false }: { interior?: boolean }) {
   const { scene } = useLoader(GLTFLoader, useWorldModelUrl("neon-salon.glb"));
   const prop = useMemo(() => {
     const model = scene.getObjectByName(interior ? "SalonRoom" : "SalonFront")!.clone();
-    model.traverse(o => { if (o instanceof Mesh) { o.castShadow = true; o.receiveShadow = true; } });
+    model.traverse(o => {
+      if (!(o instanceof Mesh)) return;
+      markModel(o.geometry, "models/neon-salon.glb");
+      o.castShadow = true;
+      o.receiveShadow = true;
+    });
     return model;
   }, [scene, interior]);
   return <group position={interior ? [0, 0, 0] : [SALON_HOUSE.x, 0, SALON_HOUSE.z]}>

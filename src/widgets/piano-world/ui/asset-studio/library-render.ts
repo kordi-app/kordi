@@ -8,14 +8,12 @@ import type { Light } from "./studio-lighting";
 
 export type LibraryModel = {
   id: string; path: string; category: "fish" | "wardrobe" | "world"; ko: string; en: string;
-  bytes: number; triangles: number; revision: string; poster?: string;
+  bytes: number; triangles: number; geometryBytes?: number; revision: string; poster?: string;
 };
 export type Catalog = { build: string; revision: string; entries: LibraryModel[]; regions: Record<"ko" | "en", Record<string, string>> };
 export const resource = (path: string) => "./world/" + path.split("/").map(encodeURIComponent).join("/");
 export const modelUrl = (model: LibraryModel) => resource(model.path) + "?v=" + model.revision;
-export const REVIEW_TRIANGLES = 25_000;
-export const REVIEW_BYTES = 1024 * 1024;
-export const needsReview = (model: LibraryModel) => model.triangles >= REVIEW_TRIANGLES || model.bytes >= REVIEW_BYTES;
+export const largeDownload = (model: LibraryModel) => model.bytes >= 1024 * 1024;
 
 // One context and light probe per queue. Never allocate a WebGL canvas per card.
 export function createStudioRenderer(width: number) {

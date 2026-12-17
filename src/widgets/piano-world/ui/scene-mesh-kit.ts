@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Mesh, type BufferGeometry } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { markModel } from "@/shared/lib/model-source";
 import { useWorldModelUrl } from "./world-model-url";
 
 /** Reuse immutable geometries between their consumers without suspending the world scene. */
@@ -27,6 +28,8 @@ export function makeSceneMeshesHook<const Parts extends readonly string[]>(
         for (const attribute of requiredAttributes) {
           if (!mesh.geometry.hasAttribute(attribute)) throw new Error(`Missing ${attribute} on ${name} in ${url}`);
         }
+        const lod = name.endsWith("_Low") ? "low" : names.includes(name + "_Low") ? "high" : undefined;
+        markModel(mesh.geometry, "models/" + file, lod);
         return [name, mesh.geometry] as const;
       });
       const kit = Object.fromEntries(entries) as Kit;

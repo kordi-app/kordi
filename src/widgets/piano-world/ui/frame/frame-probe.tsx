@@ -33,6 +33,7 @@ export function FrameProbe({ metrics, region, position, players, open }: {
     timer.current = gpu;
     metrics.setGpu(!!gpu, null);
     return () => {
+      metrics.assets.cancel();
       gpu?.dispose();
       timer.current = null;
       metrics.setGpu(false, null);
@@ -44,6 +45,7 @@ export function FrameProbe({ metrics, region, position, players, open }: {
     const pause = () => {
       started.current = null;
       timer.current?.dispose();
+      metrics.assets.cancel();
       metrics.pause();
     };
     document.addEventListener("visibilitychange", pause);
@@ -80,6 +82,7 @@ export function FrameProbe({ metrics, region, position, players, open }: {
     const now = performance.now();
     started.current = now;
     work.current.players = players;
+    if (metrics.assets.recording) metrics.assets.begin(gl, camera, now, region, quality.tier);
     if (timer.current) metrics.setGpu(true, timer.current.begin(now));
   }, -100);
   return null;

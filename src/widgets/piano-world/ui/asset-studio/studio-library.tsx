@@ -8,7 +8,9 @@ import { ChoiceField } from "@/shared/ui/choice-field";
 import { Input } from "@/shared/ui/input";
 import { SectionHeader } from "@/shared/ui/section-header";
 import { LibraryBatch } from "./library-batch";
-import { createStudioRenderer, needsReview, resource, type Catalog, type LibraryModel } from "./library-render";
+import { createStudioRenderer, largeDownload, resource, type Catalog, type LibraryModel } from "./library-render";
+import { MeasuredCard, PerformanceImport } from "./library-performance";
+import type { Profile } from "./library-profile";
 import { gameScenes, LibraryPreview } from "./library-scenes";
 import type { RenderBridge } from "./studio-render";
 import { useStudioCatalog } from "./use-studio-catalog";
@@ -17,15 +19,18 @@ import styles from "./library-drawer.module.css";
 const PAGE = 18;
 const groups = {
   all: ["전체", "All"], fish: ["물고기", "Fish"], wardrobe: ["캐릭터·의상", "Wardrobe"], world: ["월드", "World"],
-  heavy: ["최적화 후보", "Review"], scenes: ["게임 장면", "Game scenes"],
+  large: ["1 MiB 이상", "≥ 1 MiB"], measured: ["실측 모델", "Recorded"], scenes: ["게임 장면", "Game scenes"],
 };
 type Group = keyof typeof groups;
 type Props = {
   active?: boolean; locale: "ko" | "en"; standalone?: "dev" | "static"; bridge?: RenderBridge; initial?: Catalog; build?: string;
 };
 const bytes = (value: number) => value >= 1048576 ? (value / 1048576).toFixed(1) + " MiB" : Math.ceil(value / 1024) + " KiB";
-const matches = (model: LibraryModel, group: Group) =>
-  group === "all" || (group === "heavy" ? needsReview(model) : model.category === group);
+function matches(model: LibraryModel, group: Group, profile?: Profile) {
+  if (group === "large") return largeDownload(model);
+  if (group === "measured") return profile?.models.has(model.path);
+  return group === "all" || model.category === group;
+}
 
 // Game icons appear immediately. Replace them with the actual current GLB, including for files without icons.
 function useThumbnails(visible: LibraryModel[]) {
@@ -106,9 +111,13 @@ function Gallery({ catalog, locale, standalone, bridge, busy, onBusy, children, 
   catalog: Catalog; busy: boolean; onBusy: (value: boolean) => void; children: ReactNode;
 }) {
   const ko = locale === "ko";
-  const [group, setGroup] = useState<Group>("all");
+  const [recording, setRecording] = useState<Profile>();
+  const profile = recording?.revision === catalog.revision ? recording : undefined;
+  const [category, setGroup] = useState<Group>("all");
+  const group = category === "measured" && !profile ? "all" : category;
   const [query, setQuery] = useState("");
-  const [order, setOrder] = useState("name");
+  const [sort, setOrder] = useState("name");
+  const order = !profile && (sort === "draws" || sort === "rendered") ? "name" : sort;
   const [page, setPage] = useState(0);
   const [chosen, setChosen] = useState(() => new Set<string>());
   const [opened, setOpened] = useState<string>();
@@ -120,10 +129,19 @@ function Gallery({ catalog, locale, standalone, bridge, busy, onBusy, children, 
   const term = query.trim().normalize().toLowerCase();
   const scenes = useMemo(() => gameScenes(catalog.regions, locale), [catalog, locale]);
   const sceneMode = group === "scenes";
-  const models = useMemo(() => catalog.entries.filter(item => matches(item, group) &&
+  const models = useMemo(() => catalog.entries.filter(item => matches(item, group, profile) &&
     [item.ko, item.en, item.path].some(value => value.normalize().toLowerCase().includes(term)))
-    .sort((a, b) => order === "size" ? b.bytes - a.bytes : order === "triangles" ? b.triangles - a.triangles :
-      a[locale].localeCompare(b[locale], locale)), [catalog, group, locale, order, term]);
+    .sort((a, b) => {
+      if (order === "size" || order === "triangles") {
+        const key = order === "size" ? "bytes" : "triangles";
+        return b[key] - a[key];
+      }
+      if (profile && (order === "rendered" || order === "draws")) {
+        const key = order === "rendered" ? "triangles" : "calls";
+        return (profile.models.get(b.path)?.[key] ?? -1) - (profile.models.get(a.path)?.[key] ?? -1);
+      }
+      return a[locale].localeCompare(b[locale], locale);
+    }), [catalog, group, locale, order, profile, term]);
   const sceneList = scenes.filter(item => (item.key + " " + item.label).toLowerCase().includes(term));
   const results = sceneMode ? sceneList : models;
   const count = results.length;
@@ -183,12 +201,20 @@ function Gallery({ catalog, locale, standalone, bridge, busy, onBusy, children, 
   return <div className={styles.workspace} data-inspecting={Boolean(active && selection)} onKeyDownCapture={navigate}>
     <div className="min-w-0 space-y-4 p-3 sm:p-5">
       {children}
+      <PerformanceImport locale={locale} catalog={catalog} profile={profile} onChange={next => {
+        setRecording(next);
+        setOpened(undefined);
+        setGroup(next?.models.size ? "measured" : "all");
+        setOrder(next?.models.size ? "rendered" : "name");
+        setPage(0);
+        setQuery("");
+      }} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label={ko ? "분류" : "Category"} className="flex flex-wrap gap-1">
-          {(Object.keys(groups) as Group[]).map(id => <Button key={id} size="sm" aria-pressed={id === group}
+          {(Object.keys(groups) as Group[]).filter(id => id !== "measured" || profile).map(id => <Button key={id} size="sm" aria-pressed={id === group}
             variant={id === group ? "default" : "ghost"} onClick={() => { setGroup(id); setPage(0); setQuery(""); }}>
             {id === "scenes" && <MapIcon />}{title(id)} <span className="tabular-nums opacity-80">
-              {id === "scenes" ? scenes.length : catalog.entries.filter(item => matches(item, id)).length}
+              {id === "scenes" ? scenes.length : catalog.entries.filter(item => matches(item, id, profile)).length}
             </span>
           </Button>)}
         </div>
@@ -202,13 +228,17 @@ function Gallery({ catalog, locale, standalone, bridge, busy, onBusy, children, 
           {!sceneMode && <ChoiceField inline label={ko ? "정렬" : "Sort by"} value={order} className="[&>label]:sr-only"
             onChange={value => { setOrder(value); setPage(0); }} options={[
               { value: "name", label: ko ? "이름순" : "Name" },
-              { value: "triangles", label: ko ? "삼각형 많은 순" : "Triangles" },
+              { value: "triangles", label: ko ? "원본 삼각형 순" : "Source triangles" },
               { value: "size", label: ko ? "용량 큰 순" : "Size" },
+              ...(profile ? [
+                { value: "rendered", label: ko ? "실측 삼각형 순" : "Recorded triangles" },
+                { value: "draws", label: ko ? "실측 드로우콜 순" : "Recorded draw calls" },
+              ] : []),
             ]} />}
         </div>
       </div>
-      {group === "heavy" && <p className="text-xs text-muted-foreground">
-        {ko ? "삼각형 25,000개 이상 또는 용량 1 MiB 이상인 모델입니다." : "At least 25,000 triangles or 1 MiB in size."}
+      {group === "large" && <p className="text-xs text-muted-foreground">
+        {ko ? "다운로드할 GLB의 크기입니다. 렌더링 부하는 게임에서 측정한 기록으로 확인하세요." : "GLB download size. Open a recording to compare rendering work."}
       </p>}
       {sceneMode && <p className="text-sm text-muted-foreground">{ko ? "게임 코드로 구성한 장면입니다. 하나씩 열어 현재 화면을 PNG로 저장할 수 있어요." :
         "Scenes built by game code. Open one to save its current view as a PNG."}</p>}
@@ -256,19 +286,20 @@ function Gallery({ catalog, locale, standalone, bridge, busy, onBusy, children, 
                   <span className="inline-flex items-center gap-1"><Triangle className="size-3" /><span className="sr-only">{ko ? "삼각형" : "Triangles"}</span>{item.triangles.toLocaleString(locale)}</span>
                   {bytes(item.bytes)}
                 </span>
+                <MeasuredCard byCalls={order === "draws"} locale={locale} path={item.path} profile={profile} />
               </span>
             </Button>
             <label className="absolute top-0 left-0 grid size-10 cursor-pointer place-items-center">
               <input className="size-4 accent-black" type="checkbox" checked={checked} disabled={busy}
                 aria-label={item[locale] + (ko ? " 선택" : " · Select")} onChange={event => toggle([item], event.target.checked)} />
             </label>
-            {needsReview(item) && <span className="pointer-events-none absolute top-2 right-2 rounded-control bg-foreground px-1.5 py-0.5 text-[11px] text-background">{title("heavy")}</span>}
+            {largeDownload(item) && <span className="pointer-events-none absolute top-2 right-2 rounded-control bg-foreground px-1.5 py-0.5 text-[11px] text-background">{title("large")}</span>}
           </li>;
         })}
       </ul>}
     </div>
     {active && selection && <div className={styles.dock} ref={dock}>
-      <LibraryPreview catalog={catalog} locale={locale} bridge={bridge} staticOnly={standalone === "static"}
+      <LibraryPreview profile={profile} catalog={catalog} locale={locale} bridge={bridge} staticOnly={standalone === "static"}
         selection={selection} panelId={panelId} dock={dock} activeCard={activeCard} position={position} count={count}
         onMove={move} onClose={close} />
     </div>}

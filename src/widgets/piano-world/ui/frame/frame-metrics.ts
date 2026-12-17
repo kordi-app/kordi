@@ -1,3 +1,4 @@
+import { AssetCapture } from "./asset-capture";
 import { readStored, writeStored } from "@/shared/lib/storage";
 import { isRegionId, type RegionId } from "../../engine/regions";
 
@@ -53,6 +54,7 @@ export class FrameMetrics {
   private gpuSupported = false;
   private gpuMs: number | null = null;
   private previousGpu: number | null = null;
+  readonly assets = new AssetCapture();
   peak = 0;
 
   setGpu(supported: boolean, ms: number | null) {
@@ -87,6 +89,7 @@ export class FrameMetrics {
   }
 
   frame(now: number, region: RegionId, quality: string, work: FrameWork) {
+    if (this.assets.recording) this.assets.end(work, this.gpuMs);
     const dt = now - this.last;
     if (this.last >= 0 && dt > 0) {
       this.intervals[this.index] = dt;
@@ -148,6 +151,7 @@ export class FrameMetrics {
       samples: samples.reverse(), fps: elapsed ? Math.round(1000 * frames / elapsed) : 0,
       frameMs: frames ? elapsed / frames : 0, peak: this.peak, gpuMs: this.gpuMs, gpuSupported: this.gpuSupported,
       spikes: this.spikes.slice(),
+      recording: this.assets.recording, report: this.assets.report,
     };
   }
 }

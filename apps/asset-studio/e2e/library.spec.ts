@@ -102,11 +102,57 @@ test("mobile previews use a bottom sheet and follow the filtered order", async (
   const panel = page.getByRole("dialog", { name: "피아노 고양이" });
   await expect(panel).toHaveAttribute("data-side", "bottom");
   await expect(panel).toHaveAttribute("aria-modal", "true");
-  await expect(panel.getByText("삼각형 25,000개 이상")).toBeVisible();
+  await expect(panel.getByText(/원본 삼각형/)).toBeVisible();
   await expect(panel.getByRole("button", { name: "다음 에셋" })).toBeDisabled();
   await expect(panel).toHaveCSS("bottom", "0px");
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await panel.getByRole("button", { name: "미리보기 닫기" }).click();
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole("searchbox")).toHaveValue("piano-tabby.glb");
+});
+
+test("download size and recorded work are independent, with no verdict for missing models", async ({ page }) => {
+  await page.goto("/?preview=library");
+  await page.getByRole("button", { name: /^1 MiB 이상/ }).click();
+  const cards = page.getByRole("listitem").getByRole("button", { name: / 열기$/ });
+  const tree = page.getByRole("button", { name: "그랜드 홀 나무 열기" });
+  await expect(tree).toHaveCount(0);
+  const zero = { calls: 0, triangles: 0 };
+  const treeRow = {
+    path: "models/hall-trees.glb", screen: { calls: 2, triangles: 4000 }, shadow: { calls: 1, triangles: 2000 },
+    secondary: zero, peakInstances: 6, high: 2, low: 4,
+  };
+  const report = {
+    kind: "kordi-assets", version: 1, frames: 2, elapsedMs: 3000, quality: "high",
+    region: "hall", dpr: 1, cpuMs: 20, recentGpuMs: null, players: 1, calls: 20, triangles: 12000,
+    assets: [treeRow, {
+      path: "models/piano-tabby.glb", screen: { calls: 10, triangles: 2000 }, shadow: zero,
+      secondary: zero, peakInstances: 5, high: 0, low: 0,
+    }],
+  };
+  async function open(data: unknown) {
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "F3 기록 열기" }).click();
+    await (await chooser).setFiles({ name: "sample.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+  }
+  await open(report);
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toHaveAccessibleName("그랜드 홀 나무 열기");
+  await expect(tree).toContainText("50%");
+  await tree.click();
+  await expect(page.getByRole("dialog").getByRole("row", { name: /합계/ })).toContainText("3,000");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /정렬/ }).click();
+  await page.getByRole("menuitemradio", { name: "실측 드로우콜 순" }).click();
+  await expect(cards.first()).toHaveAccessibleName("피아노 고양이 열기");
+  await expect(tree).toContainText("15%");
+  for (const invalid of [{ version: 1, spikes: [] }, { ...report, assets: [treeRow, treeRow] }, { ...report, calls: 1 }]) {
+    await open(invalid);
+    await expect(page.getByRole("alert")).toContainText("에셋 JSON");
+    await expect(cards).toHaveCount(2);
+  }
+  await open({ ...report, assets: [] });
+  await expect(page.getByText(/연결할 수 있는 GLB/)).toBeVisible();
+  await page.getByRole("button", { name: "기록 닫기" }).click();
+  await expect(page.getByRole("button", { name: /실측 모델/ })).toHaveCount(0);
 });

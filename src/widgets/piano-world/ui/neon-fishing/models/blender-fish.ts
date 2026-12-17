@@ -1,5 +1,6 @@
 import { Mesh, type BufferGeometry } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { markModel } from "@/shared/lib/model-source";
 import type { Fish } from "../../../lib/fishing-catalog";
 
 type BlenderFish = {
@@ -16,6 +17,7 @@ export function loadBlenderFish(fish: Fish, url = `/world/fish/models/${fish}.gl
     asset = new GLTFLoader().loadAsync(url).then(({ scene }) => {
       const object = scene.getObjectByName(fish);
       if (!(object instanceof Mesh)) return null;
+      markModel(object.geometry, `fish/models/${fish}.glb`);
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       materials.forEach((material) => material.dispose());
       return {

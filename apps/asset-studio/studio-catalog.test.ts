@@ -14,6 +14,8 @@ it("indexes public models and their Korean labels, triangle counts and previews"
   expect(new Set(entries.map(entry => entry.path)).size).toBe(entries.length);
   for (const entry of entries) {
     expect(entry.triangles).toBeGreaterThan(0);
+    expect(entry.geometryBytes).toBeGreaterThan(0);
+    expect(entry.geometryBytes).toBeLessThanOrEqual(entry.bytes);
     expect(entry.revision).toMatch(/^[a-f0-9]{16}$/);
   }
 });

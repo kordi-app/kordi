@@ -14,9 +14,19 @@ const names = {
   "world-waypoints": "월드 길목 표석",
 };
 
-function triangles(bytes) {
+function geometryStats(bytes) {
   const json = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+  // Count each original vertex/index/morph buffer view once, even for repeated meshes.
+  const views = new Set();
   const counts = json.meshes.map(mesh => mesh.primitives.reduce((sum, p) => {
+    for (const index of [p.indices, ...Object.values(p.attributes), ...(p.targets ?? []).flatMap(Object.values)]) {
+      const accessor = json.accessors[index];
+      if (accessor?.bufferView != null) views.add(accessor.bufferView);
+      if (accessor?.sparse) {
+        views.add(accessor.sparse.indices.bufferView);
+        views.add(accessor.sparse.values.bufferView);
+      }
+    }
     const count = json.accessors[p.indices ?? p.attributes.POSITION].count;
     if (p.mode === 5 || p.mode === 6) return sum + Math.max(0, count - 2);
     return sum + ((p.mode ?? 4) === 4 ? Math.floor(count / 3) : 0);
@@ -28,7 +38,9 @@ function triangles(bytes) {
     return (counts[node.mesh] ?? 0) * instances + (node.children ?? []).reduce((sum, id) => sum + visit(id), 0);
   }
   const roots = json.scenes?.[json.scene ?? 0]?.nodes;
-  return roots ? roots.reduce((sum, id) => sum + visit(id), 0) : counts.reduce((a, b) => a + b, 0);
+  const triangles = roots ? roots.reduce((sum, id) => sum + visit(id), 0) : counts.reduce((a, b) => a + b, 0);
+  const geometryBytes = [...views].reduce((sum, id) => sum + json.bufferViews[id].byteLength, 0);
+  return { triangles, geometryBytes };
 }
 
 // Index the public game distribution only. No studio sessions, uploads or server paths.
@@ -52,7 +64,7 @@ export function studioCatalog(root = world) {
       const poster = (category === "fish" ? ["fish"] : category === "wardrobe" ? ["wardrobe/icons", "tailor"] : [])
         .map(dir => dir + "/" + id + ".webp").find(name => existsSync(join(root, name)));
       const bytes = readFileSync(join(root, path));
-      entries.push({ id, path, category, ko, en, poster, bytes: bytes.length, triangles: triangles(bytes),
+      entries.push({ id, path, category, ko, en, poster, bytes: bytes.length, ...geometryStats(bytes),
         revision: createHash("sha256").update(bytes).digest("hex").slice(0, 16) });
     }
   }

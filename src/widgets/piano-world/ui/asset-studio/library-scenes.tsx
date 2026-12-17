@@ -16,7 +16,9 @@ import { SPECIES } from "../../lib/fishing-catalog";
 import { FishSpecimen } from "../neon-fishing/specimen-view";
 import { WorldModelUrls } from "../world-model-url";
 import type { Asset } from "./asset-stage";
-import { modelUrl, needsReview, REVIEW_BYTES, REVIEW_TRIANGLES, type Catalog, type LibraryModel } from "./library-render";
+import { ModelPerformance } from "./library-performance";
+import type { Profile } from "./library-profile";
+import { modelUrl, type Catalog, type LibraryModel } from "./library-render";
 import type { RenderBridge } from "./studio-render";
 import { StudioModelPreview } from "./studio-session-preview";
 import { PORTALS, PROPS, PROP_IDS } from "./world-library";
@@ -60,8 +62,8 @@ export function gameView(model: LibraryModel): Asset | undefined {
     tailoring: item ? tryTailorItem(EMPTY_TAILOR_LOOK, item) : EMPTY_TAILOR_LOOK };
 }
 
-export function LibraryPreview({ selection, locale, onClose, bridge, staticOnly, catalog, panelId, dock, activeCard, position, count, onMove }: {
-  catalog: Catalog; selection: Scene | LibraryModel; locale: Locale; onClose: () => void; bridge?: RenderBridge; staticOnly: boolean;
+export function LibraryPreview({ profile, selection, locale, onClose, bridge, staticOnly, catalog, panelId, dock, activeCard, position, count, onMove }: {
+  profile?: Profile; catalog: Catalog; selection: Scene | LibraryModel; locale: Locale; onClose: () => void; bridge?: RenderBridge; staticOnly: boolean;
   panelId: string; dock: RefObject<HTMLDivElement | null>; activeCard: RefObject<HTMLButtonElement | null>;
   position: number; count: number; onMove: (delta: number) => void;
 }) {
@@ -150,11 +152,7 @@ export function LibraryPreview({ selection, locale, onClose, bridge, staticOnly,
             <span className="break-all">{model.path}</span>
             <span className="tabular-nums">{(model.bytes / 1024).toFixed(1)} KiB</span>
           </div>
-          {needsReview(model) && <p className="flex flex-wrap items-center gap-2">
-            <strong className="rounded-control bg-foreground px-2 py-1 font-medium text-background">{ko ? "최적화 후보" : "Review"}</strong>
-            {model.triangles >= REVIEW_TRIANGLES && <span>{ko ? "삼각형 25,000개 이상" : "At least 25,000 triangles"}</span>}
-            {model.bytes >= REVIEW_BYTES && <span>{ko ? "용량 1 MiB 이상" : "At least 1 MiB"}</span>}
-          </p>}
+          <ModelPerformance model={model} locale={locale} profile={profile} />
         </div>}
       </div>
     </SheetContent>

@@ -4,6 +4,7 @@ import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from 
 import { useFrame, useLoader } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { markModel } from "@/shared/lib/model-source";
 import { CAT_STRIDE } from "../engine/cat-walk";
 import { ALLEY_GATE, ALLEY_KEYS, ALLEY_ROOF, ALLEY_STAIRS, ALLEY_X, alleyCatPose, alleyRun } from "../engine/neon-alley";
 import { PianoCatAsset } from "./piano-cat-asset";
@@ -28,7 +29,13 @@ function Box({ at, size, color, light = false }: {
 function RooftopFurniture() {
   const url = useWorldModelUrl("neon-rooftop.glb");
   const { scene } = useLoader(GLTFLoader, url);
-  const model = useMemo(() => scene.clone(), [scene]);
+  const model = useMemo(() => {
+    const clone = scene.clone();
+    clone.traverse(o => {
+      if (o instanceof THREE.Mesh) markModel(o.geometry, "models/neon-rooftop.glb");
+    });
+    return clone;
+  }, [scene]);
   return <primitive object={model} dispose={null} />;
 }
 

@@ -3,6 +3,7 @@
 import { Component, Suspense, useMemo, type ReactNode } from "react";
 import { useLoader } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { markModel } from "@/shared/lib/model-source";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { NEON_STOPS, type NeonLandmark } from "../engine/neon-stops";
@@ -143,6 +144,7 @@ function BlenderStreetProps() {
     model.position.set(NEON_STOPS[id].x, 0, NEON_STOPS[id].z);
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
+        markModel(object.geometry, "models/neon-street.glb");
         object.castShadow = true;
         object.receiveShadow = true;
       }

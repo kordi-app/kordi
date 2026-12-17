@@ -59,6 +59,11 @@
     "ballad": "Ballad records · Step here for a slower set with room to breathe."
   },
   "worldPerformance": {
+    "capture": "Record assets (3s)",
+    "recording": "Recording…",
+    "assets": "Save asset JSON",
+    "assetHint": "Open the recording in the Studio library.",
+    "captured": "{region} · {count} GLBs recorded",
     "title": "World performance",
     "close": "Close performance panel",
     "frame": "Frame",

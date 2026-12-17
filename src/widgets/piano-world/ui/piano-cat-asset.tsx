@@ -4,6 +4,7 @@ import { Component, Suspense, useLayoutEffect, useMemo, useRef, type ReactNode, 
 import { useFrame, useLoader } from "@react-three/fiber";
 import { AnimationMixer, MathUtils, type AnimationAction, type Mesh } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { markModel } from "@/shared/lib/model-source";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { PianoCatModel, type CatPose } from "./piano-cat-model";
 import { useWorldModelUrl } from "./world-model-url";
@@ -19,6 +20,7 @@ function RiggedTabby({ url, pose }: { url: string; pose: RefObject<CatPose> }) {
     model.traverse((object) => {
       const mesh = object as Mesh;
       if (mesh.isMesh) {
+        markModel(mesh.geometry, "models/piano-tabby.glb");
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         const blink = mesh.morphTargetDictionary?.Blink;

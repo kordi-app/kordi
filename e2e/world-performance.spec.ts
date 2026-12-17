@@ -66,3 +66,25 @@ test("touch access and close work without GPU timers or a function key", async (
   await expect(panel).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("F3 exports the GLBs drawn in the hall separately from frame spikes", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openWorld(page, "hall");
+  await page.keyboard.press("F3");
+  const panel = page.locator("[data-world-performance]");
+  await panel.getByRole("button", { name: "에셋 측정 (3초)" }).click();
+  const save = panel.getByRole("button", { name: "에셋 JSON 저장" });
+  await expect(save).toBeVisible();
+  const downloading = page.waitForEvent("download");
+  await save.click();
+  const report = JSON.parse(await readFile(await (await downloading).path(), "utf8"));
+  expect(report).toMatchObject({ kind: "kordi-assets", version: 1, region: "hall", quality: "minimal" });
+  expect(report.frames).toBeGreaterThan(0);
+  expect(report.elapsedMs).toBeGreaterThanOrEqual(3000);
+  expect(report.assets).toContainEqual(expect.objectContaining({
+    path: "models/hall-trees.glb", screen: expect.objectContaining({ calls: expect.any(Number) }),
+    shadow: { calls: 0, triangles: 0 },
+  }));
+  expect(report.assets.find((row: { path: string }) => row.path === "models/hall-trees.glb").screen.calls).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
