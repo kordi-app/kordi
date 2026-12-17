@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { collectErrors, openWorld, teleport, waitForRegion, walkUntilMoved, where } from "../e2e/world";
+import { collectErrors, jumpUntilUp, openWorld, teleport, waitForRegion, walkUntilMoved, where } from "../e2e/world";
 import type { ApiSchema } from "../src/shared/api";
 
 async function joinAsMember(page: Page) {
@@ -151,6 +151,33 @@ test("running jumps follow the slope from the village and meadow entrances", asy
       await page.keyboard.up("Space");
       await page.keyboard.up("ArrowUp");
       await page.keyboard.up("ShiftLeft");
+    }
+  }
+});
+
+test("meadow gestures yield to jumps and attacks and stay clear of the health bars", async ({ page }) => {
+  await joinAsMember(page);
+  await page.setViewportSize({ width: 960, height: 480 });
+  await openWorld(page, "meadow");
+  const sit = page.getByRole("button", { name: "앉기" });
+  const hp = page.getByRole("meter", { name: "HP" });
+  await expect(hp).toBeVisible();
+  const emote = await sit.boundingBox();
+  expect(emote!.y + emote!.height).toBeLessThan((await hp.boundingBox())!.y);
+  for (const action of ["jump", "KeyK", "KeyJ"]) {
+    await page.keyboard.press("Digit8");
+    await expect(sit).toHaveAttribute("aria-pressed", "true");
+    if (action === "jump") {
+      await jumpUntilUp(page);
+      await page.waitForFunction(() => !window.__kordi!.airborne);
+    } else {
+      await page.keyboard.press(action);
+    }
+    await expect(sit).toHaveAttribute("aria-pressed", "false");
+    if (action === "KeyK") {
+      const skill = page.locator("[data-action=chord]");
+      await expect(skill).toBeDisabled();
+      await expect(skill).toBeEnabled();
     }
   }
 });

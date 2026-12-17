@@ -87,7 +87,8 @@ export function WorldInventory(props: Props) {
       if (e.key !== "Escape") return;
       e.preventDefault();
       setExpanded(false);
-      trigger.current?.focus({ preventScroll: true });
+      // Keep keyboard navigation on the trigger, but let Space jump after a pointer click.
+      if (bar.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
     };
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", outside);
@@ -108,12 +109,12 @@ export function WorldInventory(props: Props) {
     <div id={list} role="group" aria-label={t("worldMenu")} hidden={!expanded} className={`${menu.surface} ${dock.list}`}>
       {WORLD_SHORTCUTS.map(({ kind, key, title }) => {
         const Icon = icons[kind];
-        return <button {...secondaryTouchButton} type="button" key={kind} aria-keyshortcuts={key}
+        return <button key={kind} {...secondaryTouchButton} type="button" aria-keyshortcuts={key}
           onClick={e => props.onOpenChange(kind, e.detail === 0 ? trigger.current : null)}>
           <Icon size={18} strokeWidth={1.6} aria-hidden />{t(title)}<kbd aria-hidden>{key}</kbd>
         </button>;
       })}
     </div>
-    {WORLD_SHORTCUTS.map(item => <InventoryDialog key={item.kind} item={item} {...props} />)}
+    {WORLD_SHORTCUTS.map(item => <InventoryDialog key={item.kind} {...props} item={item} />)}
   </div>;
 }

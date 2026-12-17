@@ -130,10 +130,10 @@
 }
 
 /* Keep both the health bars and the attack buttons reachable. */
-@media (pointer: fine) and (min-height: 30rem) {
+@media (pointer: fine) and (height > 35rem) {
   .bar[data-hunting] .list { bottom: 11rem; right: 4.25rem; }
 }
-@media (pointer: fine) and (height < 30rem) {
+@media (pointer: fine) and (max-height: 35rem) {
   .bar[data-hunting] .list {
     bottom: 0;
     right: 14.5rem;

@@ -118,6 +118,14 @@
   .emote { min-width: 44px; }
   .emote kbd { display: none; }
 }
+/* On short desktop windows, keep the last emote out of the HP / FP bars. */
+@media (pointer: fine) and (max-height: 35rem) {
+  .emotes[data-hunting] { top: 4.25rem; flex-direction: row; translate: none; }
+  .emotes[data-hunting] .emote span { right: auto; top: 100%; }
+  .emotes[data-hunting] .emote[aria-pressed="true"]::after {
+    inset: auto 3px 0; height: 2px; width: auto; background: currentColor;
+  }
+}
 @media (pointer: coarse) and (orientation: landscape) {
   .emotes {
     top: calc(.75rem + env(safe-area-inset-top));

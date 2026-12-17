@@ -76,6 +76,12 @@ export const Shortcuts: StoryObj<typeof meta> = {
   args: { open: null },
   play: async ({ canvas }) => {
     const menu = canvas.getByRole("button", { name: /월드 메뉴|World menu/i });
+    menu.focus();
+    await userEvent.keyboard("{Enter}{Tab}");
+    await expect(canvas.getByRole("button", { name: /인벤토리|Inventory/i })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect(menu).toHaveFocus();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(menu);
     const guide = canvas.getByRole("button", { name: /도감|Guide/i });
     await expect(guide).toHaveAttribute("aria-keyshortcuts", "B");

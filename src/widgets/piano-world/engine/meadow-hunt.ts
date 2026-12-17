@@ -175,11 +175,13 @@ function wander(h: Hunt, s: Slime, p: Point, dt: number) {
   if (!s.hop) {
     s.rest -= dt;
     if (s.rest > 0) return;
+    // When Kordi steps onto a slime, one short hop may not clear the full gap.
+    const clearance = Math.min(1.65, distance(s, p) + 0.45);
     for (let i = 0; i < 10; i++) {
       const angle = s.random() * 2 * Math.PI;
       const length = 0.78 + s.random() * 0.58;
       const to = { x: s.x + length * Math.sin(angle), z: s.z + length * Math.cos(angle) };
-      if (distance(to, s.home) > roamRadius || distance(to, p) < 1.65) continue;
+      if (distance(to, s.home) > roamRadius || distance(to, p) < clearance) continue;
       if (h.slimes.some(b => b !== s && b.hp && (distance(to, b) < 1.98 || (b.hop && distance(to, b.hop) < 1.98)))) continue;
       s.hop = { ...to, fromX: s.x, fromZ: s.z, age: 0, duration: length / slimeStats.speed };
       break;
@@ -222,11 +224,10 @@ function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
     if (j.age < windup) return;
     const t = Math.min(1, (j.age - windup) / flight);
     s.height = 4.8 * t * (1 - t);
-    // The splash is centred on the telegraph. Keep the body on the near edge
-    // so attackers arriving from different sides don't stack inside Kordi.
-    const travel = Math.max(0, 1 - 1.62 / Math.max(0.01, Math.hypot(j.x - j.fromX, j.z - j.fromZ)));
-    s.x = j.fromX + (j.x - j.fromX) * t * travel;
-    s.z = j.fromZ + (j.z - j.fromZ) * t * travel;
+    // Facing and the splash centre lock at windup. Even from point blank
+    // range, land the body on the near edge so it clears the player.
+    s.x = j.fromX + (j.x - 1.62 * Math.sin(s.yaw) - j.fromX) * t;
+    s.z = j.fromZ + (j.z - 1.62 * Math.cos(s.yaw) - j.fromZ) * t;
     if (t < 1) return;
     s.jump = null;
     s.bounce = 0.28;

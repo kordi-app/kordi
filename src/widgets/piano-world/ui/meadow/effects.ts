@@ -44,6 +44,7 @@ function sign(parent: T.Group, width: number, height: number) {
   return Object.assign(sprite, {
     draw,
     hp: -1,
+    below: false,
     dispose() {
       texture.dispose();
       material.dispose();
@@ -121,10 +122,18 @@ export function buildEffects(parent: T.Group, english: boolean) {
   const offset = new T.Vector3();
   const projected = new T.Vector3();
   const corners = new T.Vector3();
-  const panes: { left: number; right: number; bottom: number; top: number }[] = [];
+  const player = { left: 0, right: 0, bottom: 0, top: 0 };
+  const panes = [player];
   /** Stack nearby labels in camera space, including when circling the group. */
-  function arrangeLabels(camera: T.Camera) {
-    let count = 0;
+  function arrangeLabels(camera: T.Camera, p: PlayerSim["pos"]) {
+    // Reserve Kordi's silhouette before placing any text, even when facing the camera.
+    projected.set(p.x, p.y + 1, p.z).applyMatrix4(camera.matrixWorldInverse);
+    const distance = Math.max(0.1, -projected.z);
+    player.left = (projected.x - 1) / distance;
+    player.right = (projected.x + 1) / distance;
+    player.bottom = (projected.y - 1.2) / distance;
+    player.top = (projected.y + 1.2) / distance;
+    let count = 1;
     // Resolve nameplates first so a damage pop never pushes a label around.
     for (let index = 0; index < labels.length + numbers.length; index++) {
       const label = index < labels.length ? labels[index] : numbers[index - labels.length].sprite;
@@ -138,6 +147,14 @@ export function buildEffects(parent: T.Group, english: boolean) {
       const left = corners.x - w,
         right = corners.x + w;
       let bottom = corners.y - height / 2;
+      // If a foreground slime's name crosses Kordi, tuck it under that slime.
+      // A small release margin keeps the sign from flipping on every idle bounce.
+      const margin = label.below ? 0.3 / depth : 0;
+      label.below =
+        index < labels.length &&
+        left < player.right + margin && right > player.left - margin &&
+        corners.y < player.top - height + margin && bottom + height > player.bottom - margin;
+      if (label.below) bottom -= 2.72 / depth;
       for (let i = 0; i < count; i++) {
         const other = panes[i];
         if (
@@ -147,7 +164,7 @@ export function buildEffects(parent: T.Group, english: boolean) {
           bottom + height <= other.bottom
         )
           continue;
-        bottom = other.top;
+        bottom = label.below ? other.bottom - height - 0.04 / depth : other.top;
         i = -1;
       }
       const rect = (panes[count] ??= { left, right, bottom, top: 0 });
@@ -157,7 +174,7 @@ export function buildEffects(parent: T.Group, english: boolean) {
       rect.top = bottom + height;
       count++;
       const rise = (bottom + height / 2 - corners.y) * depth;
-      if (rise > 0)
+      if (Math.abs(rise) > 1e-5)
         label.position.addScaledVector(offset.set(0, 1, 0).applyQuaternion(camera.quaternion), rise);
     }
   }
@@ -200,11 +217,11 @@ export function buildEffects(parent: T.Group, english: boolean) {
           const y = injury ? p.y + 1.2 : fieldHeight(event.x, event.z) + 0.74 + h.slimes[event.target].height;
           const prev = numbers.find((n) => n.age < 0.67 && n.target === event.target);
           const number = numbers.find((n) => n.age >= 0.7) ?? numbers[0];
-          const lane = prev ? (prev.lane > 0 ? -1 : 1) : injury ? -1 : 0;
+          const lane = prev ? (prev.lane > 0 ? -1 : 1) : 0;
           number.lane = lane;
           number.target = event.target;
           number.age = 0;
-          number.origin.set(event.x, y + (injury ? -0.86 : 1.97), event.z);
+          number.origin.set(event.x, y + (injury ? 1.25 : 1.97), event.z);
           const sprite = number.sprite;
           sprite.draw((injury ? "−" : "") + event.damage, injury ? "#ff856d" : "#fff2a1");
           sprite.visible = true;
@@ -228,14 +245,14 @@ export function buildEffects(parent: T.Group, english: boolean) {
         n.age += dt;
         const t = n.age;
         n.sprite.visible = t < 0.7;
-        offset.set(n.lane * (n.target < 0 ? 1.45 : 0.78), 0, 0).applyQuaternion(camera.quaternion);
+        offset.set(n.lane * 0.78, 0, 0).applyQuaternion(camera.quaternion);
         n.sprite.position.copy(n.origin).add(offset);
         n.sprite.position.y += 1.7 * t + 0.22 * Math.sin(t * 5);
         n.sprite.material.opacity = 1 - T.MathUtils.smoothstep(t, 0.4, 0.7);
         const size = 0.92 + 0.39 * Math.sin(Math.min(Math.PI, t * 20));
         n.sprite.scale.set(1.38 * size, size, 1);
       }
-      arrangeLabels(camera);
+      arrangeLabels(camera, p);
       let count = 0;
       for (const b of bursts) {
         const t = (b.age += dt);

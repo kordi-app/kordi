@@ -44,6 +44,7 @@ import {
   JUMP_SPEED,
   SPRING_BOOST,
   groundAt,
+  idleInput,
   lerpAngle,
   type Arrival,
   type CircleCollider,
@@ -77,6 +78,7 @@ export type { WorldDisplay, WorldEvents, WorldPresence } from "./world-types";
 const CAT_EARSHOT = 9;
 const PORTAL_HEIGHT_TOLERANCE = 1.2;
 const EMOTE_BUBBLE_HEIGHT = 2.75;
+const stationary = idleInput();
 /** Shadows are drawn for this far around Kordi (half-width); the map size comes from the quality tier */
 const SHADOW_EXTENT = 28;
 /** how far back along the light the shadow camera sits (clears the tower top) */
@@ -287,7 +289,8 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     if (!Number.isFinite(rawDelta) || rawDelta < 0) return;
     const dt = Math.min(rawDelta, 0.05);
     const s = sim.current;
-    const keys = input.current;
+    const knockedOut = !!hunt?.fight.down;
+    const keys = knockedOut ? stationary : input.current;
 
     // Place the player before anything can use the previous region's platform.
     if (placedFor.current !== arrival) enterRegion(state.clock);
@@ -349,7 +352,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     walkEnv.island = terrain;
     walkEnv.props = solids;
     walkEnv.players = remotes.current.values();
-    if (orbitMode === "paused" && !fishingReady) {
+    if (knockedOut || (orbitMode === "paused" && !fishingReady)) {
       s.vx = 0;
       s.vz = 0;
     }
@@ -363,19 +366,22 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     }
     const m = motion.current;
     bodyLanguage(s, m, dt, speed, travelHeading);
-    m.emote = emote;
-    if (emote && steering) events.onEmoteCancel();
 
     // --- jumping, falling, landing
     const ground = groundAt(region, s.pos.x, s.pos.z, s.pos.y);
     const jump = reused.jump;
-    jump.pressed = takeJump();
+    // Drain a jump pressed while down so it cannot fire at the return gate.
+    if (knockedOut) s.jumpBuffer = 0;
+    jump.pressed = takeJump() && !knockedOut;
     jump.held = keys.jumpHeld;
     const fall = reused.fall;
     fall.course = course;
     fall.island = terrain;
     fall.drift = island ? SKY_DRIFT : null;
     const landing = jumpAndFall(s, m, dt, ground, jump, fall);
+    const interrupted = steering || (emote === "sit" && s.airborne) || hunt?.fight.swing || knockedOut;
+    m.emote = interrupted ? null : emote;
+    if (emote && interrupted) events.onEmoteCancel();
     // Keys and rope rails share the floor below them. Remember it through
     // takeoff, flight and landing, including the spring keys in Neon.
     const surface = ground.solid === null ? undefined : terrain?.solids[ground.solid];
@@ -406,7 +412,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     inputs.landing = landing;
     inputs.midi = s.airborne ? null : ground.midi;
     inputs.steering = steering;
-    inputs.sitting = emote === "sit";
+    inputs.sitting = m.emote === "sit";
     inputs.skyClock = skyClock;
     inputs.cosmicCrown = cosmicCrown;
     inputs.hasNecklace = hasNecklace;
@@ -475,7 +481,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     }
     const bodyHeading = turn.current ?? s.heading;
     sendPosition(
-      s.pos.x, s.pos.y, s.pos.z, bodyHeading, midi, emote,
+      s.pos.x, s.pos.y, s.pos.z, bodyHeading, midi, m.emote,
       ctx.sendPositionNow || (region.feature === "musicbox" && contactChanged),
       ctx.ride,
     );

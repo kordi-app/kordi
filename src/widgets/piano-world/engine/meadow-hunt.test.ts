@@ -62,6 +62,23 @@ describe("Windflower Meadow combat", () => {
     expect(hits).toEqual([]);
   });
 
+  it("can hop clear even when the player stands exactly on its home", () => {
+    const { first, p, run, hits } = trial(0, 7.75);
+    run(3);
+    expect(Math.hypot(first.x - p.x, first.z - p.z)).toBeGreaterThan(1.5);
+    expect(hits).toEqual([]);
+  });
+
+  it("keeps the splash on the mark but lands outside the player at point blank range", () => {
+    for (const z of [7.75, 8.08]) {
+      const { first, h, p, run } = trial(0, z);
+      h.buffer = "cut";
+      run(1.2);
+      expect(Math.hypot(first.x - p.x, first.z - p.z)).toBeGreaterThan(1.5);
+      expect(h.hp).toBe(95);
+    }
+  });
+
   it("interrupts an idle hop on hit and locks the retaliation to the player", () => {
     const { h, p, run, first } = trial(0, 28);
     run(0.56);

@@ -20,12 +20,13 @@ function ClapIcon() {
 export const emoteIcons = { wave: Hand, clap: ClapIcon, dance: Music2, sit: Armchair };
 
 /** Keep reactions legible against the scene without changing the in-world bubbles. */
-export function EmoteBar({ emote, onToggle, copy }: {
+export function EmoteBar({ emote, onToggle, copy, hunting }: {
+  hunting?: boolean;
   emote: EmoteId | null;
   onToggle: (id: EmoteId) => void;
   copy: PianoWorldCopy;
 }) {
-  return <div className={overlay.emotes}>
+  return <div className={overlay.emotes} data-hunting={hunting ? "" : undefined}>
     {EMOTES.map(id => {
       const Icon = emoteIcons[id];
       return <button

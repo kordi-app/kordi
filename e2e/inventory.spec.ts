@@ -225,6 +225,13 @@ test("world shortcuts switch windows, preserve discovery clues and return contro
   }
   await page.keyboard.press("Escape");
   await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await jumpUntilUp(page);
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(bar.getByRole("button", { name: "인벤토리" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await menu.click();
   await page.mouse.click(460, 255);

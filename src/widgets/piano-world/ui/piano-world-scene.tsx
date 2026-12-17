@@ -646,7 +646,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
           {!isMobile && <StatusStack region={region} info={presenceInfo} audio={audio.audio} copy={copy} />}
           {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
           {!atWater && <>
-            <EmoteBar emote={emote} onToggle={toggleEmote} copy={copy} />
+            <EmoteBar hunting={!!hunt} emote={emote} onToggle={toggleEmote} copy={copy} />
             <WorldInventory owner={owner} profile={{ name, appearance, session: hunt }}
               open={inventoryOpen} onOpenChange={changeInventory} returnFocus={inventoryReturnFocus} disabled={panel !== null} closeLabel={copy.close}
               guest={isGuest ? { appearance, unlocked: guestItems, onEquip: equipGuest } : undefined}
