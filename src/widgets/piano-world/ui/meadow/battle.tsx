@@ -215,7 +215,7 @@ export function Battle({
   useFrame(({ camera, size }, raw) => {
     const s = sim.current;
     const h = session.fight;
-    const dt = session.active && !document.hidden ? T.MathUtils.clamp(raw, 0, 0.05) : 0;
+    const dt = session.active ? T.MathUtils.clamp(raw, 0, 0.05) : 0;
     if (dt) {
       advance(session, s, dt, pet);
       session.damage.step(h, camera, size, motion.matches);

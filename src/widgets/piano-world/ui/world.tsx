@@ -289,7 +289,9 @@ export const World = memo(function World({ region, arrival, hunt, sound, playerP
     const dt = Math.min(rawDelta, 0.05);
     const s = sim.current;
     const knockedOut = !!hunt?.fight.down;
-    const keys = knockedOut ? stationary : input.current;
+    const huntPaused = !!hunt && !hunt.active;
+    const movementBlocked = knockedOut || huntPaused;
+    const keys = movementBlocked ? stationary : input.current;
 
     // Place the player before anything can use the previous region's platform.
     if (placedFor.current !== arrival) enterRegion(state.clock);
@@ -350,7 +352,7 @@ export const World = memo(function World({ region, arrival, hunt, sound, playerP
     walkEnv.island = terrain;
     walkEnv.props = solids;
     walkEnv.players = remotes.current.values();
-    if (knockedOut || (orbitMode === "paused" && !fishingReady)) {
+    if (movementBlocked || (orbitMode === "paused" && !fishingReady)) {
       s.vx = 0;
       s.vz = 0;
     }
@@ -371,15 +373,15 @@ export const World = memo(function World({ region, arrival, hunt, sound, playerP
     // --- jumping, falling, landing
     const ground = groundAt(region, s.pos.x, s.pos.z, s.pos.y);
     const jump = reused.jump;
-    // Drain a jump pressed while down so it cannot fire at the return gate.
-    if (knockedOut) s.jumpBuffer = 0;
-    jump.pressed = takeJump() && !knockedOut;
+    // Discard queued presses while down or in a menu, but preserve an airborne dodge.
+    if (movementBlocked) s.jumpBuffer = 0;
+    jump.pressed = takeJump() && !movementBlocked;
     jump.held = keys.jumpHeld;
     const fall = reused.fall;
     fall.course = course;
     fall.island = terrain;
     fall.drift = island ? SKY_DRIFT : null;
-    const landing = jumpAndFall(s, m, dt, ground, jump, fall);
+    const landing = huntPaused ? null : jumpAndFall(s, m, dt, ground, jump, fall);
     const interrupted = steering || (emote === "sit" && s.airborne) || hunt?.fight.swing || hunt?.fight.knockback.remaining || knockedOut;
     m.emote = interrupted ? null : emote;
     if (emote && interrupted) events.onEmoteCancel();

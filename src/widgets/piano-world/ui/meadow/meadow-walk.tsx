@@ -32,6 +32,7 @@ const stops = [
   { label: "귀환길", x: 0, z: 28, yaw: Math.PI },
 ];
 const overview = new T.Vector3(0, 3, 7);
+const stationary = idleInput();
 const env = { bounds: meadowBounds, course: null, island: meadowTerrain, props: [], players: [] };
 const directions: Record<string, "up" | "down" | "left" | "right"> = {
   KeyW: "up",
@@ -91,8 +92,8 @@ function Explore({
     bank: 0,
   });
   const element = useThree((s) => s.gl.domElement);
-  const { player, orbit, keys, session } = state;
-  const sim = useRef(player);
+  const { orbit, keys, session } = state;
+  const sim = useRef(state.player);
   useEffect(() => {
     const down = new Set<string>();
     const pointers = new Map<number, { x: number; y: number; move: boolean }>();
@@ -165,20 +166,23 @@ function Explore({
     };
   }, [element, keys, state, setPanorama]);
   useFrame(({ camera }, delta) => {
-    const dt = Math.min(0.045, delta);
+    const dt = Math.min(0.05, delta);
     const m = motion.current;
+    const player = sim.current;
+    const blocked = !session.active || !!session.fight.down;
+    if (blocked) player.vx = player.vz = player.jumpBuffer = 0;
     const { speed, travelHeading, inputHeading } = walk(
-      player, keys, dt, env, m, state.angles, session.active ? session.fight.knockback : undefined,
+      player, blocked ? stationary : keys, dt, env, m, state.angles, session.active ? session.fight.knockback : undefined,
     );
     const p = player.pos;
     const hit = terrainGround(meadowTerrain, p.x, p.z, p.y);
     const ground = { height: hit.height, midi: null, black: false, platform: null, solid: hit.index };
-    const landing = jumpAndFall(
+    const landing = !session.active ? null : jumpAndFall(
       player,
       m,
       dt,
       ground,
-      { pressed: keys.jump, held: keys.jumpHeld, buffer: JUMP_BUFFER },
+      { pressed: !blocked && keys.jump, held: !blocked && keys.jumpHeld, buffer: JUMP_BUFFER },
       env,
     );
     Object.assign(keys, { jump: false });
@@ -230,7 +234,7 @@ function Explore({
         shadow-camera-bottom={-26}
         shadow-camera-far={93}
       />
-      <Meadow player={panorama ? overview : player.pos} />
+      <Meadow player={panorama ? overview : state.player.pos} />
       <Battle session={session} sim={sim} pet={pet} sound />
       <KordiModel
         ref={avatar}

@@ -53,7 +53,10 @@ export function HuntHud({
     ? { cut: "Attack", chord: "Chord slash", health: "HP potion", focus: "FP potion" }
     : { cut: "기본 공격", chord: "화음 베기", health: "HP 물약", focus: "FP 물약" };
   useLayoutEffect(() => {
-    session.enable(true);
+    function syncVisibility() {
+      session.enable(!document.hidden);
+    }
+    syncVisibility();
     function key(e: KeyboardEvent) {
       if (e.type === "keyup") {
         if (matchesKey(e.code, huntKeys.cut)) session.release("keyboard");
@@ -80,13 +83,13 @@ export function HuntHud({
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", key);
     window.addEventListener("blur", clear);
-    document.addEventListener("visibilitychange", clear);
+    document.addEventListener("visibilitychange", syncVisibility);
     return () => {
       session.enable(false);
       window.removeEventListener("keydown", key);
       window.removeEventListener("keyup", key);
       window.removeEventListener("blur", clear);
-      document.removeEventListener("visibilitychange", clear);
+      document.removeEventListener("visibilitychange", syncVisibility);
     };
   }, [clear, session, onGesture]);
   return (

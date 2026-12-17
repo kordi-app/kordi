@@ -176,8 +176,40 @@ test("meadow gestures yield to jumps and attacks and stay clear of the health ba
     await expect(sit).toHaveAttribute("aria-pressed", "false");
     if (action === "KeyK") {
       const skill = page.locator("[data-action=chord]");
+      const fp = page.getByRole("meter", { name: "FP" });
+      await expect(fp).toHaveAttribute("value", "28");
+      await expect(skill).toBeEnabled();
+      await page.keyboard.press("KeyK");
+      await expect(fp).toHaveAttribute("value", "16");
+      await expect(skill).toBeEnabled();
+      await page.keyboard.press("KeyK");
+      await expect(fp).toHaveAttribute("value", "4");
       await expect(skill).toBeDisabled();
       await expect(skill).toBeEnabled();
     }
   }
+});
+
+test("a meadow dodge pauses with combat while the equipment window is open", async ({ page }) => {
+  await joinAsMember(page);
+  await openWorld(page, "meadow");
+  await expect(page.getByRole("meter", { name: "HP" })).toBeVisible();
+  const ground = (await where(page)).y;
+  await page.keyboard.down("Space");
+  try {
+    await page.waitForFunction(y => window.__kordi!.pos.y > y + .4, ground);
+    await page.keyboard.press("KeyU");
+    await expect(page.getByRole("dialog", { name: "장비창" })).toBeVisible();
+  } finally {
+    await page.keyboard.up("Space");
+  }
+  const paused = await where(page);
+  expect(paused.y).toBeGreaterThan(ground + .4);
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 12; frame++) await new Promise(requestAnimationFrame);
+  });
+  expect(await where(page)).toEqual(paused);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !window.__kordi!.airborne);
+  expect((await where(page)).y).toBeCloseTo(ground);
 });

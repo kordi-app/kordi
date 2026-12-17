@@ -128,7 +128,7 @@ function buildTrail() {
 export function BladeTrail({ blade, session }: { blade: RefObject<T.Mesh | null>; session: Session }) {
   const trail = useBuilt(buildTrail);
   useFrame(() => {
-    if (blade.current && session.active && !document.hidden) trail.step(blade.current, session.fight.swing);
+    if (blade.current && session.active) trail.step(blade.current, session.fight.swing);
   });
   return <primitive object={trail.mesh} />;
 }

@@ -94,6 +94,27 @@ describe("Windflower Meadow combat", () => {
     expect(rolls).toHaveLength(0);
   });
 
+  it.each([3, 4])("sends the pet to a surviving slash target when the closest slime (%i) dies", (id) => {
+    const { h, run, hits } = trial(3, -13);
+    h.slimes[id].hp = 1;
+    h.slimes[id].z = -16;
+    h.buffer = "chord";
+    run(.5, true);
+    expect(hits.map(hit => [hit.source, hit.target])).toEqual([
+      ["player", 3], ["player", 4], ["pet", id === 3 ? 4 : 3],
+    ]);
+  });
+
+  it("keeps hit feedback without spending the pet's attack if the whole group dies", () => {
+    const { h, run, hits, impacts } = trial(3, -13);
+    h.slimes[3].hp = h.slimes[4].hp = 1;
+    h.buffer = "chord";
+    run(.5, true);
+    expect(impacts()).toBe(1);
+    expect(hits.map(hit => hit.fatal)).toEqual([true, true]);
+    expect(h.petReady).toBe(0);
+  });
+
   it("spawns on walkable ground and never attacks a passerby", () => {
     const { h, run, hits } = trial();
     for (const s of h.slimes)

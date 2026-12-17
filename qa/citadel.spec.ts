@@ -28,7 +28,9 @@ test("two riders share automatic freight through a jump, a late join and the ret
     for (const p of [page, peer]) await expect.poll(async () => (await lift(p))?.shared).toBe(true);
     await teleport(page, { x: freight.x - 0.75, y: freight.low, z: freight.z });
     await teleport(peer, { x: freight.x + 0.75, y: freight.low, z: freight.z });
-    await peer.waitForFunction((low) => window.__kordi!.lift!.y === low, freight.low);
+    // Joining just after departure can leave almost a full cycle before boarding.
+    const cycle = 2 * (freight.durationMs + freight.dwellMs);
+    await peer.waitForFunction((low) => window.__kordi!.lift!.y === low, freight.low, { timeout: cycle });
     await peer.waitForFunction((low) => window.__kordi!.lift!.y > low + 2, freight.low);
     const trip = (await lift(peer))!.startedAt;
     for (const p of [page, peer]) {

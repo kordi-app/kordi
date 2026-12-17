@@ -212,7 +212,8 @@ function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
       const d = distance(p, s);
       if (!s.hp || d > reach.chord || (d > .001 && dot(p, s, swing.yaw) < d * Math.cos(reach.sector))) continue;
       hurt(h, s, p, h.limits.skillDamage, false);
-      if (!target || distance(target, p) > d) target = s;
+      // Keep a fatal contact for feedback, but send the pet to the closest survivor.
+      if (!target || (s.hp && (!target.hp || d < distance(target, p)))) target = s;
     }
   } else {
     target = cutTarget(h, p, swing.yaw, swing.stage);
