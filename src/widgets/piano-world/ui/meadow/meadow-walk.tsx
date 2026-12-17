@@ -231,7 +231,7 @@ function Explore({
         shadow-camera-far={93}
       />
       <Meadow player={panorama ? overview : player.pos} />
-      <Battle session={session} sim={sim} pet={pet} english={false} sound />
+      <Battle session={session} sim={sim} pet={pet} sound />
       <KordiModel
         ref={avatar}
         scale={1.6}

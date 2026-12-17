@@ -3,6 +3,7 @@ import { initialGrowth, remaining } from "../character-stats";
 import {
   applyStats,
   restorePotion,
+  formingTime,
   roamRadius,
   createHunt,
   flight,
@@ -20,6 +21,8 @@ import { buildTerrain, terrainBlocked } from "./terrain";
 function trial(x = 0, z = 10) {
   const h = createHunt();
   const p = { x, z, y: 0 };
+  // Start the combat trials after the field has populated, before moving into range.
+  stepHunt(h, formingTime, { x: 0, y: 0, z: 28 }, 0, false);
   h.facing = Math.PI;
   const hits: Hit[] = [];
   let impacts = 0;

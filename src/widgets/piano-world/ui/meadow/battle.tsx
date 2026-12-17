@@ -3,7 +3,7 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import * as T from "three";
 import { createHuntAudio } from "../../audio/meadow";
 import { entrance, fieldHeight } from "../../engine/meadow";
-import { crouch, slimeStats, stepHunt, windup, type Hunt } from "../../engine/meadow-hunt";
+import { crouch, formingTime, stepHunt, windup, type Hunt } from "../../engine/meadow-hunt";
 import { placePlayer, type PlayerSim } from "../../engine/player";
 import { HallModelLoader } from "../hall-model-loader";
 import { useWorldModelUrl } from "../world-model-url";
@@ -35,7 +35,7 @@ export function Sword({ session }: { session: Session }) {
   );
 }
 
-function buildBattle(source: T.Group, h: Hunt, english: boolean) {
+export function buildBattle(source: T.Group, h: Hunt) {
   const group = new T.Group();
   group.name = "Windflower encounter";
   const light = new T.MeshBasicMaterial({ vertexColors: true });
@@ -55,7 +55,7 @@ function buildBattle(source: T.Group, h: Hunt, english: boolean) {
       "diffuseColor.a *= 1.0 - smoothstep(.48, 1., length(groundPoint));\n#include <opaque_fragment>",
     );
   };
-  const ripple = buildEffects(group, english);
+  const ripple = buildEffects(group);
   const actors = h.slimes.map((s) => {
     const holder = new T.Group();
     const body = new T.Group();
@@ -107,15 +107,13 @@ function buildBattle(source: T.Group, h: Hunt, english: boolean) {
     const face = new T.Mesh(geometry(source, "Sprout"), features);
     const shade = new T.Mesh(ground, shadow);
     shade.renderOrder = -1;
-    const label = ripple.label();
     body.add(heart, shell, face);
     holder.add(body, shade);
     group.add(holder);
     return {
       update(p: PlayerSim["pos"]) {
         const d = Math.hypot(s.x - p.x, s.z - p.z);
-        holder.visible = !!s.hp && d < 32;
-        label.visible = holder.visible && d < 9;
+        holder.visible = d < 32 && s.dead < formingTime;
         if (!holder.visible) return;
         const y = fieldHeight(s.x, s.z);
         const hit = s.hurt / 0.25;
@@ -124,26 +122,36 @@ function buildBattle(source: T.Group, h: Hunt, english: boolean) {
         const hop = s.hop;
         const load = hop ? T.MathUtils.smoothstep(hop.age, 0, crouch) : 0;
         const lift = hop ? T.MathUtils.smoothstep(hop.age, crouch, crouch + 0.095) : 0;
+        const { height, bounce } = s;
         const squash =
-          0.046 * Math.sin(t) - 0.45 * prep - 0.15 * (load - lift) - (0.26 * s.bounce) / 0.28
-          + (hop ? 0.43 : 0.18) * s.height - 0.24 * hit;
+          0.046 * Math.sin(t) - 0.45 * prep - 0.15 * (load - lift) - (0.26 * bounce) / 0.28
+          + (hop ? 0.43 : 0.18) * height - 0.24 * hit;
         const stretch = Math.max(0.38, 1 + squash);
         holder.position.set(s.x, y + 0.026, s.z);
-        body.position.y = s.height;
+        body.position.y = height;
         body.rotation.y = s.yaw + (s.aggro || hop ? 0 : 0.17 * Math.sin(t * 0.49));
-        body.rotation.x = hop ? 0.09 * s.height : 0;
-        body.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
+        body.rotation.x = hop ? 0.09 * height : 0;
+        // Spread a bead into a puddle, then spring up and settle on the same footprint.
+        // Use the whole body so the face, flower and heart stay attached at every size.
+        const phase = 1 - s.dead / formingTime;
+        const spread = T.MathUtils.smoothstep(phase, 0, 0.46);
+        const rise = T.MathUtils.smoothstep(phase, 0.18, 0.63);
+        const settle = s.dead > 0 ? 0.16 * rise * (1 - T.MathUtils.smoothstep(phase, 0.63, 1))
+          * Math.cos((phase - 0.63) * 13) : 0;
+        const width = spread * (1.07 - 0.07 * rise) / Math.sqrt(stretch + settle);
+        const size = 1 - T.MathUtils.smoothstep(d, 26, 32);
+        holder.scale.setScalar(size);
+        body.scale.set(width, (0.17 * spread + 0.83 * rise) * (stretch + settle), width);
         heart.position.set(
           0.084 * Math.sin(t - 0.6),
-          0.41 + 0.07 * Math.sin(t - 0.9) - 0.13 * s.height,
+          0.41 + 0.07 * Math.sin(t - 0.9) - 0.13 * height,
           0.29 + 0.09 * prep - 0.10 * lift,
         );
-        shade.scale.setScalar(0.75 - s.height * 0.21);
-        sway.value = 0.13 * Math.sin(t - 0.5) + 0.5 * s.bounce - 0.18 * s.height;
+        shade.scale.setScalar(spread * (0.75 - height * 0.21));
+        sway.value = 0.13 * Math.sin(t - 0.5) + 0.5 * bounce - 0.18 * height;
         rippleTime.value = hit;
         direction.value = s.impact;
         skin.emissive.setRGB(hit * 1.7 + 0.35 * prep, hit * 0.8, hit * 0.36);
-        if (label.visible) ripple.updateLabel(label, s.x, y + 1.96 + s.height, s.z, s.hp / slimeStats.hp);
       },
       dispose() {
         features.dispose();
@@ -153,9 +161,9 @@ function buildBattle(source: T.Group, h: Hunt, english: boolean) {
   });
   return {
     group,
-    step(p: PlayerSim["pos"], dt: number, camera: T.Camera) {
+    step(p: PlayerSim["pos"], dt: number) {
       for (const actor of actors) actor.update(p);
-      ripple.step(h, p, dt, camera);
+      ripple.step(h, p, dt);
     },
     dispose() {
       for (const actor of actors) actor.dispose();
@@ -186,24 +194,22 @@ export function Battle({
   session,
   sim,
   pet,
-  english,
   sound,
 }: {
   session: Session;
   sim: RefObject<PlayerSim>;
   pet: boolean;
-  english: boolean;
   sound: boolean;
 }) {
   const models = useShapes();
-  const view = useBuilt(() => buildBattle(models, session.fight, english));
+  const view = useBuilt(() => buildBattle(models, session.fight));
   const audio = useRef<ReturnType<typeof createHuntAudio> | null>(null);
   useEffect(() => {
     const bank = createHuntAudio();
     audio.current = bank;
     return () => bank.dispose();
   }, []);
-  useFrame(({ camera }, raw) => {
+  useFrame((_, raw) => {
     const s = sim.current;
     const h = session.fight;
     const dt = session.active && !document.hidden ? T.MathUtils.clamp(raw, 0, 0.05) : 0;
@@ -211,7 +217,7 @@ export function Battle({
       advance(session, s, dt, pet);
       if (sound) audio.current?.step(h);
     }
-    view.step(s.pos, dt, camera);
+    view.step(s.pos, dt);
   }, -0.5);
   return <primitive object={view.group} />;
 }

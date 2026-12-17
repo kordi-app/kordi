@@ -29,13 +29,15 @@ export type Hit = Point & {
 };
 export type Slime = ReturnType<typeof spawn>;
 
+// The last part of the existing six-second wait is visible but non-interactive.
+export const formingTime = 0.72;
 function spawn(x: number, z: number, id: number) {
   return {
     id,
     x,
     z,
     home: { x, z },
-    hp: slimeStats.hp,
+    hp: 0,
     yaw: 0,
     aggro: false,
     random: randomStream(7187 + id * 7919),
@@ -46,7 +48,7 @@ function spawn(x: number, z: number, id: number) {
     impact: 0,
     bounce: 0,
     height: 0,
-    dead: 0,
+    dead: formingTime,
     jump: null as (Point & { fromX: number; fromZ: number; age: number }) | null,
   };
 }
@@ -244,8 +246,12 @@ function hitPlayer(h: Hunt, s: Slime, p: Point) {
 
 function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
   if (!s.hp) {
-    s.dead -= dt;
-    if (s.dead <= 0) Object.assign(s, spawn(s.home.x, s.home.z, s.id));
+    const hidden = s.dead > formingTime;
+    const remaining = Math.max(0, s.dead - dt);
+    // Reset at the start of the visible return, discarding the last hit and jump pose.
+    if (hidden && remaining <= formingTime) Object.assign(s, spawn(s.home.x, s.home.z, s.id));
+    s.dead = remaining;
+    if (!remaining) s.hp = slimeStats.hp;
     return;
   }
   s.hurt = Math.max(0, s.hurt - dt);

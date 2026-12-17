@@ -606,7 +606,6 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
               region={region}
               arrival={arrival}
               hunt={hunt}
-              english={english}
               sound={audio.audio !== "off"}
               caughtFish={atWater ? hookFish : null}
               fishing={atWater ? fishing : undefined}

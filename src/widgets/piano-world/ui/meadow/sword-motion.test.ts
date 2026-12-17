@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createHunt, stepHunt } from "../../engine/meadow-hunt";
+import { createHunt, formingTime, stepHunt } from "../../engine/meadow-hunt";
 import { createSwordPose, swingPose } from "./sword-motion";
 
 const player = { x: 0, y: 1.66, z: 10 };
@@ -33,6 +33,7 @@ it("keeps the sword on the finishing side for the next cut and recovers after re
 it("does not snap to a slime behind the player or redirect an aimed skill", () => {
   for (const action of ["cut", "chord"] as const) {
     const h = createHunt();
+    stepHunt(h, formingTime, player, 0, false);
     h.buffer = action;
     for (let i = 0; i < 26; i++) stepHunt(h, .01, player, 0, false);
     expect(h.facing).toBe(0);
@@ -42,6 +43,7 @@ it("does not snap to a slime behind the player or redirect an aimed skill", () =
 
 it("uses movement to turn before impact and releases the locked direction on follow-through", () => {
   const h = createHunt();
+  stepHunt(h, formingTime, player, 0, false);
   h.intent = Math.PI;
   h.buffer = "cut";
   const tick = () => stepHunt(h, .01, player, 0, false);

@@ -120,7 +120,6 @@ interface WorldProps {
   arrival: Arrival;
   playerPos: THREE.Vector3;
   hunt?: Session;
-  english?: boolean;
   sound?: boolean;
   input: RefObject<InputState>;
   /** true once per jump press (reads and clears it) */
@@ -136,7 +135,7 @@ interface WorldProps {
  * region. All per-frame state lives in refs; React state only changes when
  * something visible does (the emote bubble, who's here).
  */
-export const World = memo(function World({ region, arrival, hunt, english, sound, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing, orbitMode }: WorldProps) {
+export const World = memo(function World({ region, arrival, hunt, sound, playerPos, input, takeJump, presence, display, events, fishing, fishCollection, caughtFish, fishingAim, fishingReady, streamFishing, orbitMode }: WorldProps) {
   const { remotes, others, sendPosition, takeBallNews, sendBall } = presence;
   const { emote, target, appearance, rewards, interaction, celebrate, awake, warpAwakening, skyFound, dreamFound, hasNecklace, cosmicCrown } =
     display;
@@ -892,7 +891,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
               #include <colorspace_fragment>
             }`} />
       </mesh>
-      {hunt && <Battle session={hunt} sim={sim} pet={!!appearance.pet} english={!!english} sound={!!sound} />}
+      {hunt && <Battle session={hunt} sim={sim} pet={!!appearance.pet} sound={!!sound} />}
       <KordiModel grip={hunt?.pose} weapon={hunt && <Sword session={hunt} />} catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {(flameCrown || maestro || (cosmicCrown && region.feature !== "cave")) ? (
         <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : maestro ? "#82ffe2" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />
