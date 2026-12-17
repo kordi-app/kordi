@@ -94,7 +94,7 @@ export const IslandScene = memo(function IslandScene({
         <PipeForest />
       </Zone>
       <Zone x={(CAVE.x0 + CAVE.x1) / 2} z={CLIFF.front} player={player} uncull={inspect}>
-        <HarpFalls hall={!inspect} />
+        <HarpFalls hall={!inspect} player={player} />
       </Zone>
       <IllusoryWall player={player} crowned={crowned} />
       <Zone x={STATUE.x} z={STATUE.z} player={player} uncull={inspect}>

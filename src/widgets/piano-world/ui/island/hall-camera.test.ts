@@ -54,7 +54,8 @@ it("preserves the tower steps, landings, summit and shore views at every heading
 
 it("only limits blocking architecture on the camera side and preserves the walking surface", () => {
   for (const player of [new Vector3(0, STAIRS[9].top, -50.8), new Vector3(-62, 0, -50)]) {
-    const { eye, aim, near } = frame(player);
+    const eye = new Vector3(), aim = new Vector3();
+    const near = followHall(createHallCamera(), eye, aim, player, player.y, 0, offset, 1 / 60);
     const planes = createForeground();
     updateForeground(planes, eye, aim, player.y, near);
     const hidden = (p: Vector3) => planes.every(plane => plane.distanceToPoint(p) < 0);

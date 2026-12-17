@@ -3,7 +3,7 @@ import { CAVE_PORTAL, CLIFF } from "../src/widgets/piano-world/engine/island";
 import { BUSHES, ISLAND_TERRAIN } from "../src/widgets/piano-world/engine/nature";
 import { REGIONS } from "../src/widgets/piano-world/engine/regions";
 import { terrainBlocked } from "../src/widgets/piano-world/engine/terrain";
-import { collectErrors, openWorld, teleport, waitForRegion, where } from "./world";
+import { collectErrors, jumpUntilUp, openWorld, teleport, waitForRegion, where } from "./world";
 
 test("Kordi stays visible while walking behind the harp waterfall", async ({ page }) => {
   const errors = collectErrors(page);
@@ -13,8 +13,10 @@ test("Kordi stays visible while walking behind the harp waterfall", async ({ pag
   });
   await openWorld(page, "hall");
   const start = { x: CAVE_PORTAL.x, y: 0, z: CLIFF.front + 5 };
+  const range = () => page.evaluate(() => window.__kordi!.walkView?.range);
   await teleport(page, start);
   await expect.poll(async () => (await where(page)).z).toBeCloseTo(start.z);
+  await expect.poll(range).toBeCloseTo(REGIONS.hall.camera[2]);
   await page.keyboard.down("ArrowUp");
   try {
     await page.waitForFunction(z => window.__kordi!.pos.z < z, CAVE_PORTAL.z + 4);
@@ -22,6 +24,10 @@ test("Kordi stays visible while walking behind the harp waterfall", async ({ pag
     await page.keyboard.up("ArrowUp");
   }
   expect((await where(page)).region).toBe("hall");
+  await expect.poll(range).toBeCloseTo(7);
+  await jumpUntilUp(page);
+  expect(await range()).toBeCloseTo(7);
+  await page.waitForFunction(() => !window.__kordi!.airborne);
   await expect.poll(() => page.evaluate(() => window.__kordi?.markerVisible)).toBe(false);
   await page.keyboard.down("ArrowUp");
   try {
@@ -40,6 +46,7 @@ test("Kordi stays visible while walking behind the harp waterfall", async ({ pag
   }
   expect((await where(page)).z).toBeLessThan(CLIFF.front);
   await expect.poll(() => page.evaluate(() => window.__kordi?.markerVisible)).toBe(false);
+  await expect.poll(range).toBeCloseTo(7);
   // Returning through the portal reuses the parsed trees from the first visit.
   expect(treeRequests).toBe(1);
   expect(errors).toEqual([]);

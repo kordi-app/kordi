@@ -8,7 +8,8 @@ import { CAVE, CLIFF, CRYSTALS, HARP, hash, islandHits } from "../../engine/isla
 import { POOL } from "../../engine/water";
 import { FallsSpray } from "./falls-spray";
 import { Cascade } from "./cascade";
-import { CrystalPassage } from "./crystal-passage";
+import { insidePassage, lookingOutThroughArch } from "./harp-camera";
+import { CrystalPassage, PassageLining } from "./crystal-passage";
 import { cascadeProfile } from "./cascade-shape";
 import { useHallFallsMeshes } from "./hall-falls-assets";
 import { grassTuft } from "./ground-plants";
@@ -58,9 +59,13 @@ function shardMaterial() {
   return material;
 }
 
-export function HarpFalls({ hall = false }: { hall?: boolean }) {
+export function HarpFalls({ hall = false, player }: { hall?: boolean; player?: THREE.Vector3Like }) {
   const models = useHallFallsMeshes();
   const foreground = useForeground(models);
+  const exterior = useRef<THREE.Group>(null);
+  const passage = useForeground();
+  const interior = useRef<THREE.Group>(null);
+  const mouth = useRef<THREE.Group>(null);
   const poolGeometry = useMemo(() => {
     if (models) return models.Ravine_Pool;
     const geometry = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2);
@@ -97,7 +102,15 @@ export function HarpFalls({ hall = false }: { hall?: boolean }) {
     return mergeParts(parts);
   }, [models]);
   useEffect(() => () => bankGrass.dispose(), [bankGrass]);
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
+    if (interior.current && exterior.current && mouth.current && player && hall) {
+      // Switch whole surfaces at the water. A clipped waterfall or cliff exposes the meadow.
+      const inside = insidePassage(player);
+      const exiting = lookingOutThroughArch(player, camera.position);
+      interior.current.visible = inside;
+      exterior.current.visible = !inside && !exiting;
+      mouth.current.visible = inside ? camera.position.z < CLIFF.front : !exiting;
+    }
     const now = clock.elapsedTime;
     strings.update(islandHits, now);
     CRYSTALS.forEach((_, i) => {
@@ -111,11 +124,13 @@ export function HarpFalls({ hall = false }: { hall?: boolean }) {
 
   const caveWidth = CAVE.x1 - CAVE.x0;
   return (
-    <group ref={foreground}>
-      <RavineCliff models={models} hall={hall} />
-      <FallsTrail />
-      <CrystalPassage />
-      <Cascade sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
+    <>
+      <group ref={exterior}>
+        <group ref={foreground}>
+          <RavineCliff models={models} hall={hall} />
+          <FallsTrail />
+        </group>
+      </group>
       <mesh geometry={bankGrass} receiveShadow>
         <meshStandardMaterial color="#88a66d" vertexColors side={THREE.DoubleSide} roughness={0.89} />
       </mesh>
@@ -123,33 +138,42 @@ export function HarpFalls({ hall = false }: { hall?: boolean }) {
         <meshStandardMaterial color="#9ba094" vertexColors roughness={0.93} />
       </mesh>}
       <Water kind="pool" geometry={poolGeometry} shore={POOL_SHORE} position={[POOL.x, POOL.level, POOL.z]} />
-      {/* mist rising and droplets thrown out where the water lands (one mesh, alive in its shader) */}
-      <FallsSpray position={[POOL.x, POOL.level, CLIFF.front + cascadeProfile(1).forward - 0.18]} halfWidth={caveWidth / 2} />
-      {/* The harp standing in the spray: carved wood, brass and glowing strings. */}
-      <group position={[0, 0, HARP_Z]}>
-        <primitive object={strings.mesh} />
-        <mesh geometry={harpWood} castShadow receiveShadow>
-          <meshStandardMaterial color="#8c472a" roughness={0.38} />
-        </mesh>
-        <mesh geometry={harpBrass}>
-          <meshStandardMaterial color={GOLD} roughness={0.32} metalness={0.42} />
-        </mesh>
+      <group ref={mouth}>
+        <Cascade sheet={models?.Cascade_Sheet} foam={models?.Cascade_Impact} x={POOL.x} front={CLIFF.front} top={CLIFF.top} level={POOL.level} width={caveWidth + 0.52} />
+        {/* mist rising and droplets thrown out where the water lands (one mesh, alive in its shader) */}
+        <FallsSpray position={[POOL.x, POOL.level, CLIFF.front + cascadeProfile(1).forward - 0.18]} halfWidth={caveWidth / 2} />
+        {/* The harp standing in the spray: carved wood, brass and glowing strings. */}
+        <group position={[0, 0, HARP_Z]}>
+          <primitive object={strings.mesh} />
+          <mesh geometry={harpWood} castShadow receiveShadow>
+            <meshStandardMaterial color="#8c472a" roughness={0.38} />
+          </mesh>
+          <mesh geometry={harpBrass}>
+            <meshStandardMaterial color={GOLD} roughness={0.32} metalness={0.42} />
+          </mesh>
+        </group>
       </group>
-      {/* singing crystals in the cave */}
-      {CRYSTALS.map((crystal, i) => (
-        <mesh
-          key={i}
-          ref={(el) => {
-            crystals.current[i] = el;
-          }}
-          position={[crystal.x, 0.75, crystal.z]}
-          scale={[0.45, 0.8, 0.45]}
-        >
-          <octahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={crystal.color} emissive={crystal.color} emissiveIntensity={0.6} roughness={0.15} />
-        </mesh>
-      ))}
-      <mesh geometry={shards} material={shardGlow} />
-    </group>
+      <group ref={interior} visible={!hall}>
+        <PassageLining hall={hall} />
+        <group ref={passage}>
+          <CrystalPassage />
+          {/* singing crystals in the cave */}
+          {CRYSTALS.map((crystal, i) => (
+            <mesh
+              key={i}
+              ref={(el) => {
+                crystals.current[i] = el;
+              }}
+              position={[crystal.x, 0.75, crystal.z]}
+              scale={[0.45, 0.8, 0.45]}
+            >
+              <octahedronGeometry args={[1, 0]} />
+              <meshStandardMaterial color={crystal.color} emissive={crystal.color} emissiveIntensity={0.6} roughness={0.15} />
+            </mesh>
+          ))}
+          <mesh geometry={shards} material={shardGlow} />
+        </group>
+      </group>
+    </>
   );
 }

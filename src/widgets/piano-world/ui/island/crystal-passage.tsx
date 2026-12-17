@@ -125,7 +125,6 @@ function starField() {
 }
 
 export function CrystalPassage() {
-  const map = useBuilt(slate);
   const stars = useBuilt(starField);
   const rocks = useBuilt(geode);
   return <>
@@ -133,12 +132,57 @@ export function CrystalPassage() {
       <planeGeometry args={[width, 4.8]} />
       <meshBasicMaterial map={stars} />
     </mesh>
+    <mesh geometry={rocks}>
+      <meshStandardMaterial vertexColors roughness={.36} emissive="#211836" />
+    </mesh>
+  </>;
+}
+
+// Solid backing behind the geode. The inward faces on the far side stay
+// visible even when the camera orbits outside the narrow passage.
+function lining() {
+  const faces: THREE.BufferGeometry[] = [];
+  const dark = new THREE.Color("#1c1835");
+  const violet = new THREE.Color("#393260");
+  const tone = new THREE.Color();
+  for (const side of [-1, 1]) {
+    const wall = new THREE.PlaneGeometry(28, 10, 64, 5).rotateY(-side * Math.PI / 2)
+      .translate(CAVE_PORTAL.x + side * (width / 2 + .28), 4.9, CLIFF.front);
+    const pos = wall.getAttribute("position");
+    const colors = [];
+    for (let i = 0; i < pos.count; i++) {
+      const j = i % (wall.parameters.widthSegments + 1);
+      const variation = hash(j, 29);
+      pos.setX(i, pos.getX(i) + side * (variation * .26 + .12 * hash(i, 7)));
+      tone.copy(dark).lerp(violet, variation * hash(i, 17));
+      colors.push(tone.r, tone.g, tone.b);
+    }
+    wall.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    faces.push(wall);
+  }
+  // Rise beyond the threshold so the meadow cannot poke through the foreground.
+  const base = new THREE.PlaneGeometry(36, 32, 1, 2).rotateX(-Math.PI / 2)
+    .translate(CAVE_PORTAL.x, 0, CLIFF.front + .4);
+  const pos = base.getAttribute("position");
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, .044 + Math.max(0, pos.getZ(i) - CLIFF.front - .4) * .22);
+  }
+  faces.push(paint(base, "#221e41"));
+  faces.push(paint(new THREE.PlaneGeometry(36, 12).translate(CAVE_PORTAL.x, 5.9, CAVE.back), "#1f1b3a"));
+  return mergeParts(faces);
+}
+
+/** Keep the floor and backing outside the camera's clipping group. */
+export function PassageLining({ hall }: { hall: boolean }) {
+  const map = useBuilt(slate);
+  const shell = useBuilt(lining);
+  return <>
     <mesh position={[CAVE_PORTAL.x, .055, CAVE.back + length / 2]} rotation-x={-Math.PI / 2}>
       <planeGeometry args={[width, length]} />
       <meshStandardMaterial map={map} emissiveMap={map} emissive="white" emissiveIntensity={.54} roughness={.31} />
     </mesh>
-    <mesh geometry={rocks}>
-      <meshStandardMaterial vertexColors roughness={.36} emissive="#211836" />
+    <mesh geometry={shell} visible={hall}>
+      <meshBasicMaterial vertexColors />
     </mesh>
   </>;
 }

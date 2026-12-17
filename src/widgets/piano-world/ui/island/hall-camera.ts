@@ -1,13 +1,14 @@
 import { MathUtils, Vector3, type Vector3Like } from "three";
-import { CAVE, CLIFF, TOWER, BELFRY } from "../../engine/island";
+import { CLIFF, TOWER, BELFRY } from "../../engine/island";
 import { terrainCameraBlocked } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
+import { insidePassage, passageWeight } from "./harp-camera";
 
 export function createHallCamera() {
   return { yaw: 0, height: 0, ready: false, chest: new Vector3() };
 }
 
-/** Keep the whole orbit rigid. Interpolating eye positions across a turn
+/** Compute the orbit from the damped heading. Interpolating eye positions across a turn
  * takes a shortcut through the middle of the orbit. */
 export function followHall(
   state: ReturnType<typeof createHallCamera>,
@@ -27,8 +28,10 @@ export function followHall(
   state.height = MathUtils.clamp(state.height, ground - 0.32, ground + 0.32);
   state.ready = true;
   const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
-  eye.set(x + offset.z * sin, state.height + offset.y, z + offset.z * cos);
-  aim.set(x - 1.2 * sin, state.height + 0.6, z - 1.2 * cos);
+  const passage = passageWeight(player) * MathUtils.smoothstep(CLIFF.front - z, -2.1, 2.8);
+  const range = MathUtils.lerp(offset.z, 7, passage);
+  eye.set(x + range * sin, state.height + MathUtils.lerp(offset.y, 5.1, passage), z + range * cos);
+  aim.set(x - 1.2 * sin, state.height + MathUtils.lerp(0.6, 0.92, passage), z - 1.2 * cos);
 
   const tower = Math.abs(x - TOWER.x) < 9 && Math.abs(z - TOWER.z) < 21 && y < TOWER.top + BELFRY.height;
   const falls = x > CLIFF.x0 - 12 && x < CLIFF.x1 + 10 && z < CLIFF.front + 15 && z > CLIFF.back - 21;
@@ -36,13 +39,9 @@ export function followHall(
 
   const pivot = state.chest.set(x, y + 1.42, z);
   const length = pivot.distanceTo(eye);
+  // Remove only the near side of the passage. Its solid lining stays intact.
+  if (insidePassage(player)) return length + 0.2;
   const dx = (eye.x - x) / length, dy = (eye.y - pivot.y) / length, dz = (eye.z - z) / length;
-  // The cascade is animated and has no collider. Start the visible part of
-  // the passage behind the water once the player enters the arch.
-  if (falls && y < 4.6 && x > CAVE.x0 && x < CAVE.x1 && z <= CLIFF.front && z >= CAVE.back && dz > 0) {
-    // Deeper in the cave the overhanging rock is closer than the water.
-    return length - Math.min(1.15, Math.max(0, CLIFF.front - z - 0.6) / dz);
-  }
   const step = 0.18;
   for (let d = step; d <= length + step; d += step) {
     const at = Math.min(d, length);
