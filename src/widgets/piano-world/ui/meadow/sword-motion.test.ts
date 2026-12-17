@@ -54,13 +54,13 @@ it("uses movement to turn before impact and releases the locked direction on fol
   h.intent = 0;
   for (let i = 0; i < 8; i++) tick();
   expect(Math.abs(h.facing)).toBeCloseTo(Math.PI);
-  expect(h.slimes[0].hp).toBe(20);
+  expect(h.slimes[0].hp).toBe(21);
   for (let i = 0; i < 25; i++) tick();
   expect(Math.cos(h.facing)).toBeGreaterThan(Math.cos(.5));
 });
 
 it.each([30, 60, 120])("lands each planted strike on the damage frame at %i fps", (fps) => {
-  const h = createHunt();
+  const h = createHunt(() => 0.5);
   stepHunt(h, formingTime, player, 0, false);
   const pose = createSwordPose();
   const dt = 1 / fps;

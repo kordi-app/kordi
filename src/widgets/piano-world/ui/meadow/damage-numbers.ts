@@ -33,9 +33,11 @@ export function createDamageNumbers() {
     for (const hit of h.hits) {
       if (hit.source === "slime") continue;
       const kind = hit.source === "pet" ? "pet" : h.swing?.stage === 3 ? "chord" : "cut";
-      const size = Math.round(Math.max(26, Math.min(36, height * .042)) * (kind === "pet" ? .78 : kind === "chord" ? 1.16 : 1));
+      const scale = kind === "pet" ? .78 : kind === "chord" ? 1.16 : 1;
+      const size = Math.round(Math.max(26, Math.min(36, height * .042)) * scale * (hit.critical ? 1.25 : 1));
       const node = document.createElement("span");
       node.dataset.kind = kind;
+      if (hit.critical) node.dataset.critical = "true";
       const text = String(hit.damage);
       node.dataset.amount = text;
       node.textContent = text;

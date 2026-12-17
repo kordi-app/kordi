@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { damageRange, initialGrowth, rollDamage } from "./character-stats";
+import { comboRange, cutPower, damageRange, initialGrowth, rollDamage } from "./character-stats";
 import { applyFishing, emptyFishingLedger, levelPrice, levelTotal } from "./lib/neon-fishing";
 
 it.each([[3, 2, 4], [10, 9, 11], [20, 18, 22], [36, 32, 40]])(
@@ -12,6 +12,16 @@ it.each([[3, 2, 4], [10, 9, 11], [20, 18, 22], [36, 32, 40]])(
     expect(rollDamage(power, 100, () => 0)).toBe(1);
   },
 );
+
+it("shows the full combo range and preserves average attack power as strength increases", () => {
+  expect(comboRange(10)).toEqual({ min: 8, max: 12 });
+  for (const attack of [10, 11, 15, 25, 36]) {
+    const cuts = [0, 1, 2].map(stage => cutPower(attack, stage));
+    expect(cuts.reduce((sum, power) => sum + power, 0)).toBe(attack * 3);
+    const ranges = cuts.map(damageRange);
+    expect(comboRange(attack)).toEqual({ min: ranges[0].min, max: ranges[2].max });
+  }
+});
 
 it("only quotes a positive increasing, configured level price", () => {
   expect(levelPrice(1, null)).toBeNull();

@@ -18,6 +18,7 @@ import { KordiFaceSample, type Appearance } from "@/entities/character";
 import {
   attributes,
   calculateStats,
+  comboRange,
   damageRange,
   initialGrowth,
   remaining,
@@ -35,7 +36,7 @@ const rows = {
   vigor: [Heart, "hp"],
   mind: [Droplet, "fp"],
   strength: [Sword, "attack"],
-  dexterity: [Feather, "skillCooldown"],
+  dexterity: [Feather, "critChance"],
   intelligence: [Sparkles, "skillDamage"],
 } as const;
 
@@ -132,10 +133,10 @@ function StatSheet({ profile, growth, onApply }: SheetProps) {
             const pending = draft[key] !== growth.attributes[key];
             const format = (value: number) => {
               if (effect === "attack" || effect === "skillDamage") {
-                const { min, max } = damageRange(value);
+                const { min, max } = effect === "attack" ? comboRange(value) : damageRange(value);
                 return `${min}–${max}`;
               }
-              return effect === "skillCooldown" ? t("seconds", { time: value.toFixed(2) }) : value;
+              return effect === "critChance" ? `${Number((value * 100).toFixed(2))}%` : value;
             };
             const stat = t(key);
             return (

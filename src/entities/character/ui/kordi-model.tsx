@@ -293,8 +293,10 @@ export const KordiModel = forwardRef<
             + .08 * swing * (1 - cutting), front + .17 * cutting).normalize();
           arm.quaternion.setFromUnitVectors(DOWN, armDirection);
           if (leftArm.current) {
-            leftArm.current.rotation.x -= 1.18 * grip.twist + .27 * cutting;
-            leftArm.current.rotation.z -= .62 * cutting;
+            const guard = 1 - cutting;
+            leftArm.current.position.set(-radius * .985, .733, .064);
+            leftArm.current.rotation.x -= .6 * guard + 1.18 * grip.twist + .27 * cutting;
+            leftArm.current.rotation.z -= .32 * guard + .62 * cutting;
           }
           bodyRotY = grip.twist;
           bodyRotZ -= 1.1 * grip.bank;

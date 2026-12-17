@@ -1,7 +1,7 @@
 import { lerpAngle } from "./physics";
 import { randomStream } from "./meadow";
 import economy from "@/shared/config/world-economy.json";
-import { calculateStats, initialGrowth, rollDamage, type Allocation } from "../character-stats";
+import { calculateStats, cutPower, initialGrowth, rollDamage, type Allocation } from "../character-stats";
 
 // Transient, per-player playtest. Nothing here grants inventory, currency or XP.
 export const slimeStats = { hp: 30, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
@@ -23,6 +23,7 @@ export type Swing = {
 };
 export type Hit = Point & {
   damage: number;
+  critical?: boolean;
   source: "pet" | "player" | "slime";
   target: number;
   fatal: boolean;
@@ -69,7 +70,6 @@ export function createHunt(damageRandom = Math.random) {
     fp: hunter.fp,
     health: 0,
     focus: 0,
-    cooldown: 0,
     recover: 0,
     time: 0,
     facing: 0,
@@ -94,7 +94,7 @@ export function createHunt(damageRandom = Math.random) {
 export type Hunt = ReturnType<typeof createHunt>;
 
 // Changing the build preserves health and focus ratios, including zero while down.
-// Leave the current attack, cooldown, slimes and potion counts untouched.
+// Leave the current attack, slimes and potion counts untouched.
 export function applyStats(h: Hunt, points: Allocation) {
   const next = calculateStats(points);
   if (next.hp !== h.limits.hp && h.hp > 0) h.hp = Math.max(1, Math.floor((h.hp * next.hp) / h.limits.hp));
@@ -106,10 +106,9 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const dot = (a: Point, b: Point, yaw: number) => (b.x - a.x) * Math.sin(yaw) + (b.z - a.z) * Math.cos(yaw);
 
 function begin(h: Hunt, player: Point, skill: boolean) {
-  if (skill && (h.cooldown > 0 || h.fp < hunter.skillCost)) return;
   if (skill) {
+    if (h.fp < hunter.skillCost) return;
     h.fp -= hunter.skillCost;
-    h.cooldown = h.limits.skillCooldown;
     h.recover = 1.6;
   }
   const stage = skill ? 3 : h.time <= h.comboUntil ? h.combo : 0;
@@ -142,9 +141,11 @@ function begin(h: Hunt, player: Point, skill: boolean) {
 }
 
 function hurt(h: Hunt, s: Slime, p: Point, power: number, pet: boolean) {
-  // Roll once per target at contact. The same HP loss drives the hit effect, even on a kill.
-  const damage = Math.min(s.hp, rollDamage(power, slimeStats.defense, h.damageRandom));
-  s.hp -= damage;
+  // Keep the full hit for the HUD even when only one HP remains.
+  const base = rollDamage(power, slimeStats.defense, h.damageRandom);
+  const critical = !pet && h.damageRandom() < h.limits.critChance;
+  const damage = critical ? Math.round(base * 1.5) : base;
+  s.hp = Math.max(0, s.hp - damage);
   s.hurt = 0.25;
   s.impact = Math.atan2(p.x - s.x, p.z - s.z) - s.yaw;
   if (s.hop) {
@@ -157,7 +158,7 @@ function hurt(h: Hunt, s: Slime, p: Point, power: number, pet: boolean) {
     s.dead = 6;
     s.jump = null;
   }
-  h.hits.push({ source: pet ? "pet" : "player", x: s.x, z: s.z, target: s.id, damage, fatal: !s.hp });
+  h.hits.push({ source: pet ? "pet" : "player", x: s.x, z: s.z, target: s.id, damage, critical, fatal: !s.hp });
 }
 
 function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
@@ -171,7 +172,7 @@ function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
     if (!target || distance(target, p) > d) target = s;
   }
   if (!target) return;
-  if (!skill) hurt(h, target, p, h.limits.attack, false);
+  if (!skill) hurt(h, target, p, cutPower(h.limits.attack, swing.stage), false);
   h.connected = true;
   h.freeze = swing.stage >= 2 ? 0.065 : 0.032;
   if (hasPet && target.hp && h.time >= h.petReady && !h.pet) {
@@ -305,7 +306,6 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
   h.started = h.connected = false;
   h.time += dt;
   h.invulnerable = Math.max(0, h.invulnerable - dt);
-  h.cooldown = Math.max(0, h.cooldown - dt);
   h.recover = Math.max(0, h.recover - dt);
   if (!h.recover) h.fp = Math.min(h.limits.fp, h.fp + dt * 2);
   if (h.down) {

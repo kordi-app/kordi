@@ -31,6 +31,14 @@
   --mid: #7dffea;
   --base: #2fdae1;
 }
+.numbers span[data-critical] {
+  --ink: #51102a;
+  --edge: #cf2544;
+  --light: #fff3a3;
+  --mid: #ff9952;
+  --base: #ff4657;
+  filter: drop-shadow(0 0 .12em #ff973dcc);
+}
 /* The face sits just above the coloured bevel and the dark outer stroke. */
 .numbers span::before {
   content: attr(data-amount);
@@ -158,15 +166,6 @@
   bottom: 2px;
   right: 4px;
   font-size: 15px;
-}
-.actions b {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: #121b2377;
-  border-radius: inherit;
-  font-size: 20px;
 }
 .down {
   position: absolute;

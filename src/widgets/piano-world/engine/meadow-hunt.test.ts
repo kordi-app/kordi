@@ -37,37 +37,52 @@ function trial(x = 0, z = 10, random = () => 0.5) {
 }
 
 describe("Windflower Meadow combat", () => {
-  it("rolls each cut on contact and reports only the HP lost on the last hit", () => {
-    const rolls = [0, 0.5, 0.999];
+  it("rolls power and critical chance at contact for each cut", () => {
+    const rolls = [0, 0.5, 0.5, 0.5, 0.999, 0.5];
     const { h, run, first, hits } = trial(0, 10, () => rolls.shift()!);
     h.held = true;
     run(0.1);
-    expect(rolls).toHaveLength(3);
+    expect(rolls).toHaveLength(6);
     run(1);
-    expect(hits.map(hit => hit.damage)).toEqual([9, 10, 11]);
+    expect(hits.map(hit => hit.damage)).toEqual([8, 10, 12]);
     expect(first.hp).toBe(0);
     expect(rolls).toHaveLength(0);
+  });
 
-    const last = trial(0, 10, () => 0.999);
-    last.first.hp = 2;
-    last.h.buffer = "chord";
-    last.run(0.3);
-    expect(last.hits).toMatchObject([{ damage: 2, fatal: true }]);
-    expect(last.first.hp).toBe(0);
+  it.each([["cut", 9], ["chord", 20]] as const)("shows full %s damage on a target with 1 HP", (action, damage) => {
+    const { first, h, run, hits } = trial();
+    first.hp = 1;
+    h.buffer = action;
+    run(0.3);
+    expect(hits).toMatchObject([{ damage, fatal: true }]);
+    expect(first.hp).toBe(0);
+  });
+
+  it("lets the pet finish a 1 HP slime without clipping the number or rolling a critical", () => {
+    const rolls = [0.5, 0.5, 0.5];
+    const { h, run, hits, first } = trial(0, 10, () => rolls.shift()!);
+    first.hp = 10;
+    h.buffer = "cut";
+    run(0.5, true);
+    expect(hits).toMatchObject([
+      { source: "player", damage: 9, fatal: false },
+      { source: "pet", damage: 3, fatal: true, critical: false },
+    ]);
+    expect(first.hp).toBe(0);
   });
 
   it("allows a fourth hit when three low rolls leave the slime alive", () => {
-    const { h, run, first, hits } = trial(0, 10, () => 0);
+    const { h, run, first, hits } = trial(0, 10, () => 0.1);
     h.held = true;
     run(1.06);
     expect(first.hp).toBe(3);
     run(0.6);
-    expect(hits.filter(hit => hit.source === "player").map(hit => hit.damage)).toEqual([9, 9, 9, 3]);
+    expect(hits.filter(hit => hit.source === "player").map(hit => hit.damage)).toEqual([8, 9, 10, 8]);
     expect(first.hp).toBe(0);
   });
 
   it("rolls independently for each slash target and again for the pet", () => {
-    const rolls = [0, 0.999, 0];
+    const rolls = [0, 0.5, 0.999, 0.5, 0];
     const { h, run, hits } = trial(3, -13, () => rolls.shift()!);
     h.buffer = "chord";
     run(0.5, true);
@@ -171,7 +186,7 @@ describe("Windflower Meadow combat", () => {
     run(0.16);
     expect(first.hop).toBeNull();
     expect(first.jump).toMatchObject({ x: p.x, z: p.z });
-    expect(first.hp).toBe(20);
+    expect(first.hp).toBe(21);
     p.z = 28;
     run(8);
     expect(first.aggro).toBe(false);
@@ -184,13 +199,13 @@ describe("Windflower Meadow combat", () => {
     run(0.1);
     expect(first.hp).toBe(30);
     run(0.05);
-    expect(first.hp).toBe(20);
+    expect(first.hp).toBe(21);
     run(0.4);
-    expect(first.hp).toBe(10);
+    expect(first.hp).toBe(11);
     run(0.5);
     h.held = false;
     expect(first.hp).toBe(0);
-    expect(hits.map((e) => e.damage)).toEqual([10, 10, 10]);
+    expect(hits.map((e) => e.damage)).toEqual([9, 10, 11]);
     expect(hits[2].fatal).toBe(true);
     run(6.1);
     expect(first.hp).toBe(30);
@@ -237,7 +252,9 @@ describe("Windflower Meadow combat", () => {
     expect(h.fp).toBe(hunter.fp - hunter.skillCost);
     h.buffer = "chord";
     run(0.35);
-    expect(impacts()).toBe(1);
+    expect(impacts()).toBe(2);
+    expect(h.fp).toBe(hunter.fp - 2 * hunter.skillCost);
+    expect(hits.map(e => e.damage)).toEqual([20, 20, 20, 20]);
     expect(h.slimes[5].jump).toBeNull();
   });
   it("leaves room between nearby slimes after landing a simultaneous attack", () => {
@@ -271,7 +288,7 @@ describe("Windflower Meadow combat", () => {
     h.buffer = "cut";
     run(0.5, true);
     expect(hits.map((e) => [e.target, e.source, e.damage])).toEqual([
-      [0, "player", 10],
+      [0, "player", 9],
       [0, "pet", 3],
     ]);
     const other = trial();
@@ -279,6 +296,19 @@ describe("Windflower Meadow combat", () => {
     other.run(0.2, true);
     other.run(0.3);
     expect(other.hits).toHaveLength(1);
+  });
+  it("chains buffered slashes immediately after each swing until FP runs out", () => {
+    const { h, run } = trial(0, 28);
+    h.buffer = "chord";
+    run(0.01);
+    for (const fp of [28, 16, 4]) {
+      expect(h.swing?.stage).toBe(3);
+      expect(h.fp).toBe(fp);
+      h.buffer = "chord";
+      run(0.56);
+    }
+    expect(h.swing).toBeNull();
+    expect(h.fp).toBe(4);
   });
   it("caps potion recovery and enforces the FP cost", () => {
     const { h, run } = trial();
@@ -356,21 +386,33 @@ describe("character attributes", () => {
     expect(remaining(4, { ...initialGrowth.attributes, vigor: 1, mind: 1 })).toBe(1);
   });
 
-  it("changes attack damage, slash damage and its interval without buffing pets", () => {
+  it("changes attack and slash damage without buffing pets", () => {
     const { h, run, hits } = trial();
     applyStats(h, { ...initialGrowth.attributes, strength: 2 });
     h.buffer = "cut";
     run(0.55, true);
-    expect(hits.map((hit) => hit.damage)).toEqual([12, 3]);
+    expect(hits.map((hit) => hit.damage)).toEqual([11, 3]);
 
     const sweep = trial(3, -13);
     applyStats(sweep.h, { ...initialGrowth.attributes, dexterity: 10, intelligence: 2 });
     sweep.h.buffer = "chord";
-    sweep.run(0.01);
-    expect(sweep.h.cooldown).toBe(2);
     sweep.run(0.5);
     expect(sweep.hits.map((hit) => hit.damage)).toEqual([24, 24]);
     expect(sweep.h.fp).toBe(hunter.fp - hunter.skillCost);
+  });
+
+  it("rolls criticals per player target, including the dexterity bonus", () => {
+    const rolls = [0.5, 0.049, 0.5, 0.05];
+    const { h, run, hits } = trial(3, -13, () => rolls.shift()!);
+    h.buffer = "chord";
+    run(0.3);
+    expect(hits).toMatchObject([{ damage: 30, critical: true }, { damage: 20, critical: false }]);
+
+    const cut = trial(0, 10, () => 0.1);
+    applyStats(cut.h, { ...initialGrowth.attributes, dexterity: 10 });
+    cut.h.buffer = "cut";
+    cut.run(0.5, true);
+    expect(cut.hits).toMatchObject([{ damage: 12, critical: true }, { damage: 2, critical: false }]);
   });
 
   it("keeps the same encounter, potion counts and depleted bars on account updates", () => {
@@ -379,11 +421,11 @@ describe("character attributes", () => {
     h.hp = 75;
     h.fp = 30;
     h.health = 2;
-    h.cooldown = 1.2;
+    h.recover = 1.2;
     first.hp = 20;
     applyStats(h, points);
     applyStats(h, points);
-    expect([h.hp, h.fp, h.health, h.cooldown, h.slimes[0].hp]).toEqual([90, 37.5, 2, 1.2, 20]);
+    expect([h.hp, h.fp, h.health, h.recover, h.slimes[0].hp]).toEqual([90, 37.5, 2, 1.2, 20]);
     restorePotion(h, "health");
     run(0.01);
     restorePotion(h, "focus");

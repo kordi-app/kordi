@@ -113,7 +113,7 @@ export function HuntHud({
             const potion = action === "health" || action === "focus";
             const blocked =
               view.down ||
-              (action === "chord" && (view.wait > 0 || view.fp < hunter.skillCost)) ||
+              (action === "chord" && view.fp < hunter.skillCost) ||
               (potion &&
                 (view.drinking ||
                   !view[action] ||
@@ -148,7 +148,6 @@ export function HuntHud({
                 <Glyph action={action} />
                 <kbd>{huntKeys[action]}</kbd>
                 {potion && <small>{view[action]}</small>}
-                {action === "chord" && view.wait > 0 && <b>{view.wait}</b>}
               </button>
             );
           })}

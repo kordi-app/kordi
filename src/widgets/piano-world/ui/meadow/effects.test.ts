@@ -68,6 +68,7 @@ it("shows actual sword and pet hits in the HUD, then expires them without showin
   try {
     numbers.attach(document.createElement("div"));
     tick(formingTime);
+    h.damageRandom = () => 0;
     h.facing = Math.PI;
     h.buffer = "cut";
     const expected: string[] = [];
@@ -78,6 +79,7 @@ it("shows actual sword and pet hits in the HUD, then expires them without showin
     }
     expect(h.hp).toBe(95);
     expect(created.map(node => node.dataset.kind)).toEqual(["cut", "pet"]);
+    expect(created.map(node => node.dataset.critical)).toEqual(["true", undefined]);
     expect(created.map(node => node.textContent)).toEqual(expected);
     expect(remove).toHaveBeenCalledTimes(2);
   } finally {

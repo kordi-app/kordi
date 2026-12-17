@@ -176,21 +176,8 @@ def sword():
 
 
 def grasp():
-    # The palm, curled fingertips and opposing thumb are one draw, tinted by
-    # Kordi's skin material. The fingers meet on the far side of the grip.
-    bead(-.029,.005,-.038,.190,.166,.153,"fffdfb",n=18)
-    for level, size in [(-.085,.90),(.003,1.),(.09,.96)]:
-        def curl(i,j,a):
-            t = i/14
-            angle = -1.55 + t*3.43
-            pad = (.1 + .9*sin(pi*t)**.32)*size
-            radius = .108 + .034*sin(pi*t) + .067*pad*cos(a)
-            shade = "ffece0" if sin(a) < -.8 else "fffdfb"
-            return (radius*cos(angle),level + .057*pad*sin(a)-.018*t,
-                    radius*sin(angle),shade)
-        rings(15,12,curl,reverse=True)
-    bead(-.089,.033,.102,.117,.075,.083,"fff8ee",-.47,n=16)
-    bead(-.022,.012,.150,.078,.064,.062,"fffdfb",-.21,n=14)
+    # Kordi's rounded arm already wraps the hilt. Only the thumb sits above it.
+    bead(-.071,.032,.082,.117,.075,.083,"fff8ee",-.47,n=16)
     finish("Grasp",True)
 
 

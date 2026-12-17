@@ -1,7 +1,9 @@
 import * as Tone from "tone";
 import type { Hunt } from "../engine/meadow-hunt";
 
-const takes = ["swing", "cut", "finish", "bounce"] as const;
+// Each swish peaks just before its stage's contact frame.
+const swings = ["swing", "upswing", "downswing", "chord"] as const;
+const takes = [...swings, "cut", "finish", "bounce"] as const;
 type Take = (typeof takes)[number];
 
 export function createHuntAudio() {
@@ -37,11 +39,8 @@ export function createHuntAudio() {
   return {
     step(h: Hunt) {
       const stage = h.swing?.stage ?? 0;
-      if (h.started) {
-        play("swing", [1.08, 1.23, 0.85, 0.76][stage], 0.32);
-        if (stage === 3) play("swing", 1.4, 0.19, 0.08);
-      }
-      if (h.connected) play(stage >= 2 ? "finish" : "cut", [1.02, 1.13, 0.91, 1.04][stage], 0.47);
+      if (h.started) play(swings[stage], 1, [0.36, 0.36, 0.415, 0.44][stage]);
+      if (h.connected) play(stage >= 2 ? "finish" : "cut", [1.02, 1.13, 0.91, 1.04][stage], stage >= 2 ? 0.41 : 0.33);
       if (h.hits.some((hit) => hit.source === "slime")) play("bounce", 0.86, 0.45);
       if (h.hits.some((hit) => hit.fatal && hit.source !== "slime")) play("bounce", 1.47, 0.4, 0.05);
     },

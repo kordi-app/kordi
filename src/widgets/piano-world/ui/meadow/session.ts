@@ -14,7 +14,6 @@ function read(h: Hunt, drinking = false, failed = false) {
     fp: Math.floor(h.fp),
     health: h.health,
     focus: h.focus,
-    wait: Math.ceil(h.cooldown),
     down: !!h.down,
   };
 }
@@ -92,7 +91,6 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
         old.fp !== Math.floor(fight.fp) ||
         old.health !== fight.health ||
         old.focus !== fight.focus ||
-        old.wait !== Math.ceil(fight.cooldown) ||
         old.down !== !!fight.down
       )
         stats.set(read(fight, drinking, failed));
