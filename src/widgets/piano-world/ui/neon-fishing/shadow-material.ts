@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { SHADOW_CACHE_RADIUS, SHADOW_SPACING, SWIM_STYLE } from "../../fishing-water";
 import { SEA_GRID_HEIGHT_GLSL, SEA_SURFACE_GLSL } from "../island/sea-surface";
 
+// fishMark.x holds normal, gold and pearl (0..2), then their striped variants.
+export const BELL_MARK = 3;
+
 // Elongated silhouettes bend in geometry space. Moving their UVs as well
 // would let the water stretch a fish as it crosses a ripple.
 const flexible = /* glsl */ `
@@ -106,7 +109,16 @@ const shadowFragment = /* glsl */ `
   varying float vContact;
   varying vec2 vWaterXZ;
 
+  // Two bars across the back, dark against gold and pearl, light on ordinary fish.
+  vec3 pondMark(vec3 ink, float along, float tint) {
+    if (vMark.x < ${BELL_MARK - .5}) return ink;
+    float distanceToBar = abs(abs(along - .07) - .095);
+    float stripe = 1.0 - smoothstep(.021, .045, distanceToBar);
+    return mix(ink, tint > .5 ? uInk : vec3(.99, .89, .61), stripe);
+  }
+
   void main() {
+    float tint = vMark.x > ${BELL_MARK - .5} ? vMark.x - ${BELL_MARK}.0 : vMark.x;
     vec2 p = (vUv - 0.5) * vec2(0.62, 1.12);
     float phase = dot(vWaterXZ, vec2(2.4, 4.1));
     float ripple = sin(phase - uTime * 2.1) * uMotion;
@@ -163,12 +175,12 @@ const shadowFragment = /* glsl */ `
       float slope = texture2D(uRelief,coord-vec2(.004,0.0)).g
                   - texture2D(uRelief,coord+vec2(.004,0.0)).g;
       float sheen = max(0.0,.56*back + .6*slope + .16*ripple);
-      vec3 ink = vMark.x > 1.5 ? vec3(.68,.85,.96) : vMark.x > .5 ? vec3(.90,.46,.075) : uInk;
-      vec3 glint = vMark.x > .5 ? vec3(.18,.14,.08) : vec3(.022,.092,.106);
+      vec3 ink = tint > 1.5 ? vec3(.68,.85,.96) : tint > .5 ? vec3(.90,.46,.075) : uInk;
+      vec3 glint = tint > .5 ? vec3(.18,.14,.08) : vec3(.022,.092,.106);
       vec3 color = ink * (.45 + .35*depth) + glint * sheen*sheen;
       float opacity = coverage*(.42+.39*sqrt(thickness))*(1.0-.38*depth);
       float cover = smoothstep(vMark.y-.08,vMark.y+.08,p.y);
-      gl_FragColor = vec4(color,opacity*cover*vFishOpacity);
+      gl_FragColor = vec4(pondMark(color, p.y, tint),opacity*cover*vFishOpacity);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       return;
@@ -253,9 +265,9 @@ const shadowFragment = /* glsl */ `
     }
     float silhouette = 1.0 - smoothstep(horse ? .78 : .64, 1.20, edge);
     float opacity = mix(0.46, 0.49, uStream) * (0.93 + 0.07 * ripple);
-    vec3 ink = vMark.x > 1.5 ? vec3(.68,.85,.96) : vMark.x > .5 ? vec3(.98,.53,.08) : uInk;
+    vec3 ink = tint > 1.5 ? vec3(.68,.85,.96) : tint > .5 ? vec3(.98,.53,.08) : uInk;
     float cover = smoothstep(vMark.y - .08, vMark.y + .08, p.y);
-    gl_FragColor = vec4(ink, silhouette * opacity * vFishOpacity * cover);
+    gl_FragColor = vec4(pondMark(ink, p.y, tint), silhouette * opacity * vFishOpacity * cover);
     if (vForm < -.5) {
       float grains = .67 + .33*sin(95.0*p.x + phase)*cos(79.0*p.y);
       gl_FragColor = vec4(.82,.64,.35, (1.0-smoothstep(.02,.3,length(p)))*grains*vFishOpacity);

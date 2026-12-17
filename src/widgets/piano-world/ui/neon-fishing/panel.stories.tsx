@@ -56,6 +56,12 @@ export const LineAtNorthPier: StoryObj<typeof meta> = {
 const streamOwner = "storybook-fishing-stream-shortcut";
 export const SummitPond: StoryObj<typeof meta> = {
   args: { kind: "hallSpringFishing", owner: "storybook-summit" },
+  play: async () => {
+    await userEvent.click(await screen.findByRole("button", { name: /이곳의 어종|Local fish guide/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /미발견 3번|Undiscovered species 3/ }));
+    await expect(await screen.findByText(/두 줄 무늬|two stripes/)).toBeVisible();
+    await expect(screen.queryByText(/금종송어|Bell trout/i)).not.toBeInTheDocument();
+  },
 };
 
 export const StreamReelsWithR: StoryObj<typeof meta> = {

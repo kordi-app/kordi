@@ -56,12 +56,21 @@ export function residentGeneration(home: FishShadow, at: number, replacements?: 
   return entry && entry.hour === schoolHour(home.cellX, home.cellZ, at) ? entry.generation : 0;
 }
 
+// The pond has just three homes. Space them a third of a turn apart on the
+// weighted table, then shift their replacements half a turn. Each pair of
+// generations samples six evenly spaced points with a fresh random rotation.
+// Mirror HarborSchools.springRoll. A neighbour's catch never moves this fish.
+function springRoll(home: CastTarget, hourSeed: number, generation: number) {
+  const slot = home.z < SPRING.z ? 0 : home.x < SPRING.x ? 1 : 2;
+  const rotation = mixSeed(hourSeed ^ Math.imul(generation >>> 1, 0x7f4a7c15)) / 0x1_0000_0000;
+  return (rotation + slot / 3 + (generation & 1) * .5) % 1;
+}
+
 /** A cell's first draw stays identical to the shared school. Later draws use the same weights. */
 export function shadowSpecies(site: FishingSite, shadow: Pick<FishShadow, "cellX" | "cellZ">, at: number, generation = 0): Fish {
   const hour = schoolHour(shadow.cellX, shadow.cellZ, at);
   const salt = site === "front" ? 0x27d4eb2d : site === "north" ? 0x165667b1 : 0x85ebca77;
-  const roll = mixSeed(Math.imul(shadow.cellX, 0x632be5ab) ^ Math.imul(shadow.cellZ, 0x9e3779b1)
-    ^ Math.imul(hour, 0x94d049bb) ^ salt ^ Math.imul(generation, 0x7f4a7c15)) / 0x1_0000_0000;
+  const hourSeed = Math.imul(hour, 0x94d049bb) ^ salt;
   const home = shadowAtCell(shadow.cellX, shadow.cellZ);
   let habitat: string | undefined;
   if (home && site === "stream") {
@@ -71,6 +80,9 @@ export function shadowSpecies(site: FishingSite, shadow: Pick<FishShadow, "cellX
     const bed = fishingHabitat(false, home);
     if (bed !== "open") habitat = bed;
   }
+  const roll = home && habitat === "spring" ? springRoll(home, hourSeed, generation)
+    : mixSeed(Math.imul(shadow.cellX, 0x632be5ab) ^ Math.imul(shadow.cellZ, 0x9e3779b1)
+      ^ hourSeed ^ Math.imul(generation, 0x7f4a7c15)) / 0x1_0000_0000;
   const draw = (time: number) => seasonalFishAt(site, roll, time, habitat, home ? seaDistance(home.x, home.z) : 0);
   const start = hour * 3_600_000;
   const resident = draw(start);

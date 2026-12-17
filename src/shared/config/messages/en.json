@@ -151,6 +151,7 @@
     "habitat_open": "Open sea",
     "habitat_spring": "Summit pond",
     "foodTip": "Fish won’t steal their favorite food.",
+    "pondClue": "Look for a shadow with two stripes across its back. When it swims clear of the others, cast one body length ahead of it.",
     "collectionProgress": "Found {discovered}/{total} · Donated {donated} · Models {modeled}",
     "aquarium": "Grand Hall Aquarium",
     "collectionDisplay": "Find your donations and replicas at the aquarium on the way to Piano Beach.",
@@ -241,7 +242,7 @@
     "latestCatch": "Latest",
     "fieldNotes": {
       "minnow": "Place an insect ahead of the little shadow. Reel when the float dips under.",
-      "bellTrout": "Only found in the pond above Harp Falls. Cast an insect a body length ahead of its shadow.",
+      "bellTrout": "Only found in the pond above Harp Falls. Look for the two stripes on its back and cast an insect a body length ahead of it.",
       "trout": "Splashing can spook it. Aim an insect about a body length ahead.",
       "crucian": "Offer bottom bait to the round bronze fish. Watch for a deep pull.",
       "bitterling": "Find the pink shoal by day. Let it peck the insect until the float sinks.",

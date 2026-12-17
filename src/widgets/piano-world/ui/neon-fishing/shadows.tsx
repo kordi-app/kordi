@@ -22,7 +22,7 @@ import { escapeOffset, escapeTurn, feedingPose, routeHeading } from "../../lib/f
 import { SPLASH_MS } from "../../lib/fishing-encounter";
 import type { FishingSite } from "../../lib/neon-fishing";
 import type { FishCollection } from "../../lib/world-harbor-view";
-import { createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-material";
+import { BELL_MARK, createShadowLayer, SHADOW_CAP, uprightSeahorse } from "./shadow-material";
 import { excludeFromWaterReflection } from "../island/water-reflection";
 
 // Match the alphabetic layout in scripts/bake-fish-relief.mjs.
@@ -62,36 +62,54 @@ type RenderFish = FishShadow & TurnState & {
   entered: number;
   phase: number;
   followers?: ReturnType<typeof makeFollowers>;
+  resting?: { since: number; until: number };
   water: Water;
   profile: ShadowProfile;
   swim: number;
 };
 type SchoolCache = { x: number; z: number; site?: FishingSite; school: number; shadows: RenderFish[];
-  replacements?: FishCollection["replacements"] };
+  replacements?: FishCollection["replacements"]; shy?: FishCollection["shy"]; nextArrival?: number };
 
-function updateSchool(previous: SchoolCache, position: THREE.Vector3, site: FishingSite, school: number, now: number,
-  replacements?: FishCollection["replacements"]): SchoolCache {
+export function updateSchool(previous: SchoolCache, position: THREE.Vector3, site: FishingSite, school: number, now: number,
+  residents?: Pick<FishCollection, "shy" | "replacements">): SchoolCache {
+  const { replacements, shy } = residents ?? {};
   const { x, z } = position;
   if (previous.site === site && previous.school === school && previous.replacements === replacements
+    && previous.shy === shy && now < (previous.nextArrival ?? Infinity)
     && Math.hypot(x - previous.x, z - previous.z) <= SHADOW_CACHE_UPDATE) return previous;
 
   const priorByKey = previous.site === site ? new Map(previous.shadows.map(f => [f.key, f])) : null;
-  const shadows = visibleSchool(site, position, school, true, replacements).map(fish => {
+  const shadows: RenderFish[] = [];
+  let nextArrival = Infinity;
+  // Keep the old route and its swimmers even if the next resident is solo or
+  // the cell is empty. Never manufacture followers when loading a saved cooldown.
+  if (shy) for (const [key, until] of Object.entries(shy)) {
+    if (until <= now) continue;
+    nextArrival = Math.min(nextArrival, until);
+    const prior = priorByKey?.get(key);
+    if (prior?.followers?.some(m => Number.isFinite(m.heading))) {
+      shadows.push({ ...prior, resting: { since: prior.resting?.since ?? now, until } });
+    }
+  }
+  for (const fish of visibleSchool(site, position, school, true, replacements)) {
+    if ((shy?.[fish.key] ?? 0) > now) continue;
     const base = SHADOW_PROFILES[fish.species];
     const sample = specimen(fish.species, fish.key, school, fish.generation);
-    const tint = sample.color === "pearl" ? 2 : sample.color === "gold" ? 1 : 0;
+    // The pond's two bars are independent of the specimen's rare colour.
+    const color = sample.color === "pearl" ? 2 : sample.color === "gold" ? 1 : 0;
+    const tint = fish.species === "bellTrout" ? color + BELL_MARK : color;
     const profile = shadowSize(fish.species, sample.mm);
     const hiding = FISH[fish.species].role === "shelter" && onFishingReef(fish, 2);
     const prior = priorByKey?.get(fish.key);
-    const same = prior?.species === fish.species && prior.generation === fish.generation;
+    const same = prior?.species === fish.species && prior.generation === fish.generation && !prior.resting;
     const phase = fish.facing * 3.7 + fish.cellX * 5.13 + fish.cellZ * 2.77;
     const followers = same ? prior.followers : FISH[fish.species].role === "school" ? makeFollowers(phase) : undefined;
-    return { ...fish, tile: tileOf.get(base)!, profile, tint, hiding, phase, followers, entered: same ? prior.entered : now,
+    shadows.push({ ...fish, tile: tileOf.get(base)!, profile, tint, hiding, phase, followers, entered: same ? prior.entered : now,
       detour: same ? prior.detour : undefined,
       centre: same ? prior.centre : undefined, heading: same ? prior.heading : undefined, yawRate: same ? prior.yawRate : 0,
-      tailBank: same ? prior.tailBank : 0, swim: shadowSwimStyle(profile) };
-  });
-  return { x, z, site, school, shadows, replacements };
+      tailBank: same ? prior.tailBank : 0, swim: shadowSwimStyle(profile) });
+  }
+  return { x, z, site, school, shadows, replacements, shy, nextArrival };
 }
 
 export function FishingShadows({ position, stream, fishing, collection }: {
@@ -160,7 +178,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       return;
     }
     const residents = collection?.expired && now > collection.expired.end ? collection.expired : collection;
-    cache.current = updateSchool(cache.current, position, site, school, now, residents?.replacements);
+    cache.current = updateSchool(cache.current, position, site, school, now, residents);
     const { shadows } = cache.current;
     const { transform, marks, opacity, form, swimStyle, material: shader } = assets;
     const reduced = state?.reduced ?? reduceMotion.current;
@@ -219,7 +237,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       layer!.setMatrixAt(count, transform);
       if (debugSeam && debugSeam.traceShadow && spine && "key" in spine && spine.key === debugSeam.traceShadow) {
         const matrix = transform.elements;
-        debugSeam.onShadow?.(tiles[tile], matrix[12], matrix[14], matrix[8], matrix[10]);
+        debugSeam.onShadow?.(tint >= BELL_MARK ? "bellTrout" : tiles[tile], matrix[12], matrix[14], matrix[8], matrix[10]);
       }
       marks.setXY(count, tint, cover);
       form.setX(count, profile[0]);
@@ -236,9 +254,9 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       const matched = cue && (!leave || leave >= approachAt) && now >= approachAt && (cue.key ? cue.key === fish.key : Math.hypot(fish.x - cue.x, fish.z - cue.z) < .01);
       const returning = matched ? (leave ? smooth(elapsed, 1200, 2400) : 0) : 1;
       const schoolAlpha = reduced ? 1 : smooth(now - fish.entered, 0, 550);
-      const visibility = shadowCooldownOpacity(residents?.shy[fish.key], now) * schoolAlpha;
+      const visibility = fish.resting ? schoolAlpha : shadowCooldownOpacity(residents?.shy[fish.key], now) * schoolAlpha;
       if (visibility <= 0) continue;
-      const alpha = visibility * returning;
+      const alpha = fish.resting ? 0 : visibility * returning;
       const role = FISH[fish.species].role;
       // The rest of the shoal stays in the water when the lead fish takes the bait.
       if (alpha <= 0 && role !== "school") continue;
@@ -274,7 +292,7 @@ export function FishingShadows({ position, stream, fishing, collection }: {
       place(swam.x, swam.z, facing, fish.profile, fish.swim, role === "sand" ? alpha * .68 : alpha, fish.tint, cover, puff, fish.phase, fish.tile, (fish.yawRate ?? 0)*.31, fish);
       // The lead shadow is the catchable territory. Reserve one slot for every lead and the lure.
       if (fish.followers) {
-        const alarm = matched && leave ? elapsed
+        const alarm = fish.resting ? now - fish.resting.since : matched && leave ? elapsed
           : state?.encounter?.frightened?.includes(fish.key) ? now - state.castAt - SPLASH_MS : -1;
         for (const member of fish.followers) {
           const lag = member.lag;
@@ -285,8 +303,10 @@ export function FishingShadows({ position, stream, fishing, collection }: {
           const delta = Number.isFinite(previousHeading) ? member.heading - previousHeading : 0;
           const rate = Math.sin(delta) / Math.max(.001,dt);
           member.bank += (Math.max(-1, Math.min(1, rate*.24)) - member.bank) * (1-Math.exp(-dt*11));
+          // Dive one at a time just before the next resident can appear.
+          const fade = fish.resting ? smooth(fish.resting.until - now, lag * 2, lag * 2 + 1200) : 1;
           place(member.x, member.z, member.heading, fish.profile, fish.swim,
-            visibility * .78, 0, -1, member.size, member.phase, fish.tile, member.bank, member);
+            visibility * .78 * fade, 0, -1, member.size, member.phase, fish.tile, member.bank, member);
         }
       }
     }

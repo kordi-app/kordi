@@ -60,7 +60,7 @@ export function FishGuide({ site, spring = false, ledger, initialFish, now, busy
               <strong className="text-sm">{t("clueNumber", { number: species.indexOf(selected) + 1 })}</strong>
               <p>{t(`habitat_${habitat}`)} · {food}</p>
               <p>{activity}</p>
-              <p className={book.tip}>{t("foodTip")}</p>
+              <p className={book.tip}>{t(selected === "bellTrout" ? "pondClue" : "foodTip")}</p>
             </div>
           )}
           {known(selected) && (
