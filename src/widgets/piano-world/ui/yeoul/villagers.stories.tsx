@@ -6,8 +6,8 @@ import { Villagers } from "./villagers";
 
 const visitors = {
   광장: new Vector3(0, 0, 2),
-  루미: new Vector3(-0.5, 0, -3),
-  모아: new Vector3(2.36, 0, -1.12),
+  루미: new Vector3(-4.05, 0, -3.28),
+  모아: new Vector3(4, 0, -3),
 };
 
 function Visit() {
@@ -17,8 +17,8 @@ function Visit() {
       <div className="aspect-[2/1] overflow-hidden rounded-lg">
         <Canvas
           shadows flat
-          camera={{ position: [-3.75, 4.12, 7.65], fov: 22 }}
-          onCreated={({ camera }) => camera.lookAt(1.1, 1.45, -3.8)}
+          camera={{ position: [-1, 5, 12.5], fov: 27 }}
+          onCreated={({ camera }) => camera.lookAt(-0.4, 1.5, -4)}
         >
           <color attach="background" args={["#d4dac5"]} />
           <hemisphereLight args={["#fffaf6", "#ffebde", 1.9]} />

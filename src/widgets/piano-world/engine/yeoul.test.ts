@@ -1,19 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { groundAt } from "./physics";
+import { interactablesIn } from "./interactables";
+import { BODY_RADIUS, groundAt, resolveCircles } from "./physics";
 import { REGIONS, arrivalPoint, PORTAL_RADIUS } from "./regions";
 import { terrainBlocked, terrainDepenetrate } from "./terrain";
 import { TERRAINS } from "./terrains";
 import { bankHeight, bridgeTop, creekZ, villageTerrain, villageTrees, worktables } from "./yeoul";
 
 describe("the village beyond the drum valley", () => {
+  const shops = interactablesIn("yeoul");
+  const people = shops.map(({ x, z, solid }) => ({ x, z, radius: solid }));
+
+  it("keeps the crossroads open without shop prompts or collision pushes", () => {
+    // Follow the bridge straight north, both edges of the meadow trail, and the village street.
+    for (let i = 0; i <= 100; ++i) {
+      const t = i / 100;
+      for (const [x, z] of [
+        [0, -10 * t],
+        [4 * t - 1.45, -18 * t],
+        [4 * t + 1.45, -18 * t],
+        [-8 * t, 0],
+        [6 * t, -0.39 * t], // Stop just before the barrels outside the pharmacy.
+      ]) {
+        expect(terrainBlocked(villageTerrain, x, z, bankHeight(x, z)), `blocked at (${x}, ${z})`).toBe(false);
+        expect(resolveCircles(x, z, BODY_RADIUS, people).normal).toBeNull();
+        for (const shop of shops) {
+          expect(Math.hypot(x - shop.x, z - shop.z)).toBeGreaterThan(shop.radius);
+        }
+      }
+    }
+  });
+
   it("blocks the worktables and keeps both approaches from the square clear", () => {
     for (const { x, z } of Object.values(worktables)) {
       expect(terrainBlocked(villageTerrain, x, z, bankHeight(x, z))).toBe(true);
     }
-    for (const [x, z] of [[-.5, -3], [2.36, -1.12]]) {
+    for (const shop of shops) {
+      const distance = Math.hypot(shop.x, shop.z);
+      const reach = (shop.solid + BODY_RADIUS + shop.radius) / 2;
       for (let step = 0; step <= 20; ++step) {
-        const t = step / 20;
-        expect(terrainBlocked(villageTerrain, x * t, z * t, bankHeight(x * t, z * t))).toBe(false);
+        const t = (1 - reach / distance) * step / 20;
+        const x = shop.x * t, z = shop.z * t;
+        expect(terrainBlocked(villageTerrain, x, z, bankHeight(x, z)), `blocked at (${x}, ${z})`).toBe(false);
+        expect(resolveCircles(x, z, BODY_RADIUS, people).normal).toBeNull();
       }
     }
   });

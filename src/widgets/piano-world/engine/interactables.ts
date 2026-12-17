@@ -25,8 +25,8 @@ export interface InteractableDef {
 const FRONT = WHITE_L / 2 + 2.6;
 
 export const VILLAGERS = {
-  lumi: { x: -1.15, z: -4.85 },
-  apothecary: { x: 3.4, z: -2.75 },
+  lumi: { x: -5.6, z: -4.5 },
+  apothecary: { x: 5.62, z: -4.13 },
 } as const;
 
 export const INTERACTABLES: readonly InteractableDef[] = [

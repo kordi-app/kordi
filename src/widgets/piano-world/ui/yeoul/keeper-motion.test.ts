@@ -3,13 +3,21 @@ import { VILLAGERS } from "../../engine/interactables";
 import { keeperPose, moveKeeper } from "./keeper-motion";
 
 describe("Yeoul shopkeepers", () => {
-  it("only greets the visitor at the closer shop when both are in sight", () => {
-    const player = { x: 0.3, z: -3.1 };
+  it("leaves passersby on the meadow road alone and greets visitors at each shop", () => {
     const lumi = keeperPose(), moa = keeperPose();
-    moveKeeper(lumi, "lumi", player, 0.34, null, false, 0.1);
-    moveKeeper(moa, "apothecary", player, -0.57, null, false, 0.1);
+    const visit = (x: number, z: number) => {
+      moveKeeper(lumi, "lumi", { x, z }, 0.34, null, false, 0.1);
+      moveKeeper(moa, "apothecary", { x, z }, -0.57, null, false, 0.1);
+    };
+    visit(1, -4.5);
+    expect(lumi.near).toBe(false);
+    expect(moa.near).toBe(false);
+    visit(-4.05, -3.28);
     expect(lumi.near).toBe(true);
     expect(moa.near).toBe(false);
+    visit(4, -3);
+    expect(lumi.near).toBe(false);
+    expect(moa.near).toBe(true);
   });
 
   it("lets Lumi look up from the score, nod and go back to reading", () => {

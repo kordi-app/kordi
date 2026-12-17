@@ -20,8 +20,8 @@ export function bankHeight(x: number, z: number) {
 }
 
 export const villageTrees = [
-  [-5.35, -0.25, 1.26],
-  [5.85, 2.7, 0.88],
+  [-7.95, -7.75, 1.26],
+  [7.6, 2.7, 0.88],
   [15, -7, 0.92],
   [-16.5, -8, 1.04],
   [-5, -13, 0.87],
@@ -42,8 +42,8 @@ export const villageTrees = [
 ] as const;
 
 export const worktables = {
-  lumi: { x: -2.43, z: -5.88, top: 1.83 },
-  apothecary: { x: 5.08, z: -2.73, top: 1.79 },
+  lumi: { x: -7.25, z: -4.66, top: 1.83 },
+  apothecary: { x: 6.27, z: -2.6, top: 1.79 },
 } as const;
 
 const box = (x: number, z: number, w: number, d: number, top = 10): Solid => ({
