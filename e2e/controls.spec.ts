@@ -73,8 +73,13 @@ test("the hall label and emotes share the right edge and react to shortcuts", as
   const button = await center(clap);
   expect(label.x).toBeGreaterThan((await center(world)).x);
   expect(label.y).toBeLessThan(button.y);
-  await expect(clap).toHaveAttribute("aria-keyshortcuts", "2");
-  await page.keyboard.press("Digit2");
+  for (const [i, name] of ["손 흔들기", "박수", "춤", "앉기"].entries()) {
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toHaveAttribute("aria-keyshortcuts", String(i + 5));
+    await page.keyboard.press("Digit" + (i + 1));
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+  }
+  await page.keyboard.press("Digit6");
   await expect(clap).toHaveAttribute("aria-pressed", "true");
   await clap.click();
   await expect(clap).toHaveAttribute("aria-pressed", "false");
@@ -102,7 +107,7 @@ test("walking dims the region, channel, audio, emotes and shortcuts together unt
   const status = group.locator("[data-world-status]");
   const emotes = group.locator(":scope > div").filter({ has: page.getByRole("button", { name: "박수", exact: true }) });
   const label = group.locator(":scope > div").filter({ hasText: "달고래의 바다" });
-  const guide = bar.getByRole("button", { name: "도감" });
+  const menu = bar.getByRole("button", { name: "월드 메뉴" });
   const groups = [bar, emotes, label, status];
   const opacity = (value: string) => Promise.all(groups.map(el => expect(el).toHaveCSS("opacity", value)));
   await opacity("1");
@@ -118,7 +123,7 @@ test("walking dims the region, channel, audio, emotes and shortcuts together unt
     await opacity("1");
     await page.mouse.move(0, 0);
     await opacity("0.2");
-    await guide.hover();
+    await menu.hover();
     await opacity("1");
     await label.getByText("달고래의 바다", { exact: true }).hover();
     await opacity("1");
@@ -243,6 +248,7 @@ test.describe("touch joystick", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorld(page, "hall");
     const stick = page.getByRole("group", { name: "이동 조이스틱" });
+    await page.getByRole("button", { name: "월드 메뉴", exact: true }).tap();
     const help = page.getByRole("button", { name: "도움말", exact: true });
     const button = (await help.boundingBox())!;
     expect(button.y + button.height).toBeLessThanOrEqual((await stick.boundingBox())!.y);
@@ -263,7 +269,7 @@ test.describe("touch joystick", () => {
     const stick = await center(page.getByRole("group", { name: "이동 조이스틱" }));
     const start = { id: 1, ...stick };
     const held = { ...start, x: start.x + 24 };
-    const tap = { id: 2, ...await center(bar.getByRole("button", { name: "도감" })) };
+    const tap = { id: 2, ...await center(bar.getByRole("button", { name: "월드 메뉴" })) };
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [held] });
     await expect(bar).toHaveCSS("opacity", "0.2");
@@ -272,6 +278,7 @@ test.describe("touch joystick", () => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [held, tap] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [tap] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await bar.getByRole("button", { name: "도감" }).tap();
     const guide = page.getByRole("dialog", { name: "도감" });
     await guide.getByRole("button", { name: "닫기" }).tap();
     await expect(guide).toBeHidden();
@@ -289,6 +296,7 @@ test.describe("touch joystick", () => {
     const dialog = page.getByRole("dialog");
     await tapWithSecondThumb(cdp, stick, sit);
     await expect(sit).toHaveAttribute("aria-pressed", "true");
+    await tapWithSecondThumb(cdp, stick, page.getByRole("button", { name: "월드 메뉴", exact: true }));
     await tapWithSecondThumb(cdp, stick, page.getByRole("button", { name: "인벤토리", exact: true }));
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "닫기", exact: true }).tap();
@@ -307,6 +315,7 @@ test.describe("touch joystick", () => {
     const rod = page.getByRole("button", { name: /피아노 앞바다 낚시/ });
     const jump = page.getByRole("button", { name: "점프", exact: true });
     await expect(rod).toBeVisible();
+    await page.getByRole("button", { name: "월드 메뉴", exact: true }).tap();
     const guide = page.getByRole("button", { name: "도감", exact: true });
     const [guideBox, jumpBox] = await Promise.all([guide.boundingBox(), jump.boundingBox()]);
     expect(guideBox!.y + guideBox!.height).toBeLessThan(jumpBox!.y);

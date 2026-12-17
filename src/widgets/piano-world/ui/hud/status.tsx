@@ -88,7 +88,7 @@ export function StatusStack({
     <>
       <div className={overlay.place}>
         {region && <RegionLabel region={region} copy={copy} />}
-        <PresencePanel info={info} copy={copy} />
+        {(region?.id !== "meadow" || info.status !== "online") && <PresencePanel info={info} copy={copy} />}
       </div>
       <div className={overlay.status} data-world-status="">
         <div className={overlay.sound}>

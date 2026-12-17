@@ -11,7 +11,7 @@ import {
   trails,
   windmill,
 } from "./meadow";
-import { terrainBlocked, terrainGround } from "./terrain";
+import { terrainBlocked, terrainDepenetrate, terrainGround } from "./terrain";
 
 describe("Windflower Meadow", () => {
   it("keeps both trail loops, the return gate and the route through both clearings walkable", () => {
@@ -46,6 +46,17 @@ describe("Windflower Meadow", () => {
         }
       }
   });
+  it("recovers below the return trail without pushing the player past the edge of the map", () => {
+    const z = 32.5, y = 6;
+    expect(fieldHeight(0, z)).toBeGreaterThan(y + meadowTerrain.stepUp);
+    expect(terrainDepenetrate(meadowTerrain, 0, z, y)).toEqual({ x: 0, z });
+    expect(terrainGround(meadowTerrain, 0, z, y).height).toBeCloseTo(fieldHeight(0, z));
+    // Recovery concerns only the continuous ground. Props and water still block.
+    const lamp = landmarks.find((prop) => prop.kind === "Lamp")!;
+    const out = terrainDepenetrate(meadowTerrain, lamp.x, lamp.z, fieldHeight(lamp.x, lamp.z));
+    expect(Math.hypot(lamp.x - out.x, lamp.z - out.z)).toBeGreaterThan(lamp.radius);
+  });
+
   it("has no tree colliders in the field, along the trails or at the gate", () => {
     const kinds = new Set(landmarks.map((prop) => prop.kind));
     expect(kinds).toEqual(new Set(["Mill", "Lamp", "Wall", "Moss", "Pebble"]));

@@ -195,7 +195,7 @@ const water: Solid = {
   cameraContactOnly: true,
 };
 export const meadowTerrain = buildTerrain([
-  { foot: { shape: "box", x: 0, z: 0, w: 94, d: 94 }, heightAt: fieldHeight, top: 23, bottom: -1 },
+  { foot: { shape: "box", x: 0, z: 0, w: 94, d: 94 }, baseFloor: true, heightAt: fieldHeight, top: 23, bottom: -1 },
   water,
   ...landmarks.map(({ kind, x, z, radius }): Solid => ({
     foot: { shape: "circle", x, z, r: radius },

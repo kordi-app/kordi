@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { groundAt } from "./physics";
 import { REGIONS, arrivalPoint, PORTAL_RADIUS } from "./regions";
-import { terrainBlocked } from "./terrain";
+import { terrainBlocked, terrainDepenetrate } from "./terrain";
 import { TERRAINS } from "./terrains";
 import { bankHeight, bridgeTop, creekZ, villageTerrain, villageTrees } from "./yeoul";
 
@@ -25,6 +25,13 @@ describe("the village beyond the drum valley", () => {
       expect(groundAt(REGIONS[id], gate.x, gate.z, gate.y ?? 0).height).toBeCloseTo(gate.y ?? 0);
       expect(groundAt(REGIONS[id], x, z, y).height).toBeCloseTo(y);
     }
+  });
+
+  it("lifts a low arrival onto the bank instead of ejecting it past the village bounds", () => {
+    const x = 4, z = -14.5;
+    expect(bankHeight(x, z)).toBeGreaterThan(villageTerrain.stepUp);
+    expect(terrainDepenetrate(villageTerrain, x, z, 0)).toEqual({ x, z });
+    expect(groundAt(REGIONS.yeoul, x, z, 0).height).toBeCloseTo(bankHeight(x, z));
   });
 
   it("supports a continuous walk from the return portal to the meadow and back", () => {

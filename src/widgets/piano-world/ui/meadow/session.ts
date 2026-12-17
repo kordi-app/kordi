@@ -72,7 +72,7 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
     release() {
       fight.held = false;
     },
-    pose: { yaw: 0.55, pitch: -1.35, lean: 0 },
+    pose: { yaw: 1.04, pitch: 0.91, roll: -1.22, lean: 0, reach: 0 },
     publish() {
       const old = stats.get();
       if (

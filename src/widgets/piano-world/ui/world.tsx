@@ -904,7 +904,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
         </group>
       ) : null}
       <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat, display.tailoring)} /> : null}</group>
-      {others.map((other) => (
+      {region.id !== "meadow" && others.map((other) => (
         <RemoteKordi key={other.id} id={other.id} name={other.name} distanceLod={outdoors} remotes={remotes} course={course !== null} car={keep ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
       ))}
     </>

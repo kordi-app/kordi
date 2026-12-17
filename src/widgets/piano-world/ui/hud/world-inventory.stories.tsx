@@ -44,6 +44,8 @@ export const ItemBag: StoryObj<typeof meta> = {
 export const ControlsHelp: StoryObj<typeof meta> = {
   args: { open: null },
   play: async ({ canvas }) => {
+    const menu = canvas.getByRole("button", { name: /월드 메뉴|World menu/i });
+    await userEvent.click(menu);
     const help = canvas.getByRole("button", { name: /도움말|Help/i });
     await expect(help).toHaveAttribute("aria-keyshortcuts", "H");
     help.focus();
@@ -55,7 +57,7 @@ export const ControlsHelp: StoryObj<typeof meta> = {
     await userEvent.keyboard("{ArrowRight}{Enter}");
     await waitFor(() => expect(dialog.getByRole("tabpanel", { name: /터치|Touch/i })).toBeVisible());
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(help).toHaveFocus());
+    await waitFor(() => expect(menu).toHaveFocus());
   },
 };
 
@@ -73,6 +75,8 @@ export const Equipped: StoryObj<typeof meta> = {
 export const Shortcuts: StoryObj<typeof meta> = {
   args: { open: null },
   play: async ({ canvas }) => {
+    const menu = canvas.getByRole("button", { name: /월드 메뉴|World menu/i });
+    await userEvent.click(menu);
     const guide = canvas.getByRole("button", { name: /도감|Guide/i });
     await expect(guide).toHaveAttribute("aria-keyshortcuts", "B");
     guide.focus();
@@ -82,7 +86,7 @@ export const Shortcuts: StoryObj<typeof meta> = {
     await userEvent.click(pond);
     await waitFor(() => expect(dialog.getByRole("heading", { name: /폭포 정상 호수|Harp Falls Pond/i })).toBeVisible());
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(guide).toHaveFocus());
+    await waitFor(() => expect(menu).toHaveFocus());
   },
 };
 
@@ -101,6 +105,8 @@ export const Walking: StoryObj<typeof meta> = {
 export const GuestStats: StoryObj<typeof meta> = {
   args: { open: null },
   play: async ({ canvas }) => {
+    const menu = canvas.getByRole("button", { name: /월드 메뉴|World menu/i });
+    await userEvent.click(menu);
     const trigger = canvas.getByRole("button", { name: /능력치|Stats/i });
     await expect(trigger).toHaveAttribute("aria-keyshortcuts", "C");
     await userEvent.click(trigger);

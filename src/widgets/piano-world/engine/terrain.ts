@@ -21,6 +21,9 @@ export interface Solid {
   top: number;
   /** Continuous terrain uses the same height sampler for drawing and walking. */
   heightAt?: (x: number, z: number) => number;
+  /** A continuous base has no reachable underside. Resolve a low position upwards,
+   * never sideways to the edge of its map-sized footprint. */
+  baseFloor?: boolean;
   /** A walkable tread blends the rise between consecutive tread centres. */
   stair?: { dx: number; dz: number; rise: number; run: number; offset?: number };
   /** Anchor the view to the surrounding floor when standing on small details such as a rope. */
@@ -160,7 +163,7 @@ export function terrainGround(t: Terrain, x: number, z: number, y: number): { he
     if (absent(s)) continue;
     if (!overlaps(s.foot, x, z, t.footRadius)) continue;
     const top = surface(s, x, z);
-    if (top > y + (s.oneWay ? 0.01 : t.stepUp) || top < height) continue;
+    if (top < height || (!s.baseFloor && top > y + (s.oneWay ? 0.01 : t.stepUp))) continue;
     if (top === height && index !== null && !t.preferGround?.(s, t.solids[index], x)) continue;
     height = top;
     index = i;
@@ -216,7 +219,7 @@ export function terrainDepenetrate(t: Terrain, x: number, z: number, y: number) 
     let moved = false;
     for (const i of nearby(t, x, z, BODY_RADIUS)) {
       const s = t.solids[i];
-      if (!blocks(s, x, z, y, t.stepUp)) continue;
+      if (s.baseFloor || !blocks(s, x, z, y, t.stepUp)) continue;
       const f = s.foot;
       const dx = x - f.x;
       const dz = z - f.z;

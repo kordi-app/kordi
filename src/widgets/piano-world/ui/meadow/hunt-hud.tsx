@@ -5,9 +5,8 @@ import { PotionArt } from "../yeoul/potion-art";
 import { useStoreValue } from "@/shared/lib/react/value-store";
 import { hunter, type Action } from "../../engine/meadow-hunt";
 import type { Session } from "./session";
+import { huntKeys, matchesKey } from "../world-keys";
 import styles from "./hunt.module.css";
-
-const shortcuts = { cut: "J", chord: "K", health: "F", focus: "G" } as const;
 
 function Glyph({ action }: { action: Action }) {
   if (action === "health" || action === "focus") return <PotionArt item={action} size={38} />;
@@ -56,7 +55,7 @@ export function HuntHud({
     session.enable(true);
     function key(e: KeyboardEvent) {
       if (e.type === "keyup") {
-        if (e.code === "KeyJ") session.release();
+        if (matchesKey(e.code, huntKeys.cut)) session.release();
         return;
       }
       if (
@@ -70,8 +69,8 @@ export function HuntHud({
           e.target.closest("input,textarea,select,[contenteditable=true],[role=dialog],dialog"))
       )
         return;
-      for (const [action, letter] of Object.entries(shortcuts)) {
-        if (e.code !== "Key" + letter) continue;
+      for (const [action, letter] of Object.entries(huntKeys)) {
+        if (!matchesKey(e.code, letter)) continue;
         e.preventDefault();
         onGesture();
         void session.press(action as Action, true);
@@ -126,7 +125,7 @@ export function HuntHud({
                 disabled={blocked}
                 title={hint}
                 aria-label={hint}
-                aria-keyshortcuts={shortcuts[action]}
+                aria-keyshortcuts={huntKeys[action]}
                 onPointerDown={(e) => {
                   if (e.button !== 0) return;
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -145,7 +144,7 @@ export function HuntHud({
                 }}
               >
                 <Glyph action={action} />
-                <kbd>{shortcuts[action]}</kbd>
+                <kbd>{huntKeys[action]}</kbd>
                 {potion && <small>{view[action]}</small>}
                 {action === "chord" && view.wait > 0 && <b>{view.wait}</b>}
               </button>

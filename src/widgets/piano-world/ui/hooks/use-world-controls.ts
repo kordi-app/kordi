@@ -5,14 +5,15 @@ import { shouldIgnoreKey } from "@/shared/lib/dom/should-ignore-key";
 import { KEY_TO_DIRECTION } from "../../engine/physics";
 import { DirectionInput } from "../../engine/direction-input";
 
-const EMOTE_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4"];
+import { EMOTES } from "../../engine/interactables";
+import { emoteKeys, matchesKey } from "../world-keys";
 
 export const WORLD_SHORTCUTS = [
-  { kind: "help", key: "H", title: "help" },
   { kind: "inventory", key: "I", title: "inventory" },
   { kind: "equipment", key: "U", title: "equipmentWindow" },
   { kind: "stats", key: "C", title: "statsWindow" },
   { kind: "guide", key: "B", title: "guide" },
+  { kind: "help", key: "H", title: "help" },
 ] as const;
 export type InventoryWindow = (typeof WORLD_SHORTCUTS)[number]["kind"];
 
@@ -25,7 +26,7 @@ interface ControlHandlers {
   onTogglePerformance: () => void;
   /** E / Enter; return true if it did something (so the key is swallowed) */
   onInteract: () => boolean;
-  /** 1–4 */
+  /** 5–8 */
   onEmote: (index: number) => void;
   /** Escape; return true if it closed something */
   onEscape: () => boolean;
@@ -110,9 +111,10 @@ export function useWorldControls(handlers: ControlHandlers) {
       if (handlers.onInteract()) e.preventDefault();
       return;
     }
-    const emote = EMOTE_KEYS.indexOf(e.code);
+    const emote = EMOTES.findIndex(id => matchesKey(e.code, emoteKeys[id]));
     if (emote !== -1) {
-      handlers.onEmote(emote);
+      e.preventDefault();
+      if (!e.repeat) handlers.onEmote(emote);
       return;
     }
     if (e.code === "Space") {

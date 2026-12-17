@@ -65,11 +65,17 @@ test("a second device takes over the same member's single world character", asyn
 test("the village gate resumes in the meadow after Google login and admits a returning member directly", async ({ page }) => {
   const errors = collectErrors(page);
   const welcomes: string[] = [];
+  const meadowPeers: string[] = [];
   page.on("websocket", socket => {
     if (new URL(socket.url()).pathname !== "/ws/world") return;
     socket.on("framereceived", ({ payload }) => {
       const packet = JSON.parse(String(payload));
-      if (packet.t === "welcome") welcomes.push(packet.region);
+      if (packet.t === "welcome") {
+        welcomes.push(packet.region);
+        if (packet.region === "meadow") {
+          for (const player of packet.players) if (player.id !== packet.id) meadowPeers.push(player.id);
+        }
+      }
     });
   });
 
@@ -86,9 +92,15 @@ test("the village gate resumes in the meadow after Google login and admits a ret
   expect((await model).ok()).toBe(true);
   await waitForRegion(page, "meadow");
   await expect.poll(() => welcomes).toContain("meadow");
+  await expect(page.getByText(/명 접속 중$/)).toHaveCount(0);
   const entrance = await where(page);
   expect(entrance.z).toBeCloseTo(29.25);
   expect(entrance.y).toBeCloseTo(5.97);
+
+  // A position below the return hill used to get ejected past the south boundary.
+  await teleport(page, { x: 0, y: 6, z: 32.5 });
+  await expect.poll(async () => (await where(page)).z).toBeCloseTo(32.5);
+  await expect.poll(async () => (await where(page)).y).toBeGreaterThan(6.6);
 
   await page.keyboard.down("ArrowDown");
   await waitForRegion(page, "yeoul");
@@ -98,12 +110,15 @@ test("the village gate resumes in the meadow after Google login and admits a ret
   // The held down key can move the player a few frames before Playwright releases it.
   expect(Math.abs(village.z - (-14.5))).toBeLessThan(1);
   await expect.poll(() => welcomes.at(-1)).toBe("yeoul");
+  await expect(page.getByText(/명 접속 중$/)).toBeVisible();
 
   await page.keyboard.down("ArrowUp");
   await waitForRegion(page, "meadow");
   await page.keyboard.up("ArrowUp");
   await expect(prompt).toHaveCount(0);
   await expect.poll(() => welcomes.at(-1)).toBe("meadow");
+  await expect(page.getByText(/명 접속 중$/)).toHaveCount(0);
+  expect(meadowPeers).toEqual([]);
   expect(errors).toEqual([]);
 });
 

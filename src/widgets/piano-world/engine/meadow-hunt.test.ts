@@ -3,6 +3,7 @@ import { initialGrowth, remaining } from "../character-stats";
 import {
   applyStats,
   restorePotion,
+  roamRadius,
   createHunt,
   flight,
   hunter,
@@ -39,6 +40,45 @@ describe("Windflower Meadow combat", () => {
     expect(hits).toHaveLength(0);
     expect(h.hp).toBe(100);
   });
+  it("roams independently around each clearing without telegraphing or hurting a passerby", () => {
+    const { h, hits, run } = trial(0, 28);
+    const moved = new Set<number>();
+    let minGap = Infinity;
+    let farthest = 0;
+    for (let i = 0; i < 450; i++) {
+      run(0.1);
+      for (const s of h.slimes) {
+        const d = Math.hypot(s.x - s.home.x, s.z - s.home.z);
+        if (d > 0.7 && s.height > 0) moved.add(s.id);
+        farthest = Math.max(farthest, d);
+        for (const b of h.slimes)
+          if (b !== s) minGap = Math.min(minGap, Math.hypot(s.x - b.x, s.z - b.z));
+      }
+      expect(h.slimes.some(s => s.jump || s.aggro)).toBe(false);
+    }
+    expect(farthest).toBeLessThanOrEqual(roamRadius);
+    expect(minGap).toBeGreaterThan(1.6);
+    expect(moved.size).toBe(h.slimes.length);
+    expect(hits).toEqual([]);
+  });
+
+  it("interrupts an idle hop on hit and locks the retaliation to the player", () => {
+    const { h, p, run, first } = trial(0, 28);
+    run(0.56);
+    expect(first.height).toBeGreaterThan(0);
+    p.x = first.x;
+    p.z = first.z + 2;
+    h.buffer = "cut";
+    run(0.16);
+    expect(first.hop).toBeNull();
+    expect(first.jump).toMatchObject({ x: p.x, z: p.z });
+    expect(first.hp).toBe(20);
+    p.z = 28;
+    run(8);
+    expect(first.aggro).toBe(false);
+    expect(Math.hypot(first.x - first.home.x, first.z - first.home.z)).toBeLessThanOrEqual(roamRadius);
+  });
+
   it("waits until contact, chains three separate cuts and resets a defeated slime", () => {
     const { h, run, first, hits } = trial();
     h.held = true;

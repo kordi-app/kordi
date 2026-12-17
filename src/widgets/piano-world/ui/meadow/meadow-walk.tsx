@@ -278,7 +278,7 @@ export function MeadowWalk() {
           </button>
         </nav>
         <span className={styles.desk}>
-          WASD 이동　Shift 달리기　Space 점프　J 공격　K 화음 베기　F · G 물약
+          WASD 이동　Shift 달리기　Space 점프　J 공격　K 화음 베기　1 · 2 물약
         </span>
         <span className={styles.touch}>왼쪽을 밀어 이동　 오른쪽을 밀어 회전</span>
       </div>

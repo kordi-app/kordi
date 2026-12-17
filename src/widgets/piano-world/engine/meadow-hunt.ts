@@ -1,3 +1,4 @@
+import { randomStream } from "./meadow";
 import economy from "@/shared/config/world-economy.json";
 import { calculateStats, initialGrowth, type Allocation } from "../character-stats";
 
@@ -35,6 +36,9 @@ function spawn(x: number, z: number, id: number) {
     hp: slimeStats.hp,
     yaw: 0,
     aggro: false,
+    random: randomStream(7187 + id * 7919),
+    rest: 0.32 + (id * 0.43) % 1.1,
+    hop: null as (Point & { fromX: number; fromZ: number; age: number; duration: number }) | null,
     next: 0,
     hurt: 0,
     impact: 0,
@@ -130,6 +134,11 @@ function hurt(h: Hunt, s: Slime, p: Point, amount: number, pet: boolean) {
   s.hp -= damage;
   s.hurt = 0.25;
   s.impact = Math.atan2(p.x - s.x, p.z - s.z) - s.yaw;
+  if (s.hop) {
+    s.hop = null;
+    s.height = 0;
+    s.bounce = 0.14;
+  }
   s.aggro = true;
   if (!s.hp) {
     s.dead = 6;
@@ -155,6 +164,47 @@ function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
   if (hasPet && target.hp && h.time >= h.petReady && !h.pet) {
     h.pet = { id: target.id, due: h.time + 0.22 };
     h.petReady = h.time + 1.15;
+  }
+}
+
+// Small travelling hops have no telegraph, hitbox or damage. Reserve each
+// landing before takeoff so neighbours don't choose the same patch of grass.
+export const roamRadius = 2.35;
+export const crouch = 0.15;
+function wander(h: Hunt, s: Slime, p: Point, dt: number) {
+  if (!s.hop) {
+    s.rest -= dt;
+    if (s.rest > 0) return;
+    for (let i = 0; i < 10; i++) {
+      const angle = s.random() * 2 * Math.PI;
+      const length = 0.78 + s.random() * 0.58;
+      const to = { x: s.x + length * Math.sin(angle), z: s.z + length * Math.cos(angle) };
+      if (distance(to, s.home) > roamRadius || distance(to, p) < 1.65) continue;
+      if (h.slimes.some(b => b !== s && b.hp && (distance(to, b) < 1.98 || (b.hop && distance(to, b.hop) < 1.98)))) continue;
+      s.hop = { ...to, fromX: s.x, fromZ: s.z, age: 0, duration: length / slimeStats.speed };
+      break;
+    }
+    if (!s.hop) {
+      s.rest = 0.28;
+      return;
+    }
+  }
+
+  const hop = s.hop;
+  hop.age += dt;
+  const yaw = Math.atan2(hop.x - hop.fromX, hop.z - hop.fromZ);
+  const turn = yaw - s.yaw;
+  s.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-12 * dt));
+  const age = hop.age - crouch;
+  if (age <= 0) return;
+  const t = Math.min(1, age / hop.duration);
+  s.x = hop.fromX + (hop.x - hop.fromX) * t;
+  s.z = hop.fromZ + (hop.z - hop.fromZ) * t;
+  s.height = 1.28 * t * (1 - t);
+  if (t === 1) {
+    s.hop = null;
+    s.bounce = 0.15;
+    s.rest = 0.23 + s.random() * 0.87;
   }
 }
 
@@ -192,6 +242,10 @@ function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
     return;
   }
   if (distance(p, s.home) > 7 || h.down) s.aggro = false;
+  if (!s.aggro && distance(s, s.home) <= roamRadius) {
+    wander(h, s, p, dt);
+    return;
+  }
   const goal = s.aggro ? p : s.home;
   const d = distance(s, goal);
   if (d > 0.01) s.yaw = Math.atan2(goal.x - s.x, goal.z - s.z);

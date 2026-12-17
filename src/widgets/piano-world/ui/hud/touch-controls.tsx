@@ -74,7 +74,7 @@ export function TouchStick({ onMove, aiming = false }: StickProps) {
   }
   return (
     <div
-      role="group" aria-label={t(aiming ? "rodStick" : "moveStick")} aria-describedby={hint}
+      data-world-stick="" role="group" aria-label={t(aiming ? "rodStick" : "moveStick")} aria-describedby={hint}
       onPointerDown={grabStick} onPointerMove={steer}
       onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}
       onContextMenu={(e) => e.preventDefault()}

@@ -154,7 +154,7 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
      */
     let live: WebSocket | null = null;
 
-    const followsHallChannel = region === "hall" || region === "citadel" || region === "yeoul" || region === "meadow";
+    const followsHallChannel = region === "hall" || region === "citadel" || region === "yeoul";
     const connect = () => {
       const preferred = followsHallChannel && hallChannel.current
         ? "&channel=" + hallChannel.current : "";
@@ -189,6 +189,9 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
         if (disposed) return;
         const message = parseServerMessage(event.data as string);
         if (!message) return;
+        // A rolling deploy may still route us to a shared meadow server.
+        if (region === "meadow" && (message.t === "join" || message.t === "moves" ||
+            message.t === "look" || message.t === "leave" || message.t === "fishFx")) return;
         switch (message.t) {
           case "clock":
             synchronizeWorld(message.serverTime);
@@ -211,13 +214,13 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             heartbeat = setInterval(() => {
               if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "ping" }));
             }, PING_INTERVAL_MS);
-            remotes.current = new Map(
+            remotes.current = region === "meadow" ? new Map() : new Map(
               message.players.filter((p) => p.id !== message.id).map((p) => [p.id, p]),
             );
             encodeMove.current = createMoveEncoder();
             setInfo({
               status: "online",
-              channel: message.ch,
+              channel: region === "meadow" ? null : message.ch,
               online: message.online,
               others: [],
               regionCounts: message.regions ?? {},

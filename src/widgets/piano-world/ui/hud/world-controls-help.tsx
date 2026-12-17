@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ArrowBigUp, Sword, FlaskRound, Keyboard, Mouse, 
 import { useTranslations } from "next-intl";
 import { useMediaQuery } from "@/shared/lib/react/use-media-query";
 import { cn } from "@/shared/lib/utils";
+import { emoteKeys, huntKeys } from "../world-keys";
 import { EMOTES } from "../../engine/interactables";
 import { WORLD_SHORTCUTS } from "../hooks/use-world-controls";
 import { emoteIcons } from "./interaction-hud";
@@ -36,10 +37,10 @@ function KeyboardHelp({ closeLabel }: { closeLabel: string }) {
       <Control title={t("jump")} hint={t("keysJump")}><kbd className={styles.space}>Space</kbd></Control>
       <Control title={t("turn")} hint={t("keysTurn")}><Drag /></Control>
       <Control title={t("interact")} hint={t("keysInteract")}><kbd>E</kbd><span>/</span><kbd>Enter</kbd></Control>
-      <Control title={t("meadowCombat")} hint={t("keysCombat")}><kbd>J</kbd><kbd>K</kbd></Control>
-      <Control title={t("meadowPotions")} hint={t("keysPotions")}><kbd>F</kbd><kbd>G</kbd></Control>
+      <Control title={t("meadowCombat")} hint={t("keysCombat")}><kbd>{huntKeys.cut}</kbd><kbd>{huntKeys.chord}</kbd></Control>
+      <Control title={t("meadowPotions")} hint={t("keysPotions")}><kbd>{huntKeys.health}</kbd><kbd>{huntKeys.focus}</kbd></Control>
       <Control title={t("emote")} hint={t("keysEmote")}>
-        {EMOTES.map((id, i) => <kbd key={id}>{i + 1}</kbd>)}
+        {EMOTES.map(id => <kbd key={id}>{emoteKeys[id]}</kbd>)}
       </Control>
     </ul>
     <div className={styles.shortcuts}>

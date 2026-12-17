@@ -1,11 +1,11 @@
 "use client";
 
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
-import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Tabs } from "@base-ui/react/tabs";
-import { Backpack, BookOpen, CircleHelp, Shirt, UserRound } from "lucide-react";
+import { Backpack, BookOpen, CircleHelp, Menu, Shirt, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Dialog, DialogTrigger } from "@/shared/ui/dialog";
+import { Dialog } from "@/shared/ui/dialog";
 import { HarborInventory } from "../harbor-inventory";
 import { WORLD_SHORTCUTS, type InventoryWindow } from "../hooks/use-world-controls";
 import { InventoryWallet } from "./note-balance";
@@ -29,22 +29,14 @@ type Props = {
 
 const icons = { help: CircleHelp, inventory: Backpack, equipment: Shirt, stats: UserRound, guide: BookOpen };
 
-function InventoryDialog({ item, owner, profile, open, onOpenChange, disabled, guest, closeLabel }: Props & { item: (typeof WORLD_SHORTCUTS)[number] }) {
-  const { kind, key: shortcut } = item;
+function InventoryDialog({ item, owner, profile, open, onOpenChange, guest, closeLabel }: Props & { item: (typeof WORLD_SHORTCUTS)[number] }) {
+  const { kind } = item;
   const t = useTranslations("home.world");
   const character = useTranslations("character");
-  const trigger = useRef<HTMLButtonElement>(null);
   const equipment = kind === "equipment";
   const title = t(item.title);
   const Icon = icons[kind];
-  return <Dialog open={open === kind} onOpenChange={(next, { event }) => {
-    const keyboard = event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0);
-    onOpenChange(next ? kind : null, next && keyboard ? trigger.current : null);
-  }}>
-    <DialogTrigger {...secondaryTouchButton} ref={trigger} disabled={disabled} aria-label={title} aria-keyshortcuts={shortcut}
-      title={`${title} (${shortcut})`} className={dock.button}>
-      <kbd aria-hidden="true">{shortcut}</kbd>{title}
-    </DialogTrigger>
+  return <Dialog open={open === kind} onOpenChange={next => { if (!next) onOpenChange(null); }}>
     <WorldMenuContent data-world-inventory={kind} icon={Icon} title={title} closeLabel={closeLabel} finalFocus={false}
       headingExtra={kind === "stats" ? <InventoryWallet owner={owner} /> : kind === "inventory" && <>
         <h2 className={menu.subtitle}>{character("bag")}</h2>
@@ -70,12 +62,58 @@ function InventoryDialog({ item, owner, profile, open, onOpenChange, disabled, g
 }
 
 export function WorldInventory(props: Props) {
+  const t = useTranslations("home.world");
+  const common = useTranslations("common");
+  const [expanded, setExpanded] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const list = useId();
   const wasOpen = useRef(props.open);
+  if (expanded && (props.disabled || props.open)) setExpanded(false);
+
   useLayoutEffect(() => {
     if (wasOpen.current && !props.open) props.returnFocus.current?.focus({ preventScroll: true });
     wasOpen.current = props.open;
   }, [props.open, props.returnFocus]);
-  return <div className={dock.bar} data-inventory-shortcuts="">
+
+  useLayoutEffect(() => {
+    if (!expanded) return;
+    const outside = (e: Event) => {
+      // The other thumb can resume steering between opening and choosing.
+      if (e.target instanceof Element && e.target.closest("[data-world-stick]")) return;
+      if (e.target instanceof Node && !bar.current?.contains(e.target)) setExpanded(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setExpanded(false);
+      trigger.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
+
+  return <div ref={bar} className={dock.bar} data-inventory-shortcuts="" data-hunting={props.profile.session ? "" : undefined}>
+    <button {...secondaryTouchButton} ref={trigger} type="button" className={dock.button} disabled={props.disabled}
+      aria-label={t("worldMenu")} aria-controls={list} aria-expanded={expanded}
+      onClick={() => setExpanded(!expanded)}>
+      <Menu size={19} aria-hidden />{common("menu")}
+    </button>
+    <div id={list} role="group" aria-label={t("worldMenu")} hidden={!expanded} className={`${menu.surface} ${dock.list}`}>
+      {WORLD_SHORTCUTS.map(({ kind, key, title }) => {
+        const Icon = icons[kind];
+        return <button {...secondaryTouchButton} type="button" key={kind} aria-keyshortcuts={key}
+          onClick={e => props.onOpenChange(kind, e.detail === 0 ? trigger.current : null)}>
+          <Icon size={18} strokeWidth={1.6} aria-hidden />{t(title)}<kbd aria-hidden>{key}</kbd>
+        </button>;
+      })}
+    </div>
     {WORLD_SHORTCUTS.map(item => <InventoryDialog key={item.kind} item={item} {...props} />)}
   </div>;
 }

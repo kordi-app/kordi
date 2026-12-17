@@ -171,7 +171,7 @@ export const KordiModel = forwardRef<
     petFishingPerch?: boolean;
     catchModel?: ReactNode;
     weapon?: ReactNode;
-    grip?: { yaw: number; pitch: number; lean: number };
+    grip?: { yaw: number; pitch: number; roll: number; lean: number; reach: number };
     /** 0–1 (or a ref to it): how dark it is around Kordi (a pet glows at night) */
     glow?: number | RefObject<number>;
   }
@@ -199,6 +199,7 @@ export const KordiModel = forwardRef<
   const rightAnkle = useRef<THREE.Mesh>(null);
   const leftArm = useRef<THREE.Mesh>(null);
   const rightArm = useRef<THREE.Mesh>(null);
+  const palm = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const squash = useRef<THREE.Group>(null);
   const emoteClock = useRef<{ emote: KordiEmote | null; time: number }>({ emote: null, time: 0 });
@@ -268,10 +269,21 @@ export const KordiModel = forwardRef<
     if (!fishing) {
       poseArm(leftArm.current, -1, leftArmX, -leftArmZ, 0, weights.clap, t);
       poseArm(rightArm.current, 1, rightArmX, -rightArmZ, weights.wave, weights.clap, t);
-      if (grip && rightArm.current) {
-        rightArm.current.rotation.set(grip.pitch, grip.yaw, 0, "YXZ");
-        rightArm.current.position.z = .15;
-        catchLean += grip.lean;
+      if (grip && rightArm.current && palm.current) {
+        const arm = rightArm.current;
+        const hand = palm.current;
+        // A free mitten performs the gesture. The hilt sits across the rounded
+        // palm and rotates independently from the short arm throughout a cut.
+        hand.visible = !m.emote || grip.reach > 0;
+        if (hand.visible) {
+          const across = THREE.MathUtils.smoothstep(-grip.yaw, 0, 1.25);
+          arm.position.set(.45 - .12 * across, .75 + .05 * grip.reach, .13 + .17 * across);
+          arm.rotation.set(-.58 - .49 * grip.reach + .08 * swing, 0, .66 - .9 * across, "XZY");
+          hand.rotation.set(grip.pitch + .027 * breath, grip.yaw, 0, "YXZ");
+          hand.rotateY(grip.roll);
+          hand.quaternion.premultiply(armRotation.copy(arm.quaternion).invert());
+          catchLean += grip.lean;
+        }
       }
     } else {
       const show = catchPose(fishing.current, Date.now());
@@ -315,7 +327,11 @@ export const KordiModel = forwardRef<
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
         <mesh ref={rightArm} position={[0.451, 0.754, 0.02]} rotation={[0, 0, 0.5]} castShadow geometry={armGeometry} material={skin}>
-          {weapon}
+          {weapon && <group ref={palm} position={[0, -.237, 0]}>
+            {weapon}
+            <mesh geometry={parts.arm} material={skin} scale={[.45, .36, .47]}
+              position={[-.064, .076, .055]} rotation={[0, 0, .42]} />
+          </group>}
           {tailoring?.garment && <Suspense fallback={null}><TailorSleeve id={tailoring.garment} /></Suspense>}
         </mesh>
 

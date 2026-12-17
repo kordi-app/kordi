@@ -11,6 +11,7 @@ import { fishingTransaction, isHarborPriceConflict } from "../../lib/neon-fishin
 import { useHarborLedger } from "../hooks/use-harbor-ledger";
 import { InventoryWallet, NoteAmount } from "../hud/note-balance";
 import { WorldMenuContent } from "../hud/world-menu";
+import { huntKeys } from "../world-keys";
 import { PotionArt } from "./potion-art";
 import styles from "./village-shop.module.css";
 
@@ -115,7 +116,7 @@ function Counter({ owner, npc, onTuned }: Props) {
               <strong>{t(id)}</strong>
               <span>
                 {t("restore", { key: id === "health" ? "HP" : "FP", value: POTIONS[id].restore })} ·{" "}
-                {id === "health" ? "F" : "G"}
+                {huntKeys[id]}
               </span>
               <span>{t("owned", { count: stock[id] })}</span>
               <NoteAmount amount={POTIONS[id].price} size={17} showUnit />

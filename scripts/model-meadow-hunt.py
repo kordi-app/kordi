@@ -30,7 +30,8 @@ def finish(name, smooth=True):
     colors.clear()
 
 
-def rings(rows, segments, sample):
+def rings(rows, segments, sample, reverse=False):
+    start = len(faces)
     base = len(verts)
     for i in range(rows):
         for j in range(segments):
@@ -41,6 +42,8 @@ def rings(rows, segments, sample):
                 faces.append((a, a + segments, b + segments, b))
     top = base + (rows - 1) * segments
     faces.extend([tuple(range(base, base + segments)), tuple(reversed(range(top, top + segments)))])
+    if reverse:
+        faces[start:] = [tuple(reversed(face)) for face in faces[start:]]
 
 
 def bead(x, y, z, rx, ry, rz, color, angle=0, n=12):
@@ -53,69 +56,103 @@ def bead(x, y, z, rx, ry, rz, color, angle=0, n=12):
 
 
 def jelly():
+    # A puddled foot flows up into a gently tilted dome. Shift the widest
+    # contour down and break the edge into soft lobes instead of a flat rim.
     profile = [
-        (.015, .38, '158095'), (.026, .59, '16909d'), (.06, .70, '15a5a7'),
-        (.125, .766, '19b9ae'), (.21, .795, '22ceba'), (.32, .789, '38ddbe'),
-        (.46, .76, '58eac7'), (.60, .725, '6aeccc'), (.75, .669, '7deed3'),
-        (.89, .58, '89f5d6'), (1.01, .46, '9bf9db'), (1.091, .32, 'adffdf'),
-        (1.143, .18, 'c4ffe6'), (1.164, .075, 'e2fff1')]
+        (.008,.34,'156282'), (.012,.59,'067895'), (.034,.742,'0896a6'),
+        (.077,.82,'0eb3b7'), (.14,.85,'12c6bb'), (.22,.842,'21d7bd'),
+        (.316,.805,'33e6bf'), (.425,.782,'42ecc6'), (.55,.774,'51f2ce'),
+        (.66,.755,'64f6d3'), (.77,.712,'73f9da'), (.88,.65,'83fbda'),
+        (.98,.56,'93fbda'), (1.061,.46,'a7ffe0'), (1.125,.34,'bcffe9'),
+        (1.167,.212,'cdfff0'), (1.19,.093,'dbfff4'), (1.196,.024,'defff5')]
     def surface(i, j, a):
         h, r, col = profile[i]
-        r *= 1 + .062 * sin(5 * a + .8) * max(0, 1 - h * 2.1)
-        return (r * cos(a), h, r * sin(a), col)
-    rings(len(profile), 40, surface)
+        lip = max(0, 1 - h / .53) ** 1.5
+        r *= 1 + lip * (.107 * cos(5*a - .72) + .052*sin(3*a))
+        return (r*cos(a) - .055*h*h, h, r*sin(a)*.973 - .033*h*h, col)
+    rings(len(profile), 48, surface)
     finish("Jelly")
-    bead(0, 0, 0, .255, .224, .244, "ffeda2", n=16)
-    bead(-.24, .19, .075, .053, .052, .057, "faffc1")
-    bead(.21, .24, -.1, .037, .04, .04, "fff8c7")
+
+    # Warm seed and air bubbles share a single floating core.
+    bead(0,0,0,.175,.152,.158,"ffdf69",n=16)
+    for x,y,z,r in [(-.31,.1,.19,.062),(.245,.17,-.07,.048),(.15,-.13,.21,.035),
+                    (.38,-.09,.13,.065),(-.19,.265,-.19,.037)]:
+        bead(x,y,z,r,r,r,"fffad2",n=8)
     finish("Heart")
-    for side in (-1, 1):
-        x = side * .254
-        # Eyes and highlights follow the dome, even from a high camera angle.
-        bead(x, .63, .673, .081, .11, .064, "103446", n=16)
-        bead(x - .019, .677, .73, .025, .027, .022, "ffffff")
-        bead(side * .411, .511, .63, .088, .036, .035, "ff9d90", side * .08)
-    for i in range(11):
-        t = i / 5 - 1
-        bead(.083*t, .553+.046*t*t, .74-.014*t*t, .018, .018, .018, "173648", n=6)
-    bead(-.314, .945, .427, .129, .057, .044, "f7ffff", .44)
-    bead(-.468, .822, .424, .037, .045, .034, "ffffff")
-    bead(.409, .898, -.426, .09, .047, .049, "e8fff9", -.51)
-    # Two curled leaves fold along a pale midrib.
-    for side in (-1, 1):
-        def leaf(i, j, a):
-            t = i / 10
-            width = .15 * sqrt(.012 + sin(pi*t))
-            return (side*.41*t, 1.115 + (.23 + side*.057)*t + .095*sin(t*pi)
-                    + width * (.28*cos(a) - .47*abs(sin(a))), width*sin(a),
-                    "d6fa66" if j in (0, 1, 9) else "92d341" if cos(a) > 0 else "438b52")
-        rings(11, 10, leaf)
-    bead(.004, 1.19, .04, .071, .075, .069, "ffe78c")
+
+    for side in (-1,1):
+        # The eye is domed. Large catchlights read from the high game camera.
+        x = side*.282 - .022
+        bead(x,.71,.625,.107,.142,.084,"123143",side*.08,n=16)
+        bead(x,.689,.679,.085,.105,.049,"153047",n=12)
+        bead(x-.026,.766,.703,.039,.042,.032,"ffffff",n=10)
+        bead(x+.034,.669,.723,.021,.018,.012,"9ceaff",n=8)
+        bead(side*.447-.014,.57,.586,.107,.048,.048,"ff9692",side*.18)
+
+    def smile(i,j,a):
+        u = i/8 - 1
+        return (.105*u-.018, .606+.058*u*u+.022*cos(a), .738-.015*u*u+.024*sin(a), "173347")
+    rings(17,8,smile,reverse=True)
+    for side in (-1,1):
+        bead(.105*side-.018,.664,.723,.022,.022,.022,"173347",n=8)
+    # Two folded leaves with a bright vein curl away from a tiny meadow bloom.
+    for side in (-1,1):
+        def leaf(i,j,a):
+            t = i/14
+            width = (.235+.028*side) * sqrt(.003 + sin(pi*t)) * (.72+.52*t)
+            x = -.065 + side*(.56+.04*side)*t
+            y = 1.145 + (.155 + side*.119)*t + .20*sin(t*pi)
+            y += width*(.235*cos(a) - .52*abs(sin(a)) + .32*sin(a))
+            col = "ebff99" if j == 0 else "bcec49" if cos(a) > 0 else "419947"
+            return (x, y, width*sin(a)-.083*t, col)
+        rings(15,12,leaf,reverse=side > 0)
+    bead(-.066,1.212,.046,.064,.115,.06,"84b736")
+    for j in range(5):
+        a = tau*j/5
+        bead(-.066-.096*sin(a),1.317+.09*cos(a),.065+.064*sin(a),
+             .065,.097,.056,"fff8d4",a,n=10)
+    bead(-.066,1.317,.13,.082,.081,.066,"ffc23e")
     finish("Sprout")
 
 
 def sword():
-    # The grip is the origin. The cutting edge runs along local +Y.
-    def band(rows, segments):
-        def section(i, j, a):
-            y, w, d, col = rows[i]
-            return (w*cos(a), y, d*sin(a), col[j % len(col)] if isinstance(col, list) else col)
-        rings(len(rows), segments, section)
-    gold, bronze, navy = "ffdc82", "b66934", "253a53"
-    band([(-.37,.045,.045,bronze),(-.30,.088,.088,gold),(-.235,.061,.061,navy),
-          (.185,.065,.065,navy),(.22,.076,.076,gold)], 12)
-    for y in (-.18, -.075, .03, .135):
-        band([(y,.066,.066,bronze), (y+.025,.067,.067,gold)], 12)
-    blade = ["ffffff","bfe9ff","7996d3","d4ffff","ffffff","d8fcff","89acd4","d0e6ff"]
-    band([(.24,.098,.05,bronze), (.42,.168,.062,blade), (.61,.14,.059,blade),
-          (1.67,.099,.043,blade), (1.98,.003,.002,"ffffff")], 8)
-    bead(0,.233,0,.37,.073,.096,gold,n=12)
-    for side in (-1, 1):
-        bead(side*.313,.295,0,.071,.171,.07,gold,-side*.69)
-        bead(0,.292,side*.062,.141,.193,.08,bronze)
-        bead(0,.303,side*.089,.115,.158,.08,gold)
-        bead(0,.302,side*.142,.072,.112,.055,"30cdd8")
-    finish("Cadence", False)
+    # The grip centre is the origin and the blade points up local +Y.
+    def band(rows, segments=12):
+        def section(i,j,a):
+            y,w,d,col = rows[i]
+            return (w*cos(a), y, d*sin(a), col[j % len(col)] if isinstance(col,list) else col)
+        rings(len(rows),segments,section)
+    gold, bronze, navy, edge = "ffda79","a96235","24344c","ffefac"
+    band([(-.395,.032,.032,bronze),(-.33,.108,.099,gold),(-.27,.08,.08,bronze),
+          (-.239,.065,.065,navy),(.212,.071,.071,navy),(.249,.091,.091,gold)])
+    for y in (-.225,-.142,-.059,.024,.107,.19):
+        band([(y,.073,.073,bronze),(y+.021,.074,.074,gold)])
+    # The fuller, bevels and cutting edges are separate planes.
+    section = [(1,0,"ffffff"),(.76,.58,"ebffff"),(.24,.94,"8fcbef"),
+               (.14,.92,"348bab"),(0,.84,"47d6dd"),(-.14,.92,"348bab"),
+               (-.24,.94,"6498cd"),(-.76,.58,"b9defd")]
+    section += [(-x,-z,c) for x,z,c in section]
+    def blade(i,j,a):
+        y,w,d = [(.29,.135,.074),(.51,.218,.075),(.72,.178,.065),
+                 (1.67,.128,.053),(1.84,.094,.039),(2.08,.002,.002)][i]
+        x,z,c = section[j]
+        return (w*x,y,d*z,c)
+    rings(6,len(section),blade)
+    for side in (-1,1):
+        def wing(i,j,a):
+            t = i/10
+            r = .097*(1-t**3)+.007
+            return (side*(.026+.425*t),.287+.16*t**3-.038*sin(pi*t)+r*cos(a),
+                    side*r*.81*sin(a),[edge,gold,bronze,bronze,gold,edge][j//2])
+        rings(11,12,wing,reverse=True)
+    band([(.203,.097,.11,bronze),(.314,.21,.12,gold),(.418,.142,.094,edge),
+          (.586,.052,.069,bronze)],8)
+    for side in (-1,1):
+        bead(0,.337,side*.096,.125,.161,.054,bronze,n=10)
+        bead(0,.337,side*.121,.103,.14,.05,edge,n=10)
+        bead(0,.337,side*.145,.078,.107,.045,"1ac8c8",n=8)
+        bead(0,-.33,side*.076,.044,.04,.031,"37d6dd",n=8)
+    finish("Cadence",False)
 
 
 try:

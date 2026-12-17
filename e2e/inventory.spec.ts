@@ -58,6 +58,7 @@ test("the bag button opens and closes the inventory in portrait", async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await openWorld(page, "neon");
   const trigger = page.getByRole("button", { name: "인벤토리", exact: true });
+  await page.getByRole("button", { name: "월드 메뉴", exact: true }).click();
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -74,11 +75,15 @@ test("tabbing to the inventory button keeps it keyboard-operable, then movement 
   await openWorld(page, "neon");
   const trigger = page.getByRole("button", { name: "인벤토리", exact: true });
   const dialog = page.getByRole("dialog");
-  await trigger.focus();
+  const menu = page.getByRole("button", { name: "월드 메뉴", exact: true });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(trigger).toBeFocused();
   await page.keyboard.press("Space");
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
+  await expect(menu).toBeFocused();
   await walkUntilMoved(page, "ArrowLeft");
   await jumpUntilUp(page);
   await expect(dialog).toBeHidden();
@@ -168,6 +173,8 @@ test("equipping from the bag updates the independent equipment window", async ({
   await bag.getByRole("button", { name: "베레모 · 장착" }).click();
   await page.keyboard.press("Escape");
   const gearTrigger = page.getByRole("button", { name: "장비창", exact: true });
+  const menu = page.getByRole("button", { name: "월드 메뉴", exact: true });
+  await menu.click();
   await gearTrigger.focus();
   await page.keyboard.press("Enter");
   const gear = page.getByRole("dialog", { name: "장비창" });
@@ -179,7 +186,7 @@ test("equipping from the bag updates the independent equipment window", async ({
   await hat.click();
   await expect(slots.getByRole("button", { name: "모자 · 빈 슬롯" })).toBeDisabled();
   await page.keyboard.press("Escape");
-  await expect(gearTrigger).toBeFocused();
+  await expect(menu).toBeFocused();
   await page.keyboard.press("KeyI");
   await expect(bag.getByRole("button", { name: "베레모 · 장착" })).toHaveAttribute("aria-pressed", "false");
 });
@@ -187,12 +194,15 @@ test("equipping from the bag updates the independent equipment window", async ({
 test("help explains keyboard controls and hands movement back to the player", async ({ page }) => {
   await openWorld(page, "clouds");
   const help = page.getByRole("button", { name: "도움말", exact: true });
+  await page.getByRole("button", { name: "월드 메뉴", exact: true }).click();
   await help.click();
   const dialog = page.getByRole("dialog", { name: "도움말" });
   const keyboard = dialog.getByRole("tabpanel", { name: "키보드 · 마우스" });
   await expect(keyboard.getByText("Shift", { exact: true })).toBeVisible();
   await expect(keyboard.getByText("Space", { exact: true })).toBeVisible();
-  await expect(keyboard.getByRole("listitem")).toHaveCount(6);
+  await expect(keyboard.getByRole("listitem")).toHaveCount(8);
+  await expect(keyboard.getByText("1로 HP를, 2로 FP를 회복해요.")).toBeVisible();
+  await expect(keyboard.getByText(/숫자 5~8로/)).toBeVisible();
   await dialog.getByRole("tab", { name: "터치" }).click();
   await expect(dialog.getByRole("tabpanel", { name: "터치" })).toBeVisible();
   await page.keyboard.press("KeyH");
@@ -202,22 +212,29 @@ test("help explains keyboard controls and hands movement back to the player", as
 
 test("world shortcuts switch windows, preserve discovery clues and return control", async ({ page }) => {
   await openWorld(page, "neon");
-  const shortcuts = [["H", "도움말"], ["I", "인벤토리"], ["U", "장비창"], ["B", "도감"]];
-  const buttons = shortcuts.map(([, name]) => page.getByRole("button", { name, exact: true }));
-  const boxes = await boundsOf(buttons);
+  const shortcuts = [["I", "인벤토리"], ["U", "장비창"], ["C", "능력치"], ["H", "도움말"], ["B", "도감"]];
   const world = page.getByRole("region", { name: "네온 거리", exact: true });
-  const [[x, y, w, h]] = await boundsOf([world]);
-  for (const [i, [key, name]] of shortcuts.entries()) {
-    await expect(buttons[i]).toHaveAttribute("aria-keyshortcuts", key);
-    await expect(buttons[i]).toHaveText(key + name);
-    expect(boxes[i][0]).toBeGreaterThan(i ? boxes[i - 1][0] + boxes[i - 1][2] : x + w / 2);
-    expect(boxes[i][1]).toBe(boxes[0][1]);
-    expect(boxes[i][1]).toBeGreaterThan(y + h * .75);
+  const menu = page.getByRole("button", { name: "월드 메뉴", exact: true });
+  const bar = page.locator("[data-inventory-shortcuts]");
+  await expect(bar.getByRole("button")).toHaveCount(1);
+  await menu.click();
+  for (const [key, name] of shortcuts) {
+    const button = bar.getByRole("button", { name, exact: true });
+    await expect(button).toHaveAttribute("aria-keyshortcuts", key);
+    await expect(button).toBeInViewport();
   }
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.mouse.click(460, 255);
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.click();
   await page.keyboard.press("Shift+KeyU");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   for (const [key, name] of shortcuts) {
     await page.keyboard.press("Key" + key);
+    await expect(bar.locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "false");
     const dialog = page.getByRole("dialog", { name, exact: true });
     await expect(dialog.getByRole("button", { name: "닫기" })).toBeFocused();
   }

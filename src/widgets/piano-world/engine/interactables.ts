@@ -45,7 +45,7 @@ export const INTERACTABLES: readonly InteractableDef[] = [
 export const interactablesIn = (region: RegionId) =>
   INTERACTABLES.filter((item) => item.region === region);
 
-/** Emotes: number keys 1–4 or the emote bar. Must match the server's allow-list. */
+/** Emotes: number keys 5–8 or the emote bar. Must match the server's allow-list. */
 export const EMOTES = ["wave", "clap", "dance", "sit"] as const;
 export type EmoteId = (typeof EMOTES)[number];
 export const EMOTE_SECONDS: Record<EmoteId, number> = { wave: 2.2, clap: 2.2, dance: 4, sit: Infinity };

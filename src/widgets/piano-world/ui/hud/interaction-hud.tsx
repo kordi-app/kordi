@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
 import { EMOTES, type EmoteId, type InteractableId } from "../../engine/interactables";
+import { emoteKeys } from "../world-keys";
 import overlay from "./world-overlay.module.css";
 import { HUD_ENTER, HUD_SURFACE } from "./surface";
 
@@ -25,13 +26,13 @@ export function EmoteBar({ emote, onToggle, copy }: {
   copy: PianoWorldCopy;
 }) {
   return <div className={overlay.emotes}>
-    {EMOTES.map((id, i) => {
+    {EMOTES.map(id => {
       const Icon = emoteIcons[id];
       return <button
         key={id}
         {...secondaryTouchButton}
         type="button"
-        aria-keyshortcuts={String(i + 1)}
+        aria-keyshortcuts={emoteKeys[id]}
         onClick={() => onToggle(id)}
         aria-label={copy.emotes[id]}
         aria-pressed={emote === id}
@@ -39,7 +40,7 @@ export function EmoteBar({ emote, onToggle, copy }: {
       >
         <span aria-hidden="true">{copy.emotes[id]}</span>
         <Icon aria-hidden="true" />
-        <kbd aria-hidden="true">{i + 1}</kbd>
+        <kbd aria-hidden="true">{emoteKeys[id]}</kbd>
       </button>;
     })}
   </div>;

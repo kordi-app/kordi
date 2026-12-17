@@ -52,7 +52,7 @@ const millBank = (side: number): Solid => ({
   heightAt: (x, z) => (Math.abs(z - creekZ(x)) <= 2.54 ? 6 : Math.max(0, bankHeight(x, z))),
 });
 export const villageTerrain = buildTerrain([
-  { ...box(0, 0, 44, 50, 5), heightAt: (x, z) => Math.max(0, bankHeight(x, z)) },
+  { ...box(0, 0, 44, 50, 5), baseFloor: true, heightAt: (x, z) => Math.max(0, bankHeight(x, z)) },
   { ...box(0, 9, 3.9, 7, 0.52), heightAt: (_, z) => bridgeTop(z) },
   millBank(-1),
   millBank(1),
