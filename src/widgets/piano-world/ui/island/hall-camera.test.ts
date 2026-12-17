@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { expect, it } from "vitest";
 import { advanceFallsLift, enterFallsTrail, LIFT } from "../../engine/falls-lift";
-import { BELFRY, LAMPS, PIPES, STAIRS, TOWER } from "../../engine/island";
+import { BELFRY, BRIDGE_DEPTH, DRUMS, LAMPS, PIPES, STAIRS, TOWER, XYLO_BARS, XYLO_SHARPS } from "../../engine/island";
 import { fieldHeight, landmarks } from "../../engine/meadow";
 import { groundAt } from "../../engine/physics";
 import { TREES } from "../../engine/nature";
@@ -25,6 +25,45 @@ function frame(player: Vector3, yaw = 0, state = createHallCamera(), fps = 60) {
   expect(eye.distanceTo(aim)).toBeCloseTo(19, 6);
   return { eye, aim, near };
 }
+
+it("keeps every drum and both rows of the xylophone at the plaza camera height", () => {
+  // Sample the naturals on the south half, clear of the overlapping sharps.
+  const naturals = XYLO_BARS.map(bar => ({ ...bar, z: BRIDGE_DEPTH / 4 }));
+  for (const pad of [...DRUMS, ...naturals, ...XYLO_SHARPS]) {
+    const hit = groundAt(REGIONS.hall, pad.x, pad.z, pad.top);
+    expect(hit.height).toBeCloseTo(pad.top);
+    const solid = TERRAINS.island.solids[hit.solid!];
+    expect(solid.cameraFloor).toBe(0);
+    expect(solid.sound?.midi).toBe(pad.midi);
+    if ("bounce" in pad) expect(solid.bounce).toBe(pad.bounce);
+  }
+});
+
+it("settles continuously on a new Hall floor and resets on arrival", () => {
+  for (const fps of [30, 60, 120]) {
+    const state = createHallCamera();
+    const eye = new Vector3(), aim = new Vector3();
+    const step = (y: number) => {
+      followHall(state, eye, aim, { x: 0, y, z: 0 }, y, 0, offset, 1 / fps);
+      expect(eye.y - aim.y).toBeCloseTo(offset.y - 0.6, 6);
+      return eye.y - offset.y;
+    };
+    let last = step(0);
+    for (const target of [1, 0]) {
+      for (let i = 0; i < fps / 2; i++) {
+        const next = step(target);
+        expect(Math.abs(next - last)).toBeLessThan(9 / fps);
+        expect(Math.abs(target - next)).toBeLessThanOrEqual(Math.abs(target - last));
+        last = next;
+      }
+      expect(last).toBeCloseTo(target, 3);
+    }
+    step(1);
+    state.ready = false;
+    expect(step(TOWER.top)).toBeCloseTo(TOWER.top, 6);
+    expect(step(TOWER.top)).toBeCloseTo(TOWER.top, 6);
+  }
+});
 
 it("holds a course jump level, eases onto a higher key and follows a long fall", () => {
   const state = createHallCamera();

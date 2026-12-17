@@ -26,6 +26,7 @@ export const SUMMIT_SOLIDS: Solid[] = [
   ...SPRING_STONES.map(({ x, z, h, size }): Solid => ({
     foot: { shape: "circle", x, z, r: size * 0.86 },
     top: SPRING.level + h + 0.16,
+    cameraFloor: SUMMIT,
     bottom: 10.4,
   })),
   { foot: { shape: "box", x: BANK.x, z: BANK.z, w: BANK.w, d: BANK.d }, top: BANK.top, bottom: 10.4 },

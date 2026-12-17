@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { HALL_PIERS } from "../src/widgets/piano-world/engine/hall-pier";
+import { DRUMS } from "../src/widgets/piano-world/engine/island";
 import { KEYS } from "../src/widgets/piano-world/engine/layout";
 import { jumpUntilUp, openWorld, teleport, where } from "./world";
 
@@ -25,6 +26,40 @@ for (const region of ["hall", "neon"]) {
     expect(steps).toEqual(expect.arrayContaining([60, 61]));
   });
 }
+
+test("a drum launches the player and sounds without lifting or dropping the camera", async ({ page }) => {
+  await openWorld(page, "hall");
+  const drum = DRUMS[0];
+  await teleport(page, { x: drum.x - drum.r - 1.5, y: 0, z: drum.z });
+  await page.waitForFunction(() => !window.__kordi!.teleport);
+  const start = await page.evaluate(() => window.__kordi!.walkView!);
+  await page.keyboard.down("ArrowRight");
+  try {
+    await page.keyboard.down("Space");
+    const trace = await page.evaluate(async ({ height, targetY }) => {
+      const world = window.__kordi!;
+      let apex = 0, shift = 0;
+      const deadline = performance.now() + 5000;
+      do {
+        if (performance.now() > deadline) throw new Error("Drum jump did not land");
+        await new Promise(requestAnimationFrame);
+        const view = world.walkView!;
+        apex = Math.max(apex, world.pos.y);
+        shift = Math.max(shift, Math.abs(view.height - height), Math.abs(view.targetY - targetY));
+      } while (world.airborne || apex === 0);
+      return { apex, shift, x: world.pos.x, y: world.pos.y, beat: world.voices.find(v => v.id === "drum") };
+    }, start);
+    expect(trace.beat?.midi).toBe(drum.midi);
+    expect(trace.apex).toBeGreaterThan(4);
+    expect(trace.x).toBeGreaterThan(drum.x + drum.r);
+    expect(trace.y).toBeCloseTo(0);
+    expect(trace.shift).toBeCloseTo(0, 5);
+    expect(await page.evaluate(() => window.__kordi!.walkView!.height)).toBeCloseTo(start.height, 5);
+  } finally {
+    await page.keyboard.up("Space");
+    await page.keyboard.up("ArrowRight");
+  }
+});
 
 test("the beach, pier boards and rope rails keep one camera height through jumps", async ({ page }) => {
   await openWorld(page, "hall");

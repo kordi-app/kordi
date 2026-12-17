@@ -251,7 +251,7 @@ export const NATURE_SOLIDS: readonly Solid[] = [
   ...TREES.map((t): Solid => ({ foot: { shape: "circle", x: t.x, z: t.z, r: trunkRadius(t) }, cameraContactOnly: true, top: 6 * t.scale, bottom: -1 })),
   // small rocks you can step over; big ones you walk round
   ...ROCKS.filter((r) => r.scale > 0.45).map(
-    (r): Solid => ({ foot: { shape: "circle", x: r.x, z: r.z, r: 0.75 * r.scale }, top: 0.8 * r.scale, bottom: -1 }),
+    (r): Solid => ({ foot: { shape: "circle", x: r.x, z: r.z, r: 0.75 * r.scale }, top: 0.8 * r.scale, bottom: -1, cameraFloor: 0 }),
   ),
 ];
 

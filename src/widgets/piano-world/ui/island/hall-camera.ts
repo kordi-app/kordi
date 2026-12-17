@@ -19,7 +19,7 @@ export function countrysideFloor(
 }
 
 export function createHallCamera() {
-  return { yaw: 0, height: 0, ready: false, chest: new Vector3() };
+  return { yaw: 0, height: 0, verticalSpeed: 0, ready: false, chest: new Vector3() };
 }
 
 /** Compute the orbit from the damped heading. Interpolating eye positions across a turn
@@ -39,10 +39,24 @@ export function followHall(
   const turn = yaw - state.yaw;
   state.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (state.ready ? 1 - Math.exp(-dt * 12) : 1);
   const ground = Math.min(floor, y + 0.3);
-  state.height = state.ready ? MathUtils.damp(state.height, ground, 12, dt) : ground;
-  // Course landings rise by a whole step at once. Ease through that rise
-  // while keeping the same limit on camera lag during a long fall.
-  state.height = MathUtils.clamp(state.height, mode === "course" ? -Infinity : ground - 0.32, ground + 0.32);
+  if (!state.ready) {
+    state.height = ground;
+    state.verticalSpeed = 0;
+  } else if (mode === "hall") {
+    // A hard distance clamp snapped the view to a new floor on contact.
+    // Integrate a critically damped spring so velocity stays continuous
+    // across landings, with about the same tracking delay on stairs and lifts.
+    const rate = 22;
+    const decay = Math.exp(-rate * dt);
+    const offsetY = state.height - ground;
+    const change = (state.verticalSpeed + rate * offsetY) * dt;
+    state.height = ground + (offsetY + change) * decay;
+    state.verticalSpeed = (state.verticalSpeed - rate * change) * decay;
+  } else {
+    // Course jumps ease onto higher steps, but keep up with long falls.
+    state.height = MathUtils.damp(state.height, ground, 12, dt);
+    state.height = MathUtils.clamp(state.height, mode === "course" ? -Infinity : ground - 0.32, ground + 0.32);
+  }
   state.ready = true;
   const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
   const passage = mode === "hall" ? passageWeight(player) * MathUtils.smoothstep(CLIFF.front - z, -2.1, 2.8) : 0;

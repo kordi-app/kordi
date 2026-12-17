@@ -369,8 +369,10 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
     { foot: { shape: "circle", x, z, r: 0.075, sidePadding: lampSidePadding }, cameraContactOnly: true, bottom: 0, top: 2.5 },
     { foot: { shape: "circle", x, z, r: 0.29, sidePadding: lampSidePadding }, cameraContactOnly: true, bottom: 2.5, top: 3.35 },
   ]),
+  // The bridge and drum skins change foot height while the surroundings stay level.
   ...XYLO_BARS.map(
     (bar, i): Solid => ({
+      cameraFloor: 0,
       foot: { shape: "box", x: bar.x, z: 0, w: XYLO_BAR_WIDTH, d: BRIDGE_DEPTH },
       top: bar.top,
       bottom: bar.top - 0.2,
@@ -380,6 +382,7 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   ),
   ...XYLO_SHARPS.map(
     (bar, i): Solid => ({
+      cameraFloor: 0,
       foot: { shape: "box", x: bar.x, z: bar.z, w: XYLO_SHARP_WIDTH, d: bar.depth },
       top: bar.top,
       bottom: bar.top - 0.2,
@@ -394,6 +397,7 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
       bottom: -1,
       sound: { voice: "drum", midi: drum.midi },
       bounce: drum.bounce,
+      cameraFloor: 0,
       tag: `drum:${i}`,
     }),
   ),
@@ -412,10 +416,16 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
     }),
   ),
   ...STAIR_RAILS.map(
-    (rail): Solid => ({ foot: { shape: "box", x: rail.x, z: rail.z, w: rail.w, d: rail.d }, top: rail.top, bottom: rail.top - RAIL_HEIGHT - STAIR_THICKNESS }),
+    (rail): Solid => ({
+      foot: { shape: "box", x: rail.x, z: rail.z, w: rail.w, d: rail.d },
+      top: rail.top, bottom: rail.top - RAIL_HEIGHT - STAIR_THICKNESS, cameraFloor: rail.stair.top,
+    }),
   ),
   ...MERLONS.map(
-    (m): Solid => ({ foot: { shape: "box", x: m.x, z: m.z, w: MERLON_SIZE, d: MERLON_SIZE }, top: TOWER.top + 0.8, bottom: TOWER.top - 0.1 }),
+    (m): Solid => ({
+      foot: { shape: "box", x: m.x, z: m.z, w: MERLON_SIZE, d: MERLON_SIZE },
+      top: TOWER.top + 0.8, bottom: TOWER.top - 0.1, cameraFloor: TOWER.top,
+    }),
   ),
   ...[-1, 1].flatMap((sx) =>
     [-1, 1].map(
