@@ -3,13 +3,15 @@ import { expect, it } from "vitest";
 import { advanceFallsLift, enterFallsTrail, LIFT } from "../../engine/falls-lift";
 import { BELFRY, BRIDGE_DEPTH, DRUMS, LAMPS, PIPES, STAIRS, TOWER, XYLO_BARS, XYLO_SHARPS } from "../../engine/island";
 import { fieldHeight, landmarks } from "../../engine/meadow";
+import { createCameraFloor, trackCameraFloor } from "../../engine/camera-floor";
+import { createPlayerSim } from "../../engine/player";
 import { groundAt } from "../../engine/physics";
 import { TREES } from "../../engine/nature";
 import { REGIONS } from "../../engine/regions";
 import { terrainBlocked } from "../../engine/terrain";
 import { TERRAINS } from "../../engine/terrains";
-import { bankHeight, bridgeTop } from "../../engine/yeoul";
-import { countrysideFloor, createHallCamera, followHall } from "./hall-camera";
+import { bankHeight, bridgeTop, worktables } from "../../engine/yeoul";
+import { createHallCamera, followHall } from "./hall-camera";
 import { createForeground, updateForeground } from "../foreground";
 
 const offset = new Vector3(...REGIONS.hall.camera);
@@ -33,7 +35,8 @@ it("keeps every drum and both rows of the xylophone at the plaza camera height",
     const hit = groundAt(REGIONS.hall, pad.x, pad.z, pad.top);
     expect(hit.height).toBeCloseTo(pad.top);
     const solid = TERRAINS.island.solids[hit.solid!];
-    expect(solid.cameraFloor).toBe(0);
+    const player = createPlayerSim(new Vector3(pad.x, pad.top, pad.z));
+    expect(trackCameraFloor(createCameraFloor(), TERRAINS.island, 0, player, hit, true)).toBe(0);
     expect(solid.sound?.midi).toBe(pad.midi);
     if ("bounce" in pad) expect(solid.bounce).toBe(pad.bounce);
   }
@@ -151,16 +154,28 @@ it("never slices the village when rails, shop walls or trees cross the view", ()
   }
 });
 
+it("anchors village worktables on the bank beneath each one", () => {
+  for (const { x, z, top } of Object.values(worktables)) {
+    const bank = bankHeight(x, z);
+    const player = createPlayerSim(new Vector3(x, bank + top, z));
+    const hit = groundAt(REGIONS.yeoul, x, z, player.pos.y);
+    expect(hit.height).toBeCloseTo(bank + top);
+    expect(trackCameraFloor(createCameraFloor(), TERRAINS.yeoul, 0, player, hit, false)).toBeCloseTo(bank);
+  }
+});
+
 it("tracks the bridge deck through a jump and keeps the meadow grade over rocks", () => {
   for (const z of [6, 9, 12]) {
     const p = new Vector3(0, bridgeTop(z) + 1, z);
     const hit = groundAt(REGIONS.yeoul, p.x, p.z, p.y);
-    expect(countrysideFloor("yeoul", p, hit.height, hit.solid)).toBeCloseTo(bridgeTop(z));
+    const player = createPlayerSim(p);
+    player.airborne = player.jumped = true;
+    expect(trackCameraFloor(createCameraFloor(), TERRAINS.yeoul, 0, player, hit, false)).toBeCloseTo(bridgeTop(z));
   }
   const rock = landmarks.find(item => item.kind === "Pebble")!;
   const h = fieldHeight(rock.x, rock.z);
   const p = new Vector3(rock.x, h + 1, rock.z);
   const hit = groundAt(REGIONS.meadow, p.x, p.z, p.y);
   expect(hit.height).toBeGreaterThan(h);
-  expect(countrysideFloor("meadow", p, hit.height, hit.solid)).toBeCloseTo(h);
+  expect(trackCameraFloor(createCameraFloor(), TERRAINS.meadow, 0, createPlayerSim(p), hit, false)).toBeCloseTo(h);
 });

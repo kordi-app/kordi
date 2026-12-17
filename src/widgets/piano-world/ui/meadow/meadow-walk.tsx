@@ -6,9 +6,10 @@ import * as T from "three";
 import { KordiModel, type KordiMotion } from "@/entities/character/three";
 import { entrance, fieldHeight, meadowBounds, meadowTerrain } from "../../engine/meadow";
 import { terrainGround } from "../../engine/terrain";
+import { createCameraFloor, trackCameraFloor } from "../../engine/camera-floor";
 import { createPlayerSim, placePlayer, walk, bodyLanguage, jumpAndFall } from "../../engine/player";
 import { idleInput, JUMP_BUFFER } from "../../engine/physics";
-import { countrysideFloor, createHallCamera, followHall } from "../island/hall-camera";
+import { createHallCamera, followHall } from "../island/hall-camera";
 import { DEFAULT_APPEARANCE } from "@/entities/character";
 import { start } from "tone";
 import { Meadow } from "./meadow";
@@ -50,6 +51,7 @@ function createWalk() {
     player,
     session: createSession(),
     orbit,
+    floor: createCameraFloor(),
     aim: new T.Vector3(),
     angles: 0,
     keys: idleInput(),
@@ -59,6 +61,7 @@ function createWalk() {
       placePlayer(player, x, fieldHeight(x, z), z);
       player.heading = index === 1 ? Math.atan2(-x, 7.75 - z) : index === 4 ? Math.PI : yaw;
       state.angles = yaw;
+      state.floor = createCameraFloor();
       orbit.ready = false;
     },
   };
@@ -166,12 +169,13 @@ function Explore({
     const m = motion.current;
     const { speed, travelHeading } = walk(player, keys, dt, env, m, state.angles);
     const p = player.pos;
-    const ground = terrainGround(meadowTerrain, p.x, p.z, p.y);
-    jumpAndFall(
+    const hit = terrainGround(meadowTerrain, p.x, p.z, p.y);
+    const ground = { height: hit.height, midi: null, black: false, platform: null, solid: hit.index };
+    const landing = jumpAndFall(
       player,
       m,
       dt,
-      { height: ground.height, midi: null, black: false, platform: null, solid: ground.index },
+      ground,
       { pressed: keys.jump, held: keys.jumpHeld, buffer: JUMP_BUFFER },
       env,
     );
@@ -186,7 +190,7 @@ function Explore({
       camera.position,
       state.aim,
       p,
-      countrysideFloor("meadow", p, ground.height, ground.index),
+      trackCameraFloor(state.floor, meadowTerrain, 0, player, ground, !!landing),
       state.angles,
       { x: 0, y: 12, z: 14 },
       dt,

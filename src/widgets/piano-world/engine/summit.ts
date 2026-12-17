@@ -14,21 +14,21 @@ const rail = ([x, z, u, v, y]: Rail): Solid => ({
   foot: { shape: "box", x: (x + u) / 2, z: (z + v) / 2, w: Math.abs(x - u) + 0.1, d: Math.abs(z - v) + 0.1 },
   bottom: y - 0.1,
   top: y + 0.87,
-  cameraFloor: y,
 });
 export const SUMMIT_SOLIDS: Solid[] = [
   // The pond sits on the ridge, with the beach path still open below it.
   {
     foot: { shape: "circle", x: SPRING.x, z: SPRING.z, r: SPRING.rx + 0.1 },
-    top: SPRING.level - 0.18,
+    top: SPRING.level - 0.18, platform: true,
     bottom: 10.4,
   },
+  // The rim runs beyond the pond over the lower trail.
   ...SPRING_STONES.map(({ x, z, h, size }): Solid => ({
     foot: { shape: "circle", x, z, r: size * 0.86 },
     top: SPRING.level + h + 0.16,
     cameraFloor: SUMMIT,
     bottom: 10.4,
   })),
-  { foot: { shape: "box", x: BANK.x, z: BANK.z, w: BANK.w, d: BANK.d }, top: BANK.top, bottom: 10.4 },
+  { foot: { shape: "box", x: BANK.x, z: BANK.z, w: BANK.w, d: BANK.d }, top: BANK.top, platform: true, bottom: 10.4 },
   ...SUMMIT_RAILS.map(rail),
 ];

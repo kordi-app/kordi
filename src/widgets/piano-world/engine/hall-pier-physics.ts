@@ -36,15 +36,15 @@ export const HALL_PIER_SOLIDS: readonly Solid[] = HALL_PIERS.flatMap(pier => {
   const solids: Solid[] = [];
   for (const [start, end, span] of [[-pier.length, platformStart, width], [platformStart, tip, platformWidth]]) {
     const centre = (start + end) / 2;
-    solids.push({ foot: box(centre, 0, end - start, span), bottom: -.25, top, cameraFloor: 0 });
+    solids.push({ foot: box(centre, 0, end - start, span), bottom: -.25, top });
     for (const side of [-1, 1]) {
       solids.push({ foot: box(centre, side * (span / 2 - .12), end - start - .2, .09),
-        bottom: top, top: .68, cameraFloor: 0 });
+        bottom: top, top: .68 });
     }
   }
   for (const side of [-1, 1]) {
     solids.push({ foot: box(platformStart, side * (width + platformWidth) / 4, .09, (platformWidth - width) / 2),
-      bottom: top, top: .68, cameraFloor: 0 });
+      bottom: top, top: .68 });
   }
   solids.push({ foot: box(0, pier.rackOffset, 1.66, .41), bottom: top, top: 2.1 });
   return solids;

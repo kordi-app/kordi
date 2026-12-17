@@ -124,8 +124,8 @@ export const SERVER_MIN_STAY_SECONDS = WORLD_CONTRACT.whale.minStayMs / 1000;
 export const SUMMIT_REACH = 2.5;
 
 export const DREAM_SOLIDS: readonly Solid[] = [
-  ...ISLES.map((i): Solid => ({ foot: { shape: "circle", x: i.x, z: i.z, r: i.r }, top: i.top, bottom: i.top - 1.2 })),
-  ...JELLIES.map((j): Solid => ({ foot: { shape: "circle", x: j.x, z: j.z, r: JELLY_RADIUS }, top: j.top, bottom: j.top - 0.5 })),
+  ...ISLES.map((i): Solid => ({ foot: { shape: "circle", x: i.x, z: i.z, r: i.r }, top: i.top, platform: true, bottom: i.top - 1.2 })),
+  ...JELLIES.map((j): Solid => ({ foot: { shape: "circle", x: j.x, z: j.z, r: JELLY_RADIUS }, top: j.top, platform: true, bottom: j.top - 0.5 })),
   { foot: { shape: "circle", x: TEACUP.x, z: TEACUP.z, r: TEACUP.saucer.r }, top: TEACUP.saucer.top, bottom: 0 },
   { foot: { shape: "circle", x: TEACUP.x, z: TEACUP.z, r: TEACUP.cup.r }, top: TEACUP.cup.top, bottom: 0 },
 ];

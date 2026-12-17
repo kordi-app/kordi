@@ -86,7 +86,7 @@ export const STATUE_SOLIDS: readonly Solid[] = [
   { foot: { shape: "circle", x: STATUE.x, z: STATUE.z, r: PLINTH.r }, top: 6, bottom: -1 },
   ...STANDING_STONES.map((s): Solid => ({ foot: { shape: "circle", x: s.x, z: s.z, r: s.r }, top: s.height, bottom: -1 })),
   // the mirror stone: a low step you stand (and sit) on
-  { foot: { shape: "circle", x: MIRROR_STONE.x, z: MIRROR_STONE.z, r: MIRROR_STONE.r }, top: MIRROR_STONE.top, bottom: -1, cameraFloor: 0 },
+  { foot: { shape: "circle", x: MIRROR_STONE.x, z: MIRROR_STONE.z, r: MIRROR_STONE.r }, top: MIRROR_STONE.top, bottom: -1 },
 ];
 
 // ── sitting out the dream ────────────────────────────────────────────────────

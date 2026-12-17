@@ -43,7 +43,7 @@ function block(x1: number, x2: number, z1: number, z2: number, top: number, h: n
 function deck(x1: number, x2: number, z1: number, z2: number, y: number, style: Style = "court") {
   const b = block(x1, x2, z1, z2, y, 0.56, style);
   paving.push(b);
-  solid(b);
+  solid(b).platform = true;
 }
 function wall(x: number, z: number, w: number, d: number, y: number, h: number, style: Style = "tower") {
   const b = { x, z, w, d, top: y + h, h, style };
@@ -97,7 +97,7 @@ function steps(x: number, z: number, y: number, dx: number, dz: number, rise: nu
 
 const foot = { shape: "circle", x: freight.x, z: freight.z, r: freight.radius } as const;
 citadelSolids.push({
-  foot,
+  foot, platform: true,
   get top() {
     return cargo.fallsLift.y;
   },

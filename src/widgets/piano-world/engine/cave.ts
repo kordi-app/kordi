@@ -200,7 +200,7 @@ const box = (x: number, z: number, w: number, d: number, top: number, bottom = -
 
 export const CAVE_SOLIDS: readonly Solid[] = [
   // the floor itself: there's none over the abyss
-  ...FLOOR_CELLS.map((cell) => box(cell.x, cell.z, CAVE_CELL, CAVE_CELL, cell.top)),
+  ...FLOOR_CELLS.map((cell) => ({ ...box(cell.x, cell.z, CAVE_CELL, CAVE_CELL, cell.top), platform: true })),
   // rock: only the cells beside open cave can ever be reached
   ...WALL_FACES.map((cell) => box(cell.x, cell.z, CAVE_CELL, CAVE_CELL, WALL_TOP)),
   ...CAVE_FEATURES.map(
@@ -210,7 +210,7 @@ export const CAVE_SOLIDS: readonly Solid[] = [
       bottom: -1,
     }),
   ),
-  ...DAIS_STEPS.map((step) => box(ALTAR.x, ALTAR.z, step.half * 2, step.half * 2, step.top)),
+  ...DAIS_STEPS.map((step) => ({ ...box(ALTAR.x, ALTAR.z, step.half * 2, step.half * 2, step.top), platform: true })),
   // the pedestal: too tall to stand on, you reach up to it
   { foot: { shape: "circle", x: ALTAR.x, z: ALTAR.z, r: ALTAR.pedestal }, top: ALTAR.pedestalTop, bottom: -1 },
 ];

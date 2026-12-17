@@ -84,12 +84,12 @@ export const CREST_RAILS: Rail[] = [
 ];
 const deck = ({ x, z, w, d, top }: Deck): Solid => ({
   foot: { shape: "box", x, z, w, d },
-  top,
+  top, platform: true,
   bottom: top - 0.32,
 });
 const liftFoot = { shape: "circle", x: LIFT.x, z: LIFT.z, r: LIFT.radius } as const;
 function barrier(x: number, z: number, w: number, d: number, top: number): Solid {
-  return { foot: { shape: "box", x, z, w, d }, bottom: top - 0.12, top: top + 0.87, cameraFloor: top };
+  return { foot: { shape: "box", x, z, w, d }, bottom: top - 0.12, top: top + 0.87 };
 }
 
 // Use the same rail spans for the visible ropes and collision. Split sloping
@@ -122,7 +122,7 @@ const crown: Solid[] = [
     shape: "strip", x, z, w: 2 * rx, d: 2 * rz,
     sectionAt: (at) => ({ x, halfWidth: rx * Math.sqrt(Math.max(0, 1 - ((at - z) / rz) ** 2)) }),
   },
-  top, bottom: 10.4,
+  top, bottom: 10.4, platform: true,
 }));
 
 export const TRAIL_SOLIDS: readonly Solid[] = [
@@ -140,11 +140,11 @@ export const TRAIL_SOLIDS: readonly Solid[] = [
   {
     foot: { shape: "circle", x: LOOKOUT.x, z: LOOKOUT.z, r: LOOKOUT.radius },
     top: LOOKOUT.top,
-    cameraFloor: FLIGHTS[0].landing.top,
     bottom: 3,
     sound: { voice: "harp", midi: 84 },
     tag: "falls-lookout",
   },
+  // The arched bridge spans a gap above the cave. Use the level of its two ends.
   ...CHIMES.map((key): Solid => ({ ...deck(key), cameraFloor: SUMMIT, sound: { voice: "crystal", midi: key.midi }, tag: key.tag })),
   {
     foot: { shape: "circle", x: LIFT.x, z: LIFT.upperPadZ, r: LIFT.padRadius },
@@ -158,6 +158,7 @@ export const TRAIL_SOLIDS: readonly Solid[] = [
   },
   {
     foot: liftFoot,
+    platform: true,
     // A person waiting on the lower button must not be pushed sideways by a descending car.
     get oneWay() { return fallsLift.direction < 0; },
     // The deck clears the caller itself. Do not slice the entire cliff behind it.
@@ -170,5 +171,5 @@ export const TRAIL_SOLIDS: readonly Solid[] = [
     },
   },
   // The original arch had no walkable roof. Preserve the passage below the spring.
-  { foot: { shape: "box", x: -62, z: -52, w: 4, d: 12 }, top: 12.48, bottom: 4.6 },
+  { foot: { shape: "box", x: -62, z: -52, w: 4, d: 12 }, top: 12.48, bottom: 4.6, platform: true },
 ];

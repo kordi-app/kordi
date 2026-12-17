@@ -15,6 +15,7 @@ import { HALL_CAST_LENGTH, HALL_WALK_BOUNDS, nearXylophoneWater } from "../engin
 import { bodyLanguage, createPlayerSim, jumpAndFall, placePlayer, walk, type Drift, type WalkEnv } from "../engine/player";
 import type { CourseDef } from "../engine/course";
 import type { Terrain } from "../engine/terrain";
+import { createCameraFloor, trackCameraFloor } from "../engine/camera-floor";
 import { interactablesIn, type InteractableId } from "../engine/interactables";
 import { decorColliders } from "../engine/decor";
 import { WorldWeather } from "./island/world-weather";
@@ -26,7 +27,7 @@ import { createAmbience, resetAmbience, stepAmbience, type AmbienceEvents } from
 import { aimSunLight, applySky, createSunAim } from "./sun-light";
 import { SUN_ONLY, SunShadowBudget } from "./frame/scenery";
 import { HallShaderWarmup } from "./island/hall-render";
-import { countrysideFloor, followHall, createHallCamera } from "./island/hall-camera";
+import { followHall, createHallCamera } from "./island/hall-camera";
 import { cargo } from "../engine/citadel";
 import { createKeepCamera, defaultPitch, followKeep, keepZoom } from "./citadel/framing";
 import { passageWeight } from "./island/harp-camera";
@@ -171,7 +172,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
   const feet = useRef<ReturnType<typeof createFootsteps> | null>(null);
   /** island ambience (pipes, harp, bell, warp stones, places) between frames */
   const ambience = useRef(createAmbience());
-  const view = useRef({ skyAt: -Infinity, nearKeys: true, fixedFloor: undefined as number | undefined, onStairs: false, moving: false });
+  const view = useRef({ skyAt: -Infinity, nearKeys: true, floor: createCameraFloor(), moving: false });
   /** where the sun light points (follows the sky on the island) */
   const sunAim = useRef(createSunAim());
   const weatherCenter = useMemo(() => new THREE.Vector3(), []);
@@ -260,9 +261,9 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     const s = sim.current;
     const ground = groundAt(region, arrival.x, arrival.z, arrival.y ?? 0);
     placePlayer(s, arrival.x, ground.height, arrival.z);
-    const surface = ground.solid === null ? undefined : terrain?.solids[ground.solid];
-    view.current.fixedFloor = !course && ground.midi !== null ? 0 : surface?.cameraFloor;
-    view.current.onStairs = false;
+    const cameraY = terrain
+      ? trackCameraFloor(view.current.floor, terrain, region.floor ?? 0, s, ground, false)
+      : course ? s.restY : 0;
     resetAmbience(ambience.current, s.pos.x, ambienceEvents);
     if (island) {
       // a shimmer where you land (portal arrivals and warps alike)
@@ -277,7 +278,6 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     for (const frame of regionFrames.current.frames) frame.enter?.(clock.getElapsedTime());
     keepCamera.current.ready = false;
     if (keep || countryside) orbit.current = { yaw: 0, pitch: defaultPitch };
-    const cameraY = view.current.fixedFloor ?? s.pos.y;
     camera.position.set(s.pos.x, cameraY, s.pos.z).add(cameraOffset);
     lookTarget.current.set(s.pos.x, cameraY + 0.6, s.pos.z - 1.2);
     hallCamera.current.ready = false;
@@ -300,8 +300,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
       const { x, y, z } = debugSeam.teleport;
       debugSeam.teleport = null;
       placePlayer(s, x, y, z);
-      view.current.fixedFloor = undefined;
-      view.current.onStairs = false;
+      view.current.floor = createCameraFloor();
       keepCamera.current.ready = hallCamera.current.ready = false;
       feet.current = createFootsteps();
     }
@@ -382,12 +381,7 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     const interrupted = steering || (emote === "sit" && s.airborne) || hunt?.fight.swing || knockedOut;
     m.emote = interrupted ? null : emote;
     if (emote && interrupted) events.onEmoteCancel();
-    // Keys and rope rails share the floor below them. Remember it through
-    // takeoff, flight and landing, including the spring keys in Neon.
-    const surface = ground.solid === null ? undefined : terrain?.solids[ground.solid];
-    if (!s.airborne || landing) view.current.fixedFloor = !course && ground.midi !== null ? 0 : surface?.cameraFloor;
-    const stair = surface?.stair;
-    if (!s.airborne || stair) view.current.onStairs = !!stair;
+    const stair = ground.solid === null ? undefined : terrain?.solids[ground.solid].stair;
     const passage = island ? passageWeight(s.pos) : 0;
     if (contact.current) {
       const gap = Math.max(0, s.pos.y - ground.height);
@@ -419,6 +413,11 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     inputs.scene = scene;
     inputs.hemi = hemi.current;
     for (const frame of steps) frame.after?.(ctx, inputs);
+    // A fall can respawn the player on another level in an after hook.
+    const underfoot = ctx.sendPositionNow ? groundAt(region, s.pos.x, s.pos.z, s.pos.y) : ground;
+    const cameraY = terrain
+      ? trackCameraFloor(view.current.floor, terrain, region.floor ?? 0, s, underfoot, !!landing)
+      : course ? s.restY : 0;
     m.stretch = s.airborne ? THREE.MathUtils.clamp(s.vy / JUMP_SPEED, -0.4, 1) : 0;
 
     // --- what's underfoot: nothing is pressed while in the air
@@ -628,14 +627,6 @@ export const World = memo(function World({ region, arrival, hunt, english, sound
     }
 
     const follow = 1 - Math.exp(-dt * 4);
-    // Both the falls and the keep interpolate tread heights. Track the grade
-    // through an uphill jump and onto the landing, but never chase a drop.
-    const floorY = countryside
-      ? countrysideFloor(countryside, s.pos, ground.height, ground.solid)
-      : view.current.fixedFloor ?? s.restY;
-    const uphill = s.jumped && view.current.onStairs;
-    const cameraY = s.drifting ? s.pos.y : course ? floorY : !terrain ? 0
-      : uphill ? Math.max(floorY, surface?.cameraFloor ?? ground.height) : floorY;
     const { camera: wantCamera, look } = scratch.current;
     const yaw = orbitMode === "off" ? 0 : orbit.current.yaw;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);

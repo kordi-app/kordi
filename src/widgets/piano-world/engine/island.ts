@@ -372,7 +372,6 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   // The bridge and drum skins change foot height while the surroundings stay level.
   ...XYLO_BARS.map(
     (bar, i): Solid => ({
-      cameraFloor: 0,
       foot: { shape: "box", x: bar.x, z: 0, w: XYLO_BAR_WIDTH, d: BRIDGE_DEPTH },
       top: bar.top,
       bottom: bar.top - 0.2,
@@ -382,7 +381,6 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   ),
   ...XYLO_SHARPS.map(
     (bar, i): Solid => ({
-      cameraFloor: 0,
       foot: { shape: "box", x: bar.x, z: bar.z, w: XYLO_SHARP_WIDTH, d: bar.depth },
       top: bar.top,
       bottom: bar.top - 0.2,
@@ -397,12 +395,11 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
       bottom: -1,
       sound: { voice: "drum", midi: drum.midi },
       bounce: drum.bounce,
-      cameraFloor: 0,
       tag: `drum:${i}`,
     }),
   ),
   // the tower itself, its stairs, and the bell on the roof
-  { foot: { shape: "box", x: TOWER.x, z: TOWER.z, w: 8, d: 8 }, top: TOWER.top, bottom: 4.5 },
+  { foot: { shape: "box", x: TOWER.x, z: TOWER.z, w: 8, d: 8 }, top: TOWER.top, bottom: 4.5, platform: true },
   { foot: { shape: "box", x: 0, z: -47, w: 8, d: 6 }, top: 4.5, bottom: -1 },
   ...[-1, 1].map((side): Solid => ({
     cameraContactOnly: true,
@@ -411,20 +408,20 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   ...STAIRS.map(
     (stair): Solid => ({
       foot: { shape: "box", x: stair.x, z: stair.z, w: STAIR_SIZE, d: STAIR_SIZE },
-      top: stair.top,
+      top: stair.top, platform: true,
       bottom: stair.top - STAIR_THICKNESS,
     }),
   ),
   ...STAIR_RAILS.map(
     (rail): Solid => ({
       foot: { shape: "box", x: rail.x, z: rail.z, w: rail.w, d: rail.d },
-      top: rail.top, bottom: rail.top - RAIL_HEIGHT - STAIR_THICKNESS, cameraFloor: rail.stair.top,
+      top: rail.top, bottom: rail.top - RAIL_HEIGHT - STAIR_THICKNESS,
     }),
   ),
   ...MERLONS.map(
     (m): Solid => ({
       foot: { shape: "box", x: m.x, z: m.z, w: MERLON_SIZE, d: MERLON_SIZE },
-      top: TOWER.top + 0.8, bottom: TOWER.top - 0.1, cameraFloor: TOWER.top,
+      top: TOWER.top + 0.8, bottom: TOWER.top - 0.1,
     }),
   ),
   ...[-1, 1].flatMap((sx) =>
@@ -443,17 +440,17 @@ export const ISLAND_SOLIDS: readonly Solid[] = [
   ...WEST_OUTCROPS,
   {
     foot: { shape: "box", x: (CLIFF.x0 + CLIFF.caveX0) / 2, z: (CLIFF.front + CLIFF.back) / 2, w: CLIFF.caveX0 - CLIFF.x0, d: CLIFF.front - CLIFF.back },
-    top: CLIFF.top,
+    top: CLIFF.top, platform: true,
     bottom: -1,
   },
   {
     foot: { shape: "box", x: (CLIFF.caveX1 + CLIFF.x1) / 2, z: (CLIFF.front + CLIFF.back) / 2, w: CLIFF.x1 - CLIFF.caveX1, d: CLIFF.front - CLIFF.back },
-    top: CLIFF.top,
+    top: CLIFF.top, platform: true,
     bottom: -1,
   },
-  { foot: { shape: "box", x: CAVE.x0 - 2, z: (CLIFF.back + CAVE.back) / 2 - 1, w: 4, d: CLIFF.back - CAVE.back + 2 }, top: CLIFF.top, bottom: -1 },
-  { foot: { shape: "box", x: CAVE.x1 + 2, z: (CLIFF.back + CAVE.back) / 2 - 1, w: 4, d: CLIFF.back - CAVE.back + 2 }, top: CLIFF.top, bottom: -1 },
-  { foot: { shape: "box", x: (CAVE.x0 + CAVE.x1) / 2, z: CAVE.back - 1, w: CAVE.x1 - CAVE.x0 + 8, d: 2 }, top: CLIFF.top, bottom: -1 },
+  { foot: { shape: "box", x: CAVE.x0 - 2, z: (CLIFF.back + CAVE.back) / 2 - 1, w: 4, d: CLIFF.back - CAVE.back + 2 }, top: CLIFF.top, platform: true, bottom: -1 },
+  { foot: { shape: "box", x: CAVE.x1 + 2, z: (CLIFF.back + CAVE.back) / 2 - 1, w: 4, d: CLIFF.back - CAVE.back + 2 }, top: CLIFF.top, platform: true, bottom: -1 },
+  { foot: { shape: "box", x: (CAVE.x0 + CAVE.x1) / 2, z: CAVE.back - 1, w: CAVE.x1 - CAVE.x0 + 8, d: 2 }, top: CLIFF.top, platform: true, bottom: -1 },
   ...CRYSTALS.map((c): Solid => ({ foot: { shape: "circle", x: c.x, z: c.z, r: 0.35 }, top: 1.3, bottom: -1 })),
   // warp stones are solid little monoliths
   ...WARP_STONES.map((w): Solid => ({ foot: { shape: "circle", x: w.x, z: w.z, r: 0.55 }, cameraContactOnly: true, top: 2.2, bottom: -1 })),

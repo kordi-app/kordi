@@ -139,7 +139,7 @@ export const SKY_SOLIDS: readonly Solid[] = [
   ...STAR_STEPS.map(
     (step, i): Solid => ({
       foot: { shape: "circle", x: step.x, z: step.z, r: STAR_RADIUS },
-      top: step.top,
+      top: step.top, platform: true,
       bottom: step.top - STAR_THICKNESS,
       gate: i,
       tag: `star:${i}`,
@@ -147,7 +147,7 @@ export const SKY_SOLIDS: readonly Solid[] = [
   ),
   {
     foot: { shape: "circle", x: SKY_ISLAND.x, z: SKY_ISLAND.z, r: SKY_ISLAND.radius },
-    top: SKY_ISLAND.top,
+    top: SKY_ISLAND.top, platform: true,
     bottom: SKY_ISLAND.top - SKY_ISLAND.thickness,
     gate: ISLAND_GATE,
   },

@@ -32,7 +32,7 @@ export const RELAYS: readonly Relay[] = [
 export const RELAY_PAD = { r: 0.67, h: 0.08 };
 
 const deckSolid = (deck: Deck): Solid => ({
-  foot: { shape: "box", x: deck.x, z: deck.z, w: deck.w, d: deck.d }, bottom: 0, top: deck.top,
+  foot: { shape: "box", x: deck.x, z: deck.z, w: deck.w, d: deck.d }, bottom: 0, top: deck.top, platform: true,
 });
 const relayTags = new Map(RELAYS.map(({ station }) => [`neon:relay:${station}`, station]));
 export const relayStation = (solid?: Solid) => solid?.tag ? relayTags.get(solid.tag) ?? null : null;

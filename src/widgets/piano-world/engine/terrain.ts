@@ -26,7 +26,10 @@ export interface Solid {
   baseFloor?: boolean;
   /** A walkable tread blends the rise between consecutive tread centres. */
   stair?: { dx: number; dz: number; rise: number; run: number; offset?: number };
-  /** Anchor the view to the surrounding floor when standing on small details such as a rope. */
+  /** A distinct walkable level, e.g. a deck, landing or moving platform.
+   * Stairs and continuous ground already define their own level. */
+  platform?: boolean;
+  /** A shared datum for special spans with no supporting floor below them. */
   cameraFloor?: number;
   /** Permit a descending platform to dock over a waiting player. */
   oneWay?: boolean;
@@ -146,12 +149,40 @@ function nearby(t: Terrain, x: number, z: number, r: number): readonly number[] 
   return nearbyScratch;
 }
 
-function surface(s: Solid, x: number, z: number) {
+export function surface(s: Solid, x: number, z: number) {
   if (s.heightAt) return s.heightAt(x, z);
   if (!s.stair) return s.top;
   const { dx, dz, rise, run, offset = 0 } = s.stair;
   const along = (x - s.foot.x) * dx + (z - s.foot.z) * dz + offset;
   return s.top + rise * Math.min(0, Math.max(-1, along / run));
+}
+
+const definesLevel = (s: Solid) =>
+  s.platform || s.baseFloor || s.stair || s.heightAt || s.cameraFloor !== undefined;
+
+/** Look through stacked props to the highest floor beneath the feet.
+ * Flat ground (including the keyboard) has no solid. */
+export function cameraSupport(
+  t: Terrain, x: number, z: number, height: number, index: number | null, base: number,
+): Solid | undefined {
+  if (index === null) return;
+  const hit = t.solids[index];
+  if (definesLevel(hit)) return hit;
+  let floor = base;
+  let support: Solid | undefined;
+  // Use the same footprint as the feet so adjacent treads agree at seams.
+  for (const i of nearby(t, x, z, t.footRadius)) {
+    const s = t.solids[i];
+    if (!definesLevel(s) || absent(s) || !overlaps(s.foot, x, z, t.footRadius)) continue;
+    const top = surface(s, x, z);
+    if (top > height || top < floor) continue;
+    if (top === floor && support && !t.preferGround?.(s, support, x)) continue;
+    floor = top;
+    support = s;
+  }
+  // A detached ledge or the lip of a void is a level in its own right.
+  // Never anchor the view on a different storey a full body below.
+  return height - floor > BODY_HEIGHT + t.stepUp ? hit : support;
 }
 
 /** The highest top you could stand on at (x, z) from height y, or null for the base floor. */

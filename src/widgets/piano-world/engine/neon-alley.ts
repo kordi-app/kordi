@@ -100,7 +100,7 @@ export function alleyCatPose() {
 }
 
 const deckSolid = ({ x, z, w, d, top }: Deck): Solid =>
-  ({ foot: { shape: "box", x, z, w, d }, bottom: 0, top });
+  ({ foot: { shape: "box", x, z, w, d }, bottom: 0, top, platform: true });
 
 export const NEON_ALLEY_SOLIDS: readonly Solid[] = [
   ...ALLEY_STAIRS.map(deckSolid),
