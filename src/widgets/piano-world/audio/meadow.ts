@@ -39,8 +39,8 @@ export function createHuntAudio() {
   return {
     step(h: Hunt) {
       const stage = h.swing?.stage ?? 0;
-      if (h.started) play(swings[stage], 1, [0.36, 0.36, 0.415, 0.44][stage]);
-      if (h.connected) play(stage >= 2 ? "finish" : "cut", [1.02, 1.13, 0.91, 1.04][stage], stage >= 2 ? 0.41 : 0.33);
+      if (h.started && h.swing) play(swings[stage], h.swing.rate, [0.33, 0.33, 0.38, 0.39][stage]);
+      if (h.connected) play(stage >= 2 ? "finish" : "cut", [1.02, 1.13, 0.91, 1.04][stage], stage >= 2 ? 0.32 : 0.26);
       if (h.hits.some((hit) => hit.source === "slime")) play("bounce", 0.86, 0.45);
       if (h.hits.some((hit) => hit.fatal && hit.source !== "slime")) play("bounce", 1.47, 0.4, 0.05);
     },

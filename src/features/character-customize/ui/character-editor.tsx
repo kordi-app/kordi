@@ -12,6 +12,7 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { useMemberAppearance } from "../lib/use-member-appearance";
 import { CharacterPreview } from "./character-preview";
 import { StarterRodSlot } from "./starter-rod-slot";
+import { StarterSwordSlot } from "./starter-sword-slot";
 import styles from "./wardrobe.module.css";
 
 const EQUIPPED_SLOTS = ["garment", "hat", "accessory", "pet", "rod"] as const;
@@ -101,6 +102,7 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
           <section className={styles.equipment} aria-label={t("equipment")}>
             <h2>{t("equipment")}</h2>
             <div className={styles.slots}>
+              {view === "equipment" && <StarterSwordSlot />}
               {EQUIPPED_SLOTS.map((category) => {
                 if (category === "rod") return <StarterRodSlot key={category} showCategory={view === "equipment"} />;
                 const id = worn(category);

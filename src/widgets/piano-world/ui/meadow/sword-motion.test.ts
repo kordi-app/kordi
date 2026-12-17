@@ -59,8 +59,11 @@ it("uses movement to turn before impact and releases the locked direction on fol
   expect(Math.cos(h.facing)).toBeGreaterThan(Math.cos(.5));
 });
 
-it.each([30, 60, 120])("lands each planted strike on the damage frame at %i fps", (fps) => {
-  const h = createHunt(() => 0.5);
+const cutsAtFps = [30, 60, 120].flatMap(fps =>
+  (["fast", "normal", "slow"] as const).map(speed => ({ fps, speed })),
+);
+it.each(cutsAtFps)("lands each $speed strike on the damage frame at $fps fps", ({ fps, speed }) => {
+  const h = createHunt(() => 0.5, speed);
   stepHunt(h, formingTime, player, 0, false);
   const pose = createSwordPose();
   const dt = 1 / fps;
@@ -68,7 +71,7 @@ it.each([30, 60, 120])("lands each planted strike on the damage frame at %i fps"
   h.held = true;
   const contacts = [];
   let lift = 0, coil = 0, follow = 0;
-  for (let i = 0; i < fps * 1.5; i++) {
+  for (let i = 0; i < fps * 2; i++) {
     stepHunt(h, dt, player, 0, false);
     swingPose(pose, h.swing, dt);
     if (h.swing?.stage === 0) {

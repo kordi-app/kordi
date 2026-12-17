@@ -81,7 +81,7 @@
 .inventory[data-view] .error { color: var(--palette-red-200); }
 .inventory[data-view="equipment"] .loadout {
   display: grid;
-  grid-template-columns: 1.22fr 1fr;
+  grid-template-columns: 1.22fr minmax(17rem, 1fr);
   align-items: center;
   gap: 22px;
 }
@@ -152,6 +152,19 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+.inventory[data-view] .slot:has(.weaponInfo) .socket { grid-row: auto; align-self: center; }
+.weaponInfo {
+  grid-column: 2 / -1;
+  align-self: center;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.weaponInfo > div { display: grid; gap: 4px; }
+.weaponInfo > div:last-child { flex: none; text-align: end; }
+.inventory[data-view] .weaponInfo > div:last-child strong { color: var(--menu-accent); }
 .inventory[data-view] .slot:disabled:has([data-empty="true"]) strong { color: var(--muted); font-weight: 400; }
 .inventory[data-view] .slot:enabled:hover { background: var(--menu-tile); }
 .inventory[data-view] .socket {
@@ -220,11 +233,12 @@
   .bagGrid { --bag-columns: 4; }
   .emptyBagSlot:nth-child(n+17 of li:not(:has(select))) { display: none; }
   .inventory[data-view="equipment"] .loadout { grid-template-columns: 1fr; gap: 6px; }
-  .inventory[data-view] .scene { width: min(100%, 32dvh); margin: auto; }
-  .inventory[data-view] .preview::after { inset: 5% auto auto 50%; width: min(88%, 30dvh); translate: -50% 0; }
+  .inventory[data-view] .scene { width: min(100%, 26dvh, 13rem); margin: auto; }
+  .inventory[data-view] .preview::after { inset: 5% auto auto 50%; width: min(88%, 24dvh, 12rem); translate: -50% 0; }
   .inventory[data-view] .slot { grid-template-columns: 44px auto 1fr; align-items: center; gap: 9px; padding-block: 4px; }
   .inventory[data-view] .socket { grid-row: auto; }
-  .inventory[data-view] .slot strong { align-self: center; justify-self: end; text-align: end; font-size: .81rem; }
+  .inventory[data-view] .slot > strong { align-self: center; justify-self: end; text-align: end; }
+  .inventory[data-view] .slot strong { font-size: .81rem; }
   .inventory[data-view] .slots { margin-top: 6px; }
 }
 @container wardrobe (max-width: 23rem) {
@@ -235,9 +249,10 @@
   @container wardrobe (min-width: 31rem) {
     .bagGrid { --bag-columns: 4; }
     .emptyBagSlot:nth-child(n+17 of li:not(:has(select))) { display: none; }
-    .inventory[data-view] .slot { grid-template-columns: 38px auto 1fr; align-items: center; gap: 8px; padding-block: 3px; }
+    .inventory[data-view] .slot { grid-template-columns: 38px auto 1fr; align-items: center; gap: 8px; padding-block: 2px; }
     .inventory[data-view] .socket { grid-row: auto; }
-    .inventory[data-view] .slot strong { align-self: center; justify-self: end; text-align: end; font-size: .79rem; }
+    .inventory[data-view] .slot > strong { align-self: center; justify-self: end; text-align: end; }
+    .inventory[data-view] .slot strong { font-size: .79rem; }
     .inventory[data-view] .scene { max-height: 56dvh; }
     .inventory[data-view] .preview::after { display: none; }
   }

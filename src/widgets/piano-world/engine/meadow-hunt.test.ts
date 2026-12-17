@@ -212,6 +212,30 @@ describe("Windflower Meadow combat", () => {
     expect(first.aggro).toBe(false);
     expect(h.hp).toBe(100);
   });
+  it.each([["fast", 1.35], ["normal", 1], ["slow", .7]] as const)(
+    "scales basic attacks at %s speed while keeping hit stop and chord timing fixed", (speed, rate) => {
+      for (const action of ["cut", "chord"] as const) {
+        const { h, p } = trial();
+        h.attackSpeed = speed;
+        h.buffer = action;
+        const contact = action === "cut" ? .12 / rate : .22;
+        const duration = action === "cut" ? .36 / rate : .56;
+        const stop = action === "cut" ? .032 : .065;
+        const advance = (dt: number) => stepHunt(h, dt, p, 0, false);
+        advance(contact - .01);
+        expect(h.connected).toBe(false);
+        advance(.025);
+        expect(h.connected).toBe(true);
+        expect(h.freeze).toBeCloseTo(stop - .015, 6);
+        expect(h.swing!.age).toBeCloseTo(h.swing!.contact, 6);
+        advance(duration - contact + stop - .016);
+        expect(h.swing).not.toBeNull();
+        advance(.002);
+        expect(h.swing).toBeNull();
+      }
+    },
+  );
+
   it.each([30, 60, 120])("hits a slime touching the visible tip of each cut at %i fps", fps => {
     // Front tip distances measured on the 1.6 scale avatar at the contact poses.
     for (const [stage, tip] of [3.74, 3.57, 3.95].entries()) {

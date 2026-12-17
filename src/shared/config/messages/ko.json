@@ -1254,6 +1254,14 @@
     "mirror": "스타일링 거울",
     "previewUnavailable": "미리보기를 불러올 수 없어요.",
     "applyLook": "외형 적용",
+    "cadence": "카덴스",
+    "oneHandedSword": "한손검",
+    "attackSpeed": {
+      "label": "공격 속도",
+      "fast": "빠름",
+      "normal": "보통",
+      "slow": "느림"
+    },
     "starterRod": "기본 낚싯대",
     "equipment": "장착 슬롯",
     "preview": "피팅룸",

@@ -25,3 +25,4 @@ export {
 } from "./model/catalog";
 export { EMPTY_TAILOR_LOOK, TAILOR_PRICES, TAILOR_STOCK, equippedHeadwear, tailorSlot, tryTailorItem } from "./model/tailor";
 export type { TailorItemId, TailorLook, TailorSlot } from "./model/tailor";
+export { attackRates, starterSword, type AttackSpeed } from "./model/weapon";

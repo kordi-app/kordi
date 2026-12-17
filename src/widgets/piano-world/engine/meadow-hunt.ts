@@ -1,5 +1,6 @@
 import { lerpAngle } from "./physics";
 import { randomStream } from "./meadow";
+import { attackRates, starterSword, type AttackSpeed } from "@/entities/character/catalog";
 import economy from "@/shared/config/world-economy.json";
 import { calculateStats, cutPower, initialGrowth, rollDamage, type Allocation } from "../character-stats";
 
@@ -24,6 +25,7 @@ type Point = { x: number; z: number };
 type Body = Point & { y: number };
 export type Swing = {
   stage: number;
+  rate: number;
   fromYaw: number;
   yaw: number;
   age: number;
@@ -64,9 +66,10 @@ function spawn(x: number, z: number, id: number) {
     jump: null as (Point & { fromX: number; fromZ: number; age: number }) | null,
   };
 }
-export function createHunt(damageRandom = Math.random) {
+export function createHunt(damageRandom = Math.random, attackSpeed: AttackSpeed = starterSword.speed) {
   return {
     damageRandom,
+    attackSpeed,
     // One isolated target on arrival, then a cluster along the north fork.
     slimes: [
       spawn(0, 7.75, 0),
@@ -157,8 +160,9 @@ function begin(h: Hunt, player: Point, skill: boolean) {
     h.recover = 1.6;
   }
   const stage = skill ? 3 : h.time <= h.comboUntil ? h.combo : 0;
+  const rate = skill ? 1 : attackRates[h.attackSpeed];
   h.combo = skill ? 0 : (stage + 1) % 3;
-  h.comboUntil = h.time + 0.91;
+  h.comboUntil = h.time + 0.91 / rate;
   // Follow the current input even when momentum is still carrying the body the other way.
   // Only assist cuts in front of us. Never turn a skill or pull a moving player off course.
   const aim = h.intent ?? h.facing;
@@ -166,6 +170,7 @@ function begin(h: Hunt, player: Point, skill: boolean) {
   const yaw = target ? Math.atan2(target.x - player.x, target.z - player.z) : aim;
   h.swing = {
     stage,
+    rate,
     fromYaw: h.facing,
     yaw,
     age: 0,
@@ -366,7 +371,8 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
   const swing = h.swing;
   if (swing) {
     const previous = swing.age;
-    swing.age += Math.max(0, dt - h.freeze);
+    // Poses, trail and collision use the same animation clock. Hit stop is real time.
+    swing.age += Math.max(0, dt - h.freeze) * swing.rate;
     h.freeze = Math.max(0, h.freeze - dt);
     // Rotate during the wind-up. Hold the strike direction through impact, then
     // let the next movement turn the feet while the blade follows through.
@@ -390,8 +396,8 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
         // Only spend this frame's excess on hit stop. A late hit must not
         // rewind the animation or repeat a hit, sound or pet command.
         if (h.connected) {
-          const held = Math.min(h.freeze, swing.age - Math.max(previous, swing.contact));
-          swing.age -= held;
+          const held = Math.min(h.freeze, (swing.age - Math.max(previous, swing.contact)) / swing.rate);
+          swing.age -= held * swing.rate;
           h.freeze -= held;
         }
       }

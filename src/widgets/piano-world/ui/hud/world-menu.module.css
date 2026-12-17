@@ -33,7 +33,7 @@
 @media (max-width: 620px) {
   .window[data-world-inventory="stats"] { height: min(41rem, 95dvh); }
 }
-.window[data-world-inventory="equipment"] { max-width: 46rem; height: min(31rem, 92dvh); }
+.window[data-world-inventory="equipment"] { max-width: 46rem; height: min(35rem, 92dvh); }
 .window[data-world-inventory="guide"] { max-width: 57rem; height: min(43rem, 94dvh); }
 .window::before, .window::after {
   content: "";
