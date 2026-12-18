@@ -75,7 +75,7 @@ export function buildBattle(source: T.Group, h: Hunt, lambModel: T.Group) {
     }
 
     if (s.species === "bell-lamb") {
-      const lamb = buildBellLamb(lambModel, s);
+      const lamb = buildBellLamb(lambModel, s, h.heightAt);
       holder.add(lamb.body, shade);
       shade.scale.set(1.12, 1, 1.08);
       return {

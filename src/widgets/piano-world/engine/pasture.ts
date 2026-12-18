@@ -16,10 +16,8 @@ export const pastureTrails = [
   [[0, 27], [0, 18], [-1.3, 11], [-4, 5], [-4, 0], [-2.6, -5], [1, -9], [7, -10], [13, -14]],
   [[-1.3, 11], [4, 7], [10, 6], [14, 1], [13, -6], [10, -12]],
   [[-4, 5], [-9, 9], [-16, 10], [-21, 5], [-21, -4], [-15, -9], [-9, -10], [-2.6, -5]],
-  [[-4, 0], [-8.2, -.85]],
 ];
 
-export const belfry = { x: -8.4, z: -3.4 };
 export const barn = { x: 14, z: -17.8 };
 export const rails = [
   ...[-1, 1].flatMap(side => Array.from({ length: 4 }, (_, i) =>
@@ -50,7 +48,6 @@ function solid(x: number, z: number, width: number, depth: number, height: numbe
 
 export const pastureTerrain = buildTerrain([
   { foot: { shape: "box", x: 0, z: 0, w: 64, d: 64 }, baseFloor: true, heightAt: pastureHeight, top: 20, bottom: -1 },
-  solid(belfry.x, belfry.z, 3.48, 3.48, 10),
   solid(barn.x, barn.z, 7.7, 5.4, 6.8),
   ...[-1, 1].map(side => solid(side * 2.8, pastureGate.z, .85, .85, 4)),
   ...rails.map(({ x, z, yaw }) => solid(x, z, yaw ? .18 : 3, yaw ? 3 : .18, 1.04)),

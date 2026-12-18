@@ -1,4 +1,4 @@
-import { lerpAngle } from "./physics";
+import { lerpAngle, wrapAngle } from "./physics";
 import type { HuntingField } from "./hunting-field";
 import { lambHomes, pastureHeight, pastureTerrain } from "./pasture";
 import { terrainBlocked } from "./terrain";
@@ -296,7 +296,7 @@ function wander(h: Hunt, s: Monster, p: Point, dt: number) {
   const t = Math.min(1, age / hop.duration);
   s.x = hop.fromX + (hop.x - hop.fromX) * t;
   s.z = hop.fromZ + (hop.z - hop.fromZ) * t;
-  s.height = s.species === "bell-lamb" ? .035 * Math.abs(Math.sin(4 * Math.PI * t)) : 1.28 * t * (1 - t);
+  if (s.species === "slime") s.height = 1.28 * t * (1 - t);
   if (t === 1) {
     s.hop = null;
     s.bounce = s.species === "slime" ? 0.15 : 0;
@@ -396,8 +396,19 @@ function pursue(h: Hunt, s: Monster, p: Body, dt: number, airborne: number) {
   }
   const goal = s.aggro ? p : s.home;
   const d = distance(s, goal);
-  if (d > 0.01) s.yaw = Math.atan2(goal.x - s.x, goal.z - s.z);
-  else if (!s.aggro) s.yaw = 0;
+  if (d > .01) {
+    const heading = Math.atan2(goal.x - s.x, goal.z - s.z);
+    if (s.species === "bell-lamb") {
+      // Plant and turn after a missed charge before taking the next step or locking a new line.
+      const turn = wrapAngle(heading - s.yaw);
+      const limit = 8 * dt;
+      if (Math.abs(turn) > limit) {
+        s.yaw += Math.sign(turn) * limit;
+        return;
+      }
+    }
+    s.yaw = heading;
+  } else if (!s.aggro) s.yaw = 0;
   if (s.species === "bell-lamb" && s.aggro && d <= charge.range && h.time >= s.next) {
     s.next = h.time + s.stats.interval;
     s.rush = { age: 0, remaining: d + 1.65 };

@@ -1,7 +1,7 @@
 import * as T from "three";
 import { buildPlantings, plantings } from "./plantings";
 import { randomStream, smooth } from "../../engine/meadow";
-import { bales, barn, belfry, lambHomes, pastureGate, pastureHeight, pastureTrails, poplars, rails } from "../../engine/pasture";
+import { bales, barn, lambHomes, pastureGate, pastureHeight, pastureTrails, poplars, rails } from "../../engine/pasture";
 
 const paths = pastureTrails.flatMap(path => path.slice(1).map(([x, z], i) => {
   const dx = path[i][0] - x, dz = path[i][1] - z;
@@ -45,7 +45,6 @@ export function buildPasture(farm: T.Group, flowers: T.Group) {
   const group = new T.Group();
   group.name = "Sunset Bell Pasture";
   const matte = new T.MeshStandardMaterial({ vertexColors: true, roughness: .89, side: T.DoubleSide });
-  const brass = new T.MeshStandardMaterial({ vertexColors: true, metalness: .23, roughness: .36 });
   const time = { value: 0 };
   const floor = new T.Mesh(hills(), matte);
   floor.receiveShadow = true;
@@ -55,17 +54,12 @@ export function buildPasture(farm: T.Group, flowers: T.Group) {
     if (!(part instanceof T.Mesh)) throw new Error("Missing pasture model " + name);
     return part.geometry as T.BufferGeometry;
   };
-  const bell = new T.Mesh(geometry(farm, "SwingBell"), brass);
-  bell.position.set(belfry.x, pastureHeight(belfry.x, belfry.z) + 6.8, belfry.z);
-  bell.castShadow = true;
-  group.add(bell);
 
   const plots = new Map<string, Placement[]>();
   function add(name: string, x: number, z: number, size = 1, yaw = 0, pitch = 0) {
     if (!plots.has(name)) plots.set(name, []);
     plots.get(name)!.push({ x, z, size, yaw, pitch });
   }
-  add("BellTower", belfry.x, belfry.z);
   add("Barn", barn.x, barn.z);
   for (const side of [-1, 1]) add("Gatepost", side * 2.8, pastureGate.z);
   const rand = randomStream(51399);
@@ -119,12 +113,11 @@ export function buildPasture(farm: T.Group, flowers: T.Group) {
     group,
     tick(x: number, z: number, seconds: number, camera: T.Camera) {
       flora.tick(x, z, seconds, camera);
-      bell.rotation.z = .22 * Math.sin(seconds * 1.78);
     },
     dispose() {
       flora.dispose();
       for (const mesh of batches) mesh.dispose();
-      for (const resource of [floor.geometry, matte, brass]) resource.dispose();
+      for (const resource of [floor.geometry, matte]) resource.dispose();
     },
   };
 }

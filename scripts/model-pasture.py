@@ -1,6 +1,6 @@
 """Blender 4.5 · blender -b --factory-startup -P scripts/model-pasture.py"""
 from pathlib import Path
-from math import cos, sin, tau, pi, atan2, hypot
+from math import cos, sin, tau, pi, atan2
 import bpy
 from mathutils import Vector, Euler
 
@@ -65,46 +65,6 @@ def post(x,z):
     cap(x,4.26,z,.12,.24,[(.56,trim),(1,trim),(.24,cream)])
 
 
-def belfry():
-    # Flagstone plinth, slatted clock room and an open four-post bell stage.
-    box(0,1.14,0,3.27,3.65,3.27,'cc8960')
-    for i in range(6):
-        box(0,.23+i*.49,0,3.31,.438,3.31,['ffdb9d','f2c18e','f9cc9b'][i%3])
-    for x in (-1.44,1.44):
-        for z in (-1.44,1.44):
-            box(x,3.42,z,.39,7.46,.39,beam)
-            for y in (.4,3.04,6.63):
-                box(x,y,z,.51,.6,.51,wood)
-                box(x,y+.28,z,.535,.085,.535,trim)
-    for y,w,h,c in [(3.14,3.7,.27,'7c3625'),(3.37,4.1,.23,scarlet),(3.55,3.53,.16,trim),(6.88,3.92,.32,beam)]:
-        box(0,y,0,w,h,w,c)
-    for s in (-1,1):
-        for t in (-1,1):
-            box(s*.97,6.16,t*1.44,1.62,.26,.28,wood,s*.76)
-            box(t*1.44,6.16,s*.97,1.62,.26,.28,wood,-s*.76,pi/2)
-        rot=(s*pi/2,0,0)
-        lathe(0,1.67,1.67*s,[(0,1.13,1.13,beam),(.09,1.12,1.12,trim),(.14,.99,.99,cream),(.17,.91,.91,green)],24,rot)
-        for i in range(12):
-            a=i*pi/6
-            box(.78*sin(a),1.67+.78*cos(a),s*1.85,.052,.135,.055,cream,-a)
-        for a,length in [(.62,.65),(-1.08,.51)]:
-            box(.5*length*sin(a),1.67+.5*length*cos(a),s*1.887,.085,length,.071,cream,-a)
-        box(0,1.67,s*1.91,.21,.21,.08,trim,.785)
-    for i in range(6):
-        r=3.37-.45*i
-        lathe(0,7+i*.41,0,[(0,r,r,'8a3526'),(.13,r,r,'b6432b'),(.52,r-.64,r-.64,'f47847')],4,offset=pi/4)
-    cap(0,9.37,0,.52,.88,[(1,trim),(.54,'ec8e2f'),(.1,cream)])
-    box(0,10.34,0,.083,1.3,.083,beam)
-    for i in range(8):
-        box(.11+.192*i,10.57-.11*sin(i*.69),.13*sin(i*.72),.21,.64-i*.055,.06,'22978c' if i!=1 else cream)
-    finish("BellTower")
-    cap(0,-2.37,0,1.04,2.35,[(.94,'aa5723'),(1,trim),(.79,'e99028'),(.72,'fcbd38'),(.67,'ffc958'),(.64,'f8ad29'),(.56,'ffdc72'),(.32,trim),(.135,wood)],24)
-    for y,r in [(-2.17,1.035),(-1.72,.835),(-.77,.684)]:
-        cap(0,y,0,r,.085,[(1,'cc6b1d'),(1,'fff3ae')],24)
-    cap(0,-2.63,0,.245,.43,[(.42,beam),(1,'d77d23'),(.7,trim)],12)
-    finish("SwingBell")
-
-
 def barn():
     box(0,1.73,0,7.6,4.3,5.35,'ab4031')
     for i in range(23):
@@ -167,7 +127,6 @@ def props():
     finish("Poplar")
 
 
-belfry()
 barn()
 props()
 bpy.ops.export_scene.gltf(filepath=str(out),use_active_scene=True,export_vertex_color='ACTIVE',

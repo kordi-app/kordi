@@ -8,7 +8,7 @@ from mathutils.bvhtree import BVHTree
 
 # Author in game coordinates (+Z is forward). Each part turns about its own joint.
 out = Path(__file__).resolve().parents[1] / "public/world/models/bell-lamb.glb"
-scene = bpy.data.scenes.new("Windflower | Bell lamb")
+scene = bpy.data.scenes.new("Sunset Bell Pasture | Bell lamb")
 bpy.context.window.scene = scene
 verts, faces, paints = [], [], []
 parts = []
@@ -83,15 +83,17 @@ def part(name, pivot, mat=velvet, wool=0):
         data.remesh_voxel_size = .018
         bpy.ops.object.voxel_remesh()
         polish = obj.modifiers.new("Soften seams", "SMOOTH")
-        polish.factor, polish.iterations = .77, 23
+        polish.factor, polish.iterations = .72, 12
         bpy.ops.object.modifier_apply(modifier=polish.name)
         dec = obj.modifiers.new("Game mesh", "DECIMATE")
         dec.ratio = min(1, wool / (2*len(data.polygons)))
         bpy.ops.object.modifier_apply(modifier=dec.name)
         finish = obj.modifiers.new("Round silhouette", "SMOOTH")
-        finish.factor, finish.iterations = .63, 4
+        finish.factor, finish.iterations = .57, 3
         bpy.ops.object.modifier_apply(modifier=finish.name)
         obj.select_set(False)
+        data.validate()
+        data.update()
     data.polygons.foreach_set("use_smooth", [True]*len(data.polygons))
     neighbours = []
     if wool:
@@ -115,21 +117,41 @@ def part(name, pivot, mat=velvet, wool=0):
     paints.clear()
 
 
+def lock(center, normal, size, phase, turns=1.04):
+    """Sculpt a raised, tapering spiral into a tuft before the wool is fused."""
+    up = Vector((0,1,0))
+    out = Vector(normal).normalized()
+    side = up.cross(out).normalized()
+    up = out.cross(side)
+    def ridge(t):
+        angle = phase + turns*tau*t
+        reach = size*(1-.91*t)
+        return (Vector(center) + (side*cos(angle)+up*sin(angle))*reach
+                + out*size*(.38*sin(pi*t*.77) - .232))
+    cord(ridge, lambda t:size*(.48-.16*t), "", 30)
+
+
 def fleece():
-    oval((0,.865,-.185),(.715,.646,.83),"",24)
+    oval((0,.865,-.185),(.685,.608,.81),"",24)
     for layer, (height, count, spread, puff) in enumerate([
-        (.53,10,.72,.252),(.865,12,.945,.25),(1.19,10,.78,.27),(1.37,6,.46,.224)
+        (.52,11,.75,.245),(.802,13,.958,.235),(1.1,12,.89,.244),(1.34,9,.652,.217),(1.472,5,.342,.18)
     ]):
         for i in range(count):
             a = (i+.47*layer)*tau/count
-            r = puff*(1+.103*sin(a*4+layer*3))
+            r = puff*(1+.085*sin(a*4+layer*3))
             oval((.61*spread*cos(a),height+.038*sin(a*3+layer),-.185+.776*spread*sin(a)),
                  (r,r*1.035,r*1.06),"")
     oval((0,1.414,-.18),(.29,.19,.33),"")
-    part("Fleece",(0,.89,-.18),wool=3830)
-    oval((0,.952,-1.104),(.188,.193,.183),"fff4da",14)
-    oval((.052,1.059,-1.136),(.134,.136,.129),"fff7e5")
-    part("Tail",(0,.9,-.96),wool=344)
+    for side in (-1,1):
+        lock((side*.781,.884,-.205),(side,.13,-.05),.169,1.68)
+        lock((side*.615,1.162,-.592),(side,.47,-.57),.128,2.42)
+        lock((side*.38,.783,-1.035),(side*.56,0,-1),.133,-.4)
+    part("Fleece",(0,.89,-.18),wool=5350)
+    oval((0,.952,-1.104),(.21,.198,.195),"fff4da",14)
+    oval((.052,1.059,-1.136),(.158,.154,.131),"fff7e5")
+    oval((-.078,.99,-1.193),(.135,.124,.119),"")
+    oval((.057,.934,-1.197),(.163,.157,.145),"")
+    part("Tail",(0,.9,-.96),wool=456)
 
 
 def face():
@@ -137,10 +159,17 @@ def face():
     oval((0,1.106,.636),(.551,.481,.491),"af6746",28)
     oval((0,.969,1.058),(.217,.148,.086),"f6c593",18)
     for s in (-1,1):
-        oval((s*.217,1.13,1.086),(.08,.104,.054),"321c29",16,yaw=s*.39)
-        oval((s*.217-.012,1.169,1.134+s*.004),(.026,.027,.014),"fffef5",10)
-        oval((s*.219+.015,1.101,1.132-s*.005),(.011,.012,.009),"f7bb98",8)
+        # Chestnut iris below the dark pupil; the upper lid casts a fine shadow.
+        oval((s*.216,1.13,1.081),(.086,.109,.044),"381e2a",16,yaw=s*.39)
+        oval((s*.221,1.112,1.099),(.069,.08,.029),"ac5734",14,yaw=s*.39)
+        oval((s*.225,1.14,1.108),(.066,.08,.028),"291a2b",14,yaw=s*.39)
+        oval((s*.23-.014,1.175,1.13+s*.005),(.026,.027,.017),"fffef5",10)
+        oval((s*.231+.013,1.103,1.13-s*.005),(.011,.012,.009),"ffdfae",8)
+        cord(lambda t:(s*(.174+.092*t),1.263+.026*sin(t*pi)+.008*t,1.074-.038*t-.013*sin(t*pi)),
+             lambda t:.006+.01*sin(pi*t),"744035",7,6)
         oval((s*.332,1.018,1.016),(.089,.044,.033),"ff897f",12,tilt=s*.09,yaw=s*.73)
+        for x,y in ((.117,.994),(.148,.974),(.109,.958)):
+            oval((s*x,y,1.058+.086*sqrt(1-(x/.217)**2-((y-.969)/.148)**2)),(.009,.008,.006),"c6784f",6)
         cord(lambda t:(s*.094*t,.952-.036*sin(t*pi)+.002*t,1.146-.009*t*t),
              lambda t:.012-.006*t,"552532",10)
     oval((0,.984,1.15),(.048,.03,.021),"532734")
@@ -156,11 +185,21 @@ def face():
     oval((-.065,1.596,.952),(.26,.233,.234),"")
     oval((.033,1.699,.68),(.258,.206,.224),"")
     oval((0,1.435,1.059),(.176,.137,.153),"")
-    part("Forelock",(0,1.4,.63),wool=2510)
+    lock((-.078,1.581,1.148),(0,.21,1),.162,2.52,1.12)
+    lock((.306,1.62,.952),(.55,.48,.76),.114,1.26)
+    part("Forelock",(0,1.4,.63),wool=3270)
 
     for s in (-1,1):
-        oval((s*.727,1.105,.59),(.302,.137,.151),"af6746",16,tilt=-s*.45)
-        oval((s*.77,1.105,.684),(.201,.079,.068),"ffad97",14,tilt=-s*.45)
+        # Folded pinna, with an outer rim and a recessed rose-coloured lining.
+        def ear(i,a):
+            t,r,c = [(0,.05,"814129"),(.06,.61,"a35b39"),(.24,.96,"b56a44"),
+                     (.5,1,"c57952"),(.71,.89,"d58a5b"),(.84,.72,"ffbd91"),
+                     (.845,.62,"ffab8b"),(.78,.42,"eb7c70"),(.72,.08,"c85b57")][i]
+            u = .316*r*cos(a)
+            v = .146*r*sin(a)*(1-.23*cos(a))
+            return (s*(.731+.91*u+.412*v),1.087+.912*v-.413*u-.033*cos(a)**2,
+                    .473+.312*t-.18*u), c
+        surface(9,18,lambda i,a:ear(i,a*s))
         part("EarL" if s>0 else "EarR",(s*.493,1.203,.58))
 
         # Swept, tapering ram horns. The last turn curls back toward the brow.
@@ -168,21 +207,39 @@ def face():
             a = 2.46 - 6.13*t
             r = .291-.206*t
             return (s*(.644+r*cos(a)), 1.408+r*sin(a), .617+.209*t-.113*cos(a))
-        cord(curl, lambda t:(.145-.113*t)*(1+.032*cos(13*tau*t)),
-             lambda t:"c48239" if cos(13*tau*t)<-.6 else "f0b75b",52,10)
-        oval(curl(1),(.034,.035,.035),"f3bf6d",8)
+        def horn_color(t):
+            groove = cos(12*tau*t)
+            if groove < -.73:
+                return "b26c32" if t < .46 else "d79543"
+            if groove < .1:
+                return "edaa52" if t < .46 else "ffca77"
+            return "efa444" if t < .31 else "ffca6a" if t < .72 else "ffe197"
+        cord(curl, lambda t:(.146-.113*t)*(1+.051*cos(12*tau*t)),horn_color,72,10)
+        oval(curl(1),(.035,.035,.035),"ffe2a3",8)
     part("Horns",(0,1.426,.609))
 
 
 def legs():
     for name,x,z in [("FrontL",.364,.24),("FrontR",-.364,.24),("BackL",.373,-.587),("BackR",-.373,-.587)]:
-        profile = [(0,.086,"422333"),(.016,.122,"432632"),(.051,.135,"5c3742"),
-                   (.118,.126,"663940"),(.144,.121,"442732"),(.155,.116,"a06149"),
-                   (.231,.133,"c57d53"),(.407,.163,"cc8756"),(.51,.128,"c87b4c")]
+        # A tapered pastern above a split hoof. Each leg is still one draw.
+        profile = [(.038,.105,"472737"),(.117,.124,"5c3542"),(.14,.12,"402435"),
+                   (.153,.114,"8b4833"),(.232,.13,"bf714c"),(.407,.154,"cc8756"),(.51,.118,"c87b4c")]
         def shoe(i,a):
             y,r,c = profile[i]
-            return (x+r*cos(a),y,z+r*sin(a)+.038*(1-y/.51)),c
-        surface(len(profile),14,shoe)
+            return (x+r*cos(a),y,z+r*sin(a)+.026*(1-y/.51)),c
+        surface(len(profile),12,shoe)
+        for side in (-1,1):
+            def hoof(i,a):
+                y,w,d,c = [(0,.049,.092,"321e2b"),(.02,.066,.131,"472739"),
+                           (.055,.069,.135,"583440"),(.091,.067,.126,"71434b"),
+                           (.118,.054,.092,"58333c")][i]
+                return (x+side*.063+w*cos(a),y,z+.045+d*sin(a)),c
+            surface(5,10,hoof)
+        def cuff(i,a):
+            y,r,paint = [(.309,.135,"e4ab78"),(.327,.177,"f5c690"),(.372,.19,"fff1d7"),
+                         (.434,.174,"fff4db"),(.47,.136,"ffecca")][i]
+            return (x+r*cos(a),y+.023*sin(5*a),z+r*sin(a)),paint
+        surface(5,15,cuff)
         part(name,(x,.462,z))
 
 
@@ -192,9 +249,17 @@ def collar():
         r,y = [(.84,-.098),(1,-.086),(1.014,-.07),(1.018,-.058),(1.02,-.04),(1,.045),(.94,.06),(.82,.048)][i]
         return (.544*r*cos(a),.77+y-.072*sin(a)+.041*sin(a*2),.542+.487*r*sin(a)), ["a9253c","da2935","ff9351","ff9552","e8393c","ff5052","df3035","a1263e"][i]
     surface(8,40,band)
+    # A row of short cream stitches follows the folds along the scarf.
+    for j in range(17):
+        a=.19+.164*j
+        oval((.556*cos(a),.785-.072*sin(a)+.041*sin(2*a),.542+.497*sin(a)),
+             (.023,.009,.008),"ffe9ac",6,tilt=.11*cos(a*2),yaw=pi/2-a)
     for offset,angle in [(.02,-.39),(-.059,.73)]:
         oval((.527,.73+offset,.775),(.191,.081,.076),"ed4740",12,tilt=angle,yaw=.38)
     oval((.459,.76,.825),(.101,.098,.089),"f75443")
+    for s in (-1,1):
+        cord(lambda t:(.495+.114*t,.754+s*(.014+.048*t),.891-.072*t),
+             lambda t:.014-.01*t,"ffab68",6,6)
     part("Kerchief",(0,.762,.536))
     cord(lambda t:(.044*cos(t*tau),.677+.052*sin(t*tau),1.031),.016,"ffca54",16)
     profile = [(.358,.151,"8e4017"),(.358,.19,"ffbe25"),(.374,.201,"ffdf62"),
@@ -206,7 +271,12 @@ def collar():
         return (r*cos(a),y,1.056+r*sin(a)),c
     surface(len(profile),24,bell)
     oval((0,.333,1.057),(.059,.061,.059),"ef9120")
-    oval((-.052,.554,1.182),(.019,.043,.009),"fffcac",10,tilt=-.28,yaw=-.34)
+    # Inlaid quaver on the brass, with a raised rim and a visible clapper.
+    oval((-.026,.493,1.20),(.038,.026,.01),"8c4019",10,tilt=.32)
+    cord(lambda t:(.002,.499+.099*t,1.201-.018*t),.009,"904722",5)
+    cord(lambda t:(.002+.051*sin(t*1.76),.595-.052*t,1.184+.002*t),
+         lambda t:.014-.008*t,"904722",6)
+    oval((-.081,.556,1.166),(.013,.035,.009),"fffcac",10,tilt=-.28,yaw=-.54)
     part("Bell",(0,.693,1.031),brass)
 
 
@@ -243,7 +313,12 @@ def finish():
                 shades = [(shade + sum(shades[i] for i in row)/len(row))*.5
                           for shade, row in zip(shades, neighbours)]
         for v, hex_color, shade in zip(mesh.vertices, palette, shades):
-            rgb = bytes.fromhex(hex_color)
+            if neighbours:
+                # Cream on the crown, biscuit tones under the belly and in the curls.
+                warm = min(1, .66*shade + .59*max(0, 1.29-v.co.z))
+                rgb = (255-18*warm, 248-58*warm, 228-81*warm)
+            else:
+                rgb = bytes.fromhex(hex_color)
             attr.data[v.index].color_srgb = [c/255*(1-w*shade) for c,w in zip(rgb,(.26,.43,.49))]+[1]
             v.co -= pivot
         obj.location = pivot
@@ -258,6 +333,9 @@ if __name__ == "__main__":
     legs()
     collar()
     finish()
+    for obj, *_ in parts:
+        if obj.data.validate(clean_customdata=False):
+            raise RuntimeError("Invalid geometry: " + obj.name)
     bpy.ops.export_scene.gltf(filepath=str(out), use_active_scene=True,
         export_animations=False, export_vertex_color='ACTIVE')
     if os.getenv("BELL_LAMB_BLEND"):

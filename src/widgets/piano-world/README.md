@@ -177,9 +177,9 @@ PNG에는 현재 조명과 시점이 반영되고, 파일 이름에 모델·동�
 ### 노을방울 목장
 
 - 초원 북쪽 (3, −31.5)의 금빛 포탈을 지나면 목장 남쪽 (0, 20)에 도착해요. 뒤쪽 (0, 25)의 민트빛 포탈은 초원 북쪽 (3, −27)으로 이어져요. 포탈을 오가도 현재 HP와 FP는 유지돼요. 쓰러져서 마을로 돌아가면 여울마을 북쪽에 도착해요.
-- `/ko?region=pasture` 링크로 로그인하면 바로 목장에 들어가요. Storybook의 **Piano world → Windflower Meadow → Pasture**에서도 초원과 목장을 오갈 수 있어요. **목장 전경**을 누르면 종탑과 헛간, 세 곳의 방울양 무리가 한눈에 들어와요.
+- `/ko?region=pasture` 링크로 로그인하면 바로 목장에 들어가요. Storybook의 **Piano world → Windflower Meadow → Pasture**에서도 초원과 목장을 오갈 수 있어요. **목장 전경**을 누르면 중앙 풀밭과 헛간, 세 곳의 방울양 무리가 한눈에 들어와요.
 - `engine/pasture.ts`에 길과 높이, 충돌 영역, 방울양의 시작 위치를 모았어요. 풀과 꽃은 초원과 같은 `ui/meadow/plantings.ts`를 사용해 거리와 시야에 따라 그려요. 낮에는 노을빛이 돌고 밤에는 월드의 시간을 따라 어두워져요.
-- Blender 4.5에서 `blender -b --factory-startup -P scripts/model-pasture.py`를 실행하면 종탑과 종, 헛간, 건초, 울타리, 문기둥과 나무가 `public/world/models/pasture.glb`로 저장돼요.
+- Blender 4.5에서 `blender -b --factory-startup -P scripts/model-pasture.py`를 실행하면 헛간, 건초, 울타리, 문기둥과 나무가 `public/world/models/pasture.glb`로 저장돼요.
 
 ### 사냥터 공통 규칙
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { meadowTerrain, fieldHeight } from "./meadow";
 import { createHunt, roamRadius, stepHunt } from "./meadow-hunt";
-import { bales, barn, belfry, lambHomes, pastureEntry, pastureHeight, pastureTerrain, pastureTrails, rails } from "./pasture";
+import { bales, barn, lambHomes, pastureEntry, pastureHeight, pastureTerrain, pastureTrails, rails } from "./pasture";
 import { arrivalPoint, PORTAL_RADIUS, REGIONS } from "./regions";
-import { terrainBlocked, terrainGround } from "./terrain";
+import { terrainBlocked, terrainCameraBlocked, terrainGround } from "./terrain";
 
 describe("the path from Windflower Meadow to Sunset Bell Pasture", () => {
   it("lands clear of each gate and lets the player walk straight back through", () => {
@@ -38,8 +38,19 @@ describe("the path from Windflower Meadow to Sunset Bell Pasture", () => {
         }
       }
     }
-    for (const { x, z } of [barn, belfry, ...rails, ...bales.map(([x, z]) => ({ x, z }))]) {
+    for (const { x, z } of [barn, ...rails, ...bales.map(([x, z]) => ({ x, z }))]) {
       expect(terrainBlocked(pastureTerrain, x, z, pastureHeight(x, z))).toBe(true);
+    }
+  });
+
+  it("leaves the entire former tower site open to walking and camera movement", () => {
+    for (let x = -10.4; x <= -6.4; x += .25) {
+      for (let z = -5.4; z <= -1.4; z += .25) {
+        const y = pastureHeight(x, z);
+        expect(terrainBlocked(pastureTerrain, x, z, y)).toBe(false);
+        expect(terrainGround(pastureTerrain, x, z, y + 12).height).toBeCloseTo(y);
+        expect(terrainCameraBlocked(pastureTerrain, x, y + 2, z, .25)).toBe(false);
+      }
     }
   });
 

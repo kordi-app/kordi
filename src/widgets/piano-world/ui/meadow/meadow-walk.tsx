@@ -43,7 +43,7 @@ const stationary = idleInput();
 const pastureStops = [
   { label: "목장 입구", ...pastureEntry, yaw: 0 },
   { label: "방울양", x: lambHomes[0].x + 1.55, z: lambHomes[0].z + 3.62, yaw: 0, target: lambHomes[0] },
-  { label: "종탑", x: -4, z: 6, yaw: .35 },
+  { label: "중앙 풀밭", x: -8.4, z: -3.4, yaw: 0 },
   { label: "서쪽 언덕", x: -11.8, z: 10, yaw: .2 },
   { label: "북쪽 무리", x: 1, z: -8.5, yaw: 0 },
   { label: "헛간", x: 11, z: -8, yaw: -.23 },
