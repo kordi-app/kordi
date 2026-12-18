@@ -1,9 +1,10 @@
 import * as T from "three";
 import { buildPlantings, plantings } from "./plantings";
 import { randomStream, smooth } from "../../engine/meadow";
-import { bales, barn, lambHomes, pastureGate, pastureHeight, pastureTrails, poplars, rails } from "../../engine/pasture";
+import { bales, barn, gatepostHeight, lambHomes, pastureBounds, pastureGate, pastureHeight, pastureTrails, rails } from "../../engine/pasture";
 
-const paths = pastureTrails.flatMap(path => path.slice(1).map(([x, z], i) => {
+const driveway = [[barn.x, pastureBounds.zMin], [barn.x, barn.z]];
+const paths = [...pastureTrails, driveway].flatMap(path => path.slice(1).map(([x, z], i) => {
   const dx = path[i][0] - x, dz = path[i][1] - z;
   return { x, z, dx, dz, lengthSq: dx * dx + dz * dz };
 }));
@@ -18,6 +19,10 @@ function trail(x: number, z: number) {
   return Math.sqrt(d) + .135 * Math.sin(x * 1.3 + z * .9);
 }
 
+function distanceOutside(x: number, z: number) {
+  return Math.max(Math.abs(x) - pastureBounds.x, Math.abs(z) - pastureBounds.zMax);
+}
+
 function hills() {
   const mesh = new T.PlaneGeometry(80, 80, 168, 168).rotateX(-Math.PI / 2);
   const p = mesh.getAttribute("position");
@@ -27,19 +32,20 @@ function hills() {
   const spread = (a: number) => a + Math.sign(a) * Math.max(0, Math.abs(a) - 28) ** 2 * .32;
   for (let i = 0; i < p.count; i++) {
     const x = spread(p.getX(i)), z = spread(p.getZ(i));
-    const far = smooth((Math.max(Math.abs(x), Math.abs(z)) - 26) / 20);
+    // Keep the steep backdrop clear of the 14 m camera orbit.
+    const outside = distanceOutside(x, z);
     const ridge = 11 + 5 * Math.sin(x * .35 + z * .35) + 3 * Math.cos(z * .43 - x * .27);
-    p.setXYZ(i, x, pastureHeight(x, z) + ridge * far, z);
+    p.setXYZ(i, x, pastureHeight(x, z) + ridge * smooth((outside - 12) / 17), z);
     const patch = .55 + .29 * Math.sin(.52 * x + .33 * z) + .16 * Math.sin(.61 * z - .47 * x);
     tint.copy(green).lerp(gold, patch).lerp(track, 1 - smooth((trail(x, z) - .82) / .72));
-    tint.lerp(heather, far).multiplyScalar(.94 + .085 * rand()).toArray(colors, i * 3);
+    tint.lerp(heather, smooth(outside / 24)).multiplyScalar(.94 + .085 * rand()).toArray(colors, i * 3);
   }
   mesh.setAttribute("color", new T.BufferAttribute(colors, 3));
   mesh.computeVertexNormals();
   return mesh;
 }
 
-type Placement = { x: number; z: number; size: number; yaw: number; pitch: number };
+type Placement = { x: number; y: number; z: number; size: number; yaw: number; pitch: number; scaleY: number };
 
 export function buildPasture(farm: T.Group, flowers: T.Group) {
   const group = new T.Group();
@@ -56,26 +62,38 @@ export function buildPasture(farm: T.Group, flowers: T.Group) {
   };
 
   const plots = new Map<string, Placement[]>();
-  function add(name: string, x: number, z: number, size = 1, yaw = 0, pitch = 0) {
+  function add(name: string, x: number, z: number, options: Partial<Omit<Placement, "x" | "z">> = {}) {
+    const { y = pastureHeight(x, z), size = 1, yaw = 0, pitch = 0, scaleY = size } = options;
     if (!plots.has(name)) plots.set(name, []);
-    plots.get(name)!.push({ x, z, size, yaw, pitch });
+    plots.get(name)!.push({ x, y, z, size, yaw, pitch, scaleY });
   }
-  add("Barn", barn.x, barn.z);
-  for (const side of [-1, 1]) add("Gatepost", side * 2.8, pastureGate.z);
+  add("Barn", barn.x, barn.z, { size: barn.scale });
+  for (const side of [-1, 1]) add("Gatepost", side * 2.8, pastureGate.z, { scaleY: gatepostHeight / 4.5 });
   const rand = randomStream(51399);
   for (const { x, z, yaw } of rails) {
     const dx = 1.5 * Math.cos(yaw), dz = -1.5 * Math.sin(yaw);
     const slope = (pastureHeight(x + dx, z + dz) - pastureHeight(x - dx, z - dz)) / 3;
-    add("Rail", x, z, 1, yaw, Math.atan(slope));
+    add("Rail", x, z, { yaw, pitch: Math.atan(slope) });
   }
-  for (const [x, z] of bales) add("Hay", x, z, 1, rand() * 2.2 - 1.1);
-  for (const [x, z] of poplars) add("Poplar", x, z, .78 + .39 * rand(), rand() * 6);
-  for (let i = 0; i < 156; i++) {
-    const angle = rand() * Math.PI * 2, r = 1.12 + .53 * rand();
-    const x = r * 27 * Math.sign(Math.cos(angle)) * Math.sqrt(Math.abs(Math.cos(angle)));
-    const z = r * 28 * Math.sign(Math.sin(angle)) * Math.sqrt(Math.abs(Math.sin(angle)));
+  for (const [x, z] of bales) add("Hay", x, z, { yaw: rand() * 2.2 - 1.1 });
+  // Low clusters use the same leafy mesh and draw call as the windbreak.
+  for (const [x, z] of [[-18, 18], [15, 18], [20, 11], [21, 5], [-23, -6], [-18, -13],
+    [-13, -18], [20, -18], [21, -7], [-21, 12], [9.5, -30], [19, -31]]) {
+    for (const side of [-1, 0, 1]) {
+      const size = side ? .58 + rand() * .28 : 1;
+      const u = x + side, v = z + rand() - .5;
+      add("Poplar", u, v, { size, yaw: rand() * 6, scaleY: .19 * size, y: pastureHeight(u, v) - .29 * size });
+    }
+  }
+  // Plant on actual vertices. The sparse outer mesh interpolates between peaks.
+  const ground = floor.geometry.getAttribute("position");
+  for (let i = 0; i < ground.count; i++) {
+    const x = ground.getX(i), z = ground.getZ(i), margin = distanceOutside(x, z);
+    if (margin < 12 || margin > 26 || rand() > .055) continue;
     if (z > 25 && Math.abs(x) < 7) continue;
-    add("Poplar", x, z, .67 + rand() * .83, angle);
+    if (z < barn.z && Math.abs(x - barn.x) < 5 && z > barn.z - 6) continue;
+    const size = margin < 16 ? .6 : .67 + rand() * .83;
+    add("Poplar", x, z, { size, yaw: rand() * 6, y: ground.getY(i) });
   }
   const plants = plantings(pastureHeight);
   // Group wildflowers by colour and leave the duelling areas and tracks open.
@@ -99,10 +117,10 @@ export function buildPasture(farm: T.Group, flowers: T.Group) {
     batch.name = name;
     batch.castShadow = true;
     batch.receiveShadow = true;
-    items.forEach(({ x, z, size, yaw, pitch }, i) => {
-      matrix.position.set(x, pastureHeight(x, z), z);
+    items.forEach(({ x, y, z, size, yaw, pitch, scaleY }, i) => {
+      matrix.position.set(x, y, z);
       matrix.rotation.set(0, yaw, pitch, "YXZ");
-      matrix.scale.setScalar(size);
+      matrix.scale.set(size, scaleY, size);
       matrix.updateMatrix();
       batch.setMatrixAt(i, matrix.matrix);
     });

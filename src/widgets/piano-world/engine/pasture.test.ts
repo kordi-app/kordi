@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { meadowTerrain, fieldHeight } from "./meadow";
 import { createHunt, roamRadius, stepHunt } from "./meadow-hunt";
-import { bales, barn, lambHomes, pastureEntry, pastureHeight, pastureTerrain, pastureTrails, rails } from "./pasture";
+import { bales, lambHomes, pastureEntry, pastureGate, pastureHeight, pastureTerrain, pastureTrails, rails } from "./pasture";
 import { arrivalPoint, PORTAL_RADIUS, REGIONS } from "./regions";
 import { terrainBlocked, terrainCameraBlocked, terrainGround } from "./terrain";
 
@@ -25,7 +25,7 @@ describe("the path from Windflower Meadow to Sunset Bell Pasture", () => {
     expect(arrivalPoint("pasture", null)).toEqual(pastureEntry);
   });
 
-  it("keeps all trail centres walkable and blocks the farm buildings, hay and fences", () => {
+  it("keeps all trail centres walkable and blocks the posts, hay and fences", () => {
     for (const trail of pastureTrails) {
       for (let i = 1; i < trail.length; i++) {
         const [x0, z0] = trail[i - 1];
@@ -38,8 +38,17 @@ describe("the path from Windflower Meadow to Sunset Bell Pasture", () => {
         }
       }
     }
-    for (const { x, z } of [barn, ...rails, ...bales.map(([x, z]) => ({ x, z }))]) {
+    const posts = [-2.8, 2.8].map(x => ({ x, z: pastureGate.z }));
+    for (const { x, z } of [...posts, ...rails, ...bales.map(([x, z]) => ({ x, z }))]) {
       expect(terrainBlocked(pastureTerrain, x, z, pastureHeight(x, z))).toBe(true);
+    }
+  });
+
+  it("leaves no invisible walls at the former barn and roadside trees", () => {
+    for (const [x, z] of [[14, -17.8], [13.5, 18.6], [-18, 19], [21, -8.3]]) {
+      const y = pastureHeight(x, z);
+      expect(terrainBlocked(pastureTerrain, x, z, y)).toBe(false);
+      expect(terrainGround(pastureTerrain, x, z, y + 10).height).toBeCloseTo(y);
     }
   });
 

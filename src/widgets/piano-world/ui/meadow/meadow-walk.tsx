@@ -5,7 +5,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { KordiModel, type KordiMotion } from "@/entities/character/three";
 import { entrance, meadowBounds, meadowTerrain } from "../../engine/meadow";
-import { lambHomes, pastureBounds, pastureEntry, pastureTerrain } from "../../engine/pasture";
+import { barn, lambHomes, pastureBounds, pastureEntry, pastureTerrain } from "../../engine/pasture";
 import { isHuntingField, type HuntingField } from "../../engine/hunting-field";
 import { arrivalPoint, PORTAL_RADIUS, REGIONS } from "../../engine/regions";
 import { Portal } from "../portal";
@@ -46,7 +46,7 @@ const pastureStops = [
   { label: "중앙 풀밭", x: -8.4, z: -3.4, yaw: 0 },
   { label: "서쪽 언덕", x: -11.8, z: 10, yaw: .2 },
   { label: "북쪽 무리", x: 1, z: -8.5, yaw: 0 },
-  { label: "헛간", x: 11, z: -8, yaw: -.23 },
+  { label: "헛간", x: barn.x - 1, z: pastureBounds.zMin + .6, yaw: -.08 },
 ];
 const directions: Record<string, "up" | "down" | "left" | "right"> = {
   KeyW: "up",
