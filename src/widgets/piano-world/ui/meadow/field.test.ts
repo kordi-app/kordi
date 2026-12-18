@@ -1,12 +1,13 @@
 import { Group, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera } from "three";
 import { expect, it, vi } from "vitest";
 import { buildMeadow } from "./field";
+import { buildPasture } from "./pasture-scene";
 
-it("restores the same meadow after a camera turn and uploads only the live instances", () => {
+it.each(["meadow", "pasture"])("restores %s after a camera turn and uploads only live instances", fieldName => {
   const source = new Group();
   const shape = new Mesh(undefined, new MeshBasicMaterial());
   vi.spyOn(source, "getObjectByName").mockReturnValue(shape);
-  const field = buildMeadow(source);
+  const field = fieldName === "meadow" ? buildMeadow(source) : buildPasture(source, source);
   const camera = new PerspectiveCamera(45, 1.6, .1, 185);
   const grass = field.group.getObjectByName("Grass") as InstancedMesh;
   const look = (angle: number) => {

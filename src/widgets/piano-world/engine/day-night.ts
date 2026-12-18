@@ -46,6 +46,7 @@ const smooth = (edge0: number, edge1: number, v: number) => {
  * the moon bright enough over a dimmer fill that shapes still have a lit side.
  */
 const DAY = { background: "#f2f8fb", sun: "#fff7ec", sky: "#f2f6ff", ground: "#e2e1cc", reflection: "#9fd0ee" };
+export const PASTURE_DAY = { background: "#ffdcad", sun: "#ffe1ac", sky: "#fff0d6", ground: "#b58b70", reflection: "#e7b4c0" };
 const DAWN = { background: "#fbe1d9", sun: "#ffc4a6", sky: "#f2d4de", ground: "#cbb0a6", reflection: "#e7b4c0" };
 const DUSK = { background: "#ffd9b8", sun: "#ffb27a", sky: "#ffd0a8", ground: "#c9a890", reflection: "#f2b48a" };
 const NIGHT = { background: "#0d1330", sun: "#b6c4ff", sky: "#3a4a8a", ground: "#18203a", reflection: "#1c2a55" };
@@ -86,7 +87,7 @@ function lightDirection(phase: number, elevation: number): [number, number, numb
 }
 
 /** The sky at a given wall-clock time (ms since epoch). */
-export function skyAt(nowMs: number, location: "island" | "citadel" = "island"): Sky {
+export function skyAt(nowMs: number, location: "island" | "citadel" | "pasture" = "island"): Sky {
   const phase = (((localDayFraction(nowMs) - PHASE_ZERO_HOUR / 24) % 1) + 1) % 1;
   // a longer day than night: the sun spends ~60% of the cycle above the horizon
   const elevation = Math.sin(phase * Math.PI * 2) + 0.25;
@@ -101,7 +102,7 @@ export function skyAt(nowMs: number, location: "island" | "citadel" = "island"):
   const keep = location === "citadel";
   const [daySky, duskSky, dawnSky, nightSky] = keep
     ? [KEEP_DAY, KEEP_DUSK, KEEP_DAWN, KEEP_NIGHT]
-    : [DAY, DUSK, DAWN, NIGHT];
+    : [location === "pasture" ? PASTURE_DAY : DAY, DUSK, DAWN, NIGHT];
   const tint = (key: keyof typeof DAY) =>
     mix(mix(daySky[key], mix(duskSky[key], dawnSky[key], morning), golden), nightSky[key], night);
   const lightDir = lightDirection(phase, elevation);

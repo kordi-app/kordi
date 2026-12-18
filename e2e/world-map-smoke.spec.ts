@@ -1,15 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { isHuntingField } from "../src/widgets/piano-world/engine/hunting-field";
 import { REGION_IDS } from "../src/widgets/piano-world/engine/regions";
 import { collectErrors, openWorld, seedGuest, waitForRegion, where } from "./world";
 
 for (const region of REGION_IDS) {
   // The member entry with the actual model and authenticated channel runs in qa/world-member.spec.ts.
-  if (region === "meadow") {
-    test("a guest meadow link stops at the village gate before loading the field", async ({ page }) => {
+  if (isHuntingField(region)) {
+    test(`a guest ${region} link stops at the village gate before loading the field`, async ({ page }) => {
       const errors = collectErrors(page);
       const assets: string[] = [];
-      page.on("request", r => { if (r.url().includes("/world/models/meadow.glb")) assets.push(r.url()); });
-      await page.goto("/ko?region=meadow&quality=minimal");
+      page.on("request", r => { if (/\/world\/models\/(meadow|pasture|bell-lamb)\.glb/.test(r.url())) assets.push(r.url()); });
+      await page.goto(`/ko?region=${region}&quality=minimal`);
       await waitForRegion(page, "yeoul");
       await expect(page).toHaveURL(/region=yeoul/);
       await expect(page.getByRole("dialog", { name: "로그인이 필요합니다" })).toBeVisible();

@@ -144,3 +144,20 @@
   color: #283d31;
   background: #fff7ce;
 }
+
+/* Keep the preview stops clear of the combat controls on narrow screens. */
+@media (max-width: 540px) and (pointer: fine) {
+  .routes {
+    inset: calc(4% + 54px) 3% auto;
+    max-width: none;
+  }
+  .routes nav {
+    max-width: none;
+    justify-content: center;
+  }
+}
+@media (max-width: 460px) and (pointer: coarse) {
+  .routes {
+    max-width: calc(100% - 8rem - env(safe-area-inset-right));
+  }
+}

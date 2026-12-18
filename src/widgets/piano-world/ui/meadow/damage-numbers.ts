@@ -1,5 +1,4 @@
 import { Vector3, type Camera } from "three";
-import { fieldHeight } from "../../engine/meadow";
 import type { Hunt } from "../../engine/meadow-hunt";
 
 const lifetime = 0.78;
@@ -31,7 +30,7 @@ export function createDamageNumbers() {
     if (!root) return;
     const { width, height } = viewport;
     for (const hit of h.hits) {
-      if (hit.source === "slime") continue;
+      if (hit.target < 0) continue;
       const kind = hit.source === "pet" ? "pet" : h.impact?.stage === 3 ? "chord" : "cut";
       const scale = kind === "pet" ? .78 : kind === "chord" ? 1.16 : 1;
       const size = Math.round(Math.max(26, Math.min(36, height * .042)) * scale * (hit.critical ? 1.25 : 1));
@@ -44,7 +43,7 @@ export function createDamageNumbers() {
       node.style.fontSize = size + "px";
       root.append(node);
       // Anchor at impact, including the last strike after the body has disappeared.
-      const y = fieldHeight(hit.x, hit.z) + h.slimes[hit.target].height + 1.7;
+      const y = h.heightAt(hit.x, hit.z) + h.monsters[hit.target].height + (h.monsters[hit.target].species === "bell-lamb" ? 2.05 : 1.7);
       active.unshift({
         node, origin: new Vector3(hit.x, y, hit.z), start: h.time,
         size, width: size * (.66 * text.length + .3), lift: 0, x: 0, y: 0,

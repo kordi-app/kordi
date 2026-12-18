@@ -1,11 +1,17 @@
 import { lerpAngle } from "./physics";
-import { randomStream } from "./meadow";
+import type { HuntingField } from "./hunting-field";
+import { lambHomes, pastureHeight, pastureTerrain } from "./pasture";
+import { terrainBlocked } from "./terrain";
+import { fieldHeight, randomStream } from "./meadow";
 import { attackRates, starterSword, weaponCosts, type AttackSpeed } from "@/entities/character/catalog";
 import economy from "@/shared/config/world-economy.json";
 import { calculateStats, cutPower, initialGrowth, rollDamage, type Allocation } from "../character-stats";
 
 // Transient, per-player playtest. Nothing here grants inventory, currency or XP.
-export const slimeStats = { hp: 30, radius: 0.82, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
+export const slimeStats = { level: 1, hp: 30, radius: 0.82, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
+export const lambStats = { level: 2, hp: 42, radius: .9, attack: 7, defense: 0, speed: 1.8, interval: 3.1 };
+export const charge = { windup: .78, speed: 8.5, range: 4.6, recovery: .54 };
+type Species = "slime" | "bell-lamb";
 export const hunter = { ...calculateStats(initialGrowth.attributes), petDamage: 3 };
 // The simulation and blade trail share the active part of each attack.
 export const swingTiming = [
@@ -33,24 +39,28 @@ export type Swing = {
   contact: number;
   duration: number;
   landed: boolean;
-  graze?: Slime;
+  graze?: Monster;
 };
 export type Hit = Point & {
   damage: number;
   critical?: boolean;
-  source: "pet" | "player" | "slime";
+  source: "pet" | "player" | Species;
   target: number;
   fatal: boolean;
 };
-export type Slime = ReturnType<typeof spawn>;
+export type Monster = ReturnType<typeof spawn>;
 
 // The last part of the existing six-second wait is visible but non-interactive.
 export const petDelay = .22;
 export const fallTime = .85;
 export const formingTime = 0.72;
-function spawn(x: number, z: number, id: number) {
+function spawn(x: number, z: number, id: number, species: Species = "slime") {
   return {
     id,
+    species,
+    stats: species === "bell-lamb" ? lambStats : slimeStats,
+    rush: null as { age: number; remaining: number } | null,
+    travel: 0,
     x,
     z,
     home: { x, z },
@@ -58,7 +68,7 @@ function spawn(x: number, z: number, id: number) {
     yaw: 0,
     aggro: false,
     random: randomStream(7187 + id * 7919),
-    rest: 0.32 + (id * 0.43) % 1.1,
+    rest: species === "bell-lamb" ? 2.35 : 0.32 + (id * 0.43) % 1.1,
     hop: null as (Point & { fromX: number; fromZ: number; age: number; duration: number }) | null,
     next: 0,
     hurt: 0,
@@ -69,17 +79,25 @@ function spawn(x: number, z: number, id: number) {
     jump: null as (Point & { fromX: number; fromZ: number; age: number }) | null,
   };
 }
-export function createHunt(
+export function createHunt({
+  field = "meadow",
   damageRandom = Math.random,
-  attackSpeed: AttackSpeed = starterSword.speed,
-  costs: { cut: number; chord: number } = weaponCosts(starterSword),
-) {
+  attackSpeed = starterSword.speed,
+  costs = weaponCosts(starterSword),
+}: {
+  field?: HuntingField;
+  damageRandom?: () => number;
+  attackSpeed?: AttackSpeed;
+  costs?: { cut: number; chord: number };
+} = {}) {
   return {
     damageRandom,
     attackSpeed,
     costs,
     // One isolated target on arrival, then a cluster along the north fork.
-    slimes: [
+    field,
+    heightAt: field === "pasture" ? pastureHeight : fieldHeight,
+    monsters: field === "pasture" ? lambHomes.map(({ x, z }, id) => spawn(x, z, id, "bell-lamb")) : [
       spawn(0, 7.75, 0),
       spawn(-2.9, 1.6, 1),
       spawn(2.9, 1, 2),
@@ -109,6 +127,7 @@ export function createHunt(
     petReady: 0,
     hits: [] as Hit[],
     started: false,
+    bell: 0,
     // Keep the contact frame even if a simultaneous counterattack cancels the swing.
     impact: null as Swing | null,
   };
@@ -116,7 +135,7 @@ export function createHunt(
 export type Hunt = ReturnType<typeof createHunt>;
 
 // Changing the build preserves health and focus ratios, including zero while down.
-// Leave the current attack, slimes and potion counts untouched.
+// Leave the current attack, monsters and potion counts untouched.
 export function applyStats(h: Hunt, points: Allocation) {
   const next = calculateStats(points);
   if (next.hp !== h.limits.hp && h.hp > 0) h.hp = Math.max(1, Math.floor((h.hp * next.hp) / h.limits.hp));
@@ -129,17 +148,17 @@ const dot = (a: Point, b: Point, yaw: number) => (b.x - a.x) * Math.sin(yaw) + (
 
 const cutAngle = 1.28;
 
-// Intersect the slime's footprint with the blade fan. For a centre beyond
+// Intersect the target's footprint with the blade fan. For a centre beyond
 // either side, use the nearest point on that edge, including the outer corner.
 function cutTarget(h: Hunt, p: Point, yaw: number, stage: number, assist = false) {
   const tip = cutTips[stage];
   const aim = Math.cos(h.intent === null ? .95 : .32);
-  let best: Slime | undefined;
+  let best: Monster | undefined;
   let score = Infinity;
-  for (const s of h.slimes) {
+  for (const s of h.monsters) {
     if (!s.hp) continue;
     const d = distance(p, s);
-    if (d > tip + slimeStats.radius) continue;
+    if (d > tip + s.stats.radius) continue;
     const forward = dot(p, s, yaw);
     if (forward < -0.001) continue;
     if (assist) {
@@ -149,7 +168,7 @@ function cutTarget(h: Hunt, p: Point, yaw: number, stage: number, assist = false
       const outside = side * Math.cos(cutAngle) - forward * Math.sin(cutAngle);
       const length = reach.cut + (tip - reach.cut) * (forward / Math.max(d, .001)) ** 2;
       const along = outside > 0 ? forward * Math.cos(cutAngle) + side * Math.sin(cutAngle) : d;
-      if (Math.hypot(Math.max(0, outside), Math.max(0, along - length)) > slimeStats.radius) continue;
+      if (Math.hypot(Math.max(0, outside), Math.max(0, along - length)) > s.stats.radius) continue;
     }
     // Prefer a body in line with the blade over a slightly closer bystander.
     const cost = d + (d - forward);
@@ -191,9 +210,9 @@ function begin(h: Hunt, player: Point, skill: boolean) {
   h.started = true;
 }
 
-function hurt(h: Hunt, s: Slime, p: Point, power: number, pet: boolean) {
+function hurt(h: Hunt, s: Monster, p: Point, power: number, pet: boolean) {
   // Keep the full hit for the HUD even when only one HP remains.
-  const base = rollDamage(power, slimeStats.defense, h.damageRandom);
+  const base = rollDamage(power, s.stats.defense, h.damageRandom);
   const critical = !pet && h.damageRandom() < h.limits.critChance;
   const damage = critical ? Math.round(base * 1.5) : base;
   s.hp = Math.max(0, s.hp - damage);
@@ -202,21 +221,22 @@ function hurt(h: Hunt, s: Slime, p: Point, power: number, pet: boolean) {
   if (s.hop) {
     s.hop = null;
     s.height = 0;
-    s.bounce = 0.14;
+    s.bounce = s.species === "slime" ? 0.14 : 0;
   }
   s.aggro = true;
   if (!s.hp) {
     s.dead = 6;
     s.jump = null;
+    s.rush = null;
   }
   h.hits.push({ source: pet ? "pet" : "player", x: s.x, z: s.z, target: s.id, damage, critical, fatal: !s.hp });
 }
 
 function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
-  let target: Slime | undefined;
+  let target: Monster | undefined;
   if (swing.stage === 3) {
     // The chord wave has its own fixed sector and one release frame.
-    for (const s of h.slimes) {
+    for (const s of h.monsters) {
       const d = distance(p, s);
       if (!s.hp || d > reach.chord || (d > .001 && dot(p, s, swing.yaw) < d * Math.cos(reach.sector))) continue;
       hurt(h, s, p, h.limits.skillDamage, false);
@@ -241,10 +261,14 @@ function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
 // don't choose the same patch of grass.
 export const roamRadius = 2.35;
 export const crouch = 0.15;
-function wander(h: Hunt, s: Slime, p: Point, dt: number) {
+function wander(h: Hunt, s: Monster, p: Point, dt: number) {
   if (!s.hop) {
     s.rest -= dt;
-    if (s.rest > 0) return;
+    if (s.rest > 0) {
+      if (s.species === "bell-lamb" && distance(s, p) < 6)
+        s.yaw = lerpAngle(s.yaw, Math.atan2(p.x - s.x, p.z - s.z), 1 - Math.exp(-4 * dt));
+      return;
+    }
     // When Kordi steps onto a slime, one short hop may not clear the full gap.
     const clearance = Math.min(1.65, distance(s, p) + 0.45);
     for (let i = 0; i < 10; i++) {
@@ -252,8 +276,8 @@ function wander(h: Hunt, s: Slime, p: Point, dt: number) {
       const length = 0.78 + s.random() * 0.58;
       const to = { x: s.x + length * Math.sin(angle), z: s.z + length * Math.cos(angle) };
       if (distance(to, s.home) > roamRadius || distance(to, p) < clearance) continue;
-      if (h.slimes.some(b => b !== s && b.hp && (distance(to, b) < 1.98 || (b.hop && distance(to, b.hop) < 1.98)))) continue;
-      s.hop = { ...to, fromX: s.x, fromZ: s.z, age: 0, duration: length / slimeStats.speed };
+      if (h.monsters.some(b => b !== s && b.hp && (distance(to, b) < 1.98 || (b.hop && distance(to, b.hop) < 1.98)))) continue;
+      s.hop = { ...to, fromX: s.x, fromZ: s.z, age: 0, duration: length / s.stats.speed };
       break;
     }
     if (!s.hop) {
@@ -272,20 +296,20 @@ function wander(h: Hunt, s: Slime, p: Point, dt: number) {
   const t = Math.min(1, age / hop.duration);
   s.x = hop.fromX + (hop.x - hop.fromX) * t;
   s.z = hop.fromZ + (hop.z - hop.fromZ) * t;
-  s.height = 1.28 * t * (1 - t);
+  s.height = s.species === "bell-lamb" ? .035 * Math.abs(Math.sin(4 * Math.PI * t)) : 1.28 * t * (1 - t);
   if (t === 1) {
     s.hop = null;
-    s.bounce = 0.15;
-    s.rest = 0.23 + s.random() * 0.87;
+    s.bounce = s.species === "slime" ? 0.15 : 0;
+    s.rest = (s.species === "bell-lamb" ? 1.18 : .23) + s.random() * .87;
   }
 }
 
 // Landing and body contact share one recovery window, including simultaneous hits.
-function hitPlayer(h: Hunt, s: Slime, p: Point) {
+function hitPlayer(h: Hunt, s: Monster, p: Point) {
   if (h.invulnerable || h.down) return;
-  const damage = Math.min(h.hp, slimeStats.attack);
+  const damage = Math.min(h.hp, s.stats.attack);
   h.hp -= damage;
-  h.hits.push({ x: p.x, z: p.z, damage, target: -1, fatal: !h.hp, source: "slime" });
+  h.hits.push({ x: p.x, z: p.z, damage, target: -1, fatal: !h.hp, source: s.species });
   if (!h.hp) {
     h.down = Number.EPSILON;
     h.combo = h.comboUntil = 0;
@@ -304,18 +328,50 @@ function hitPlayer(h: Hunt, s: Slime, p: Point) {
   h.knockback.remaining = h.knockback.duration;
 }
 
-function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
+function moveMonster(s: Monster, dx: number, dz: number) {
+  const x = s.x + dx, z = s.z + dz;
+  if (s.species === "bell-lamb" && terrainBlocked(pastureTerrain, x, z, pastureHeight(x, z))) return false;
+  s.x = x;
+  s.z = z;
+  return true;
+}
+
+// Commit to one line when the head drops. A sidestep or jump lets the lamb
+// run past the original target. Stop at contact instead of pushing through it.
+function chargeAhead(h: Hunt, s: Monster, p: Point, dt: number, airborne: number) {
+  const rush = s.rush!;
+  rush.age += dt;
+  if (rush.age <= charge.windup) return;
+  const dx = Math.sin(s.yaw), dz = Math.cos(s.yaw);
+  const step = Math.min(rush.remaining, charge.speed * Math.min(dt, rush.age - charge.windup));
+  const along = (p.x - s.x) * dx + (p.z - s.z) * dz;
+  const side = (p.x - s.x) * dz - (p.z - s.z) * dx;
+  const clearance = reach.touch ** 2 - side ** 2;
+  const entry = along - Math.sqrt(Math.max(0, clearance));
+  const hit = airborne < .8 && clearance > 0 && along >= 0 && entry <= step;
+  const travel = hit ? Math.max(0, entry) : step;
+  const moved = moveMonster(s, dx * travel, dz * travel);
+  rush.remaining -= travel;
+  if (hit && moved) hitPlayer(h, s, p);
+  if (!moved || hit || !rush.remaining) {
+    s.rush = null;
+    s.bounce = charge.recovery;
+  }
+}
+
+function pursue(h: Hunt, s: Monster, p: Body, dt: number, airborne: number) {
   if (!s.hp) {
     const hidden = s.dead > formingTime;
     const remaining = Math.max(0, s.dead - dt);
     // Reset at the start of the visible return, discarding the last hit and jump pose.
-    if (hidden && remaining <= formingTime) Object.assign(s, spawn(s.home.x, s.home.z, s.id));
+    if (hidden && remaining <= formingTime) Object.assign(s, spawn(s.home.x, s.home.z, s.id, s.species));
     s.dead = remaining;
-    if (!remaining) s.hp = slimeStats.hp;
+    if (!remaining) s.hp = s.stats.hp;
     return;
   }
   s.hurt = Math.max(0, s.hurt - dt);
   s.bounce = Math.max(0, s.bounce - dt);
+  if (s.rush) return chargeAhead(h, s, p, dt, airborne);
   if (s.jump) {
     const j = s.jump;
     j.age += dt;
@@ -332,6 +388,7 @@ function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
     if (distance(j, p) < reach.landing && airborne < 0.8) hitPlayer(h, s, p);
     return;
   }
+  if (s.species === "bell-lamb" && s.bounce > 0) return;
   if (distance(p, s.home) > 7 || h.down) s.aggro = false;
   if (!s.aggro && distance(s, s.home) <= roamRadius) {
     wander(h, s, p, dt);
@@ -341,13 +398,16 @@ function pursue(h: Hunt, s: Slime, p: Body, dt: number, airborne: number) {
   const d = distance(s, goal);
   if (d > 0.01) s.yaw = Math.atan2(goal.x - s.x, goal.z - s.z);
   else if (!s.aggro) s.yaw = 0;
-  if (s.aggro && d <= 2.65 && h.time >= s.next) {
-    s.next = h.time + slimeStats.interval;
+  if (s.species === "bell-lamb" && s.aggro && d <= charge.range && h.time >= s.next) {
+    s.next = h.time + s.stats.interval;
+    s.rush = { age: 0, remaining: d + 1.65 };
+    h.bell = .32;
+  } else if (s.species === "slime" && s.aggro && d <= 2.65 && h.time >= s.next) {
+    s.next = h.time + s.stats.interval;
     s.jump = { fromX: s.x, fromZ: s.z, x: p.x, z: p.z, age: 0 };
   } else if (d > (s.aggro ? 1.65 : 0.01)) {
-    const step = Math.min(dt * slimeStats.speed, d) / d;
-    s.x += (goal.x - s.x) * step;
-    s.z += (goal.z - s.z) * step;
+    const step = Math.min(dt * s.stats.speed, d) / d;
+    moveMonster(s, (goal.x - s.x) * step, (goal.z - s.z) * step);
   }
 }
 
@@ -404,6 +464,7 @@ function advanceSwing(h: Hunt, swing: Swing, p: Point, dt: number, hasPet: boole
 export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet: boolean) {
   h.hits.length = 0;
   h.started = false;
+  h.bell = 0;
   h.impact = null;
   if (h.down) {
     h.buffer = null;
@@ -421,34 +482,41 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
   if (h.swing) advanceSwing(h, h.swing, p, dt, hasPet);
   if (!hasPet) h.pet = null;
   if (h.pet && h.time >= h.pet.due) {
-    const s = h.slimes[h.pet.id];
+    const s = h.monsters[h.pet.id];
     if (s.hp && distance(s, p) < 6) hurt(h, s, p, hunter.petDamage, true);
     h.pet = null;
   }
-  for (const s of h.slimes) pursue(h, s, p, dt, airborne);
+  for (const s of h.monsters) {
+    const x = s.x, z = s.z;
+    pursue(h, s, p, dt, airborne);
+    if (s.hp && s.species === "bell-lamb") {
+      const before = s.travel;
+      s.travel += Math.hypot(s.x - x, s.z - z);
+      if (s.hop && Math.floor(before / 1.75) !== Math.floor(s.travel / 1.75))
+        h.bell = .11 * Math.max(0, 1 - distance(s, p) / 9);
+    }
+  }
   // Keep the silhouettes apart on landing. Only move live pursuing actors,
   // never a telegraph, its locked destination, or a passive bystander.
-  for (const a of h.slimes) {
-    if (!a.aggro || a.jump || !a.hp) continue;
-    for (const b of h.slimes) {
-      if (b.id >= a.id || !b.hp || b.jump || !b.aggro) continue;
+  for (const a of h.monsters) {
+    if (!a.aggro || a.jump || a.rush || !a.hp) continue;
+    for (const b of h.monsters) {
+      if (b.id >= a.id || !b.hp || b.jump || b.rush || !b.aggro) continue;
       const d = distance(a, b);
       if (d >= 1.95) continue;
       const shift = Math.min(dt * 2.5, (1.95 - d) / 2);
       const x = d ? (shift * (a.x - b.x)) / d : shift;
       const z = d ? (shift * (a.z - b.z)) / d : 0;
-      a.x += x;
-      a.z += z;
-      b.x -= x;
-      b.z -= z;
+      moveMonster(a, x, z);
+      moveMonster(b, -x, -z);
     }
   }
 
-  // Touching a live slime never starts pursuit. A leaping attack only
+  // Touching a live monster never starts pursuit. A leaping attack only
   // hits on landing, so Kordi can still run under it or jump over it.
   if (airborne >= 0.8 || h.invulnerable || h.down) return;
-  for (const s of h.slimes) {
-    if (!s.hp || (s.jump && s.jump.age >= windup)) continue;
+  for (const s of h.monsters) {
+    if (!s.hp || s.rush || (s.jump && s.jump.age >= windup)) continue;
     if (distance(s, p) < reach.touch) {
       hitPlayer(h, s, p);
       break;

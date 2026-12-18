@@ -2,7 +2,6 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useFrame, useLoader } from "@react-three/fiber";
 import * as T from "three";
 import { createHuntAudio } from "../../audio/meadow";
-import { fieldHeight } from "../../engine/meadow";
 import { crouch, fallTime, formingTime, stepHunt, windup, type Hunt } from "../../engine/meadow-hunt";
 import type { PlayerSim } from "../../engine/player";
 import { HallModelLoader } from "../hall-model-loader";
@@ -14,6 +13,7 @@ import { BladeTrail } from "./blade-trail";
 import { swingPose } from "./sword-motion";
 import { WaterJet } from "./water-jet";
 import { stepWaterShot } from "./water-shot";
+import { buildBellLamb } from "./bell-lamb";
 import { buildEffects } from "./effects";
 
 function useShapes() {
@@ -39,7 +39,7 @@ export function Sword({ session, skin }: { session: Session; skin: T.MeshStandar
   );
 }
 
-export function buildBattle(source: T.Group, h: Hunt) {
+export function buildBattle(source: T.Group, h: Hunt, lambModel: T.Group) {
   const group = new T.Group();
   group.name = "Windflower encounter";
   const light = new T.MeshBasicMaterial({ vertexColors: true });
@@ -60,8 +60,33 @@ export function buildBattle(source: T.Group, h: Hunt) {
     );
   };
   const ripple = buildEffects(group);
-  const actors = h.slimes.map((s) => {
+  const actors = h.monsters.map((s) => {
     const holder = new T.Group();
+    const shade = new T.Mesh(ground, shadow);
+    shade.renderOrder = -1;
+    group.add(holder);
+    function place(p: PlayerSim["pos"]) {
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      holder.visible = d < 32 && s.dead < formingTime;
+      if (!holder.visible) return false;
+      holder.position.set(s.x, h.heightAt(s.x, s.z) + .026, s.z);
+      holder.scale.setScalar(1 - T.MathUtils.smoothstep(d, 26, 32));
+      return true;
+    }
+
+    if (s.species === "bell-lamb") {
+      const lamb = buildBellLamb(lambModel, s);
+      holder.add(lamb.body, shade);
+      shade.scale.set(1.12, 1, 1.08);
+      return {
+        update(p: PlayerSim["pos"]) {
+          if (!place(p)) return;
+          lamb.pose(h.time);
+          shade.visible = s.hp > 0;
+        },
+        dispose: lamb.dispose,
+      };
+    }
     const body = new T.Group();
     const features = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.46 });
     const skin = new T.MeshStandardMaterial({
@@ -109,17 +134,11 @@ export function buildBattle(source: T.Group, h: Hunt) {
     const shell = new T.Mesh(geometry(source, "Jelly"), skin);
     const heart = new T.Mesh(geometry(source, "Heart"), light);
     const face = new T.Mesh(geometry(source, "Sprout"), features);
-    const shade = new T.Mesh(ground, shadow);
-    shade.renderOrder = -1;
     body.add(heart, shell, face);
     holder.add(body, shade);
-    group.add(holder);
     return {
       update(p: PlayerSim["pos"]) {
-        const d = Math.hypot(s.x - p.x, s.z - p.z);
-        holder.visible = d < 32 && s.dead < formingTime;
-        if (!holder.visible) return;
-        const y = fieldHeight(s.x, s.z);
+        if (!place(p)) return;
         const hit = s.hurt / 0.25;
         const t = h.time * 3.7 + 2.43 * s.id;
         const prep = s.jump ? T.MathUtils.smoothstep(s.jump.age, 0, windup) * Number(s.jump.age < windup) : 0;
@@ -131,7 +150,6 @@ export function buildBattle(source: T.Group, h: Hunt) {
           0.046 * Math.sin(t) - 0.45 * prep - 0.15 * (load - lift) - (0.26 * bounce) / 0.28
           + (hop ? 0.43 : 0.18) * height - 0.24 * hit;
         const stretch = Math.max(0.38, 1 + squash);
-        holder.position.set(s.x, y + 0.026, s.z);
         body.position.y = height;
         body.rotation.y = s.yaw + (s.aggro || hop ? 0 : 0.17 * Math.sin(t * 0.49));
         body.rotation.x = hop ? 0.09 * height : 0;
@@ -143,8 +161,6 @@ export function buildBattle(source: T.Group, h: Hunt) {
         const settle = s.dead > 0 ? 0.16 * rise * (1 - T.MathUtils.smoothstep(phase, 0.63, 1))
           * Math.cos((phase - 0.63) * 13) : 0;
         const width = spread * (1.07 - 0.07 * rise) / Math.sqrt(stretch + settle);
-        const size = 1 - T.MathUtils.smoothstep(d, 26, 32);
-        holder.scale.setScalar(size);
         body.scale.set(width, (0.17 * spread + 0.83 * rise) * (stretch + settle), width);
         heart.position.set(
           0.084 * Math.sin(t - 0.6),
@@ -165,8 +181,8 @@ export function buildBattle(source: T.Group, h: Hunt) {
   });
   return {
     group,
-    step(p: PlayerSim["pos"], dt: number) {
-      for (const actor of actors) actor.update(p);
+    step(p: PlayerSim["pos"], dt: number, eye = p) {
+      for (const actor of actors) actor.update(eye);
       ripple.step(h, p, dt);
     },
     dispose() {
@@ -179,7 +195,7 @@ export function buildBattle(source: T.Group, h: Hunt) {
 function advance(session: Session, s: PlayerSim, dt: number, pet: boolean) {
   const h = session.fight;
   h.facing = s.heading;
-  stepHunt(h, dt, s.pos, s.pos.y - fieldHeight(s.pos.x, s.pos.z), pet);
+  stepHunt(h, dt, s.pos, s.pos.y - h.heightAt(s.pos.x, s.pos.z), pet);
   // The world placed the feet before this combat tick. Carry only this
   // frame's turn into the rig so contact, the trail and the hit test agree.
   session.pose.turn = h.facing - s.heading;
@@ -192,6 +208,7 @@ function advance(session: Session, s: PlayerSim, dt: number, pet: boolean) {
 }
 
 export function Battle({
+  overview,
   session,
   sim,
   pet,
@@ -199,11 +216,13 @@ export function Battle({
 }: {
   session: Session;
   sim: RefObject<PlayerSim>;
+  overview?: PlayerSim["pos"];
   pet: boolean;
   sound: boolean;
 }) {
   const models = useShapes();
-  const view = useBuilt(() => buildBattle(models, session.fight));
+  const lamb = useLoader(HallModelLoader, useWorldModelUrl(session.fight.field === "pasture" ? "bell-lamb.glb" : "meadow-hunt.glb")).scene;
+  const view = useBuilt(() => buildBattle(models, session.fight, lamb));
   const motion = useWorldMotion();
   const audio = useRef<ReturnType<typeof createHuntAudio> | null>(null);
   useEffect(() => {
@@ -221,7 +240,7 @@ export function Battle({
       session.damage.step(h, camera, size, motion.matches);
       if (sound) audio.current?.step(h);
     }
-    view.step(s.pos, dt);
+    view.step(s.pos, dt, overview);
   }, -0.5);
   return <>
     <primitive object={view.group} />

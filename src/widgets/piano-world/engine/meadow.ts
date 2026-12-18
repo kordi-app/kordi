@@ -52,7 +52,9 @@ export function fieldHeight(x: number, z: number) {
   return bank + (h - bank) * smooth(d / 0.75);
 }
 
+export const northGate = { x: 3, z: -31.5 };
 export const trails = [
+  [[3, -18], [3, -24], [northGate.x, northGate.z]],
   [
     [0, 39],
     [0, 32],
@@ -128,6 +130,7 @@ function place(kind: string, x: number, z: number, size: number, radius: number,
   landmarks.push({ kind, x, z, size, angle, radius: radius * size });
 }
 place("Mill", windmill.x, windmill.z, 1, 2.76);
+for (const side of [-1, 1]) place("Lamp", northGate.x + side * 2.85, northGate.z, 1, .57);
 for (const side of [-1, 1]) place("Lamp", side * 2.87, 35, 1, 0.57);
 for (const side of [-1, 1]) {
   for (let i = 1; i <= 7; i++)

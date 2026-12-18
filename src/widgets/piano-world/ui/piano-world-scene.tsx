@@ -1,5 +1,6 @@
 "use client";
 
+import { isHuntingField } from "../engine/hunting-field";
 import { fishingSite } from "../engine/neon-stops";
 import { fishingTransaction } from "../lib/neon-fishing-store";
 import type { Fish } from "../lib/neon-fishing";
@@ -92,7 +93,7 @@ export default function PianoWorldScene(props: PianoWorldProps) {
   const { data: character, isLoading } = useQuery({ ...characterQueries.me(), enabled: !props.isGuest && link !== null });
   if (!link) return <WorldReplaced onRejoin={() => setLink(readRegionLink())} />;
   const needsCourseClear = !link.visit && (link.region !== "clouds" && !!REGIONS[link.region].course);
-  if (!props.isGuest && (needsCourseClear || link.region === "meadow") && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
+  if (!props.isGuest && (needsCourseClear || isHuntingField(link.region)) && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
   const initialEntry = resolveRegionLink(link, props.isGuest ? null : character?.unlocked ?? NO_REWARDS);
   return <WorldScene key={props.owner} {...props} onReplaced={() => setLink(null)} character={character} initialEntry={initialEntry} />;
 }
@@ -122,7 +123,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const { awake, wake } = useWarpStones(!isGuest);
   const english = useLocale() === "en";
   const weapon = equippedWeapon(character?.weapons);
-  const encounter = useMemo(() => region.id === "meadow" && !isGuest ? createMemberSession(owner) : undefined, [owner, region.id, isGuest]);
+  const encounter = useMemo(() => isHuntingField(region.id) && !isGuest ? createMemberSession(owner, region.id) : undefined, [owner, region.id, isGuest]);
   const hunt = weapon ? encounter : undefined;
   useHuntStats(owner, hunt, weapon);
   const [warpAwakening, setWarpAwakening] = useState<WorldDisplay["warpAwakening"]>();
@@ -163,7 +164,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
     syncMusic(region.music);
   }, [syncMusic, region.music, audio.audio]);
   const audioApi = useMemo(() => ({ startAudio, isOn, chime }), [startAudio, isOn, chime]);
-  const interactions = useInteractions(copy, audioApi, bumpCelebrate, initialEntry.promptLogin ? { kind: "meadowLogin" } : null);
+  const interactions = useInteractions(copy, audioApi, bumpCelebrate, initialEntry.loginTarget ? { kind: "meadowLogin", destination: initialEntry.loginTarget } : null);
   const { interact, nearbyRef, panelRef, setPanel, setNearby, say, reset: resetInteractions } = interactions;
 
   const harbor = useWorldHarbor(owner);
@@ -367,8 +368,8 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   );
   const handlePortal = useCallback(
     (to: Destination, preserveBanner = false) => {
-      if (to === "meadow" && isGuest) {
-        setPanel({ kind: "meadowLogin" });
+      if (isHuntingField(to) && isGuest) {
+        setPanel({ kind: "meadowLogin", destination: to });
         return;
       }
       travel(to, rewards, (next) => {
@@ -724,7 +725,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
             onPlay={() => interactions.strum(panel.card.midi)}
           />
         ) : null}
-        {panel?.kind === "meadowLogin" ? <MeadowLoginPanel onClose={closePanel} /> : null}
+        {panel?.kind === "meadowLogin" ? <MeadowLoginPanel destination={panel.destination} onClose={closePanel} /> : null}
         {panel?.kind === "warp" ? (
           <WarpPanel from={panel.from} awake={awake} copy={copy} onClose={() => setPanel(null)} onWarp={warpTo} />
         ) : null}

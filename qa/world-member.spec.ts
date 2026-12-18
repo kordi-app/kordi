@@ -122,6 +122,58 @@ test("the village gate resumes in the meadow after Google login and admits a ret
   expect(errors).toEqual([]);
 });
 
+test("a pasture link resumes after login and both field gates lead to safe arrivals", async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
+  const rooms: string[] = [];
+  page.on("websocket", socket => {
+    if (new URL(socket.url()).pathname !== "/ws/world") return;
+    socket.on("framereceived", ({ payload }) => {
+      const packet = JSON.parse(String(payload));
+      if (packet.t === "welcome") rooms.push(packet.region);
+    });
+  });
+  const assets = new Set<string>();
+  page.on("response", response => {
+    if (response.ok()) assets.add(new URL(response.url()).pathname);
+  });
+  await page.goto("/ko?region=pasture&quality=minimal");
+  const prompt = page.getByRole("dialog", { name: "로그인이 필요합니다" });
+  await expect(prompt.getByText("노을방울 목장")).toBeVisible();
+  await prompt.getByRole("button", { name: "Google로 로그인" }).click();
+  await page.waitForURL(/\/ko\?region=pasture/);
+  await waitForRegion(page, "pasture");
+  await expect.poll(() => rooms.at(-1)).toBe("pasture");
+  await expect(page.getByText(/명 접속 중$/)).toHaveCount(0);
+  const entrance = await where(page);
+  expect(entrance.z).toBeCloseTo(20);
+  expect(entrance.y).toBeCloseTo(3.5);
+  const fp = page.getByRole("meter", { name: "FP" });
+  await expect(fp).toBeVisible();
+  expect(assets.has("/world/models/pasture.glb")).toBe(true);
+  expect(assets.has("/world/models/bell-lamb.glb")).toBe(true);
+  await page.keyboard.press("KeyK");
+  await expect(fp).toHaveAttribute("value", "28");
+
+  await page.keyboard.down("ArrowDown");
+  await waitForRegion(page, "meadow");
+  await page.keyboard.up("ArrowDown");
+  await expect.poll(() => rooms.at(-1)).toBe("meadow");
+  await expect(fp).toBeVisible();
+  expect(Number(await fp.getAttribute("value"))).toBeLessThan(40);
+  const north = await where(page);
+  expect(north.x).toBeCloseTo(3);
+  expect(Math.abs(north.z + 27)).toBeLessThan(1.5);
+
+  await page.keyboard.down("ArrowUp");
+  await waitForRegion(page, "pasture");
+  await page.keyboard.up("ArrowUp");
+  await expect.poll(() => rooms.at(-1)).toBe("pasture");
+  await expect(fp).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("pasture.png") });
+  await expect(prompt).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("running jumps follow the slope from the village and meadow entrances", async ({ page }) => {
   await joinAsMember(page);
   for (const region of ["yeoul", "meadow"]) {

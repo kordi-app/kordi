@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RewardId } from "@/entities/character";
 import { storageKey } from "@/shared/lib/storage";
 import type { CourseId } from "../../engine/course";
+import { isHuntingField, type HuntingField } from "../../engine/hunting-field";
 import type { Arrival } from "../../engine/physics";
 import { REGIONS, arrivalPoint, isRegionId, type RegionDef, type RegionId } from "../../engine/regions";
 import { REWARD_OF } from "./use-course-run";
@@ -14,7 +15,7 @@ const FADE_MS = 260;
 const VISIT_KEY = storageKey("world.course-visit");
 
 interface RegionEntry {
-  promptLogin?: boolean;
+  loginTarget?: HuntingField;
   region: RegionId;
   from: RegionId | null;
 }
@@ -53,14 +54,16 @@ export function portalEntry(from: RegionId, to: RegionId, rewards: readonly Rewa
   if (from === "hall" && to === "clouds") {
     return { region: unlockedCourse((id) => rewards.includes(REWARD_OF[id])), from: null };
   }
+  // Returning to town after a defeat always puts the hunter at its northern path.
+  if (to === "yeoul" && isHuntingField(from)) return { region: to, from: "meadow" };
   return { region: to, from };
 }
 
 /** Members' course clears live on their character; guests' clears live in this browser. */
 export function resolveRegionLink(link: ReturnType<typeof readRegionLink>, memberRewards: readonly RewardId[] | null): RegionEntry {
   // Keep guests at the village end of the path even on a pasted URL or expired session.
-  if (link.region === "meadow" && memberRewards === null) {
-    return { region: "yeoul", from: "meadow", promptLogin: true };
+  if (isHuntingField(link.region) && memberRewards === null) {
+    return { region: "yeoul", from: "meadow", loginTarget: link.region };
   }
   if (link.visit) return link.visit;
   const cleared = (course: CourseId) => memberRewards === null

@@ -1,5 +1,6 @@
 "use client";
 
+import type { HuntingField } from "../engine/hunting-field";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Anchor, ArrowLeft, Drum, Flower2, LockKeyhole, LogIn, MapPin, Piano, Waves, Waypoints, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -223,17 +224,17 @@ export function WarpPanel({
   );
 }
 
-export function MeadowLoginPanel({ onClose }: { onClose: () => void }) {
+export function MeadowLoginPanel({ onClose, destination = "meadow" }: { onClose: () => void; destination?: HuntingField }) {
   const locale = useLocale();
   const t = useTranslations("home.world");
   function signIn() {
-    window.location.assign(withNextParam(GOOGLE_LOGIN_URL, `/${locale}?region=meadow`));
+    window.location.assign(withNextParam(GOOGLE_LOGIN_URL, `/${locale}?region=${destination}`));
   }
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <WorldMenuContent icon={Flower2} title={t("meadowGate.title")} closeLabel={t("close")} className={warp.window}>
         <div className={menu.panel}>
-          <p className="mb-2 text-sm font-medium text-[var(--menu-gold)]">{t("regions.meadow")}</p>
+          <p className="mb-2 text-sm font-medium text-[var(--menu-gold)]">{t(`regions.${destination}`)}</p>
           <DialogDescription className="mb-5 text-[var(--menu-ink)] break-keep">
             {t("meadowGate.description")}
           </DialogDescription>

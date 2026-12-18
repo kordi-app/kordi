@@ -37,12 +37,12 @@ it("does not snap to a slime behind the player or redirect an aimed skill", () =
     h.buffer = action;
     for (let i = 0; i < 26; i++) stepHunt(h, .01, player, 0, false);
     expect(h.facing).toBe(0);
-    expect(h.slimes[0].hp).toBe(30);
+    expect(h.monsters[0].hp).toBe(30);
   }
 });
 
 it("uses movement to turn before impact and releases the locked direction on follow-through", () => {
-  const h = createHunt(() => 0.5);
+  const h = createHunt({ damageRandom: () => 0.5 });
   stepHunt(h, formingTime, player, 0, false);
   h.intent = Math.PI;
   h.buffer = "cut";
@@ -54,7 +54,7 @@ it("uses movement to turn before impact and releases the locked direction on fol
   h.intent = 0;
   for (let i = 0; i < 8; i++) tick();
   expect(Math.abs(h.facing)).toBeCloseTo(Math.PI);
-  expect(h.slimes[0].hp).toBe(21);
+  expect(h.monsters[0].hp).toBe(21);
   for (let i = 0; i < 25; i++) tick();
   expect(Math.cos(h.facing)).toBeGreaterThan(Math.cos(.5));
 });
@@ -63,7 +63,7 @@ const cutsAtFps = [30, 60, 120].flatMap(fps =>
   (["fast", "normal", "slow"] as const).map(speed => ({ fps, speed })),
 );
 it.each(cutsAtFps)("lands each $speed strike on the damage frame at $fps fps", ({ fps, speed }) => {
-  const h = createHunt(() => 0.5, speed);
+  const h = createHunt({ damageRandom: () => 0.5, attackSpeed: speed });
   stepHunt(h, formingTime, player, 0, false);
   const pose = createSwordPose();
   const dt = 1 / fps;

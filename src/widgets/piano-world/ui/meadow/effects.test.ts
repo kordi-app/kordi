@@ -12,14 +12,14 @@ function encounter() {
     source.add(part);
   }
   const h = createHunt();
-  h.slimes.length = 1;
-  const view = buildBattle(source, h);
+  h.monsters.length = 1;
+  const view = buildBattle(source, h, source);
   const p = new Vector3(0, 1.66, 10);
   const tick = (dt: number) => {
     stepHunt(h, dt, p, 0, true);
     view.step(p, dt);
   };
-  return { h, view, tick, p, slime: h.slimes[0] };
+  return { h, view, tick, p, slime: h.monsters[0] };
 }
 
 it("keeps ground markers and labels out of the scene and splashes on player injury", () => {

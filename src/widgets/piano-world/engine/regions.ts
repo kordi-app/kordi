@@ -1,6 +1,7 @@
 import { bankHeight } from "./yeoul";
-import { entrance, fieldHeight, meadowBounds } from "./meadow";
-import { KEEP_DAY } from "./day-night";
+import { entrance, fieldHeight, meadowBounds, northGate } from "./meadow";
+import { pastureBounds, pastureEntry, pastureGate, pastureHeight } from "./pasture";
+import { KEEP_DAY, PASTURE_DAY } from "./day-night";
 import { WORLD_CONTRACT } from "./world-contract";
 import type { Arrival } from "./physics";
 import { SALON_DOOR, SALON_ROOM } from "./neon-salon";
@@ -22,7 +23,7 @@ import type { TerrainId } from "./terrains";
  * keyboard or terrain, instrument and lighting.
  */
 
-export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon", "citadel", "yeoul", "meadow"] as const;
+export const REGION_IDS = ["hall", "neon", "cathedral", "lounge", "clouds", "night", "ruins", "lagoon", "clockwork", "symphony", "whale", "cave", "musicbox", "salon", "citadel", "yeoul", "meadow", "pasture"] as const;
 export type RegionId = (typeof REGION_IDS)[number];
 
 export function isRegionId(value: unknown): value is RegionId {
@@ -96,7 +97,7 @@ export const isDrawn = (portal: PortalDef) => !portal.arriveOnly && !portal.invi
  * - cave: the cave of sleeping stars — pitch dark unless you wear the cosmic crown (cave.ts)
  * - musicbox: inside the music box — a steel comb to walk on and a tune to step back together (music-box.ts)
  */
-export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon" | "citadel" | "yeoul" | "meadow";
+export type RegionFeature = "melody" | "springs" | "echo" | "jazz" | "course" | "dream" | "cave" | "musicbox" | "salon" | "citadel" | "yeoul" | "meadow" | "pasture";
 
 export interface RegionDef {
   id: RegionId;
@@ -502,11 +503,26 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   meadow: {
     id: "meadow", feature: "meadow", instrument: "synth-pad",
     bounds: meadowBounds, terrain: "meadow", floor: 0, entry: entrance, camera: DEFAULT_CAMERA,
-    portals: [{ to: "yeoul", x: 0, z: 35, y: fieldHeight(0, 35), color: "#77ebbd", arrive: entrance }],
+    portals: [
+      { to: "yeoul", x: 0, z: 35, y: fieldHeight(0, 35), color: "#77ebbd", arrive: entrance },
+      { to: "pasture", ...northGate, y: fieldHeight(northGate.x, northGate.z), color: "#ffb856",
+        arrive: { x: 3, z: -27, y: fieldHeight(3, -27) } },
+    ],
     theme: {
       background: "#c6e8f3", fog: [26, 89], floor: "#839b48", keyboardCase: "#593422",
       white: "#fff8de", whitePressed: "#e6bd76", black: "#232724", blackPressed: "#505c57", pressedGlow: null,
       sky: "#fff9e2", ground: "#978262", ambient: 1.5, sun: 2.4, sunColor: "#fff2cf", dark: false, accent: "#ffdc79",
+    },
+  },
+  pasture: {
+    id: "pasture", feature: "pasture", instrument: "synth-pad",
+    bounds: pastureBounds, terrain: "pasture", floor: 0, entry: pastureEntry, camera: DEFAULT_CAMERA,
+    portals: [{ to: "meadow", ...pastureGate, y: pastureHeight(pastureGate.x, pastureGate.z),
+      color: "#8be9cf", arrive: pastureEntry }],
+    theme: {
+      background: PASTURE_DAY.background, fog: [24, 78], floor: "#bcac57", keyboardCase: "#593422",
+      white: "#fff8de", whitePressed: "#e6bd76", black: "#232724", blackPressed: "#505c57", pressedGlow: null,
+      sky: PASTURE_DAY.sky, ground: PASTURE_DAY.ground, ambient: 1.62, sun: 2.24, sunColor: PASTURE_DAY.sun, dark: false, accent: "#ffb856",
     },
   },
   citadel: {

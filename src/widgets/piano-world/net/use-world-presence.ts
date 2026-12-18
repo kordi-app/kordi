@@ -1,5 +1,6 @@
 "use client";
 
+import { isHuntingField } from "../engine/hunting-field";
 import { synchronizeWorld } from "../world-clock";
 import { IDLE_ROD } from "@/entities/character";
 import type { LiftChannel } from "../engine/falls-lift";
@@ -189,8 +190,8 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
         if (disposed) return;
         const message = parseServerMessage(event.data as string);
         if (!message) return;
-        // A rolling deploy may still route us to a shared meadow server.
-        if (region === "meadow" && (message.t === "join" || message.t === "moves" ||
+        // A rolling deploy may still route us to a shared field server.
+        if (isHuntingField(region) && (message.t === "join" || message.t === "moves" ||
             message.t === "look" || message.t === "leave" || message.t === "fishFx")) return;
         switch (message.t) {
           case "clock":
@@ -214,13 +215,13 @@ export function useWorldPresence(name: string, region: string, signedIn: boolean
             heartbeat = setInterval(() => {
               if (socket.readyState === WebSocket.OPEN) socket.send(encodeClientMessage({ t: "ping" }));
             }, PING_INTERVAL_MS);
-            remotes.current = region === "meadow" ? new Map() : new Map(
+            remotes.current = isHuntingField(region) ? new Map() : new Map(
               message.players.filter((p) => p.id !== message.id).map((p) => [p.id, p]),
             );
             encodeMove.current = createMoveEncoder();
             setInfo({
               status: "online",
-              channel: region === "meadow" ? null : message.ch,
+              channel: isHuntingField(region) ? null : message.ch,
               online: message.online,
               others: [],
               regionCounts: message.regions ?? {},

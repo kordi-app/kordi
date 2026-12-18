@@ -7,7 +7,7 @@ export const studioBuild = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 10) || ra
 const world = fileURLToPath(new URL("../public/world/", import.meta.url));
 const names = {
   kordi: "코르디", "crown-fire": "왕관 불꽃", "concert-garden": "콘서트 정원", encore: "앙코르 무대",
-  yeoul: "여울마을", "yeoul-keepers": "조율사 루미와 약사 모아", meadow: "바람꽃 초원", "meadow-hunt": "새싹 슬라임과 검", "hall-falls": "하프 폭포", "hall-trees": "그랜드 홀 나무", "music-cathedral": "성당 악기",
+  yeoul: "여울마을", "yeoul-keepers": "조율사 루미와 약사 모아", meadow: "바람꽃 초원", "meadow-hunt": "새싹 슬라임과 검", "bell-lamb": "방울양", pasture: "노을방울 목장", "hall-falls": "하프 폭포", "hall-trees": "그랜드 홀 나무", "music-cathedral": "성당 악기",
   "music-lounge": "라운지 악기", "music-neon": "네온 거리 악기", "neon-architecture": "네온 건물",
   "neon-rooftop": "레코드숍 옥상", "neon-salon": "프리즘 미용실", "neon-street": "네온 거리 소품",
   "piano-tabby": "피아노 고양이", "travel-stones": "워프 스톤", "workshop-toolbox": "작업실 도구함",

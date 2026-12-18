@@ -1,5 +1,4 @@
 import { MathUtils, Vector3 } from "three";
-import { fieldHeight } from "../../engine/meadow";
 import { petDelay, type Hunt } from "../../engine/meadow-hunt";
 
 export function createWaterShot() {
@@ -18,12 +17,12 @@ export function stepWaterShot(shot: WaterShot, h: Hunt, pet: boolean, reduced: b
     shot.age = Infinity;
     shot.hitTime = -Infinity;
   } else if (hit) {
-    shot.target.set(hit.x, fieldHeight(hit.x, hit.z) + .74 + h.slimes[hit.target].height, hit.z);
+    shot.target.set(hit.x, h.heightAt(hit.x, hit.z) + .74 + h.monsters[hit.target].height, hit.z);
     shot.hitTime = h.time;
     shot.age = 0;
-  } else if (h.pet && h.slimes[h.pet.id].hp) {
-    const s = h.slimes[h.pet.id];
-    shot.target.set(s.x, fieldHeight(s.x, s.z) + .74 + s.height, s.z);
+  } else if (h.pet && h.monsters[h.pet.id].hp) {
+    const s = h.monsters[h.pet.id];
+    shot.target.set(s.x, h.heightAt(s.x, s.z) + .74 + s.height, s.z);
     shot.age = h.time - h.pet.due;
   } else {
     shot.age = h.time - shot.hitTime;

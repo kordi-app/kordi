@@ -15,11 +15,12 @@ function openLink(region: string, saved?: unknown, guestCloudsBest?: number) {
   return readRegionLink();
 }
 
-describe("meadow access", () => {
-  it("stops a guest link at the north gate and lets a member through without course rewards", () => {
-    const link = openLink("meadow", { region: "meadow", from: "yeoul" });
-    expect(resolveRegionLink(link, null)).toEqual({ region: "yeoul", from: "meadow", promptLogin: true });
-    expect(resolveRegionLink(link, [])).toEqual({ region: "meadow", from: null });
+describe("hunting field access", () => {
+  it.each(["meadow", "pasture"] as const)("saves the %s destination for a guest and admits a member without course rewards", region => {
+    const link = openLink(region);
+    expect(resolveRegionLink(link, null)).toEqual({ region: "yeoul", from: "meadow", loginTarget: region });
+    expect(resolveRegionLink(link, [])).toEqual({ region, from: null });
+    expect(portalEntry(region, "yeoul", [])).toEqual({ region: "yeoul", from: "meadow" });
     expect(resolveRegionLink(openLink("yeoul"), null)).toEqual({ region: "yeoul", from: null });
   });
 });

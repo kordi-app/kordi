@@ -21,7 +21,7 @@ import { createPlayerSim, walk } from "./player";
 import { buildTerrain, terrainBlocked } from "./terrain";
 
 function trial(x = 0, z = 10, random = () => 0.5) {
-  const h = createHunt(random);
+  const h = createHunt({ damageRandom: random });
   const p = { x, z, y: 0 };
   // Start the combat trials after the field has populated, before moving into range.
   stepHunt(h, formingTime, { x: 0, y: 0, z: 28 }, 0, false);
@@ -35,7 +35,7 @@ function trial(x = 0, z = 10, random = () => 0.5) {
       if (h.impact) impacts++;
     }
   };
-  return { h, p, run, hits, impacts: () => impacts, first: h.slimes[0] };
+  return { h, p, run, hits, impacts: () => impacts, first: h.monsters[0] };
 }
 
 describe("Windflower Meadow combat", () => {
@@ -91,15 +91,15 @@ describe("Windflower Meadow combat", () => {
     expect(hits.map(hit => [hit.source, hit.damage])).toEqual([
       ["player", 18], ["player", 22], ["pet", 2],
     ]);
-    expect(h.slimes[3].hp + h.slimes[4].hp).toBe(18);
+    expect(h.monsters[3].hp + h.monsters[4].hp).toBe(18);
     expect(h.fp).toBe(hunter.fp - h.costs.chord);
     expect(rolls).toHaveLength(0);
   });
 
   it.each([3, 4])("sends the pet to a surviving slash target when the closest slime (%i) dies", (id) => {
     const { h, run, hits } = trial(3, -13);
-    h.slimes[id].hp = 1;
-    h.slimes[id].z = -16;
+    h.monsters[id].hp = 1;
+    h.monsters[id].z = -16;
     h.buffer = "chord";
     run(.5, true);
     expect(hits.map(hit => [hit.source, hit.target])).toEqual([
@@ -109,7 +109,7 @@ describe("Windflower Meadow combat", () => {
 
   it("keeps hit feedback without spending the pet's attack if the whole group dies", () => {
     const { h, run, hits, impacts } = trial(3, -13);
-    h.slimes[3].hp = h.slimes[4].hp = 1;
+    h.monsters[3].hp = h.monsters[4].hp = 1;
     h.buffer = "chord";
     run(.5, true);
     expect(impacts()).toBe(1);
@@ -119,7 +119,7 @@ describe("Windflower Meadow combat", () => {
 
   it("spawns on walkable ground and never attacks a passerby", () => {
     const { h, run, hits } = trial();
-    for (const s of h.slimes)
+    for (const s of h.monsters)
       expect(terrainBlocked(meadowTerrain, s.x, s.z, fieldHeight(s.x, s.z))).toBe(false);
     run(10);
     expect(hits).toHaveLength(0);
@@ -132,18 +132,18 @@ describe("Windflower Meadow combat", () => {
     let farthest = 0;
     for (let i = 0; i < 450; i++) {
       run(0.1);
-      for (const s of h.slimes) {
+      for (const s of h.monsters) {
         const d = Math.hypot(s.x - s.home.x, s.z - s.home.z);
         if (d > 0.7 && s.height > 0) moved.add(s.id);
         farthest = Math.max(farthest, d);
-        for (const b of h.slimes)
+        for (const b of h.monsters)
           if (b !== s) minGap = Math.min(minGap, Math.hypot(s.x - b.x, s.z - b.z));
       }
-      expect(h.slimes.some(s => s.jump || s.aggro)).toBe(false);
+      expect(h.monsters.some(s => s.jump || s.aggro)).toBe(false);
     }
     expect(farthest).toBeLessThanOrEqual(roamRadius);
     expect(minGap).toBeGreaterThan(1.6);
-    expect(moved.size).toBe(h.slimes.length);
+    expect(moved.size).toBe(h.monsters.length);
     expect(hits).toEqual([]);
   });
 
@@ -158,12 +158,12 @@ describe("Windflower Meadow combat", () => {
   it("shares a recovery window across touching slimes without starting pursuit", () => {
     const { h, first, hits, run } = trial(0, 9);
     first.rest = 3;
-    Object.assign(h.slimes[1], { x: 0, z: 10.25, home: { x: 0, z: 10.25 }, rest: 3 });
+    Object.assign(h.monsters[1], { x: 0, z: 10.25, home: { x: 0, z: 10.25 }, rest: 3 });
     run(1);
     expect(h.hp).toBe(95);
     expect(hits).toHaveLength(1);
     expect(h.knockback.z).toBeGreaterThan(0);
-    expect(h.slimes.some(s => s.aggro || s.jump)).toBe(false);
+    expect(h.monsters.some(s => s.aggro || s.jump)).toBe(false);
     run(0.2);
     expect(h.hp).toBe(90);
   });
@@ -323,7 +323,7 @@ describe("Windflower Meadow combat", () => {
     expect(hits.map(hit => hit.target)).toEqual([0]);
 
     const cluster = trial();
-    Object.assign(cluster.h.slimes[1], { x: 1.7, z: 9.4, rest: 3 });
+    Object.assign(cluster.h.monsters[1], { x: 1.7, z: 9.4, rest: 3 });
     cluster.h.buffer = "cut";
     cluster.run(.35);
     expect(cluster.hits.map(hit => hit.target)).toEqual([0]);
@@ -372,23 +372,23 @@ describe("Windflower Meadow combat", () => {
     expect(impacts()).toBe(2);
     expect(h.fp).toBe(hunter.fp - 2 * h.costs.chord);
     expect(hits.map(e => e.damage)).toEqual([20, 20, 20, 20]);
-    expect(h.slimes[5].jump).toBeNull();
+    expect(h.monsters[5].jump).toBeNull();
   });
   it("leaves room between nearby slimes after landing a simultaneous attack", () => {
     const { h, run } = trial(3, -13);
     h.buffer = "chord";
     run(2.2);
-    const [a, b] = h.slimes.slice(3);
+    const [a, b] = h.monsters.slice(3);
     expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.8);
     expect(h.hp).toBe(95);
   });
   it("rejects targets behind or just outside either edge", () => {
     const { h, run, hits } = trial();
     const outside = reach.sector + 0.01;
-    Object.assign(h.slimes[0], { z: 12 });
+    Object.assign(h.monsters[0], { z: 12 });
     for (const side of [-1, 1])
-      Object.assign(h.slimes[side + 2], { x: side * 3 * Math.sin(outside), z: 10 - 3 * Math.cos(outside) });
-    for (const s of h.slimes) s.home = { x: s.x, z: s.z };
+      Object.assign(h.monsters[side + 2], { x: side * 3 * Math.sin(outside), z: 10 - 3 * Math.cos(outside) });
+    for (const s of h.monsters) s.home = { x: s.x, z: s.z };
     h.buffer = "chord";
     run(0.25);
     expect(hits).toEqual([]);
@@ -564,7 +564,7 @@ describe("character attributes", () => {
     first.hp = 20;
     applyStats(h, points);
     applyStats(h, points);
-    expect([h.hp, h.fp, h.health, h.recover, h.slimes[0].hp]).toEqual([90, 37.5, 2, 1.2, 20]);
+    expect([h.hp, h.fp, h.health, h.recover, h.monsters[0].hp]).toEqual([90, 37.5, 2, 1.2, 20]);
     restorePotion(h, "health");
     run(0.01);
     restorePotion(h, "focus");
@@ -583,7 +583,7 @@ describe("character attributes", () => {
 
 it("charges the equipped weapon's independent light and heavy costs only on a successful start", () => {
   for (const [action, cost] of [["cut", 5], ["chord", 7]] as const) {
-    const h = createHunt(Math.random, "normal", { cut: 5, chord: 7 });
+    const h = createHunt({ attackSpeed: "normal", costs: { cut: 5, chord: 7 } });
     const p = { x: 0, y: 0, z: 28 };
     h.recover = 1;
     h.fp = cost - 1;
@@ -597,4 +597,68 @@ it("charges the equipped weapon's independent light and heavy costs only on a su
     expect(h.swing?.stage).toBe(action === "cut" ? 0 : 3);
     expect(h.fp).toBe(0);
   }
+});
+
+describe("Bell lamb", () => {
+  function encounter() {
+    const h = createHunt({ field: "pasture", damageRandom: () => .5 });
+    const lamb = h.monsters.find(s => s.species === "bell-lamb")!;
+    const p = { x: lamb.x, z: lamb.z + 3.5, y: 0 };
+    const hits: Hit[] = [];
+    const bells: number[] = [];
+    const tick = (seconds: number, height = 0, pet = false) => {
+      for (let i = 0; i < Math.round(seconds * 100); i++) {
+        stepHunt(h, .01, p, height, pet);
+        hits.push(...h.hits);
+        if (h.bell) bells.push(h.bell);
+      }
+    };
+    stepHunt(h, formingTime, p, 0, false);
+    h.facing = Math.PI;
+    return { h, p, lamb, hits, bells, tick };
+  }
+
+  it("waits for a hit, telegraphs without moving, then deals one impact", () => {
+    const { h, lamb, hits, bells, tick } = encounter();
+    tick(.5);
+    expect(lamb.rush).toBeNull();
+    h.buffer = "cut";
+    tick(.16);
+    expect(bells).toHaveLength(1);
+    expect(lamb.rush).not.toBeNull();
+    tick(.65);
+    expect(lamb.z).toBe(lamb.home.z);
+    expect(h.hp).toBe(hunter.hp);
+    tick(.6);
+    expect(lamb.rush).toBeNull();
+    expect(hits.filter(hit => hit.source === "bell-lamb")).toMatchObject([{ damage: 7 }]);
+    expect(h.hp).toBe(hunter.hp - 7);
+  });
+
+  it.each(["step", "jump"])("respects a %s out of the locked line", dodge => {
+    const { h, p, lamb, tick } = encounter();
+    h.buffer = "cut";
+    tick(.45);
+    expect(lamb.rush).not.toBeNull();
+    if (dodge === "step") p.x += 2;
+    tick(1.2, dodge === "jump" ? 1.2 : 0);
+    expect(lamb.x).toBeCloseTo(lamb.home.x);
+    expect(lamb.z).toBeGreaterThan(p.z);
+    expect(h.hp).toBe(hunter.hp);
+    expect(lamb.rush).toBeNull();
+  });
+
+  it("allows a pet to finish the lamb before impact and respawns the same species", () => {
+    const { h, p, lamb, hits, tick } = encounter();
+    lamb.hp = 10;
+    h.buffer = "cut";
+    tick(.5, 0, true);
+    expect(hits).toMatchObject([{ source: "player" }, { source: "pet", target: lamb.id, fatal: true }]);
+    expect(lamb.rush).toBeNull();
+    expect(lamb.hp).toBe(0);
+    p.z += 10;
+    tick(6);
+    expect(lamb).toMatchObject({ species: "bell-lamb", hp: 42, aggro: false, travel: 0 });
+    expect(h.hp).toBe(hunter.hp);
+  });
 });

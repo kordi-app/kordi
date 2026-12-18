@@ -4,6 +4,7 @@ import { createSwordPose } from "./sword-motion";
 import { createDamageNumbers } from "./damage-numbers";
 import { createValueStore } from "@/shared/lib/react/value-store";
 import type { Potion, PotionStock } from "../../lib/neon-fishing";
+import type { HuntingField } from "../../engine/hunting-field";
 import { restorePotion, reviveHere, createHunt, fallTime, type Hunt, type Action } from "../../engine/meadow-hunt";
 
 type AttackInput = "keyboard" | "mouse" | number;
@@ -25,8 +26,8 @@ function read(h: Hunt, drinking = false, failed = false) {
   };
 }
 
-export function createSession(consume?: (item: Potion, version: number) => Promise<boolean>) {
-  const fight = createHunt();
+export function createSession(consume?: (item: Potion, version: number) => Promise<boolean>, field: HuntingField = "meadow") {
+  const fight = createHunt({ field });
   const pose = createSwordPose();
   const water = createWaterShot();
   const damage = createDamageNumbers();
@@ -136,3 +137,10 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
   };
 }
 export type Session = ReturnType<typeof createSession>;
+
+/** A gate starts a new encounter without refilling the hunter's HP or FP. */
+export function carryVitals(previous: Session, next: Session) {
+  const { limits, hp, fp, recover } = previous.fight;
+  Object.assign(next.fight, { limits, hp, fp, recover });
+  next.publish();
+}

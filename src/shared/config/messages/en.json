@@ -615,8 +615,8 @@
         "turn": "Rotate the camera",
         "interact": "Interact",
         "emote": "Emotes",
-        "meadowCombat": "Meadow combat",
-        "meadowPotions": "Meadow potions",
+        "meadowCombat": "Field combat",
+        "meadowPotions": "Field potions",
         "keysCombat": "Move the mouse to look. Click or J for light, Shift+click or K for heavy.",
         "keysPotions": "Press 1 to restore HP and 2 to restore FP.",
         "touchCombat": "Hold the sword for light attacks or tap the arc for a heavy attack.",
@@ -660,6 +660,7 @@
         "cave": "Cave of Sleeping Stars",
         "yeoul": "Yeoul Village",
         "meadow": "Windflower Meadow",
+        "pasture": "Sunset Bell Pasture",
         "citadel": "Windanchor Keep",
         "salon": "Prism Salon",
         "musicbox": "Inside the Music Box"
@@ -703,7 +704,8 @@
       },
       "regionArrive": {
         "yeoul": "Cross the stone bridge to the watermill and the old zelkova square",
-        "meadow": "Return to Yeoul Village through the portal between the lanterns to the south",
+        "meadow": "Follow the north trail to Sunset Bell Pasture or go south to Yeoul Village",
+        "pasture": "Take the mint portal to the south to return to Windflower Meadow",
         "citadel": "Climb the walls or follow the canal to the hanging ship",
         "hall": "Where every road begins",
         "neon": "Sidewalk loop · Pixel mural · Record shop alley",

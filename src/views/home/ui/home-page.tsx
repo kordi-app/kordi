@@ -94,6 +94,7 @@ export async function HomePage() {
               salon: t("regions.salon"),
               yeoul: t("regions.yeoul"),
               meadow: t("regions.meadow"),
+              pasture: t("regions.pasture"),
               citadel: t("regions.citadel"),
             },
             regionArrive: {
@@ -110,6 +111,7 @@ export async function HomePage() {
               whale: t("regionArrive.whale"),
               yeoul: t("regionArrive.yeoul"),
               meadow: t("regionArrive.meadow"),
+              pasture: t("regionArrive.pasture"),
               citadel: t("regionArrive.citadel"),
             },
             soundOff: t("soundOff"),

@@ -1,5 +1,6 @@
 "use client";
 
+import { isHuntingField } from "../engine/hunting-field";
 import type { Session } from "./meadow/session";
 import type { Fish } from "../lib/neon-fishing";
 import type { FishCollection } from "../lib/world-harbor-view";
@@ -212,7 +213,7 @@ export const World = memo(function World({ region, arrival, hunt, sound, playerP
   const island = region.island === true;
   const hallShaders = useMemo(() => island ? new HallShaderWarmup() : null, [island]);
   const keep = region.id === "citadel";
-  const countryside = region.id === "yeoul" || region.id === "meadow" ? region.id : null;
+  const countryside = isHuntingField(region.id) ? "meadow" : region.id === "yeoul" ? "yeoul" : null;
   const outdoors = island || keep || countryside !== null;
   const sunBudget = useMemo(() => outdoors ? new SunShadowBudget() : null, [outdoors]);
   const renderer = useThree((state) => state.gl);
@@ -602,7 +603,7 @@ export const World = memo(function World({ region, arrival, hunt, sound, playerP
     if (outdoors && now - view.current.skyAt > SKY_INTERVAL) {
       view.current.skyAt = now;
       const instant = worldNow();
-      const sky = skyAt(instant, keep ? "citadel" : "island");
+      const sky = skyAt(instant, keep ? "citadel" : region.id === "pasture" ? "pasture" : "island");
       const weather = weatherAt(instant);
       if (weather === "rain" || weather === "fog") sky.sunIntensity *= .68;
       if (scene.fog instanceof THREE.Fog) {
@@ -893,7 +894,7 @@ export const World = memo(function World({ region, arrival, hunt, sound, playerP
               #include <colorspace_fragment>
             }`} />
       </mesh>
-      {hunt && <Battle session={hunt} sim={sim} pet={!!appearance.pet} sound={!!sound} />}
+      {hunt && <Battle key={region.id} session={hunt} sim={sim} pet={!!appearance.pet} sound={!!sound} />}
       <KordiModel petAttack={hunt?.water} grip={hunt?.pose} weapon={hunt && ((skin) => <Sword session={hunt} skin={skin} />)} catchModel={caughtFish && fishing && <Suspense fallback={null}><HookedFish key={caughtFish} fish={caughtFish} tackleRef={fishing} /></Suspense>} fishing={fishing} petFishingPerch={Boolean(fishing)} ref={kordi} motion={motion} scale={KORDI_SCALE} appearance={appearance} tailoring={display.tailoring} glow={nightGlow} />
       {(flameCrown || maestro || (cosmicCrown && region.feature !== "cave")) ? (
         <pointLight ref={crownLight} name="Worn crown light" color={flameCrown ? "#ff9b4b" : maestro ? "#82ffe2" : "#c8caff"} intensity={0.2} distance={flameCrown ? 4.5 : 3.2} decay={2} />
@@ -905,7 +906,7 @@ export const World = memo(function World({ region, arrival, hunt, sound, playerP
         </group>
       ) : null}
       <group ref={bubble}>{emote ? <EmoteBubble emote={emote} offsetY={crownLabelLift(appearance.hat, display.tailoring)} /> : null}</group>
-      {region.id !== "meadow" && others.map((other) => (
+      {!isHuntingField(region.id) && others.map((other) => (
         <RemoteKordi key={other.id} id={other.id} name={other.name} distanceLod={outdoors} remotes={remotes} course={course !== null} car={keep ? cargo.fallsLift : undefined} keys={region.keys} glow={nightGlow} />
       ))}
     </>

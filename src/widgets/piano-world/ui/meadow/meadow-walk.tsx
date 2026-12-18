@@ -4,7 +4,12 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { KordiModel, type KordiMotion } from "@/entities/character/three";
-import { entrance, fieldHeight, meadowBounds, meadowTerrain } from "../../engine/meadow";
+import { entrance, meadowBounds, meadowTerrain } from "../../engine/meadow";
+import { lambHomes, pastureBounds, pastureEntry, pastureTerrain } from "../../engine/pasture";
+import { isHuntingField, type HuntingField } from "../../engine/hunting-field";
+import { arrivalPoint, PORTAL_RADIUS, REGIONS } from "../../engine/regions";
+import { Portal } from "../portal";
+import { Pasture } from "./pasture";
 import { terrainGround } from "../../engine/terrain";
 import { createCameraFloor, trackCameraFloor } from "../../engine/camera-floor";
 import { createPlayerSim, placePlayer, walk, bodyLanguage, jumpAndFall } from "../../engine/player";
@@ -16,7 +21,7 @@ import { Meadow } from "./meadow";
 import { Battle, Sword } from "./battle";
 import { bindHuntMouse } from "./hunt-mouse";
 import { HuntHud } from "./hunt-hud";
-import { createSession } from "./session";
+import { carryVitals, createSession, type Session } from "./session";
 
 import styles from "./walk.module.css";
 
@@ -24,17 +29,25 @@ function soundOn() {
   void start();
 }
 
-const stops = [
+const meadowStops = [
   { label: "입구", ...entrance, yaw: 0 },
   { label: "남쪽 빈터", x: 1.62, z: 10, yaw: 0 },
   { label: "풍차 언덕", x: -10.8, z: 14, yaw: 0.58 },
   { label: "수련 연못", x: 18, z: 15.2, yaw: 0.01 },
   { label: "북쪽 빈터", x: 3, z: -13, yaw: 0 },
+  { label: "목장 가는 길", ...arrivalPoint("meadow", "pasture"), yaw: 0 },
   { label: "귀환길", x: 0, z: 28, yaw: Math.PI },
 ];
 const overview = new T.Vector3(0, 3, 7);
 const stationary = idleInput();
-const env = { bounds: meadowBounds, course: null, island: meadowTerrain, props: [], players: [] };
+const pastureStops = [
+  { label: "목장 입구", ...pastureEntry, yaw: 0 },
+  { label: "방울양", x: lambHomes[0].x + 1.55, z: lambHomes[0].z + 3.62, yaw: 0, target: lambHomes[0] },
+  { label: "종탑", x: -4, z: 6, yaw: .35 },
+  { label: "서쪽 언덕", x: -11.8, z: 10, yaw: .2 },
+  { label: "북쪽 무리", x: 1, z: -8.5, yaw: 0 },
+  { label: "헛간", x: 11, z: -8, yaw: -.23 },
+];
 const directions: Record<string, "up" | "down" | "left" | "right"> = {
   KeyW: "up",
   ArrowUp: "up",
@@ -46,12 +59,17 @@ const directions: Record<string, "up" | "down" | "left" | "right"> = {
   ArrowRight: "right",
 };
 
-function createWalk() {
+function createWalk(field: HuntingField, previous?: Session) {
+  const pasture = field === "pasture";
+  const stops = pasture ? pastureStops : meadowStops;
+  const env = { bounds: pasture ? pastureBounds : meadowBounds, course: null,
+    island: pasture ? pastureTerrain : meadowTerrain, props: [], players: [] };
   const player = createPlayerSim(new T.Vector3());
   const orbit = createHallCamera();
   const state = {
     player,
-    session: createSession(),
+    session: createSession(undefined, field),
+    env, stops, pasture, region: REGIONS[field],
     orbit,
     floor: createCameraFloor(),
     aim: new T.Vector3(),
@@ -59,15 +77,18 @@ function createWalk() {
     keys: idleInput(),
 
     jumpTo(index: number) {
-      const { x, z, yaw } = stops[index];
-      placePlayer(player, x, fieldHeight(x, z), z);
-      player.heading = index === 1 ? Math.atan2(-x, 7.75 - z) : index === 4 ? Math.PI : yaw;
+      const stop: { x: number; z: number; yaw: number; target?: { x: number; z: number } } = stops[index];
+      const { x, z, yaw } = stop;
+      placePlayer(player, x, state.session.fight.heightAt(x, z), z);
+      player.heading = !pasture && index === 1 ? Math.atan2(-x, 7.75 - z) : index === 4 ? Math.PI : yaw;
+      if (stop.target) player.heading = Math.atan2(stop.target.x - x, stop.target.z - z);
       state.angles = yaw;
       state.floor = createCameraFloor();
       orbit.ready = false;
     },
   };
-  state.jumpTo(1);
+  if (previous) carryVitals(previous, state.session);
+  state.jumpTo(pasture ? 0 : previous ? 5 : 1);
   return state;
 }
 function Explore({
@@ -75,7 +96,9 @@ function Explore({
   state,
   panorama,
   setPanorama,
+  cross,
 }: {
+  cross: (to: HuntingField) => void;
   state: ReturnType<typeof createWalk>;
   pet: boolean;
   panorama: boolean;
@@ -93,7 +116,10 @@ function Explore({
     bank: 0,
   });
   const element = useThree((s) => s.gl.domElement);
-  const { orbit, keys, session } = state;
+  const { orbit, keys, session, env, pasture } = state;
+  const { theme, portals } = state.region;
+  const gates = portals.filter(portal => isHuntingField(portal.to));
+  const crossing = useRef(false);
   const sim = useRef(state.player);
   useEffect(() => {
     const down = new Set<string>();
@@ -179,7 +205,7 @@ function Explore({
       player, blocked ? stationary : keys, dt, env, m, state.angles, session.active ? session.fight.knockback : undefined,
     );
     const p = player.pos;
-    const hit = terrainGround(meadowTerrain, p.x, p.z, p.y);
+    const hit = terrainGround(env.island, p.x, p.z, p.y);
     const ground = { height: hit.height, midi: null, black: false, platform: null, solid: hit.index };
     const landing = !session.active ? null : jumpAndFall(
       player,
@@ -190,6 +216,13 @@ function Explore({
       env,
     );
     Object.assign(keys, { jump: false });
+    if (!blocked && !player.airborne && !crossing.current) {
+      const gate = gates.find(g => Math.hypot(g.x - p.x, g.z - p.z) < PORTAL_RADIUS);
+      if (gate && isHuntingField(gate.to)) {
+        crossing.current = true;
+        cross(gate.to);
+      }
+    }
     session.steer(inputHeading);
     bodyLanguage(player, m, dt, speed, session.fight.swing ? player.heading : travelHeading);
     if (avatar.current) {
@@ -201,7 +234,7 @@ function Explore({
       camera.position,
       state.aim,
       p,
-      trackCameraFloor(state.floor, meadowTerrain, 0, player, ground, !!landing),
+      trackCameraFloor(state.floor, env.island, 0, player, ground, !!landing),
       state.angles,
       { x: 0, y: 12, z: 14 },
       dt,
@@ -209,8 +242,8 @@ function Explore({
     );
     camera.lookAt(state.aim);
     if (panorama) {
-      camera.position.set(-2, 40, 47);
-      camera.lookAt(0, 4, 8);
+      camera.position.set(-2, pasture ? 51 : 40, 47);
+      camera.lookAt(0, 4, pasture ? 0 : 8);
     }
     if (sun.current) {
       const focus = panorama ? overview : p;
@@ -221,13 +254,13 @@ function Explore({
   }, -1);
   return (
     <>
-      <color attach="background" args={["#c6e8f3"]} />
-      <fog attach="fog" args={["#c6e8f3", panorama ? 46 : 26, panorama ? 109 : 89]} />
-      <hemisphereLight args={["#fff9ed", "#d1a472", 1.61]} />
+      <color attach="background" args={[theme.background]} />
+      <fog attach="fog" args={[theme.background, panorama ? 62 : theme.fog[0], panorama ? 127 : theme.fog[1]]} />
+      <hemisphereLight args={[theme.sky, theme.ground, theme.ambient]} />
       <directionalLight
         ref={sun}
-        intensity={2.08}
-        color="#fff2cf"
+        intensity={theme.sun}
+        color={theme.sunColor}
         castShadow
         shadow-mapSize={[1536, 1536]}
         shadow-normalBias={0.038}
@@ -238,8 +271,9 @@ function Explore({
         shadow-camera-bottom={-26}
         shadow-camera-far={93}
       />
-      <Meadow player={panorama ? overview : state.player.pos} />
-      <Battle session={session} sim={sim} pet={pet} sound />
+      {pasture ? <Pasture player={panorama ? overview : state.player.pos} /> : <Meadow player={panorama ? overview : state.player.pos} />}
+      {gates.map(gate => <Portal key={gate.to} portal={gate} glow={false} />)}
+      <Battle overview={panorama ? overview : undefined} session={session} sim={sim} pet={pet} sound />
       <KordiModel
         ref={avatar}
         scale={1.6}
@@ -254,8 +288,12 @@ function Explore({
 }
 
 /** Local playtest only. Does not create a public region link, a session, or a lobby. */
-export function MeadowWalk() {
-  const [state] = useState(createWalk);
+export function MeadowWalk({ field = "meadow" }: { field?: HuntingField }) {
+  return <FieldPreview key={field} field={field} />;
+}
+
+function FieldPreview({ field }: { field: HuntingField }) {
+  const [state, setState] = useState(() => createWalk(field));
   const [panorama, setPanorama] = useState(false);
   const [pet, setPet] = useState(false);
   return (
@@ -267,17 +305,17 @@ export function MeadowWalk() {
         camera={{ fov: 45, near: 0.1, far: 185 }}
       >
         <Suspense fallback={null}>
-          <Explore pet={pet} state={state} panorama={panorama} setPanorama={setPanorama} />
+          <Explore key={state.region.id} cross={to => setState(createWalk(to, state.session))} pet={pet} state={state} panorama={panorama} setPanorama={setPanorama} />
         </Suspense>
       </Canvas>
       {!panorama && <HuntHud onReturn={() => window.location.reload()} session={state.session} english={false} onGesture={soundOn} />}
       <div className={styles.heading}>
-        <span> K O R D I　 /　01 </span>
-        <strong>바람꽃 초원</strong>
+        <span> K O R D I　 /　{state.pasture ? "02" : "01"} </span>
+        <strong>{state.pasture ? "노을방울 목장" : "바람꽃 초원"}</strong>
       </div>
       <div className={styles.routes}>
         <nav aria-label="미리보기 위치">
-          {stops.map(({ label }, i) => (
+          {state.stops.map(({ label }, i) => (
             <button
               key={label}
               onClick={(e) => {
@@ -299,7 +337,7 @@ export function MeadowWalk() {
         <span className={styles.touch}>왼쪽을 밀어 이동　 오른쪽을 밀어 회전</span>
       </div>
       <button className={styles.panorama} aria-pressed={panorama} onClick={() => setPanorama(!panorama)}>
-        {panorama ? "걷기 시점" : "초원 전경"}
+        {panorama ? "걷기 시점" : state.pasture ? "목장 전경" : "초원 전경"}
       </button>
     </main>
   );

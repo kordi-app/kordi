@@ -125,6 +125,7 @@ function makeEdgeTexture(to: PortalDef["to"], hidden?: boolean) {
       ctx.stroke();
     }
     const emblems: Partial<Record<PortalDef["to"], string>> = {
+      pasture: "M58 13C61 11 58 4 64 4C70 4 67 11 70 13Z M62 16Q64 18 66 16 M64 2V4",
       meadow: "M64 7C55 0 73 0 64 7 M67 10C74 1 76 18 67 10 M64 13C73 21 55 21 64 13 M61 10C52 18 54 1 61 10 M62 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
       yeoul: "M56 10A8 8 0 1 0 72 10A8 8 0 1 0 56 10 M56 10H72 M64 2V18 M58 4L70 16 M58 16L70 4",
       hall: "M52 15V5H76V15Z M58 5V11 M64 5V11 M70 5V11",

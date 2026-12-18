@@ -1,5 +1,6 @@
 "use client";
 
+import type { HuntingField } from "../../engine/hunting-field";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CHORD_CARD_COUNT, chordCard, type ChordCard } from "../../engine/chord-cards";
@@ -17,7 +18,7 @@ import type { MarketStop } from "../../engine/neon-stops";
 export type Panel =
   | { kind: "chordCard"; card: ChordCard }
   | { kind: "wish" }
-  | { kind: "meadowLogin" }
+  | { kind: "meadowLogin"; destination?: HuntingField }
   | { kind: "neonMap"; x: number; z: number }
   | { kind: "salonMirror" }
   | { kind: "tailor" }

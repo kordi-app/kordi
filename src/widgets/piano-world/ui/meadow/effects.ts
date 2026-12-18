@@ -1,5 +1,4 @@
 import * as T from "three";
-import { fieldHeight } from "../../engine/meadow";
 import { reach, type Hunt } from "../../engine/meadow-hunt";
 import type { PlayerSim } from "../../engine/player";
 import { showInstances } from "./instances";
@@ -70,6 +69,7 @@ export function buildEffects(parent: T.Group) {
     dz: 0,
     dy: 0,
     age: 1,
+    wool: false,
     water: false,
     drop: false,
     glint: false,
@@ -92,10 +92,11 @@ export function buildEffects(parent: T.Group) {
       }
       if (!dt || (!shards.count && !h.hits.length)) return;
       for (const event of h.hits) {
-        const injury = event.source === "slime";
-        const y = injury ? p.y + 1.2 : fieldHeight(event.x, event.z) + 0.74 + h.slimes[event.target].height;
+        const injury = event.target < 0;
+        const y = injury ? p.y + 1.2 : h.heightAt(event.x, event.z) + 0.74 + h.monsters[event.target].height;
         const death = !injury && event.fatal;
-        // A slime leaves a short splash in the direction Kordi was pushed.
+        const wool = death && h.monsters[event.target].species === "bell-lamb";
+        // A hit leaves a short splash in the direction Kordi was pushed.
         const bearing = injury ? Math.atan2(h.knockback.z, h.knockback.x) : 0;
         const heading = Math.atan2(event.x - p.x, event.z - p.z);
         const sin = Math.sin(heading), cos = Math.cos(heading);
@@ -107,6 +108,7 @@ export function buildEffects(parent: T.Group) {
           const power = 2.5 + 2 * Math.sin(i * 5.42);
           // Give the cut a white hot centre at the near surface of the
           // jelly, with two tapered facets aligned to the passing edge.
+          b.wool = wool;
           b.water = water;
           b.glint = !water && !injury && i < 2;
           const near = water || injury || (death && i > 5) ? 0 : .72;
@@ -143,7 +145,7 @@ export function buildEffects(parent: T.Group) {
         transform.scale.set(size, length, size);
         transform.updateMatrix();
         shards.setMatrixAt(count, transform.matrix);
-        shards.setColorAt(count, b.water ? spray : b.drop ? mint : b.glint || count % 2 === 0 ? ivory : gold);
+        shards.setColorAt(count, b.wool ? (count % 3 ? gold : ivory) : b.water ? spray : b.drop ? mint : b.glint || count % 2 === 0 ? ivory : gold);
         count++;
       }
       showInstances(shards, count);

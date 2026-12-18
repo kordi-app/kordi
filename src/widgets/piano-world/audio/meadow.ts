@@ -8,7 +8,7 @@ const strokes = [
   { air: "downswing", volume: .38, hit: "finish", pitch: .91, hitVolume: .32 },
   { air: "chord", volume: .39, hit: "finish", pitch: 1.04, hitVolume: .32 },
 ] as const;
-const takes = [...strokes.map(stroke => stroke.air), "cut", "finish", "bounce"] as const;
+const takes = [...strokes.map(stroke => stroke.air), "cut", "finish", "bounce", "bell-lamb"] as const;
 type Take = (typeof takes)[number];
 
 export function createHuntAudio() {
@@ -47,13 +47,16 @@ export function createHuntAudio() {
         const { air, volume } = strokes[h.swing.stage];
         play(air, h.swing.rate, volume);
       }
+      if (h.bell) play("bell-lamb", 1, h.bell);
       if (!h.hits.length) return;
       if (h.impact) {
         const { hit, pitch, hitVolume } = strokes[h.impact.stage];
         play(hit, pitch, hitVolume);
       }
-      if (h.hits.some((hit) => hit.source === "slime")) play("bounce", 0.86, 0.45);
-      if (h.hits.some((hit) => hit.fatal && hit.source !== "slime")) play("bounce", 1.47, 0.4, 0.05);
+      if (h.hits.some(hit => hit.source === "slime")) play("bounce", .86, .45);
+      if (h.hits.some(hit => hit.source === "bell-lamb")) play("finish", .68, .23);
+      if (h.hits.some(hit => hit.fatal && h.monsters[hit.target]?.species === "slime")) play("bounce", 1.47, .4, .05);
+      if (h.hits.some(hit => hit.fatal && h.monsters[hit.target]?.species === "bell-lamb")) play("bell-lamb", 1.25, .28);
     },
     dispose() {
       loading.abort();

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { starterSword } from "@/entities/character/catalog";
-import { createSession } from "./session";
+import { carryVitals, createSession } from "./session";
 import { stepHunt } from "../../engine/meadow-hunt";
 
 it("does not lose the next quick tap when K is pressed with insufficient FP", () => {
@@ -136,4 +136,15 @@ it("uses the account's attack speed and FP costs without resetting an ongoing fi
   expect(h.swing).toBe(swing);
   expect(h.hp).toBe(35);
   expect(h.fp).toBe(3);
+});
+
+it("retains current vitals across the pasture gate but leaves attacks and enemies behind", () => {
+  const meadow = createSession();
+  const pasture = createSession(undefined, "pasture");
+  Object.assign(meadow.fight, { hp: 58, fp: 17, recover: .6, held: true });
+  meadow.fight.monsters[0].hp = 0;
+  carryVitals(meadow, pasture);
+  expect(pasture.fight).toMatchObject({ hp: 58, fp: 17, recover: .6, held: false });
+  expect(pasture.fight.monsters[0].species).toBe("bell-lamb");
+  expect(pasture.fight.monsters[0]).not.toBe(meadow.fight.monsters[0]);
 });

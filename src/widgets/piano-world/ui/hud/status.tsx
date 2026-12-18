@@ -1,5 +1,6 @@
 "use client";
 
+import { isHuntingField } from "../../engine/hunting-field";
 import { Compass, Radio, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { useStoreValue, type ValueStore } from "@/shared/lib/react/value-store";
 import { cn } from "@/shared/lib/utils";
@@ -88,7 +89,7 @@ export function StatusStack({
     <>
       <div className={overlay.place}>
         {region && <RegionLabel region={region} copy={copy} />}
-        {(region?.id !== "meadow" || info.status !== "online") && <PresencePanel info={info} copy={copy} />}
+        {(!isHuntingField(region?.id) || info.status !== "online") && <PresencePanel info={info} copy={copy} />}
       </div>
       <div className={overlay.status} data-world-status="">
         <div className={overlay.sound}>

@@ -1,3 +1,4 @@
+import { isHuntingField } from "../../engine/hunting-field";
 import { bindHuntMouse } from "../meadow/hunt-mouse";
 import type { Session } from "../meadow/session";
 import { useEffect, useRef } from "react";
@@ -6,7 +7,7 @@ import { defaultPitch, maxPitch, minPitch } from "../citadel/framing";
 
 /** Keyboard movement follows the same heading as the mouse-controlled view. */
 export function supportsMouseOrbit(region: RegionDef) {
-  return region.id === "citadel" || region.id === "yeoul" || region.id === "meadow" || region.island === true || !!region.course;
+  return region.id === "citadel" || region.id === "yeoul" || isHuntingField(region.id) || region.island === true || !!region.course;
 }
 
 /** Only a pointer that started on the scenery owns the view. A second thumb
