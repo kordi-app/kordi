@@ -3,6 +3,21 @@ import type { Potion } from "../../lib/neon-fishing";
 
 export function PotionArt({ item, size = 60 }: { item: Potion; size?: number }) {
   const id = useId();
+  if (item === "revival") return (
+    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden>
+      <defs>
+        <linearGradient id={id} x2=".7" y2="1">
+          <stop stopColor="#fffcda" /><stop offset=".36" stopColor="#6cefd4" />
+          <stop offset=".74" stopColor="#1b8690" /><stop offset="1" stopColor="#173056" />
+        </linearGradient>
+      </defs>
+      <path d="M32 3 47 14 54 36 43 54 32 61 21 54 10 36 17 14Z" fill={`url(#${id})`} stroke="#eeca7a" strokeWidth="2" />
+      <path d="M32 4 22 19 17 36 32 57 10 36 17 14ZM47 14 39 20 32 4Z" fill="#fffad2" opacity=".65" />
+      <path d="M32 58 44 33 39 20 47 14 54 36Z" fill="#07364f" opacity=".48" />
+      <path d="M15 31Q24 30 32 42Q40 30 49 31M19 39Q26 39 32 47Q38 39 45 39" fill="none" stroke="#ffdf91" strokeWidth="2" />
+      <path d="M32 13Q33 24 42 26Q33 28 32 38Q31 28 22 26Q31 24 32 13" fill="#fffad1" />
+    </svg>
+  );
   const red = item === "health";
   const glass = red
     ? "M24 17v6C6 32 9 58 32 58s26-26 8-35v-6Z"

@@ -9,7 +9,7 @@ import type { Appearance, BodyColor, FaceId, KordiEmote } from "../model/types";
 import { useWardrobeSculpt } from "./blender-wardrobe";
 import { Accessory, Hat } from "./character-parts";
 import { FACE_PAINT, FACE_STYLE } from "./kordi-face";
-import { MoonWhale } from "./moon-whale";
+import { MoonWhale, type WhaleAttack } from "./moon-whale";
 import { catchPose, type FishingMotion } from "../model/fishing-motion";
 import { makeArm, makeBody, makeFoot } from "./kordi-geometry";
 
@@ -172,14 +172,15 @@ export const KordiModel = forwardRef<
     petFishingPerch?: boolean;
     catchModel?: ReactNode;
     weapon?: (skin: THREE.MeshStandardMaterial) => ReactNode;
+    petAttack?: WhaleAttack;
     grip?: {
       yaw: number; pitch: number; roll: number; lean: number; reach: number;
-      arc: number; sink: number; bound: number; twist: number; lift: number; step: number; bank: number; turn: number; recoil: number;
+      arc: number; sink: number; bound: number; twist: number; lift: number; step: number; bank: number; turn: number; recoil: number; fall: number;
     };
     /** 0–1 (or a ref to it): how dark it is around Kordi (a pet glows at night) */
     glow?: number | RefObject<number>;
   }
->(function KordiModel({ motion, scale = 1, distant = false, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, weapon, grip, glow = 0 }, ref) {
+>(function KordiModel({ motion, scale = 1, distant = false, appearance = DEFAULT_APPEARANCE, tailoring, fishing, petFishingPerch, catchModel, weapon, grip, petAttack, glow = 0 }, ref) {
   const { skin, setBlink } = useMemo(() => bodySkin(appearance.body, appearance.face), [appearance.body, appearance.face]);
   useEffect(() => () => skin.dispose(), [skin]);
   const idle = useRef({ age: 0, nextBlink: 0, weight: 0, reduced: false });
@@ -218,7 +219,8 @@ export const KordiModel = forwardRef<
     rest.age += Math.min(dt,.1);
     if (rest.age > rest.nextBlink + .18 || !rest.nextBlink) rest.nextBlink = rest.age + 2.6 + Math.random()*3.7;
     const lid = (rest.age - rest.nextBlink) / .18;
-    setBlink(rest.reduced || lid < 0 ? 0 : Math.sin(Math.PI*lid)**2);
+    const fall = grip?.fall ?? 0;
+    setBlink(fall > .15 ? 1 : rest.reduced || lid < 0 ? 0 : Math.sin(Math.PI*lid)**2);
     rest.weight = THREE.MathUtils.damp(rest.weight, m.emote || fishing || rest.reduced || Math.abs(m.stretch) > .01 || m.land > .01 || amount > .02 ? 0 : 1, 8, dt);
     const breath = rest.weight * Math.sin(rest.age*2.3 + .24*Math.sin(rest.age*.94) + skin.id);
     const swing = Math.sin(phase) * amount;
@@ -280,7 +282,7 @@ export const KordiModel = forwardRef<
         const hand = palm.current;
         // A free mitten performs the gesture. The hilt sits across the rounded
         // palm and rotates independently from the short arm throughout a cut.
-        hand.visible = !m.emote || grip.reach > 0;
+        hand.visible = fall < .28 && (!m.emote || grip.reach > 0);
         if (hand.visible) {
           cutting = grip.reach;
           // Keep the shoulder rooted on the coat. The wrist closes across the
@@ -357,9 +359,13 @@ export const KordiModel = forwardRef<
     }
     // squash on landing, stretch on the way up — volume roughly preserved
     if (squash.current) {
-      squash.current.rotation.y = grip?.turn ?? 0;
-      squash.current.position.y = grip?.bound ?? 0;
-      const flat = m.land * 0.28 - Math.max(m.stretch, 0) * 0.09;
+      // Let the knees give first, then settle the whole silhouette on its back.
+      const drop = rest.reduced ? Number(fall > 0) : THREE.MathUtils.smoothstep(fall, .15, .72);
+      const settle = rest.reduced ? 0 : Math.sin(Math.PI * THREE.MathUtils.smoothstep(fall, .72, 1));
+      const brace = rest.reduced ? 0 : Math.sin(Math.PI * THREE.MathUtils.smoothstep(fall, 0, .48));
+      squash.current.rotation.set(.16 * brace - 1.44 * drop + .07 * settle, grip?.turn ?? 0, .12 * drop, "YXZ");
+      squash.current.position.y = (grip?.bound ?? 0) + .41 * drop + .027 * settle;
+      const flat = .13 * brace + m.land * 0.28 - Math.max(m.stretch, 0) * 0.09;
       squash.current.scale.set(1 + flat * 0.6, 1 - flat, 1 + flat * 0.6);
     }
   }, grip ? -0.1 : 0);
@@ -399,7 +405,7 @@ export const KordiModel = forwardRef<
       </group>
       </group>
       {/* the pet swims after Kordi in the world: mounted here, but not carried by this group's heading (moon-whale.tsx) */}
-      {appearance.pet === "moon-whale" ? <MoonWhale motion={motion} glow={glow} fishingPerch={petFishingPerch} /> : null}
+      {appearance.pet === "moon-whale" ? <MoonWhale attack={petAttack} motion={motion} glow={glow} fishingPerch={petFishingPerch} /> : null}
     </group>
   );
 });

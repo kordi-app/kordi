@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { starterSword } from "@/entities/character";
+import type { PlayableWeapon } from "@/entities/character";
 import styles from "./wardrobe.module.css";
 
 export function StarterSwordArt() {
@@ -21,7 +21,7 @@ export function StarterSwordArt() {
   );
 }
 
-export function StarterSwordSlot() {
+export function StarterSwordSlot({ weapon }: { weapon: PlayableWeapon }) {
   const t = useTranslations("character");
   return (
     <div className={styles.slot}>
@@ -30,12 +30,12 @@ export function StarterSwordSlot() {
       </span>
       <div className={styles.weaponInfo}>
         <div>
-          <span>{t("oneHandedSword")}</span>
-          <strong>{t(starterSword.id)}</strong>
+          <span>{t(weapon.weaponType)}</span>
+          <strong>{t(weapon.id)}</strong>
         </div>
         <div>
           <span>{t("attackSpeed.label")}</span>
-          <strong>{t(`attackSpeed.${starterSword.speed}`)}</strong>
+          <strong>{t(`attackSpeed.${weapon.speed}`)}</strong>
         </div>
       </div>
     </div>

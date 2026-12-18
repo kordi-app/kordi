@@ -10,6 +10,8 @@ import {
   hunter,
   reach,
   stepHunt,
+  reviveHere,
+  fallTime,
   windup,
   type Hit,
 } from "./meadow-hunt";
@@ -90,7 +92,7 @@ describe("Windflower Meadow combat", () => {
       ["player", 18], ["player", 22], ["pet", 2],
     ]);
     expect(h.slimes[3].hp + h.slimes[4].hp).toBe(18);
-    expect(h.fp).toBe(hunter.fp - hunter.skillCost);
+    expect(h.fp).toBe(hunter.fp - h.costs.chord);
     expect(rolls).toHaveLength(0);
   });
 
@@ -183,6 +185,8 @@ describe("Windflower Meadow combat", () => {
     expect(h.hp).toBe(0);
     expect(hits).toMatchObject([{ source: "slime", fatal: true, damage: 3 }]);
     run(1.25);
+    expect(h.hp).toBe(0);
+    reviveHere(h);
     expect(h.hp).toBe(100);
     expect(h.knockback.remaining).toBe(0);
   });
@@ -362,11 +366,11 @@ describe("Windflower Meadow combat", () => {
     run(0.6);
     expect(hits.map((e) => e.target)).toEqual([3, 4]);
     expect(impacts()).toBe(1);
-    expect(h.fp).toBe(hunter.fp - hunter.skillCost);
+    expect(h.fp).toBe(hunter.fp - h.costs.chord);
     h.buffer = "chord";
     run(0.35);
     expect(impacts()).toBe(2);
-    expect(h.fp).toBe(hunter.fp - 2 * hunter.skillCost);
+    expect(h.fp).toBe(hunter.fp - 2 * h.costs.chord);
     expect(hits.map(e => e.damage)).toEqual([20, 20, 20, 20]);
     expect(h.slimes[5].jump).toBeNull();
   });
@@ -438,14 +442,17 @@ describe("Windflower Meadow combat", () => {
     run(0.1);
     expect(h.fp).toBeGreaterThanOrEqual(24);
   });
-  it("recovers at the entry after defeat without resuming held attacks", () => {
+  it("waits for a choice indefinitely and revives without resuming held attacks", () => {
     const { h, run } = trial();
     h.hp = 5;
     h.buffer = "cut";
     run(1.2);
     expect(h.hp).toBe(0);
     run(1.4);
-    expect(h.revive).toBe(true);
+    run(6);
+    expect(h.hp).toBe(0);
+    expect(h.down).toBe(fallTime);
+    reviveHere(h);
     expect(h.hp).toBe(hunter.hp);
     expect(h.swing).toBeNull();
   });
@@ -463,6 +470,7 @@ describe("Windflower Meadow combat", () => {
     expect(h.down).toBeGreaterThan(0);
     p.z = 28;
     run(1.3);
+    reviveHere(h);
     h.buffer = "cut";
     run(.01);
     expect(h.swing?.age).toBeCloseTo(.01);
@@ -529,7 +537,7 @@ describe("character attributes", () => {
     sweep.h.buffer = "chord";
     sweep.run(0.5);
     expect(sweep.hits.map((hit) => hit.damage)).toEqual([24, 24]);
-    expect(sweep.h.fp).toBe(hunter.fp - hunter.skillCost);
+    expect(sweep.h.fp).toBe(hunter.fp - sweep.h.costs.chord);
   });
 
   it("rolls criticals per player target, including the dexterity bonus", () => {
@@ -567,6 +575,26 @@ describe("character attributes", () => {
     applyStats(h, { ...points, vigor: 3 });
     expect(h.hp).toBe(0);
     run(0.2);
+    expect(h.hp).toBe(0);
+    reviveHere(h);
     expect([h.hp, h.fp]).toEqual([130, 50]);
   });
+});
+
+it("charges the equipped weapon's independent light and heavy costs only on a successful start", () => {
+  for (const [action, cost] of [["cut", 5], ["chord", 7]] as const) {
+    const h = createHunt(Math.random, "normal", { cut: 5, chord: 7 });
+    const p = { x: 0, y: 0, z: 28 };
+    h.recover = 1;
+    h.fp = cost - 1;
+    h.buffer = action;
+    stepHunt(h, .01, p, 0, false);
+    expect(h.swing).toBeNull();
+    expect(h.fp).toBe(cost - 1);
+    h.fp = cost;
+    h.buffer = action;
+    stepHunt(h, .01, p, 0, false);
+    expect(h.swing?.stage).toBe(action === "cut" ? 0 : 3);
+    expect(h.fp).toBe(0);
+  }
 });

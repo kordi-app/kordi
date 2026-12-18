@@ -103,7 +103,7 @@ function Counter({ owner, npc, onTuned }: Props) {
         </div>
       ) : (
         <div className={styles.shelf}>
-          {(["health", "focus"] as const).map((id) => (
+          {(["health", "focus", "revival"] as const).map((id) => (
             <button
               type="button"
               key={id}
@@ -117,10 +117,10 @@ function Counter({ owner, npc, onTuned }: Props) {
               <PotionArt item={id} />
               <strong>{t(id)}</strong>
               <span>
-                {t("restore", { key: id === "health" ? "HP" : "FP", value: POTIONS[id].restore })} ·{" "}
-                {huntKeys[id]}
+                {id === "revival" ? t("revivalHint") :
+                  <>{t("restore", { key: id === "health" ? "HP" : "FP", value: POTIONS[id].restore })} · {huntKeys[id]}</>}
               </span>
-              <span>{t("owned", { count: stock[id] })}</span>
+              <span>{t("owned", { count: stock[id] ?? 0 })}</span>
               <NoteAmount amount={POTIONS[id].price} size={17} showUnit />
             </button>
           ))}

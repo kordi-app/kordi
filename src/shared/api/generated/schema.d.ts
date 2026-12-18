@@ -1024,6 +1024,7 @@ export interface components {
         CharacterResponse: {
             appearance: components["schemas"]["AppearanceDto"];
             unlocked: string[];
+            weapons: components["schemas"]["OwnedWeapon"][];
         };
         /** @enum {string} */
         ChordType: "MAJOR" | "MINOR" | "SEVENTH" | "MINOR_SEVENTH" | "DIM" | "AUG" | "POWER" | "MAJOR_SEVENTH" | "MINOR_MAJOR_SEVENTH" | "MAJOR_NINTH" | "SIXTH" | "MINOR_SIXTH" | "SUS2" | "SUS4" | "NINTH" | "MINOR_NINTH" | "ADD9" | "MINOR_ADD9" | "SEVENTH_SUS4" | "MINOR_SIXTH_NINTH" | "NINTH_SUS4" | "SEVENTH_ALT" | "DIM_SEVENTH" | "MINOR_SEVENTH_FLAT5" | "SEVENTH_SHARP9" | "SEVENTH_FLAT9" | "SEVENTH_SHARP5" | "SEVENTH_FLAT5" | "SEVENTH_SHARP11" | "ELEVENTH" | "MINOR_ELEVENTH" | "THIRTEENTH" | "MAJOR_THIRTEENTH" | "MINOR_THIRTEENTH" | "MAJOR_SEVENTH_SHARP11" | "MAJOR_NINTH_SHARP11" | "NINTH_SHARP5" | "NINTH_FLAT5" | "NINTH_SHARP11" | "AUG_MAJOR_SEVENTH" | "DIM_MAJOR_SEVENTH" | "THIRTEENTH_SUS4" | "THIRTEENTH_FLAT9" | "THIRTEENTH_SHARP9" | "THIRTEENTH_SHARP11" | "MAJOR_THIRTEENTH_SHARP11" | "MINOR_MAJOR_NINTH" | "SIXTH_NINTH";
@@ -1166,6 +1167,18 @@ export interface components {
             /** Format: int64 */
             totalPlayers: number;
         };
+        OwnedWeapon: {
+            equipped: boolean;
+            heavyAction: string;
+            /** Format: int32 */
+            heavyFp: number;
+            id: string;
+            lightAction: string;
+            /** Format: int32 */
+            lightFp: number;
+            speed: string;
+            weaponType: string;
+        };
         Player: {
             /** Format: date-time */
             createdAt: string | null;
@@ -1230,6 +1243,8 @@ export interface components {
             focus: number;
             /** Format: int32 */
             health: number;
+            /** Format: int32 */
+            revival: number;
             /** Format: int64 */
             version: number;
         };

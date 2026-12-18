@@ -26,6 +26,7 @@ export interface MyCharacter {
   appearance: Appearance;
   /** reward items earned: hats from jump courses, pets and the necklace from secrets */
   unlocked: RewardId[];
+  weapons: ApiSchema<"OwnedWeapon">[];
 }
 
 // The server sends plain strings; the client narrows them to catalog ids. These

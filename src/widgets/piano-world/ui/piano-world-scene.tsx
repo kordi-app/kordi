@@ -17,7 +17,7 @@ import type { FishingAim } from "./neon-fishing/aim";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DEFAULT_APPEARANCE, characterQueries, equippedHeadwear, type Appearance, type MyCharacter, type RewardId } from "@/entities/character";
+import { DEFAULT_APPEARANCE, characterQueries, equippedHeadwear, equippedWeapon, type Appearance, type MyCharacter, type RewardId } from "@/entities/character";
 import { useLocalStorage } from "@/shared/lib/react/use-local-storage";
 import { useSidebar } from "@/shared/ui/sidebar";
 import { cn } from "@/shared/lib/utils";
@@ -92,7 +92,7 @@ export default function PianoWorldScene(props: PianoWorldProps) {
   const { data: character, isLoading } = useQuery({ ...characterQueries.me(), enabled: !props.isGuest && link !== null });
   if (!link) return <WorldReplaced onRejoin={() => setLink(readRegionLink())} />;
   const needsCourseClear = !link.visit && (link.region !== "clouds" && !!REGIONS[link.region].course);
-  if (!props.isGuest && needsCourseClear && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
+  if (!props.isGuest && (needsCourseClear || link.region === "meadow") && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
   const initialEntry = resolveRegionLink(link, props.isGuest ? null : character?.unlocked ?? NO_REWARDS);
   return <WorldScene key={props.owner} {...props} onReplaced={() => setLink(null)} character={character} initialEntry={initialEntry} />;
 }
@@ -121,8 +121,10 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const { region, regionRef, arrival, fading, travel, warp } = useRegionTravel(initialEntry);
   const { awake, wake } = useWarpStones(!isGuest);
   const english = useLocale() === "en";
-  const hunt = useMemo(() => region.id === "meadow" && !isGuest ? createMemberSession(owner) : undefined, [owner, region.id, isGuest]);
-  useHuntStats(owner, hunt);
+  const weapon = equippedWeapon(character?.weapons);
+  const encounter = useMemo(() => region.id === "meadow" && !isGuest ? createMemberSession(owner) : undefined, [owner, region.id, isGuest]);
+  const hunt = weapon ? encounter : undefined;
+  useHuntStats(owner, hunt, weapon);
   const [warpAwakening, setWarpAwakening] = useState<WorldDisplay["warpAwakening"]>();
   const { banner, show: showBanner } = usePlaceBanner();
   /** the warp stone in reach, if any (the island only) */
@@ -640,8 +642,14 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
         {performanceOpen && !menuOpen && (
           <PerformancePanel metrics={metrics} region={region.id} regions={copy.regions} onClose={togglePerformance} />
         )}
+        {encounter && !weapon && !fading && visible && !menuOpen && !stagesOpen && !inventoryOpen && !panel && (
+          <button type="button" className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-xl bg-stone-950/80 px-4 py-3 text-sm text-amber-100"
+            onClick={() => void queryClient.invalidateQueries({ queryKey: characterQueries.me().queryKey })}>
+            {english ? "Weapon unavailable · Retry" : "장착 무기를 불러오지 못했어요 · 다시 시도"}
+          </button>
+        )}
         {hunt && !fading && visible && !menuOpen && !stagesOpen && !inventoryOpen && !panel && (
-          <Suspense fallback={null}><HuntHud session={hunt} english={english} onGesture={startAudio} /></Suspense>
+          <Suspense fallback={null}><HuntHud onReturn={() => handlePortal("yeoul")} session={hunt} english={english} onGesture={startAudio} /></Suspense>
         )}
         <WorldShortcuts moving={moving && !inventoryOpen && !panel}>
           {region.id === "citadel" && <KeepGuide position={playerPos} />}

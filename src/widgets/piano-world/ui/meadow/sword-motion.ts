@@ -44,7 +44,7 @@ export const cuts = [
 type Stance = typeof ready;
 const channels = Object.keys(ready) as (keyof Stance)[];
 export function createSwordPose() {
-  return { ...ready, start: { ...ready }, last: null as Swing | null, recovery: 1, turn: 0, recoil: 0, bound: 0 };
+  return { ...ready, start: { ...ready }, last: null as Swing | null, recovery: 1, turn: 0, recoil: 0, bound: 0, fall: 0 };
 }
 type Pose = ReturnType<typeof createSwordPose>;
 function ease(t: number) {

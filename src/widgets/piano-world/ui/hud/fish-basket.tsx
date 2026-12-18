@@ -23,9 +23,9 @@ export function FishStacks({ owner }: { owner: string }) {
   const { basket, potions } = snapshot.ledger;
   return <>
     <li className="col-span-full"><FishingFoodSelect owner={owner} food={snapshot.ledger.food} /></li>
-    {potions && (["health", "focus"] as const).map(item => potions[item] > 0 && (
+    {potions && (["health", "focus", "revival"] as const).map(item => (potions[item] ?? 0) > 0 && (
     <li className={menu.fishStack} key={item}
-      title={shop("restore", { key: item === "health" ? "HP" : "FP", value: POTIONS[item].restore })}>
+      title={item === "revival" ? shop("revivalHint") : shop("restore", { key: item === "health" ? "HP" : "FP", value: POTIONS[item].restore })}>
       <div className={menu.basketSlot}>
         <span className="absolute inset-0 grid place-items-center"><PotionArt item={item} size={42}/></span>
         <span className={menu.basketCount}>×{potions[item]}</span>

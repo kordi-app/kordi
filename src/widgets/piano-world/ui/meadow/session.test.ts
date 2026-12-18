@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { starterSword } from "@/entities/character/catalog";
 import { createSession } from "./session";
 import { stepHunt } from "../../engine/meadow-hunt";
 
@@ -79,4 +80,60 @@ it("starts without free stock and ignores potion input when paused, empty or dow
   session.fight.down = 1;
   session.press("health");
   expect(consume).not.toHaveBeenCalled();
+});
+
+it("only offers revival after the fall, retries on failure and consumes one stone for full recovery", async () => {
+  const consume = vi.fn(async () => true);
+  const session = createSession(consume);
+  session.enable(true);
+  const h = session.fight;
+  h.hp = h.fp = 0;
+  h.down = .1;
+  session.setStock({ health: 2, focus: 1, revival: 1, version: 8 });
+  session.publish();
+  await session.revive();
+  expect(session.stats.get().chooseRevival).toBe(false);
+  h.down = 1;
+  session.setStock({ health: 2, focus: 1, version: 9 });
+  session.publish();
+  await session.revive();
+  expect(consume).not.toHaveBeenCalled();
+  session.setStock({ health: 2, focus: 1, revival: 1, version: 10 });
+  consume.mockRejectedValueOnce(new Error("offline"));
+  await session.revive();
+  expect(session.stats.get()).toMatchObject({ chooseRevival: true, failed: true, hp: 0, revival: 1 });
+  const pending = session.revive();
+  await session.revive();
+  expect(consume).toHaveBeenLastCalledWith("revival", 10);
+  expect(consume).toHaveBeenCalledTimes(2);
+  session.setStock({ health: 2, focus: 1, revival: 0, version: 11 });
+  await pending;
+  session.publish();
+  expect(session.stats.get()).toMatchObject({
+    hp: h.limits.hp, fp: h.limits.fp, down: false, failed: false, revival: 0, health: 2, focus: 1,
+  });
+  expect(h.invulnerable).toBeGreaterThan(0);
+});
+
+it("uses the account's attack speed and FP costs without resetting an ongoing fight", () => {
+  const session = createSession();
+  session.enable(true);
+  const h = session.fight;
+  h.hp = 35;
+  h.fp = 6;
+  h.recover = 1;
+  const weapon = { ...starterSword, speed: "fast", lightFp: 3, heavyFp: 8 } as const;
+  session.equip(weapon);
+  expect(session.stats.get()).toMatchObject({ hp: 35, fp: 6, costs: { cut: 3, chord: 8 } });
+  session.press("chord");
+  expect(h.buffer).toBeNull();
+  session.press("cut");
+  stepHunt(h, .01, { x: 0, y: 0, z: 28 }, 0, false);
+  expect(h.fp).toBe(3);
+  expect(h.swing?.rate).toBe(1.35);
+  const swing = h.swing;
+  session.equip({ ...weapon });
+  expect(h.swing).toBe(swing);
+  expect(h.hp).toBe(35);
+  expect(h.fp).toBe(3);
 });

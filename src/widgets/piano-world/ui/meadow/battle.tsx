@@ -2,9 +2,9 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useFrame, useLoader } from "@react-three/fiber";
 import * as T from "three";
 import { createHuntAudio } from "../../audio/meadow";
-import { entrance, fieldHeight } from "../../engine/meadow";
-import { crouch, formingTime, stepHunt, windup, type Hunt } from "../../engine/meadow-hunt";
-import { placePlayer, type PlayerSim } from "../../engine/player";
+import { fieldHeight } from "../../engine/meadow";
+import { crouch, fallTime, formingTime, stepHunt, windup, type Hunt } from "../../engine/meadow-hunt";
+import type { PlayerSim } from "../../engine/player";
 import { HallModelLoader } from "../hall-model-loader";
 import { useWorldModelUrl } from "../world-model-url";
 import { useBuilt } from "../island/shared";
@@ -12,6 +12,8 @@ import { useWorldMotion } from "../hooks/use-world-motion";
 import type { Session } from "./session";
 import { BladeTrail } from "./blade-trail";
 import { swingPose } from "./sword-motion";
+import { WaterJet } from "./water-jet";
+import { stepWaterShot } from "./water-shot";
 import { buildEffects } from "./effects";
 
 function useShapes() {
@@ -182,10 +184,7 @@ function advance(session: Session, s: PlayerSim, dt: number, pet: boolean) {
   // frame's turn into the rig so contact, the trail and the hit test agree.
   session.pose.turn = h.facing - s.heading;
   s.heading = h.facing;
-  if (h.revive) {
-    placePlayer(s, entrance.x, fieldHeight(entrance.x, entrance.z), entrance.z);
-    h.revive = false;
-  }
+  session.pose.fall = h.down ? Math.min(1, h.down / fallTime) : Math.max(0, session.pose.fall - dt * 2.5);
   swingPose(session.pose, h.swing, dt);
   const back = h.knockback;
   session.pose.recoil = back.remaining > 0 ? Math.sin(Math.PI * back.remaining / back.duration) : 0;
@@ -218,10 +217,14 @@ export function Battle({
     const dt = session.active ? T.MathUtils.clamp(raw, 0, 0.05) : 0;
     if (dt) {
       advance(session, s, dt, pet);
+      stepWaterShot(session.water, h, pet, motion.matches);
       session.damage.step(h, camera, size, motion.matches);
       if (sound) audio.current?.step(h);
     }
     view.step(s.pos, dt);
   }, -0.5);
-  return <primitive object={view.group} />;
+  return <>
+    <primitive object={view.group} />
+    {pet && <WaterJet shot={session.water} />}
+  </>;
 }

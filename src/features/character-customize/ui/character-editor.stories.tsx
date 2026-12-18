@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import type { MyCharacter } from "@/entities/character";
+import { starterSword, type MyCharacter } from "@/entities/character";
 import { CharacterEditor } from "./character-editor";
 
 const ME = ["character", "me"] as const;
@@ -7,6 +7,7 @@ const ME = ["character", "me"] as const;
 const withCrown: MyCharacter = {
   appearance: { body: "mint", hat: "crown", face: "smile", accessory: null, pet: null },
   unlocked: ["crown"],
+  weapons: [starterSword],
 };
 
 const meta = {
@@ -24,13 +25,13 @@ export const CrownUnlocked: Story = {};
 
 export const Fresh: Story = {
   parameters: {
-    queries: [[ME, { appearance: { body: "cream", hat: null, face: "default", accessory: null, pet: null }, unlocked: [] }]],
+    queries: [[ME, { weapons: [starterSword], appearance: { body: "cream", hat: null, face: "default", accessory: null, pet: null }, unlocked: [] }]],
   },
 };
 
 export const AllRewards: Story = {
   parameters: {
-    queries: [[ME, { appearance: { body: "lilac", hat: "star-crown", face: "sparkle", accessory: "glasses", pet: null }, unlocked: ["crown", "star-crown"] }]],
+    queries: [[ME, { weapons: [starterSword], appearance: { body: "lilac", hat: "star-crown", face: "sparkle", accessory: "glasses", pet: null }, unlocked: ["crown", "star-crown"] }]],
   },
 };
 
@@ -39,12 +40,12 @@ export const Unseeded: Story = { parameters: { queries: [] } };
 
 export const MoonWhaleEquipped: Story = {
   parameters: {
-    queries: [[ME, { appearance: { body: "cream", hat: null, face: "default", accessory: null, pet: "moon-whale" }, unlocked: ["moon-whale"] }]],
+    queries: [[ME, { weapons: [starterSword], appearance: { body: "cream", hat: null, face: "default", accessory: null, pet: "moon-whale" }, unlocked: ["moon-whale"] }]],
   },
 };
 
 export const ClockworkBroochEquipped: Story = {
   parameters: {
-    queries: [[ME, { appearance: { body: "cream", hat: null, face: "default", accessory: "musicbox-brooch", pet: null }, unlocked: ["musicbox-brooch"] }]],
+    queries: [[ME, { weapons: [starterSword], appearance: { body: "cream", hat: null, face: "default", accessory: "musicbox-brooch", pet: null }, unlocked: ["musicbox-brooch"] }]],
   },
 };

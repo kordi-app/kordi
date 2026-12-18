@@ -167,14 +167,59 @@
   right: 4px;
   font-size: 15px;
 }
-.down {
-  position: absolute;
-  top: 42%;
-  width: 100%;
+.defeat {
+  width: min(25rem, 90vw);
+  margin: auto;
+  padding: 1.65rem clamp(.95rem, 4vw, 1.9rem);
+  border: 1px solid #c09b61;
+  border-radius: 1.25rem;
+  color: #fffaee;
   text-align: center;
-  color: #ffebbb;
-  text-shadow: 0 2px 4px #121212;
-  pointer-events: none;
+  word-break: keep-all;
+  background: radial-gradient(ellipse at 50% 0%, #284753, transparent 60%), #191d2b;
+  box-shadow: inset 0 0 0 4px #141724, inset 0 0 0 5px #f8d59338, 0 18px 54px #090a1859;
+}
+.defeat::backdrop {
+  background: radial-gradient(ellipse, #0c142242, #080919ab);
+  backdrop-filter: blur(6px);
+}
+.defeat > svg {
+  display: block;
+  margin: 0 auto;
+  filter: drop-shadow(0 0 12px #7edbd657);
+}
+.defeat h2 {
+  font-size: 1.55rem;
+  color: #ffe4a7;
+  letter-spacing: .06em;
+  margin: .5rem 0;
+}
+.defeat p { margin: .45rem 0; line-height: 1.5; }
+.defeat > div {
+  margin: 1.15rem auto;
+  padding: .8rem .36rem;
+  border-block: 1px solid #ebd9ac38;
+  color: #d1d9dc;
+  font-size: .85rem;
+}
+.defeat strong { color: #95ebd9; }
+.defeat footer { display: flex; gap: .75rem; }
+.defeat button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: .7rem;
+  border: 1px solid #e8d6b874;
+  background: #303443;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.defeat button:last-child { background: #25595c; border-color: #9ee2d1; }
+.defeat button:disabled { opacity: .46; cursor: default; }
+.defeat button:enabled:hover, .defeat button:focus-visible { outline: 2px solid #ffdea0; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .defeat[open], .defeat[open]::backdrop { animation: arrive .25s ease-out; }
+  @keyframes arrive { from { opacity: 0; } }
 }
 @media (pointer: coarse) {
   .hunt {

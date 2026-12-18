@@ -1,9 +1,9 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { PotionArt } from "../yeoul/potion-art";
 import { useStoreValue } from "@/shared/lib/react/value-store";
-import { hunter, type Action } from "../../engine/meadow-hunt";
+import type { Action } from "../../engine/meadow-hunt";
 import type { Session } from "./session";
 import { huntKeys, matchesKey } from "../world-keys";
 import styles from "./hunt.module.css";
@@ -37,14 +37,52 @@ function Glyph({ action }: { action: Action }) {
   );
 }
 
+function Revival({ session, english, onReturn }: { session: Session; english: boolean; onReturn: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { revival, drinking, failed } = useStoreValue(session.stats);
+  useLayoutEffect(() => {
+    const panel = dialog.current!;
+    panel.showModal();
+    return () => panel.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.defeat}
+      aria-labelledby="revival-title"
+      aria-describedby="revival-description"
+      onCancel={e => e.preventDefault()}
+      onKeyDown={e => e.stopPropagation()}
+    >
+      <PotionArt item="revival" size={58} />
+      <h2 id="revival-title">{english ? "You fell" : "쓰러졌습니다"}</h2>
+      <p>{english ? "Use a revival stone?" : "부활석 아이템을 사용하시겠습니까?"}</p>
+      <div id="revival-description">
+        <strong>{english ? "Revival stones" : "보유 부활석"} × {revival}</strong>
+        <p>{revival || drinking
+          ? english ? "Use one to revive here with full HP and FP." : "1개를 사용해 이 자리에서 HP와 FP를 전부 회복합니다."
+          : english ? "You have no stones. Moa sells them in Yeoul Village." : "부활석이 없습니다. 여울마을의 모아에게 구입할 수 있어요."}</p>
+        <p>{english ? "Choose No to return to Yeoul Village for free." : "아니오를 선택하면 불이익 없이 여울마을에서 부활합니다."}</p>
+      </div>
+      {failed && <p role="alert">{english ? "Could not confirm stone use. Try again." : "부활석 사용을 확인할 수 없어요. 다시 시도해 주세요."}</p>}
+      <footer>
+        <button type="button" disabled={drinking} onClick={onReturn}>{english ? "No" : "아니오"}</button>
+        <button type="button" disabled={drinking || !revival} onClick={() => void session.revive()}>{english ? "Yes" : "네"}</button>
+      </footer>
+    </dialog>
+  );
+}
+
 export function HuntHud({
   session,
   english,
   onGesture,
+  onReturn,
 }: {
   session: Session;
   english: boolean;
   onGesture: () => void;
+  onReturn: () => void;
 }) {
   const { clear, stats } = session;
   const { attach: attachNumbers } = session.damage;
@@ -92,6 +130,9 @@ export function HuntHud({
       document.removeEventListener("visibilitychange", syncVisibility);
     };
   }, [clear, session, onGesture]);
+  if (view.down) return view.chooseRevival
+    ? <Revival session={session} english={english} onReturn={onReturn} />
+    : null;
   return (
     <>
       <div ref={attachNumbers} className={styles.numbers} aria-hidden />
@@ -114,14 +155,15 @@ export function HuntHud({
         <div className={styles.actions}>
           {(["health", "focus", "chord", "cut"] as const).map((action) => {
             const potion = action === "health" || action === "focus";
+            const cost = potion ? 0 : view.costs[action];
             const blocked =
-              view.down ||
-              (action === "chord" && view.fp < hunter.skillCost) ||
+              view.fp < cost ||
               (potion &&
                 (view.drinking ||
                   !view[action] ||
                   (action === "health" ? view.hp === view.maxHp : view.fp === view.maxFp)));
-            const hint = labels[action] + (action === "chord" ? " · " + hunter.skillCost + " FP" : "");
+            const mouse = potion ? "" : (action === "chord" ? "Shift+" : "") + (english ? "Left click" : "좌클릭");
+            const hint = labels[action] + (cost ? " · " + cost + " FP" : "") + (mouse ? " · " + mouse : "");
             return (
               <button
                 type="button"
@@ -156,11 +198,6 @@ export function HuntHud({
           })}
         </div>
       </div>
-      {view.down && (
-        <strong className={styles.down} role="status">
-          {english ? "Returning to the meadow gate" : "초원 입구에서 다시 일어납니다"}
-        </strong>
-      )}
     </>
   );
 }

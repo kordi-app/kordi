@@ -1,3 +1,5 @@
+import { bindHuntMouse } from "../meadow/hunt-mouse";
+import type { Session } from "../meadow/session";
 import { useEffect, useRef } from "react";
 import type { RegionDef } from "../../engine/regions";
 import { defaultPitch, maxPitch, minPitch } from "../citadel/framing";
@@ -9,7 +11,7 @@ export function supportsMouseOrbit(region: RegionDef) {
 
 /** Only a pointer that started on the scenery owns the view. A second thumb
  * can still operate the stick independently. Keep the island's orbit separate. */
-export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, region: RegionDef) {
+export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, region: RegionDef, hunt?: Session) {
   const keep = region.id === "citadel";
   const mouseOrbit = supportsMouseOrbit(region);
   const touch = useRef({ yaw: 0, pitch: defaultPitch });
@@ -31,7 +33,7 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, regio
       }
     }
     function down(event: PointerEvent) {
-      if (drag || locked()) return;
+      if (drag || locked() || (hunt && event.pointerType === "mouse")) return;
       if (event.pointerType !== "touch" && (!mouseOrbit || (event.button !== 0 && event.button !== 2))) return;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, travel: 0 };
       canvas.setPointerCapture(event.pointerId);
@@ -81,6 +83,7 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, regio
     function visibility() {
       if (document.hidden) reset();
     }
+    const unbind = hunt && bindHuntMouse(canvas, hunt, dx => rotate(dx, 0, true));
     canvas.addEventListener("pointerdown", down);
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("pointerup", end);
@@ -93,6 +96,7 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, regio
     window.addEventListener("blur", reset);
     window.addEventListener("resize", reset);
     return () => {
+      unbind?.();
       reset();
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", move);
@@ -106,6 +110,6 @@ export function useWorldOrbit(canvas: HTMLCanvasElement, enabled: boolean, regio
       window.removeEventListener("blur", reset);
       window.removeEventListener("resize", reset);
     };
-  }, [canvas, enabled, keep, mouseOrbit, orbit]);
+  }, [canvas, enabled, keep, mouseOrbit, orbit, hunt]);
   return orbit;
 }

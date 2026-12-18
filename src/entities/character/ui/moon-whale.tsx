@@ -33,11 +33,23 @@ const TAIL_BEAT: Record<PetMood, number> = { follow: 3, sit: 1.2, dance: 7, clap
 const AT = new THREE.Vector3();
 const SIZE = new THREE.Vector3();
 
+export interface WhaleAttack {
+  mouth: THREE.Vector3;
+  target: THREE.Vector3;
+  aim: number;
+  recoil: number;
+  lift: number;
+  paused: boolean;
+  reduced: boolean;
+}
+
 export function MoonWhale({
+  attack,
   motion,
   glow = 0,
   fishingPerch = false,
 }: {
+  attack?: WhaleAttack;
   motion: MutableRefObject<KordiMotion>;
   /** 0–1, or a ref the scene updates every frame (night falls without re-rendering) */
   glow?: number | RefObject<number>;
@@ -48,6 +60,7 @@ export function MoonWhale({
   const sparks = useRef<(THREE.Mesh | null)[]>([]);
   const state = useRef({
     swim: createPetSwim(),
+    offset: new THREE.Vector3(),
     /** where Kordi is this frame (refilled, not reallocated: every whale in view steps each frame) */
     owner: { x: 0, y: 0, z: 0, heading: 0, scale: 1 },
     seeded: false,
@@ -71,7 +84,7 @@ export function MoonWhale({
       const scale = owner ? Math.hypot(owner[0], owner[1], owner[2]) : 1;
       // Kordi just went through a portal or warped: it comes along instead of swimming across the map
       if (owner) carryPetSwim(swim, owner[12], owner[13], owner[14], scale);
-      group.matrixWorld.compose(AT.set(swim.x, swim.y, swim.z), group.quaternion, SIZE.setScalar(scale));
+      group.matrixWorld.compose(AT.set(swim.x, swim.y, swim.z).add(state.current.offset), group.quaternion, SIZE.setScalar(scale));
     };
     group.rotation.order = "YXZ"; // heading first, then nose up or down
     group.matrixAutoUpdate = false;
@@ -93,7 +106,7 @@ export function MoonWhale({
     const m = motion.current;
     const group = root.current;
     const parent = group?.parent;
-    if (!group || !parent) return;
+    if (!group || !parent || (attack?.paused && s.seeded)) return;
     if (!s.seeded) {
       // each whale bobs to its own beat (frame-time randomness, not render)
       s.seeded = true;
@@ -136,7 +149,23 @@ export function MoonWhale({
     const climb = THREE.MathUtils.clamp(s.swim.vy / (scale * 4), -0.5, 0.5);
     group.rotation.set(Math.sin(t * 1.3) * 0.12 - climb - flip, s.swim.yaw, Math.sin(t * 0.9) * 0.1);
 
-    stroke.current += dt * (TAIL_BEAT[mood] + Math.min(s.swim.speed, 4) * 1.5);
+    s.offset.set(0, 0, 0);
+    if (attack?.aim) {
+      const { target, aim, lift, recoil } = attack;
+      const dx = target.x - s.swim.x, dz = target.z - s.swim.z;
+      const yaw = Math.atan2(dx, dz);
+      const turn = yaw - s.swim.yaw;
+      const rise = attack.reduced ? 0 : .22 * aim;
+      const pitch = -Math.atan2(target.y + 4 * lift - s.swim.y - rise, Math.hypot(dx, dz));
+      s.offset.set(-Math.sin(yaw) * .2 * recoil, rise, -Math.cos(yaw) * .2 * recoil);
+      group.rotation.y += aim * Math.atan2(Math.sin(turn), Math.cos(turn));
+      group.rotation.x += aim * (pitch - group.rotation.x) - .14 * recoil;
+      group.rotation.z *= 1 - aim;
+      // The calf's nose is at z=2.6 before its 0.17 and 0.62 sculpt scales.
+      attack.mouth.set(0, -.029, .262).multiplyScalar(scale).applyQuaternion(group.quaternion)
+        .add(s.offset).add(AT.set(s.swim.x, s.swim.y, s.swim.z));
+    }
+    stroke.current += dt * (TAIL_BEAT[mood] + (attack?.recoil ?? 0) * 9 + Math.min(s.swim.speed, 4) * 1.5);
 
     // the spout: a fountain of little stars that rises, spreads and fades
     const age = t - s.spoutAt;
@@ -150,7 +179,7 @@ export function MoonWhale({
       spark.scale.setScalar(Math.max(0.01, 1 - age / 0.9));
       spark.rotation.y = t * 6 + i;
     });
-  });
+  }, attack ? -.25 : 0);
 
   return (
     <group ref={root}>

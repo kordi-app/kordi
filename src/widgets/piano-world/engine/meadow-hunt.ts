@@ -1,12 +1,12 @@
 import { lerpAngle } from "./physics";
 import { randomStream } from "./meadow";
-import { attackRates, starterSword, type AttackSpeed } from "@/entities/character/catalog";
+import { attackRates, starterSword, weaponCosts, type AttackSpeed } from "@/entities/character/catalog";
 import economy from "@/shared/config/world-economy.json";
 import { calculateStats, cutPower, initialGrowth, rollDamage, type Allocation } from "../character-stats";
 
 // Transient, per-player playtest. Nothing here grants inventory, currency or XP.
 export const slimeStats = { hp: 30, radius: 0.82, attack: 5, defense: 0, speed: 1.5, interval: 2.5 };
-export const hunter = { ...calculateStats(initialGrowth.attributes), skillCost: 12, petDamage: 3 };
+export const hunter = { ...calculateStats(initialGrowth.attributes), petDamage: 3 };
 // The simulation and blade trail share the active part of each attack.
 export const swingTiming = [
   { contact: .12, duration: .36, lead: .068, follow: .078 },
@@ -45,6 +45,8 @@ export type Hit = Point & {
 export type Slime = ReturnType<typeof spawn>;
 
 // The last part of the existing six-second wait is visible but non-interactive.
+export const petDelay = .22;
+export const fallTime = .85;
 export const formingTime = 0.72;
 function spawn(x: number, z: number, id: number) {
   return {
@@ -67,10 +69,15 @@ function spawn(x: number, z: number, id: number) {
     jump: null as (Point & { fromX: number; fromZ: number; age: number }) | null,
   };
 }
-export function createHunt(damageRandom = Math.random, attackSpeed: AttackSpeed = starterSword.speed) {
+export function createHunt(
+  damageRandom = Math.random,
+  attackSpeed: AttackSpeed = starterSword.speed,
+  costs: { cut: number; chord: number } = weaponCosts(starterSword),
+) {
   return {
     damageRandom,
     attackSpeed,
+    costs,
     // One isolated target on arrival, then a cluster along the north fork.
     slimes: [
       spawn(0, 7.75, 0),
@@ -94,7 +101,7 @@ export function createHunt(damageRandom = Math.random, attackSpeed: AttackSpeed 
     down: 0,
     invulnerable: 0,
     knockback: { x: 0, z: 0, remaining: 0, duration: 0.18 },
-    revive: false,
+    revival: 0,
     swing: null as Swing | null,
     buffer: null as "cut" | "chord" | null,
     held: false,
@@ -155,9 +162,10 @@ function cutTarget(h: Hunt, p: Point, yaw: number, stage: number, assist = false
 }
 
 function begin(h: Hunt, player: Point, skill: boolean) {
-  if (skill) {
-    if (h.fp < hunter.skillCost) return;
-    h.fp -= hunter.skillCost;
+  const cost = h.costs[skill ? "chord" : "cut"];
+  if (cost > 0) {
+    if (h.fp < cost) return;
+    h.fp -= cost;
     h.recover = 1.6;
   }
   const stage = skill ? 3 : h.time <= h.comboUntil ? h.combo : 0;
@@ -224,7 +232,7 @@ function strike(h: Hunt, swing: Swing, p: Point, hasPet: boolean) {
   h.impact = swing;
   swing.freeze = swing.stage >= 2 ? 0.065 : 0.032;
   if (hasPet && target.hp && h.time >= h.petReady && !h.pet) {
-    h.pet = { id: target.id, due: h.time + 0.22 };
+    h.pet = { id: target.id, due: h.time + petDelay };
     h.petReady = h.time + 1.15;
   }
 }
@@ -279,7 +287,8 @@ function hitPlayer(h: Hunt, s: Slime, p: Point) {
   h.hp -= damage;
   h.hits.push({ x: p.x, z: p.z, damage, target: -1, fatal: !h.hp, source: "slime" });
   if (!h.hp) {
-    h.down = 1.25;
+    h.down = Number.EPSILON;
+    h.combo = h.comboUntil = 0;
     h.swing = h.buffer = h.pet = null;
     h.held = false;
     h.knockback.remaining = 0;
@@ -348,6 +357,15 @@ export function restorePotion(h: Hunt, item: "health" | "focus") {
   h[bar] = Math.min(h.limits[bar], h[bar] + economy.potions[item].restore);
 }
 
+/** Only called after the account has confirmed consumption. Keep the encounter and position. */
+export function reviveHere(h: Hunt) {
+  h.down = 0;
+  h.hp = h.limits.hp;
+  h.fp = h.limits.fp;
+  h.recover = 0;
+  h.invulnerable = 1.1;
+}
+
 function advanceSwing(h: Hunt, swing: Swing, p: Point, dt: number, hasPet: boolean) {
   const previous = swing.age;
   // Poses, trail and collision share an animation clock. Hit stop uses real time.
@@ -387,21 +405,15 @@ export function stepHunt(h: Hunt, dt: number, p: Body, airborne: number, hasPet:
   h.hits.length = 0;
   h.started = false;
   h.impact = null;
+  if (h.down) {
+    h.buffer = null;
+    h.down = Math.min(fallTime, h.down + dt);
+    return;
+  }
   h.time += dt;
   h.invulnerable = Math.max(0, h.invulnerable - dt);
   h.recover = Math.max(0, h.recover - dt);
   if (!h.recover) h.fp = Math.min(h.limits.fp, h.fp + dt * 2);
-  if (h.down) {
-    h.buffer = null;
-    h.down = Math.max(0, h.down - dt);
-    if (!h.down) {
-      h.hp = h.limits.hp;
-      h.fp = h.limits.fp;
-      h.revive = true;
-      for (const s of h.slimes) if (s.hp) Object.assign(s, spawn(s.home.x, s.home.z, s.id));
-    }
-    return;
-  }
   if (!h.swing && (h.held || h.buffer)) {
     begin(h, p, h.buffer === "chord");
     h.buffer = null;

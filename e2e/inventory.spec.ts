@@ -109,8 +109,9 @@ test("a guest can put an earned pet in the bag and equip it again after reloadin
   await expect(whale).toHaveAttribute("aria-pressed", "false");
   await expect(whale.getByText("장착 중")).toHaveCount(0);
   await dialog.getByRole("tab", { name: "아이템", exact: true }).click();
-  const allItems = dialog.getByRole("tabpanel", { name: "아이템", exact: true });
-  await expect(allItems.getByRole("button", { name: /^아기 달고래/ })).toHaveAttribute("aria-pressed", "false");
+  const supplies = dialog.getByRole("tabpanel", { name: "아이템", exact: true });
+  await expect(supplies).toBeVisible();
+  await expect(supplies.getByText("아기 달고래")).toHaveCount(0);
   await expect(petPanel).toHaveCount(0);
   await page.reload();
   await waitForRegion(page, "neon");
@@ -167,7 +168,9 @@ for (const viewport of [{ width: 1160, height: 760 }, { width: 390, height: 844 
     await dialog.getByRole("tab", { name: "아이템", exact: true }).click();
     await expect(dialog.getByRole("tabpanel", { name: "아이템" })).toBeVisible();
     await expectFourRows(dialog.getByRole("tabpanel", { name: "아이템" }));
-    await expect(outfit).toBeVisible();
+    await expect(outfit).toHaveCount(0);
+    await expect(dialog.getByText("카덴스")).toHaveCount(0);
+    await expect(dialog.locator("[data-equipped]")).toHaveCount(0);
     expect(await boundsOf(anchors)).toEqual(bounds);
     await dialog.getByRole("tab", { name: "무기", exact: true }).click();
     const weapons = dialog.getByRole("tabpanel", { name: "무기" });

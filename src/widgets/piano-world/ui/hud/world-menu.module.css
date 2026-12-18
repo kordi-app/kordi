@@ -133,6 +133,8 @@
   outline-offset: -3px;
 }
 .window [role="alert"] { color: var(--palette-red-200); }
+/* The outgoing tab stays mounted briefly. It must not occupy another grid row. */
+.window[data-world-inventory="inventory"] .panel[inert] { display: none; }
 .window[data-world-inventory="inventory"] .panel {
   container-type: size;
   --bag-gap: 8px;

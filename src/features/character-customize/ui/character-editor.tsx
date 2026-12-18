@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Check, Crown, Gem, PawPrint, Shirt } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
-  ACCESSORY_IDS, HAT_IDS, PET_IDS, starterSword,
+  ACCESSORY_IDS, HAT_IDS, PET_IDS, starterSword, canRenderWeapon, equippedWeapon, type OwnedWeapon,
   equippedHeadwear, tailorSlot, type TailorItemId, type TailorLook, type TailorSlot,
   isRewardAccessory, isRewardHat, type Appearance, type RewardId,
 } from "@/entities/character";
@@ -43,10 +43,10 @@ interface TailorBag {
 }
 const shopSlots = { hat: "headwear", accessory: "trinket", garment: "garment" } as const;
 
-// Items is the complete bag. Narrow tabs use the same ownership and equip logic.
+// The items panel receives fish, bait and consumables from the harbor. Gear has its own tabs.
 const bagSlots = {
   outfits: SLOTS.filter(slot => slot !== "pet"),
-  items: SLOTS,
+  items: [],
   pets: ["pet"],
   weapons: [],
 } as const satisfies Record<string, readonly Slot[]>;
@@ -74,8 +74,9 @@ function BagItem({ name, equipped, children, onClick, disabled, title = name }: 
   </li>;
 }
 
-function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending = false, failed = false, loadFailed = false }: Omit<InventoryData, "appearance"> & {
+function Bag({ children, appearance, unlocked, weapons, onEquip, wardrobe, view, pending = false, failed = false, loadFailed = false }: Omit<InventoryData, "appearance"> & {
   appearance?: Appearance;
+  weapons?: readonly OwnedWeapon[];
   view?: InventoryView;
   children?: ReactNode;
   wardrobe?: TailorBag;
@@ -87,6 +88,7 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
   const shop = useTranslations("tailor");
   const [saving, setSaving] = useState(false);
   const [announcement, announce] = useState("");
+  const weapon = equippedWeapon(weapons);
   const items: Record<Slot, readonly string[]> = {
     garment: [],
     hat: HAT_IDS.filter((id) => !isRewardHat(id) || unlocked.includes(id)),
@@ -131,7 +133,7 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
           <section className={styles.equipment} aria-label={t("equipment")}>
             <h2>{t("equipment")}</h2>
             <div className={styles.slots}>
-              {view === "equipment" && <StarterSwordSlot />}
+              {view === "equipment" && weapon && <StarterSwordSlot weapon={weapon} />}
               {EQUIPPED_SLOTS.map((category) => {
                 if (category === "rod") return <StarterRodSlot key={category} showCategory={view === "equipment"} />;
                 const id = worn(category);
@@ -154,11 +156,12 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
             <p className={styles.emptyPets}><PawPrint aria-hidden size={32} />{t("emptyPet")}</p> :
             <ul className={view ? styles.bagGrid : styles.itemGrid}>
               {children}
-              {(view === "weapons" || view === "items") &&
-                <BagItem name={t(starterSword.id)} equipped
-                  title={`${t("oneHandedSword")} · ${t("attackSpeed.label")} ${t(`attackSpeed.${starterSword.speed}`)}`}>
+              {view === "weapons" && weapons?.filter(canRenderWeapon).map(item => (
+                <BagItem key={item.id} name={t(item.id)} equipped={item.equipped}
+                  title={`${t(item.weaponType)} · ${t("attackSpeed.label")} ${t(`attackSpeed.${item.speed}`)}`}>
                   <StarterSwordArt />
-                </BagItem>}
+                </BagItem>
+              ))}
               {(view ? bagSlots[view] : SLOTS).flatMap(category =>
                 items[category].map(item => (
                   <BagItem key={item} name={label(category, item)} equipped={worn(category) === item}
@@ -178,12 +181,12 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
 
 function MemberInventory({ wardrobe, view, children }: { wardrobe?: TailorBag; view?: InventoryView; children?: ReactNode }) {
   const { data, isError, mutation } = useMemberAppearance();
-  return <Bag view={view} wardrobe={wardrobe} appearance={data?.appearance} unlocked={data?.unlocked ?? []} onEquip={mutation.mutateAsync}
+  return <Bag view={view} weapons={data?.weapons} wardrobe={wardrobe} appearance={data?.appearance} unlocked={data?.unlocked ?? []} onEquip={mutation.mutateAsync}
     pending={mutation.isPending} failed={mutation.isError} loadFailed={!data && isError}>{children}</Bag>;
 }
 
 export function CharacterInventory({ guest, wardrobe, view, children }: { guest?: InventoryData; wardrobe?: TailorBag; view?: InventoryView; children?: ReactNode } = {}) {
-  return guest ? <Bag {...guest} view={view} wardrobe={wardrobe}>{children}</Bag> : <MemberInventory view={view} wardrobe={wardrobe}>{children}</MemberInventory>;
+  return guest ? <Bag {...guest} weapons={[starterSword]} view={view} wardrobe={wardrobe}>{children}</Bag> : <MemberInventory view={view} wardrobe={wardrobe}>{children}</MemberInventory>;
 }
 
 export { CharacterInventory as CharacterEditor };

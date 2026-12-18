@@ -58,6 +58,7 @@ export function buildEffects(parent: T.Group) {
   shards.instanceMatrix.setUsage(T.DynamicDrawUsage);
   showInstances(shards, 0);
   const transform = new T.Object3D();
+  const spray = new T.Color("#82eaff");
   const mint = new T.Color("#68ffda"), ivory = new T.Color("#fffde2"), gold = new T.Color("#ffca72");
   parent.add(wave, shards);
   let cursor = 0;
@@ -69,6 +70,7 @@ export function buildEffects(parent: T.Group) {
     dz: 0,
     dy: 0,
     age: 1,
+    water: false,
     drop: false,
     glint: false,
   }));
@@ -97,20 +99,22 @@ export function buildEffects(parent: T.Group) {
         const bearing = injury ? Math.atan2(h.knockback.z, h.knockback.x) : 0;
         const heading = Math.atan2(event.x - p.x, event.z - p.z);
         const sin = Math.sin(heading), cos = Math.cos(heading);
-        const tilt = event.source === "pet" ? .84 : [.41, .73, 1.25, .15][h.impact?.stage ?? 0];
+        const water = event.source === "pet";
+        const tilt = [.41, .73, 1.25, .15][h.impact?.stage ?? 0];
         for (let i = 0; i < (death ? 21 : injury ? 6 : 10); i++) {
           const b = bursts[cursor++ % bursts.length];
           const a = injury ? bearing + (i - 2.5) * 0.34 : i * 2.4 + h.time;
           const power = 2.5 + 2 * Math.sin(i * 5.42);
           // Give the cut a white hot centre at the near surface of the
           // jelly, with two tapered facets aligned to the passing edge.
-          b.glint = !injury && i < 2;
-          const near = injury || (death && i > 5) ? 0 : .72;
+          b.water = water;
+          b.glint = !water && !injury && i < 2;
+          const near = water || injury || (death && i > 5) ? 0 : .72;
           b.x = event.x - near * sin;
           b.y = y;
           b.z = event.z - near * cos;
           b.age = 0;
-          b.drop = injury || (death && i > 5);
+          b.drop = water || injury || (death && i > 5);
           if (b.glint) {
             const angle = tilt + i * Math.PI / 2;
             const length = i === 0 ? .83 : .38;
@@ -127,7 +131,7 @@ export function buildEffects(parent: T.Group) {
       let count = 0;
       for (const b of bursts) {
         const t = (b.age += dt);
-        const life = b.glint ? .14 : b.drop ? .47 : .23;
+        const life = b.glint ? .14 : b.water ? .28 : b.drop ? .47 : .23;
         if (t >= life) continue;
         const travel = b.glint ? 0 : t;
         transform.position.set(b.x + b.dx * travel, b.y + travel * (b.dy - 10 * travel), b.z + b.dz * travel);
@@ -139,7 +143,7 @@ export function buildEffects(parent: T.Group) {
         transform.scale.set(size, length, size);
         transform.updateMatrix();
         shards.setMatrixAt(count, transform.matrix);
-        shards.setColorAt(count, b.drop ? mint : b.glint || count % 2 === 0 ? ivory : gold);
+        shards.setColorAt(count, b.water ? spray : b.drop ? mint : b.glint || count % 2 === 0 ? ivory : gold);
         count++;
       }
       showInstances(shards, count);

@@ -29,7 +29,7 @@ export function levelTotal(level: number, quantity: number) {
 
 export const POTIONS = economy.potions;
 export type Potion = keyof typeof POTIONS;
-export interface PotionStock { health: number; focus: number; version: number }
+export interface PotionStock { health: number; focus: number; revival?: number; version: number }
 
 export const REEL_PRICE = economy.reelPrice;
 export const BAIT_OFFERS = { pack: economy.bait, bulk: economy.bulkBait };

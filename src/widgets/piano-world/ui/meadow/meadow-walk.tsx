@@ -14,6 +14,7 @@ import { DEFAULT_APPEARANCE } from "@/entities/character";
 import { start } from "tone";
 import { Meadow } from "./meadow";
 import { Battle, Sword } from "./battle";
+import { bindHuntMouse } from "./hunt-mouse";
 import { HuntHud } from "./hunt-hud";
 import { createSession } from "./session";
 
@@ -122,6 +123,7 @@ function Explore({
     function start(e: PointerEvent) {
       element.focus({ preventScroll: true });
       setPanorama(false);
+      if (e.pointerType === "mouse") return;
       const rect = element.getBoundingClientRect();
       pointers.set(e.pointerId, {
         x: e.clientX,
@@ -148,6 +150,7 @@ function Explore({
       if (pointers.get(e.pointerId)?.move) keys.stickX = keys.stickZ = 0;
       pointers.delete(e.pointerId);
     }
+    const unbind = bindHuntMouse(element, session, dx => { state.angles -= dx * 0.0045; });
     element.setAttribute("tabindex", "0");
     window.addEventListener("keydown", press);
     window.addEventListener("keyup", press);
@@ -156,6 +159,7 @@ function Explore({
     element.addEventListener("pointermove", drag);
     element.addEventListener("lostpointercapture", end);
     return () => {
+      unbind();
       window.removeEventListener("keydown", press);
       window.removeEventListener("keyup", press);
       window.removeEventListener("blur", reset);
@@ -164,7 +168,7 @@ function Explore({
       element.removeEventListener("lostpointercapture", end);
       reset();
     };
-  }, [element, keys, state, setPanorama]);
+  }, [element, keys, state, setPanorama, session]);
   useFrame(({ camera }, delta) => {
     const dt = Math.min(0.05, delta);
     const m = motion.current;
@@ -240,6 +244,7 @@ function Explore({
         ref={avatar}
         scale={1.6}
         motion={motion}
+        petAttack={session.water}
         grip={session.pose}
         weapon={(skin) => <Sword session={session} skin={skin} />}
         appearance={pet ? { ...DEFAULT_APPEARANCE, pet: "moon-whale" } : DEFAULT_APPEARANCE}
@@ -265,7 +270,7 @@ export function MeadowWalk() {
           <Explore pet={pet} state={state} panorama={panorama} setPanorama={setPanorama} />
         </Suspense>
       </Canvas>
-      {!panorama && <HuntHud session={state.session} english={false} onGesture={soundOn} />}
+      {!panorama && <HuntHud onReturn={() => window.location.reload()} session={state.session} english={false} onGesture={soundOn} />}
       <div className={styles.heading}>
         <span> K O R D I　 /　01 </span>
         <strong>바람꽃 초원</strong>
@@ -289,7 +294,7 @@ export function MeadowWalk() {
           </button>
         </nav>
         <span className={styles.desk}>
-          WASD 이동　Shift 달리기　Space 점프　J 공격　K 화음 베기　1 · 2 물약
+          WASD 이동　Shift 달리기　Space 점프　좌클릭/J 약공격　Shift+좌클릭/K 강공격　1 · 2 물약
         </span>
         <span className={styles.touch}>왼쪽을 밀어 이동　 오른쪽을 밀어 회전</span>
       </div>
