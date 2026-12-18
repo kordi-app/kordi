@@ -132,7 +132,7 @@ export const basketValue = (ledger: FishingLedger) =>
 export type FishingAction =
   | { type: "levelUp"; quotedPrice: number; quantity: number }
   | { type: "buyPotion"; item: Potion; quantity: number; quotedPrice: number; potionVersion: number }
-  | { type: "usePotion"; item: Potion; potionVersion: number }
+  | { type: "usePotion"; item: Potion; potionVersion: number; id?: string }
   | { type: "allocateStats"; attributes: Allocation }
   | { type: "equipFood"; item: FishingFood }
   | { type: "buyFashion" | "wearFashion"; item: TailorItemId }

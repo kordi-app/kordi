@@ -9,6 +9,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { CATCH_SHOW_MS, IDLE_ROD, type FishingMotion, type RodAction } from "@/entities/character";
 import { Vector3 } from "three";
 import { useLocale, useTranslations } from "next-intl";
+import { openHuntRecovery, type HuntRecovery } from "./meadow/hunt-recovery";
 import { createMemberSession, useHuntStats } from "./meadow/use-hunt-stats";
 import { CASE_H, SPAWN } from "../engine/layout";
 import type { NeonRelayEvent } from "../engine/neon-relay";
@@ -90,12 +91,29 @@ interface PianoWorldProps {
 export default function PianoWorldScene(props: PianoWorldProps) {
   // A takeover unmounts the scene and its controls. Re-entry uses the last region in this tab.
   const [link, setLink] = useState<ReturnType<typeof readRegionLink> | null>(readRegionLink);
-  const { data: character, isLoading } = useQuery({ ...characterQueries.me(), enabled: !props.isGuest && link !== null });
   if (!link) return <WorldReplaced onRejoin={() => setLink(readRegionLink())} />;
+  return <WorldVisit key={props.owner} {...props} link={link} onReplaced={() => setLink(null)} />;
+}
+
+function WorldVisit({ link, ...props }: PianoWorldProps & {
+  link: ReturnType<typeof readRegionLink>;
+  onReplaced: () => void;
+}) {
+  const { data: character, isLoading } = useQuery({ ...characterQueries.me(), enabled: !props.isGuest });
+  const { isGuest, owner } = props;
+  const [recovery, setRecovery] = useState<HuntRecovery>();
+  useEffect(() => {
+    if (isGuest) return;
+    let current = true;
+    void openHuntRecovery(owner).then(value => { if (current) setRecovery(value); });
+    return () => { current = false; };
+  }, [isGuest, owner]);
   const needsCourseClear = !link.visit && (link.region !== "clouds" && !!REGIONS[link.region].course);
-  if (!props.isGuest && (needsCourseClear || isHuntingField(link.region)) && isLoading) return <WorldLoading drawing label={props.copy.worldDrawing} />;
-  const initialEntry = resolveRegionLink(link, props.isGuest ? null : character?.unlocked ?? NO_REWARDS);
-  return <WorldScene key={props.owner} {...props} onReplaced={() => setLink(null)} character={character} initialEntry={initialEntry} />;
+  if (!isGuest && (!recovery || ((needsCourseClear || isHuntingField(link.region)) && isLoading))) {
+    return <WorldLoading drawing label={props.copy.worldDrawing} />;
+  }
+  const initialEntry = resolveRegionLink(link, isGuest ? null : character?.unlocked ?? NO_REWARDS, recovery?.needsVillage);
+  return <WorldScene {...props} character={character} recovery={recovery} initialEntry={initialEntry} />;
 }
 
 /**
@@ -104,9 +122,10 @@ export default function PianoWorldScene(props: PianoWorldProps) {
  * composes — state lives in the ui/hooks/ hooks, the simulation in <World>, the
  * overlay in hud/.
  */
-function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry, onReplaced }: PianoWorldProps & {
+function WorldScene({ owner, copy, playerName, isGuest, character, recovery, initialEntry, onReplaced }: PianoWorldProps & {
   onReplaced: () => void;
   character?: MyCharacter;
+  recovery?: HuntRecovery;
   initialEntry: ReturnType<typeof resolveRegionLink>;
 }) {
   // the world renders on the client only (ssr: false), so storage is there on first render
@@ -123,7 +142,12 @@ function WorldScene({ owner, copy, playerName, isGuest, character, initialEntry,
   const { awake, wake } = useWarpStones(!isGuest);
   const english = useLocale() === "en";
   const weapon = equippedWeapon(character?.weapons);
-  const encounter = useMemo(() => isHuntingField(region.id) && !isGuest ? createMemberSession(owner, region.id) : undefined, [owner, region.id, isGuest]);
+  const encounter = useMemo(() => isHuntingField(region.id) && recovery
+    ? createMemberSession(owner, region.id, recovery) : undefined, [owner, region.id, recovery]);
+  useEffect(() => {
+    // Commit the free return only once the village has replaced the hunting URL.
+    if (region.id === "yeoul") void recovery?.arrivedInVillage();
+  }, [region.id, recovery]);
   const hunt = weapon ? encounter : undefined;
   useHuntStats(owner, hunt, weapon);
   const [warpAwakening, setWarpAwakening] = useState<WorldDisplay["warpAwakening"]>();

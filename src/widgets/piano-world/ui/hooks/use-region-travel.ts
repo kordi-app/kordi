@@ -60,7 +60,8 @@ export function portalEntry(from: RegionId, to: RegionId, rewards: readonly Rewa
 }
 
 /** Members' course clears live on their character; guests' clears live in this browser. */
-export function resolveRegionLink(link: ReturnType<typeof readRegionLink>, memberRewards: readonly RewardId[] | null): RegionEntry {
+export function resolveRegionLink(link: ReturnType<typeof readRegionLink>, memberRewards: readonly RewardId[] | null, needsVillage = false): RegionEntry {
+  if (needsVillage && memberRewards !== null) return { region: "yeoul", from: "meadow" };
   // Keep guests at the village end of the path even on a pasted URL or expired session.
   if (isHuntingField(link.region) && memberRewards === null) {
     return { region: "yeoul", from: "meadow", loginTarget: link.region };
@@ -101,7 +102,7 @@ export function useRegionTravel(initialEntry: RegionEntry) {
   useEffect(() => {
     const entry = firstEntry.current;
     const linked = new URLSearchParams(window.location.search).get("region");
-    if (REGIONS[entry.region].course || (isRegionId(linked) && linked !== entry.region)) {
+    if (REGIONS[entry.region].course || (linked !== entry.region && (entry.region === "yeoul" || isRegionId(linked)))) {
       replaceRegionEntry(entry);
     }
   }, []);

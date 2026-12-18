@@ -5,13 +5,17 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { PlayableWeapon } from "@/entities/character/catalog";
 import { applyStats } from "../../engine/meadow-hunt";
 import { fishingTransaction, subscribeHarbor } from "../../lib/neon-fishing-store";
+import type { HuntRecovery } from "./hunt-recovery";
 import { carryVitals, createSession, type Session } from "./session";
 
-export function createMemberSession(owner: string, field: HuntingField) {
+export function createMemberSession(owner: string, field: HuntingField, recovery: HuntRecovery) {
   return createSession(async (item, potionVersion) => {
-    const result = await fishingTransaction(owner, { type: "usePotion", item, potionVersion });
-    return result.receipt?.type === "potionUsed";
-  }, field);
+    const consume = async (id?: string) => {
+      const result = await fishingTransaction(owner, { type: "usePotion", item, potionVersion, id });
+      return result.receipt?.type === "potionUsed";
+    };
+    return item === "revival" ? recovery.useStone(consume) : consume();
+  }, field, recovery.fall);
 }
 
 // A wallet update must never recreate the encounter or restore used potions.

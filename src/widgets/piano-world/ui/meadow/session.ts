@@ -26,7 +26,11 @@ function read(h: Hunt, drinking = false, failed = false) {
   };
 }
 
-export function createSession(consume?: (item: Potion, version: number) => Promise<boolean>, field: HuntingField = "meadow") {
+export function createSession(
+  consume?: (item: Potion, version: number) => Promise<boolean>,
+  field: HuntingField = "meadow",
+  onFall?: () => void,
+) {
   const fight = createHunt({ field });
   const pose = createSwordPose();
   const water = createWaterShot();
@@ -119,6 +123,7 @@ export function createSession(consume?: (item: Potion, version: number) => Promi
     publish() {
       const old = stats.get();
       if (fight.down && !old.down) {
+        onFall?.();
         clear();
         failed = false;
       }
