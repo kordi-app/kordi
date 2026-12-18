@@ -50,11 +50,11 @@
   padding-inline: .625rem;
   align-items: center;
   gap: .75rem;
+  border-radius: var(--menu-control-radius);
   font-size: .9375rem;
   text-align: left;
   touch-action: manipulation;
 }
-.list button + button { border-top: 1px solid var(--menu-line); }
 .list svg { color: var(--menu-gold); }
 .list button:is(:hover, :focus-visible, :active) {
   color: var(--menu-accent);
@@ -152,7 +152,6 @@
     width: min(17rem, calc(100vw - 2 * var(--edge)));
   }
   .list button { gap: .5rem; padding-inline: .5rem; }
-  .list button:nth-child(2) { border-top: 0; }
   .list button:last-child { grid-column: 1 / -1; justify-content: center; }
 }
 @media (pointer: coarse) and (orientation: landscape) {

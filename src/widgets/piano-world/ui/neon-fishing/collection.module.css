@@ -45,8 +45,8 @@
   line-height: 1.25;
   color: var(--menu-muted);
   border: 1px solid var(--menu-line);
-  background: var(--menu-tile);
-  border-radius: 2px;
+  border-radius: var(--menu-radius);
+  background: var(--menu-card);
   overflow-wrap: anywhere;
 }
 .fish > span[aria-hidden] { color: var(--menu-muted); opacity: .72; }
@@ -71,7 +71,7 @@
   border-bottom: 1px solid var(--menu-edge);
 }
 .name { font-size: 1.16rem; font-weight: 550; letter-spacing: .03em; color: var(--menu-accent); }
-.turn { width: 44px; height: 44px; display: grid; place-items: center; color: var(--menu-accent); }
+.turn { border-radius: var(--menu-control-radius); width: 44px; height: 44px; display: grid; place-items: center; color: var(--menu-accent); }
 .turn:hover { background: var(--menu-tile); }
 .record {
   order: 1;

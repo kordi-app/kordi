@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Check, Crown, Gem, PawPrint, Shirt } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
-  ACCESSORY_IDS, HAT_IDS, PET_IDS,
+  ACCESSORY_IDS, HAT_IDS, PET_IDS, starterSword,
   equippedHeadwear, tailorSlot, type TailorItemId, type TailorLook, type TailorSlot,
   isRewardAccessory, isRewardHat, type Appearance, type RewardId,
 } from "@/entities/character";
@@ -12,7 +12,7 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { useMemberAppearance } from "../lib/use-member-appearance";
 import { CharacterPreview } from "./character-preview";
 import { StarterRodSlot } from "./starter-rod-slot";
-import { StarterSwordSlot } from "./starter-sword-slot";
+import { StarterSwordArt, StarterSwordSlot } from "./starter-sword-slot";
 import styles from "./wardrobe.module.css";
 
 const EQUIPPED_SLOTS = ["garment", "hat", "accessory", "pet", "rod"] as const;
@@ -43,7 +43,36 @@ interface TailorBag {
 }
 const shopSlots = { hat: "headwear", accessory: "trinket", garment: "garment" } as const;
 
-export type InventoryView = "equipment" | "outfits" | "items";
+// Items is the complete bag. Narrow tabs use the same ownership and equip logic.
+const bagSlots = {
+  outfits: SLOTS.filter(slot => slot !== "pet"),
+  items: SLOTS,
+  pets: ["pet"],
+  weapons: [],
+} as const satisfies Record<string, readonly Slot[]>;
+export type InventoryView = "equipment" | keyof typeof bagSlots;
+
+function BagItem({ name, equipped, children, onClick, disabled, title = name }: {
+  name: string;
+  equipped: boolean;
+  children: ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  title?: string;
+}) {
+  const t = useTranslations("character");
+  const content = <>
+    <span className={styles.itemIcon}>{children}</span>
+    <span className={styles.itemName}>{name}</span>
+    {equipped && <span className={styles.wornMark}><Check aria-hidden size={12} /><span>{t("equipped")}</span></span>}
+  </>;
+  const tile = { className: styles.itemButton, "data-equipped": equipped || undefined, title };
+  return <li>{onClick
+    ? <button {...tile} type="button" aria-pressed={equipped} aria-label={`${name} · ${t(equipped ? "unequip" : "equip")}`}
+        disabled={disabled} onClick={onClick}>{content}</button>
+    : <div {...tile}>{content}</div>}
+  </li>;
+}
 
 function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending = false, failed = false, loadFailed = false }: Omit<InventoryData, "appearance"> & {
   appearance?: Appearance;
@@ -121,21 +150,22 @@ function Bag({ children, appearance, unlocked, onEquip, wardrobe, view, pending 
         {view !== "equipment" && <section aria-label={t("bag")} aria-busy={!appearance && !loadFailed}>
           {!view && <h2 className="mb-3 font-bold">{t("bag")}</h2>}
           {loadFailed ? <p role="alert">{t("loadFailed")}</p> : !appearance ? <Skeleton className={styles.loadingTile} /> :
+            view === "pets" && !items.pet.length ?
+            <p className={styles.emptyPets}><PawPrint aria-hidden size={32} />{t("emptyPet")}</p> :
             <ul className={view ? styles.bagGrid : styles.itemGrid}>
               {children}
-              {SLOTS.filter(category => view !== "outfits" || category !== "pet").flatMap(category =>
-                items[category].map(item => {
-                  const selected = worn(category) === item;
-                  const name = label(category, item);
-                  return <li key={item}><button type="button" className={styles.itemButton} aria-pressed={selected}
-                    title={name} aria-label={`${name} · ${t(selected ? "unequip" : "equip")}`} disabled={pending || saving}
-                    onClick={() => equip(category, item)}>
-                    <span className={styles.itemIcon}><ItemArt slot={category} item={item} tailored={isTailored(item)} />
-                      {selected && <span className={styles.wornMark}><Check aria-hidden size={12} /></span>}
-                    </span>
-                    <span>{name}</span>
-                  </button></li>;
-                }))}
+              {(view === "weapons" || view === "items") &&
+                <BagItem name={t(starterSword.id)} equipped
+                  title={`${t("oneHandedSword")} · ${t("attackSpeed.label")} ${t(`attackSpeed.${starterSword.speed}`)}`}>
+                  <StarterSwordArt />
+                </BagItem>}
+              {(view ? bagSlots[view] : SLOTS).flatMap(category =>
+                items[category].map(item => (
+                  <BagItem key={item} name={label(category, item)} equipped={worn(category) === item}
+                    disabled={pending || saving} onClick={() => equip(category, item)}>
+                    <ItemArt slot={category} item={item} tailored={isTailored(item)} />
+                  </BagItem>
+                )))}
               {view && Array.from({ length: 24 }, (_, index) =>
                 <li key={index} aria-hidden="true" className={styles.emptyBagSlot} />)}
             </ul>}

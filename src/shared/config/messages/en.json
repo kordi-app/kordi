@@ -900,7 +900,9 @@
         "loading": "Loading stats…"
       },
       "inventoryOutfits": "Outfits",
-      "inventoryItems": "Items"
+      "inventoryItems": "Items",
+      "inventoryPets": "Pets",
+      "inventoryWeapons": "Weapons"
     }
   },
   "piano": {

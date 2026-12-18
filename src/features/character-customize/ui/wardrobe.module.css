@@ -64,12 +64,24 @@
 @container wardrobe (max-width: 699px) { .scene { aspect-ratio: 1.62; } }
 
 .itemGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26%,5.75rem),1fr)); gap: 14px 8px; list-style: none; margin: 0; padding: 0; }
-.itemButton { width: 100%; display: grid; gap: 5px; justify-items: center; font-size: .78rem; line-height: 1.3; font-weight: 650; }
+.itemButton { position: relative; width: 100%; display: grid; gap: 5px; justify-items: center; font-size: .78rem; line-height: 1.3; font-weight: 650; }
 .itemIcon { display: grid; position: relative; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 10px; border: 1px solid #d1c5a5; background: #f4edd8; box-shadow: inset 0 1px #fffcf4; }
 .itemIcon > span:first-child { max-height: 86%; max-width: 86%; }
-.itemButton:hover .itemIcon { border-color: #758869; }
+button.itemButton:hover .itemIcon { border-color: #758869; }
 .itemButton[aria-pressed="true"] .itemIcon { border-color: #6f8a63; background: #e1eacc; }
 .wornMark { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 17px; height: 17px; color: white; border-radius: 50%; background: #406145; }
+
+.itemGrid .wornMark > span { display: none; }
+.emptyPets {
+  min-height: calc(4 * var(--bag-row) + 3 * var(--bag-gap));
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .75rem;
+  color: var(--menu-muted);
+  font-size: .875rem;
+}
+.emptyPets svg { color: var(--menu-gold); stroke-width: 1.5; }
 
 /* The separate equipment and bag views inherit the world window's palette. */
 .inventory[data-view] {
@@ -109,12 +121,12 @@
   width: 44px;
   height: 44px;
   flex: none;
-  border: none;
-  background: none;
-  border-radius: 2px;
+  border: 1px solid var(--menu-line);
+  background: var(--menu-tile);
+  border-radius: var(--menu-control-radius);
   color: var(--menu-accent);
 }
-.preview[data-in-world] .rotation button:hover { background: var(--menu-tile); }
+.preview[data-in-world] .rotation button:hover { border-color: var(--menu-edge); background: var(--menu-selected); }
 @container fitting (max-width: 16rem) {
   .preview[data-in-world] .rotation span { display: none; }
 }
@@ -170,9 +182,9 @@
 .inventory[data-view] .socket {
   grid-row: span 2;
   aspect-ratio: 1;
-  border-radius: 2px;
+  border-radius: var(--menu-radius);
   border-color: var(--menu-edge);
-  background: var(--menu-tile);
+  background: var(--menu-card);
 }
 .inventory[data-view] .socket[data-empty="true"] { border: 1px solid var(--line); background: transparent; }
 .inventory[data-view] .ghost { color: var(--muted); }
@@ -192,13 +204,13 @@
 .bagGrid .itemButton, .emptyBagSlot {
   height: var(--bag-row);
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: var(--menu-radius);
 }
 .bagGrid .itemButton {
   grid-template-rows: minmax(0,1fr) auto;
   padding: 5px 3px 9px;
   gap: 2px;
-  background: var(--menu-tile);
+  background: var(--menu-card);
   font-weight: 500;
 }
 .bagGrid .itemButton .itemIcon {
@@ -211,22 +223,39 @@
 }
 .inventory[data-view] .art { filter: drop-shadow(0 0 4px rgb(255 249 214 / .18)) drop-shadow(0 3px 4px #0005); }
 .bagGrid .art { height: 100%; width: 100%; aspect-ratio: auto; }
-.bagGrid .itemButton > span:last-child {
+.bagGrid .itemName {
   display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.bagGrid .itemButton:hover { border-color: var(--menu-edge); background: rgb(255 255 255 / .085); }
-.bagGrid .itemButton[aria-pressed="true"] {
+.bagGrid button.itemButton:hover { border-color: var(--menu-edge); background: rgb(255 255 255 / .085); }
+.bagGrid .itemButton[data-equipped] {
   color: var(--menu-accent);
   border-color: var(--menu-gold);
-  background: var(--menu-selected);
+  background: var(--menu-highlight);
+  box-shadow: inset 0 0 0 2px rgb(255 228 161 / .06);
 }
+.bagGrid button.itemButton[data-equipped]:hover { border-color: var(--menu-accent); background: rgb(237 201 124 / .25); }
 .bagGrid .wornMark {
-  top: 0; right: 1px;
-  color: var(--foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 8px);
+  height: auto;
+  padding: 2px 6px;
+  top: 5px;
+  right: 5px;
+  color: var(--palette-gray-900);
+  font-size: .65rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
   background: var(--menu-gold);
-  border-radius: 2px;
+  border-radius: 999px;
 }
 .bagGrid .wornMark svg { stroke-width: 3; }
+@media (min-height: 541px) {
+  .bagGrid .itemButton[data-equipped] { padding-top: 22px; }
+}
 .emptyBagSlot { background: rgb(0 0 0 / .08); border-color: rgb(255 255 255 / .075); }
 .emptyBagSlot:nth-child(n+25 of li:not(:has(select))) { display: none; }
 @container wardrobe (max-width: 31rem) {
@@ -256,8 +285,28 @@
     .inventory[data-view] .scene { max-height: 56dvh; }
     .inventory[data-view] .preview::after { display: none; }
   }
-  .bagGrid .itemButton { display: flex; align-items: center; gap: 4px; padding: 3px; text-align: start; }
-  .bagGrid .itemIcon { flex: none; width: 36%; }
+  /* Horizontal tiles need room for the badge beside the artwork. */
+  @container wardrobe (max-width: 34rem) {
+    .bagGrid { --bag-columns: 3; }
+    .emptyBagSlot:nth-child(n+13 of li:not(:has(select))) { display: none; }
+  }
+  @container wardrobe (max-width: 25.5rem) {
+    .bagGrid { --bag-columns: 2; }
+    .emptyBagSlot:nth-child(n+9 of li:not(:has(select))) { display: none; }
+  }
+  .bagGrid .itemButton {
+    grid-template-columns: 36% minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: center;
+    justify-items: start;
+    gap: 2px 4px;
+    padding: 3px;
+    text-align: start;
+  }
+  .bagGrid .itemButton[data-equipped] { grid-template-rows: 1fr 1fr; }
+  .bagGrid .itemIcon { grid-row: 1 / -1; }
+  .bagGrid [data-equipped] .itemName { align-self: end; }
+  .bagGrid .wornMark { position: static; align-self: start; max-width: 100%; padding-inline: 4px; }
 }
 @media (max-width: 560px) and (max-height: 660px) and (orientation: portrait) {
   .inventory[data-view] .scene { width: min(100%, 25dvh); }

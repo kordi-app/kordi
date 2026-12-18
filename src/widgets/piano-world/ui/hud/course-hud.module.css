@@ -36,7 +36,7 @@
   color: var(--menu-accent);
   background: var(--menu-selected);
   border: 1px solid var(--menu-edge);
-  border-radius: 3px;
+  border-radius: var(--menu-control-radius);
 }
 .select:is(:hover, :focus-visible, :active) { border-color: var(--menu-gold); }
 .stageName { display: grid; gap: 1px; word-break: keep-all; }
@@ -67,6 +67,7 @@
   width: 58px;
   height: 58px;
   border: 1px solid var(--menu-edge);
+  border-radius: var(--menu-radius);
   background: radial-gradient(ellipse, rgb(242 198 113 / .19), var(--menu-tile));
 }
 .art > span { width: 96%; filter: drop-shadow(0 2px 5px #0007); }

@@ -44,7 +44,7 @@
 }
 .vitals strong { font-weight: 550; }
 .vitals small { font-size: .8125rem; color: var(--menu-muted); }
-.track { grid-column: 1 / -1; background: #080a0ba6; height: .5rem; border: 1px solid var(--menu-edge); }
+.track { overflow: hidden; border-radius: 999px; grid-column: 1 / -1; background: #080a0ba6; height: .5rem; border: 1px solid var(--menu-edge); }
 .track div { height: 100%; background: linear-gradient(#ef9385, #b74941); }
 .vitals > div + div .track div { background: linear-gradient(#85c9ef, #3a71a5); }
 .attributes {
@@ -97,7 +97,7 @@
   justify-content: center;
   color: var(--menu-accent);
   border: 1px solid var(--menu-edge);
-  border-radius: 3px;
+  border-radius: var(--menu-control-radius);
   background: var(--menu-tile);
   cursor: pointer;
   touch-action: manipulation;

@@ -16,7 +16,7 @@
     68% { transform: translateY(-1px) rotate(2deg); }
   }
 }
-.body button { border: 1px solid var(--menu-edge); background: var(--menu-tile); border-radius: 3px; min-height: 44px; touch-action: manipulation; cursor: pointer; }
+.body button { border: 1px solid var(--menu-edge); background: var(--menu-tile); border-radius: var(--menu-control-radius); min-height: 44px; touch-action: manipulation; cursor: pointer; }
 .body button:focus-visible { outline: 2px solid var(--menu-gold); outline-offset: 2px; }
 .body button:disabled { opacity: .52; cursor: default; }
 .body button:enabled:hover, .shelf button[aria-pressed=true] { border-color: var(--menu-gold); background: var(--menu-selected); }

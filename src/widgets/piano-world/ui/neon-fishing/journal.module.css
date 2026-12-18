@@ -53,7 +53,7 @@
   justify-content: center;
   min-height: 44px;
   gap: 6px;
-  border-radius: 2px;
+  border-radius: var(--menu-control-radius);
   font-weight: 500;
   touch-action: manipulation;
 }
@@ -148,7 +148,7 @@
   text-align: right;
   word-break: keep-all;
 }
-.touchActions { display: flex; flex-wrap: wrap; justify-content: end; max-width: 100%; }
+.touchActions { overflow: hidden; display: flex; flex-wrap: wrap; justify-content: end; max-width: 100%; }
 .touchButton { min-width: 44px; padding: 0 6px; font-size: .8rem; }
 .touchButton[aria-expanded="true"], .touchButton:active { background: var(--menu-selected); color: var(--menu-accent); }
 .touchButton:last-child {

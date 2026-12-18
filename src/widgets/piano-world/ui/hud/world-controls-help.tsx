@@ -74,8 +74,8 @@ export function WorldControlsHelp({ closeLabel }: { closeLabel: string }) {
   const touch = useMediaQuery("(pointer: coarse)");
   return <Tabs.Root defaultValue={touch ? "touch" : "keyboard"} className={menu.pages}>
     <Tabs.List aria-label={t("device")} className={menu.tabs}>
-      <Tabs.Tab className={cn(menu.tab, styles.tab)} value="keyboard"><Keyboard size={18} aria-hidden />{t("keyboard")}</Tabs.Tab>
-      <Tabs.Tab className={cn(menu.tab, styles.tab)} value="touch"><Smartphone size={16} aria-hidden />{t("touch")}</Tabs.Tab>
+      <Tabs.Tab className={menu.tab} value="keyboard"><Keyboard size={18} aria-hidden />{t("keyboard")}</Tabs.Tab>
+      <Tabs.Tab className={menu.tab} value="touch"><Smartphone size={16} aria-hidden />{t("touch")}</Tabs.Tab>
     </Tabs.List>
     <Tabs.Panel value="keyboard" className={cn(menu.panel, styles.panel)}><KeyboardHelp closeLabel={closeLabel} /></Tabs.Panel>
     <Tabs.Panel value="touch" className={cn(menu.panel, styles.panel)}><TouchHelp /></Tabs.Panel>

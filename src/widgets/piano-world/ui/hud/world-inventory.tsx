@@ -3,7 +3,7 @@
 import { secondaryTouchButton } from "@/shared/lib/dom/secondary-touch-button";
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Tabs } from "@base-ui/react/tabs";
-import { Backpack, BookOpen, CircleHelp, Menu, Shirt, UserRound } from "lucide-react";
+import { Backpack, BookOpen, CircleHelp, Menu, Package, PawPrint, Shirt, Swords, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Dialog } from "@/shared/ui/dialog";
 import { HarborInventory } from "../harbor-inventory";
@@ -29,6 +29,13 @@ type Props = {
 
 const icons = { help: CircleHelp, inventory: Backpack, equipment: Shirt, stats: UserRound, guide: BookOpen };
 
+const bagTabs = [
+  ["outfits", "inventoryOutfits", Shirt],
+  ["items", "inventoryItems", Package],
+  ["pets", "inventoryPets", PawPrint],
+  ["weapons", "inventoryWeapons", Swords],
+] as const;
+
 function InventoryDialog({ item, owner, profile, open, onOpenChange, guest, closeLabel }: Props & { item: (typeof WORLD_SHORTCUTS)[number] }) {
   const { kind } = item;
   const t = useTranslations("home.world");
@@ -49,13 +56,18 @@ function InventoryDialog({ item, owner, profile, open, onOpenChange, guest, clos
       {kind === "inventory" &&
         <Tabs.Root defaultValue="outfits" className={menu.pages}>
           <Tabs.List aria-label={character("category")} className={menu.tabs}>
-            <Tabs.Tab value="outfits" className={menu.tab}>{t("inventoryOutfits")}</Tabs.Tab>
-            <Tabs.Tab value="items" className={menu.tab}>{t("inventoryItems")}</Tabs.Tab>
+            {bagTabs.map(([view, label, TabIcon]) => (
+              <Tabs.Tab key={view} value={view} className={menu.tab}>
+                <TabIcon size={17} strokeWidth={1.7} aria-hidden />
+                {t(label)}
+              </Tabs.Tab>
+            ))}
           </Tabs.List>
-          <Tabs.Panel value="outfits" className={menu.panel}><HarborInventory owner={owner} guest={guest} view="outfits" /></Tabs.Panel>
-          <Tabs.Panel value="items" className={menu.panel}>
-            <HarborInventory owner={owner} guest={guest} view="items" />
-          </Tabs.Panel>
+          {bagTabs.map(([view]) => (
+            <Tabs.Panel key={view} value={view} className={menu.panel}>
+              <HarborInventory owner={owner} guest={guest} view={view} />
+            </Tabs.Panel>
+          ))}
         </Tabs.Root>}
     </WorldMenuContent>
   </Dialog>;

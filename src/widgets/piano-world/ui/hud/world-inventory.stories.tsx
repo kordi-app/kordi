@@ -37,6 +37,18 @@ export const ItemBag: StoryObj<typeof meta> = {
     const items = await within(dialog).findByRole("tabpanel", { name: /아이템|Items/i });
     await expect(within(items).getByRole("button", { name: /달고래|Whale/i })).toBeVisible();
     await expect(within(items).getByRole("button", { name: /왕관|Crown/i })).toBeVisible();
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+    const pets = within(await within(dialog).findByRole("tabpanel", { name: /펫|Pets/i }));
+    const whale = pets.getByRole("button", { name: /달고래|Whale/i });
+    await expect(whale).toHaveAttribute("aria-pressed", "true");
+    await expect(within(whale).getByText(/장착 중|Equipped/i)).toBeVisible();
+    await userEvent.click(whale);
+    await expect(whale).toHaveAttribute("aria-pressed", "false");
+    await expect(within(whale).queryByText(/장착 중|Equipped/i)).toBeNull();
+    await userEvent.click(within(dialog).getByRole("tab", { name: /무기|Weapons/i }));
+    const weapons = within(await within(dialog).findByRole("tabpanel", { name: /무기|Weapons/i }));
+    await expect(weapons.getByText(/카덴스|Cadence/i)).toBeVisible();
+    await expect(weapons.getByText(/장착 중|Equipped/i)).toBeVisible();
     await expect(dialog.offsetHeight).toBe(height);
   },
 };
