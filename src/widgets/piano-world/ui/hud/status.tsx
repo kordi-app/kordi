@@ -77,7 +77,7 @@ function WorldWallet({ owner }: { owner: string }) {
     <div className={overlay.status} data-world-status="">
       <div className={overlay.statusLine} title={hint} role="status" aria-atomic="true">
         {hint && <span className="sr-only">{hint}</span>}
-        <NoteAmount amount={member ? snapshot?.ledger?.coins : undefined} size={26} showUnit animate />
+        <NoteAmount amount={member ? snapshot?.ledger?.coins : undefined} size={26} animate />
       </div>
     </div>
   );

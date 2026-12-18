@@ -47,7 +47,7 @@ test("reload on the fatal hit returns to Yeoul even if the fall request is lost"
   await atVillage(page);
   await expect.poll(async () => (await (await page.request.get(endpoint)).json()).generation)
     .toBe(before.generation + 1);
-  await expect(page.locator("[data-world-status] [role=img]")).toHaveText("0 노트");
+  await expect(page.locator("[data-world-status] [role=img]")).toHaveText("0");
   const ledger = await page.request.get("/api/backend/harbor/me");
   expect((await ledger.json()).ledger.coins).toBe(0);
   await openWorld(page, "pasture");
