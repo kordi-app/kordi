@@ -1,13 +1,16 @@
 "use client";
 
 import { isHuntingField } from "../../engine/hunting-field";
-import { Compass, Radio, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Compass, Radio, WifiOff } from "lucide-react";
 import { useStoreValue, type ValueStore } from "@/shared/lib/react/value-store";
 import { cn } from "@/shared/lib/utils";
 import type { PianoWorldCopy } from "../copy";
 import type { RegionDef } from "../../engine/regions";
 import type { PresenceInfo } from "../../net/use-world-presence";
-import type { AudioState } from "../../audio/use-world-audio";
+import { useTranslations } from "next-intl";
+import { hasNoteWallet } from "../../lib/neon-fishing";
+import { useHarborLedger } from "../hooks/use-harbor-ledger";
+import { NoteAmount } from "./note-balance";
 import overlay from "./world-overlay.module.css";
 
 /** Top right, above the current note. */
@@ -42,7 +45,7 @@ export function NoteDisplay({ store }: { store: ValueStore<string | null> }) {
 }
 
 type StatusCopy = Pick<PianoWorldCopy,
-  "channel" | "online" | "connecting" | "full" | "offline" | "soundOn" | "soundOff" | "soundLoading"
+  "channel" | "online" | "connecting" | "full" | "offline"
 >;
 
 /** Who else is here: my channel and how many of us are in it (me included). */
@@ -65,24 +68,31 @@ function PresencePanel({ info, copy }: { info: PresenceInfo; copy: StatusCopy })
   );
 }
 
-// Lay out each state once. Changing the text and SVG on the first gesture
-// otherwise forces a new layout while the camera starts turning.
-const soundStates = [
-  ["off", "soundOff", VolumeX],
-  ["loading", "soundLoading", VolumeX],
-  ["on", "soundOn", Volume2],
-] as const;
+function WorldWallet({ owner }: { owner: string }) {
+  const t = useTranslations("wallet");
+  const snapshot = useHarborLedger(owner);
+  const member = hasNoteWallet(owner);
+  const hint = !member ? t("guestBalance") : !snapshot ? t("loading") : !snapshot.ledger ? t("unavailable") : undefined;
+  return (
+    <div className={overlay.status} data-world-status="">
+      <div className={overlay.statusLine} title={hint} role="status" aria-atomic="true">
+        {hint && <span className="sr-only">{hint}</span>}
+        <NoteAmount amount={member ? snapshot?.ledger?.coins : undefined} size={26} showUnit animate />
+      </div>
+    </div>
+  );
+}
 
-/** Desktop presence and audio, clear of the world interaction prompt. */
+/** Desktop presence and wallet, clear of the world interaction prompt. */
 export function StatusStack({
   info,
   region,
-  audio,
+  owner,
   copy,
 }: {
   info: PresenceInfo;
   region?: RegionDef;
-  audio: AudioState;
+  owner: string;
   copy: PianoWorldCopy;
 }) {
   return (
@@ -91,16 +101,7 @@ export function StatusStack({
         {region && <RegionLabel region={region} copy={copy} />}
         {(!isHuntingField(region?.id) || info.status !== "online") && <PresencePanel info={info} copy={copy} />}
       </div>
-      <div className={overlay.status} data-world-status="">
-        <div className={overlay.sound}>
-          {soundStates.map(([state, label, Icon]) => (
-            <div key={state} className={overlay.statusLine} aria-hidden={state !== audio}>
-              <Icon aria-hidden />
-              <span className="hud-compact:sr-only">{copy[label]}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <WorldWallet key={owner} owner={owner} />
     </>
   );
 }

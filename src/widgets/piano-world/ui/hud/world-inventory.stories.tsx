@@ -117,7 +117,7 @@ export const Walking: StoryObj<typeof meta> = {
     const { home } = useMessages();
     return <WorldShortcuts moving>
       <StatusStack info={{ status: "online", channel: 1, online: 1, others: [], regionCounts: {} }}
-        audio="on" copy={home.world} />
+        owner={args.owner} copy={home.world} />
       <InventoryDemo {...args} />
     </WorldShortcuts>;
   },

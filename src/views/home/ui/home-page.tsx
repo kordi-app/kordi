@@ -114,9 +114,6 @@ export async function HomePage() {
               pasture: t("regionArrive.pasture"),
               citadel: t("regionArrive.citadel"),
             },
-            soundOff: t("soundOff"),
-            soundLoading: t("soundLoading"),
-            soundOn: t("soundOn"),
             worldDrawing: t("worldDrawing"),
             // Raw templates: "{channel}"/"{count}" are filled in on the client
             channel: t.raw("channel") as string,

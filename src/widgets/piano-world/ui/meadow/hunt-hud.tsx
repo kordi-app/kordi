@@ -60,9 +60,11 @@ function Revival({ session, english, onReturn }: { session: Session; english: bo
       <div id="revival-description">
         <strong>{english ? "Revival stones" : "보유 부활석"} × {revival}</strong>
         <p>{revival || drinking
-          ? english ? "Use one to revive here with full HP and FP." : "1개를 사용해 이 자리에서 HP와 FP를 전부 회복합니다."
+          ? english ? "Use one to keep your Notes and revive here with full HP and FP." : "1개를 쓰면 노트를 지키고 이 자리에서 HP와 FP를 모두 회복합니다."
           : english ? "You have no stones. Moa sells them in Yeoul Village." : "부활석이 없습니다. 여울마을의 모아에게 구입할 수 있어요."}</p>
-        <p>{english ? "Choose No to return to Yeoul Village for free." : "아니오를 선택하면 불이익 없이 여울마을에서 부활합니다."}</p>
+        <p className={styles.loss}>{english
+          ? "Choose No or reconnect to revive in Yeoul Village and lose all your Notes."
+          : "아니오를 선택하거나 재접속하면 여울마을에서 부활하고 보유 노트를 모두 잃습니다."}</p>
       </div>
       {failed && <p role="alert">{english ? "Could not confirm stone use. Try again." : "부활석 사용을 확인할 수 없어요. 다시 시도해 주세요."}</p>}
       <footer>

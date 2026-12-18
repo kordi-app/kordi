@@ -154,9 +154,12 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.sound { display: grid; }
-.sound > .statusLine { grid-area: 1 / 1; }
-.sound > [aria-hidden="true"] { visibility: hidden; }
+.status .statusLine {
+  font-size: 1rem;
+  font-weight: 650;
+  color: #ffe8ab;
+}
+.status img { filter: drop-shadow(0 1px 2px rgb(16 19 22 / .8)); }
 .statusLine { display: flex; gap: 9px; align-items: center; }
 .statusLine svg, .action svg {
   width: 17px;

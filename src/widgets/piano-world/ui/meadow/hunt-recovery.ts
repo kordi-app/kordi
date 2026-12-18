@@ -16,7 +16,7 @@ function report(generation: number, event: "FALL" | "RETURN") {
 export type HuntRecovery = Awaited<ReturnType<typeof openHuntRecovery>>;
 
 /** One controller per world visit, shared by both fields, independent of character refetches. */
-export async function openHuntRecovery(owner: string) {
+export async function openHuntRecovery(owner: string, refreshWallet?: (owner: string) => void) {
   const key = `world.defeat.${owner}`;
   const server = await readLife().catch(() => null);
   const stored = readStored<unknown>(key, null);
@@ -44,6 +44,8 @@ export async function openHuntRecovery(owner: string) {
   async function confirmArrival() {
     try {
       const current = generation ?? (await readLife()).generation;
+      // Pin an unconfirmed marker before sending. A lost receipt must not debit the next life.
+      if (readStored<unknown>(key, null) === "unconfirmed") writeStored(key, current);
       const saved = await report(current, "RETURN");
       generation = saved.generation;
       if (!fallen && generation > current) clear(current);
@@ -51,6 +53,9 @@ export async function openHuntRecovery(owner: string) {
       // The server may have committed before the connection failed. Re-read its generation
       // on the next fall rather than guessing and losing the next stone or village return.
       generation = null;
+    } finally {
+      // The server can commit even if the reply is lost. Refresh every open wallet view.
+      refreshWallet?.(owner);
     }
   }
 

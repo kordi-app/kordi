@@ -32,34 +32,16 @@ test("the hall waits for the scene before showing the HUD and starts without a s
   await expect(hall.getByRole("progressbar")).toHaveCount(0);
 });
 
-test("the first gesture switches the sound prompt in place while piano samples load", async ({ page }) => {
-  let release!: () => void;
-  const samples = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/audio/piano/**", async (route) => {
-    await samples;
-    await route.continue();
-  });
-  const status = page.locator("[data-world-status]");
-  const prompt = status.getByText("키를 누르면 소리가 켜져요", { exact: true });
-  const loading = status.getByText("피아노 소리 불러오는 중…", { exact: true });
-  const on = status.getByText("소리 켜짐", { exact: true });
+test("the wallet stays in the sound prompt's place while the piano starts", async ({ page }) => {
   await openWorld(page, "hall");
-  await expect(prompt).toBeVisible();
-  await expect(loading).toBeHidden();
-  await expect(on).toBeHidden();
+  const status = page.locator("[data-world-status]");
+  await expect(status.locator('img[src="/world/currency/note.png"]')).toBeVisible();
+  await expect(status.getByText("노트는 로그인 후 이용")).toBeAttached();
   const bounds = await status.boundingBox();
-  try {
-    await page.mouse.click(610, 320);
-    await expect(loading).toBeVisible();
-    await expect(prompt).toBeHidden();
-    await expect(on).toBeHidden();
-    expect(await status.boundingBox()).toEqual(bounds);
-  } finally {
-    release();
-  }
-  await expect(on).toBeVisible();
-  await expect(prompt).toBeHidden();
-  await expect(loading).toBeHidden();
+  const sample = page.waitForRequest("**/audio/piano/**");
+  await page.mouse.click(610, 320);
+  await sample;
+  await expect(status).not.toContainText("소리");
   expect(await status.boundingBox()).toEqual(bounds);
 });
 
@@ -99,7 +81,7 @@ test("Space still jumps after clicking an on-screen button", async ({ page }) =>
   await jumpUntilUp(page);
 });
 
-test("walking dims the region, channel, audio, emotes and shortcuts together until hover, focus or rest", async ({ page }) => {
+test("walking dims the region, channel, wallet, emotes and shortcuts together until hover, focus or rest", async ({ page }) => {
   await seedGuest(page, { dreamFound: true });
   await openWorld(page, "whale");
   const group = page.locator("[data-hud-motion]");

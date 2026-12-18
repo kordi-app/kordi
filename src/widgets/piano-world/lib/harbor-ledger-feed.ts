@@ -160,7 +160,14 @@ export function createHarborFeed(persist: Persist) {
       };
     }
 
-    return { load, mutate, subscribe };
+    // Other endpoints (such as village respawn) also commit wallet changes.
+    function refreshAfterCommit() {
+      connect();
+      channel?.postMessage(owner);
+      invalidate();
+    }
+
+    return { load, mutate, subscribe, refreshAfterCommit };
   }
 
   return (owner: string) => {

@@ -1,11 +1,47 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import { hasNoteWallet } from "../../lib/neon-fishing";
 import { useHarborLedger } from "../hooks/use-harbor-ledger";
+import { noteCountAt } from "./note-count";
 
-export function NoteAmount({ amount, size = 20, showUnit = false }: {
+// Animate only the visual digits. The accessible label and spendable balance are final immediately.
+function BalanceDigits({ amount, showUnit }: { amount: number; showUnit: boolean }) {
+  const t = useTranslations("wallet");
+  const format = useFormatter();
+  const node = useRef<HTMLSpanElement>(null);
+  const visible = useRef(amount);
+  const target = useRef(amount);
+  useLayoutEffect(() => {
+    const span = node.current!;
+    const from = visible.current;
+    const previous = target.current;
+    target.current = amount;
+    const draw = (value: number) => {
+      visible.current = value;
+      span.textContent = showUnit ? t("amount", { count: value }) : format.number(value);
+    };
+    if (amount <= previous || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      draw(amount);
+      return;
+    }
+    const start = performance.now();
+    let frame: number;
+    const tick = (now: number) => {
+      const next = noteCountAt(from, amount, now - start);
+      if (next !== visible.current) draw(next);
+      if (next < amount) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [amount, format, showUnit, t]);
+  return <span aria-hidden="true" ref={node} />;
+}
+
+export function NoteAmount({ amount, size = 20, showUnit = false, animate = false }: {
+  animate?: boolean;
   amount: number | undefined;
   size?: number;
   showUnit?: boolean;
@@ -18,7 +54,9 @@ export function NoteAmount({ amount, size = 20, showUnit = false }: {
       className="inline-flex items-center gap-1 align-middle whitespace-nowrap tabular-nums">
       <Image src="/world/currency/note.png" width={size} height={size} alt="" unoptimized
         className={showUnit ? "max-[24rem]:hidden" : undefined} />
-      <span aria-hidden="true">{amount === undefined || showUnit ? label : format.number(amount)}</span>
+      {animate && amount !== undefined
+        ? <BalanceDigits amount={amount} showUnit={showUnit} />
+        : <span aria-hidden="true">{amount === undefined || showUnit ? label : format.number(amount)}</span>}
     </span>
   );
 }
@@ -28,7 +66,7 @@ export function NoteBalance({ amount, showUnit = false }: { amount: number | und
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap font-semibold">
       <span className={showUnit ? "text-xs max-sm:hidden" : "text-xs"}>{t("label")}</span>
-      <strong><NoteAmount amount={amount} size={showUnit ? 24 : 28} showUnit={showUnit} /></strong>
+      <strong><NoteAmount amount={amount} size={showUnit ? 24 : 28} showUnit={showUnit} animate /></strong>
     </span>
   );
 }

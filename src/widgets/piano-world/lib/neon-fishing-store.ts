@@ -25,6 +25,10 @@ export function subscribeHarbor(owner: string, listener: (ledger: FishingLedger 
   return feedFor(owner).subscribe(listener);
 }
 
+export function refreshHarbor(owner: string) {
+  feedFor(owner).refreshAfterCommit();
+}
+
 export function fishingTransaction(owner: string, action?: FishingAction): Promise<FishingChange> {
   const feed = feedFor(owner);
   return action ? feed.mutate(action) : feed.load();

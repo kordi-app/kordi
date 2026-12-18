@@ -195,3 +195,17 @@ it("recovers a failed write during a peer commit before processing the next queu
   expect(persist.mock.calls.map((args) => args[1]?.type ?? "read")).toEqual(["read", "upgrade", "read", "sell"]);
   close();
 });
+
+it("replaces an older in-flight wallet read after village respawn", async () => {
+  const slow = Promise.withResolvers<FishingChange>();
+  const persist = vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValueOnce(response(0));
+  const feed = createHarborFeed(persist)("member:1");
+  const listener = vi.fn();
+  const stop = feed.subscribe(listener);
+  const pending = feed.load();
+  feed.refreshAfterCommit();
+  slow.resolve(response(10000));
+  expect((await pending).ledger.coins).toBe(0);
+  expect(listener.mock.calls.map(([ledger]) => ledger?.coins)).toEqual([0]);
+  stop();
+});

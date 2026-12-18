@@ -600,9 +600,6 @@
   },
   "home": {
     "world": {
-      "soundOff": "Sound starts on your first key press",
-      "soundLoading": "Loading piano sounds…",
-      "soundOn": "Sound on",
       "worldMenu": "World menu",
       "help": "Help",
       "controls": {
@@ -674,7 +671,7 @@
         "health": "Ruby Dew",
         "focus": "Moonlit Dew",
         "revival": "Revival Stone",
-        "revivalHint": "Revive here with full HP and FP",
+        "revivalHint": "Keep your Notes and revive here with full HP and FP",
         "restore": "Restores {value} {key}",
         "owned": "Owned {count}",
         "points": "+{count} stat points",

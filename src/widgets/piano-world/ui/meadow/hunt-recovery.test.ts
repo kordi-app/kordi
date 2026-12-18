@@ -96,3 +96,21 @@ it("rechecks the next life after a lost village receipt instead of spending agai
   expect(await life.useStone(debit)).toBe(true);
   expect(debit).toHaveBeenCalledWith("1");
 });
+
+it("refreshes the wallet only after a village return, and pins the life before a lost receipt", async () => {
+  const refresh = vi.fn();
+  saved.set(marker, '"unconfirmed"');
+  api.get.mockReturnValueOnce(response(3, false));
+  api.post.mockReturnValueOnce(offline);
+  const life = await openHuntRecovery(owner, refresh);
+  expect(life.needsVillage).toBe(true);
+  expect(refresh).not.toHaveBeenCalled();
+  await life.arrivedInVillage();
+  expect(refresh).toHaveBeenCalledExactlyOnceWith(owner);
+  expect(saved.get(marker)).toBe("3");
+  api.get.mockReturnValueOnce(response(4, false));
+  const next = await openHuntRecovery(owner, refresh);
+  expect(next.needsVillage).toBe(false);
+  await next.arrivedInVillage();
+  expect(api.post).toHaveBeenCalledTimes(1);
+});

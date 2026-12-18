@@ -72,10 +72,7 @@ export interface PianoWorldCopy {
   // the sky island
   skyFound: string;
   warpAsleep: string;
-  // sound & presence status
-  soundOff: string;
-  soundLoading: string;
-  soundOn: string;
+  // presence status
   /** over the world while its first frame is being drawn */
   worldDrawing: string;
   /** "{channel}" is filled in */

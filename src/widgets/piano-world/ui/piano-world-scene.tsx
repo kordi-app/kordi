@@ -2,7 +2,7 @@
 
 import { isHuntingField } from "../engine/hunting-field";
 import { fishingSite } from "../engine/neon-stops";
-import { fishingTransaction } from "../lib/neon-fishing-store";
+import { fishingTransaction, refreshHarbor } from "../lib/neon-fishing-store";
 import type { Fish } from "../lib/neon-fishing";
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -105,7 +105,7 @@ function WorldVisit({ link, ...props }: PianoWorldProps & {
   useEffect(() => {
     if (isGuest) return;
     let current = true;
-    void openHuntRecovery(owner).then(value => { if (current) setRecovery(value); });
+    void openHuntRecovery(owner, refreshHarbor).then(value => { if (current) setRecovery(value); });
     return () => { current = false; };
   }, [isGuest, owner]);
   const needsCourseClear = !link.visit && (link.region !== "clouds" && !!REGIONS[link.region].course);
@@ -145,7 +145,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, recovery, ini
   const encounter = useMemo(() => isHuntingField(region.id) && recovery
     ? createMemberSession(owner, region.id, recovery) : undefined, [owner, region.id, recovery]);
   useEffect(() => {
-    // Commit the free return only once the village has replaced the hunting URL.
+    // Settle the wallet only once the village has replaced the hunting URL.
     if (region.id === "yeoul") void recovery?.arrivedInVillage();
   }, [region.id, recovery]);
   const hunt = weapon ? encounter : undefined;
@@ -678,7 +678,7 @@ function WorldScene({ owner, copy, playerName, isGuest, character, recovery, ini
         )}
         <WorldShortcuts moving={moving && !inventoryOpen && !panel}>
           {region.id === "citadel" && <KeepGuide position={playerPos} />}
-          {!isMobile && <StatusStack region={region} info={presenceInfo} audio={audio.audio} copy={copy} />}
+          {!isMobile && <StatusStack region={region} info={presenceInfo} owner={owner} copy={copy} />}
           {region.id === "neon" ? <NeonMapButton onOpen={() => setPanel({ kind: "neonMap", x: playerPos.x, z: playerPos.z })} /> : null}
           {!atWater && <>
             <EmoteBar hunting={!!hunt} emote={emote} onToggle={toggleEmote} copy={copy} />

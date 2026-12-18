@@ -202,6 +202,7 @@
   color: #d1d9dc;
   font-size: .85rem;
 }
+.defeat .loss { color: #ffcc9a; }
 .defeat strong { color: #95ebd9; }
 .defeat footer { display: flex; gap: .75rem; }
 .defeat button {

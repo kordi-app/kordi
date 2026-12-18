@@ -600,9 +600,6 @@
   },
   "home": {
     "world": {
-      "soundOff": "키를 누르면 소리가 켜져요",
-      "soundLoading": "피아노 소리 불러오는 중…",
-      "soundOn": "소리 켜짐",
       "worldMenu": "월드 메뉴",
       "help": "도움말",
       "controls": {
@@ -674,7 +671,7 @@
         "health": "붉은 이슬 물약",
         "focus": "푸른 달빛 물약",
         "revival": "부활석",
-        "revivalHint": "제자리 부활 · HP·FP 전부 회복",
+        "revivalHint": "노트 보호 · 제자리에서 HP·FP 전부 회복",
         "restore": "{key} {value} 회복",
         "owned": "보유 {count}개",
         "points": "능력치 +{count}점",
